@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Student, ClassSession, parseDateSafe } from '../types';
 import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle } from 'lucide-react';
-import flatpickr from 'flatpickr';
-import 'flatpickr/dist/flatpickr.min.css';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -27,36 +25,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   const [filterYear, setFilterYear] = useState<string>(new Date().getFullYear().toString());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
-  const timeInputRef = useRef<HTMLInputElement>(null);
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isFormOpen && timeInputRef.current) {
-      const fp = flatpickr(timeInputRef.current, {
-        enableTime: true,
-        noCalendar: true,
-        dateFormat: "h:i K",
-        time_24hr: false,
-        onChange: (selectedDates, dateStr) => {
-          setFormData(prev => ({ ...prev, time: dateStr }));
-        }
-      });
-      return () => {
-        if (fp) {
-          if (typeof (fp as any).destroy === 'function') {
-            (fp as any).destroy();
-          } else if (Array.isArray(fp)) {
-            fp.forEach(instance => {
-              if (instance && typeof instance.destroy === 'function') {
-                instance.destroy();
-              }
-            });
-          }
-        }
-      }
-    }
-  }, [isFormOpen]);
   
   const avatarColors = [
     'bg-red-50/80 text-red-600',
@@ -336,11 +306,9 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                   <div className="space-y-1.5">
                     <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Time (Optional)</label>
                     <Input
-                      type="text"
-                      ref={timeInputRef}
+                      type="time"
                       value={formData.time}
                       onChange={e => setFormData({...formData, time: e.target.value})}
-                      placeholder="Select Time..."
                       className="rounded-[16px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     />
                   </div>
