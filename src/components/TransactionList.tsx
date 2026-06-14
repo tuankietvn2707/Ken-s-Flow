@@ -25,10 +25,10 @@ export default function TransactionList({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const exportCSV = () => {
-    const headers = ['Ngày', 'Loại', 'Số tiền', 'Danh mục', 'Mô tả'];
+    const headers = ['Date', 'Type', 'Amount', 'Category', 'Description'];
     const rows = transactions.map(t => [
       t.date || '',
-      t.type === 'income' ? 'Thu' : 'Chi',
+      t.type === 'income' ? 'Income' : 'Expense',
       t.amount,
       t.category || '',
       t.description || ''
@@ -39,7 +39,7 @@ export default function TransactionList({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "lich_su_thu_chi.csv");
+    link.setAttribute("download", "transaction_history.csv");
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -81,7 +81,7 @@ export default function TransactionList({
             <div className="p-2 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 shadow-sm">
               <FileText className="w-5 h-5" />
             </div>
-            <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Giao Dịch Gần Đây</h2>
+            <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Recent Transactions</h2>
           </div>
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <Button
@@ -93,7 +93,7 @@ export default function TransactionList({
               className="bg-sky-500 hover:bg-sky-600 text-white rounded-[14px] shadow-[0_4px_16px_rgba(14,165,233,0.3)] hover:shadow-[0_8px_24px_rgba(14,165,233,0.4)] transition-all flex-1 sm:flex-none border border-transparent hover:border-sky-400"
             >
               <Archive className="w-4 h-4 mr-2" />
-              Chốt Sổ
+              Consolidate
             </Button>
             <Button
               variant="outline"
@@ -101,7 +101,7 @@ export default function TransactionList({
               className="rounded-[14px] bg-white hover:bg-sky-50 border border-sky-100 flex-1 sm:flex-none shadow-sm text-sky-700"
             >
               <Download className="w-4 h-4 mr-2" />
-              Xuất CSV
+              Export CSV
             </Button>
           </div>
         </div>
@@ -112,8 +112,8 @@ export default function TransactionList({
               <div className="w-20 h-20 bg-gradient-to-tr from-sky-100 to-sky-50 -rotate-6 rounded-[24px] flex items-center justify-center mb-6 border border-white shadow-sm">
                 <FileText className="w-10 h-10 text-sky-300" />
               </div>
-              <p className="text-lg font-bold text-sky-900 mb-2">Chưa có giao dịch nào</p>
-              <p className="text-sm font-medium text-sky-600 mt-1 max-w-xs text-center leading-relaxed">Hãy thêm giao dịch mới để bắt đầu theo dõi dòng tiền của bạn</p>
+              <p className="text-lg font-bold text-sky-900 mb-2">No transactions yet</p>
+              <p className="text-sm font-medium text-sky-600 mt-1 max-w-xs text-center leading-relaxed">Add a new transaction to start tracking your cash flow</p>
             </div>
           ) : (
             <div className="space-y-8">
@@ -138,7 +138,7 @@ export default function TransactionList({
                           <div>
                             <p className="font-extrabold text-[15px] text-sky-950 tracking-tight leading-tight mb-1">{t.description}</p>
                             <p className="text-[13px] font-medium text-sky-900/50 flex items-center gap-2">
-                              <span className="bg-sky-100/50 px-2 py-0.5 rounded-full text-sky-800">{t.category || 'Khác'}</span>
+                              <span className="bg-sky-100/50 px-2 py-0.5 rounded-full text-sky-800">{t.category || 'Others'}</span>
                               <span className="opacity-70">{t.date}</span>
                             </p>
                           </div>
@@ -169,7 +169,7 @@ export default function TransactionList({
           {totalPages > 1 && (
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-8 pt-6 border-t border-sky-100/30">
               <p className="text-xs font-semibold text-sky-900/60">
-                Hiển thị <span className="font-extrabold text-sky-900">{paginatedTxs.length}</span> / <span className="font-extrabold text-sky-900">{transactions.length}</span> giao dịch
+                Showing <span className="font-extrabold text-sky-900">{paginatedTxs.length}</span> / <span className="font-extrabold text-sky-900">{transactions.length}</span> transactions
               </p>
               <div className="flex items-center gap-1">
                 <Button
@@ -215,12 +215,12 @@ export default function TransactionList({
       <Modal
         isOpen={showConsolidateModal}
         onClose={() => setShowConsolidateModal(false)}
-        title="Chốt Sổ Kỳ Này"
+        title="Consolidate This Period"
         maxWidth="md"
         footer={
           <>
             <Button variant="outline" disabled={isSubmitting} onClick={() => setShowConsolidateModal(false)} className="flex-1 rounded-[14px]">
-              Hủy
+              Cancel
             </Button>
             <Button
               onClick={(e) => {
@@ -236,14 +236,14 @@ export default function TransactionList({
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
               )}
-              Khóa Sổ
+              Lock Period
             </Button>
           </>
         }
       >
         <div className="pt-2">
           <div className="p-4 bg-sky-50 rounded-[16px] border border-sky-100 mb-6">
-            <p className="text-[14px] leading-relaxed text-sky-800 font-medium">Thao tác này sẽ lưu toàn bộ giao dịch hiện tại vào Lịch sử và reset danh sách để bắt đầu kỳ mới. Vui lòng nhập số dư THỰC TẾ hiện tại của bạn.</p>
+            <p className="text-[14px] leading-relaxed text-sky-800 font-medium">This action will save all current transactions to History and reset the list for a new period. Please enter your ACTUAL balance.</p>
           </div>
           
           <form id="consolidate-form" onSubmit={async (e) => {
@@ -262,7 +262,7 @@ export default function TransactionList({
             }
           }} className="space-y-5">
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest pl-1">Tiền mặt thực tế (VNĐ)</label>
+              <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest pl-1">Actual Cash (VNĐ)</label>
               <Input
                 type="text"
                 value={consolidateCashStr}
@@ -274,13 +274,13 @@ export default function TransactionList({
                 required
               />
               <div className="flex justify-between items-center text-[13px] mt-1.5 px-2 text-sky-900 border-t border-sky-100 pt-2">
-                <span className="opacity-60 font-medium">Ước tính theo sổ sách:</span>
+                <span className="opacity-60 font-medium">Estimated book value:</span>
                 <span className="font-extrabold text-sky-600 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-100">{formatNumber(currentCashBalance)} đ</span>
               </div>
             </div>
             
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest pl-1">Ngân hàng thực tế (VNĐ)</label>
+              <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest pl-1">Actual Banking (VNĐ)</label>
               <Input
                 type="text"
                 value={consolidateBankingStr}
@@ -292,7 +292,7 @@ export default function TransactionList({
                 required
               />
               <div className="flex justify-between items-center text-[13px] mt-1.5 px-2 text-sky-900 border-t border-sky-100 pt-2">
-                <span className="opacity-60 font-medium">Ước tính theo sổ sách:</span>
+                <span className="opacity-60 font-medium">Estimated book value:</span>
                 <span className="font-extrabold text-sky-600 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-100">{formatNumber(currentBankingBalance)} đ</span>
               </div>
             </div>
@@ -307,7 +307,7 @@ export default function TransactionList({
         footer={
           <>
             <Button variant="outline" onClick={() => setConfirmDeleteId(null)} className="flex-1 rounded-[14px]">
-              Hủy
+              Cancel
             </Button>
             <Button 
               variant="danger" 
@@ -317,7 +317,7 @@ export default function TransactionList({
               }}
               className="flex-1 rounded-[14px]"
             >
-              Xóa
+              Delete
             </Button>
           </>
         }
@@ -326,9 +326,9 @@ export default function TransactionList({
           <div className="flex items-center justify-center w-14 h-14 rounded-[20px] bg-rose-50 border border-rose-100 mb-5 shadow-sm">
             <AlertTriangle className="w-7 h-7 text-rose-500" />
           </div>
-          <h3 className="text-xl font-extrabold text-sky-950 text-center mb-2 tracking-tight">Xóa giao dịch</h3>
+          <h3 className="text-xl font-extrabold text-sky-950 text-center mb-2 tracking-tight">Delete Transaction</h3>
           <p className="text-sky-700/80 text-center text-[15px] leading-relaxed">
-            Bạn có muốn xóa giao dịch này? Hành động này sẽ thay đổi số dư và không thể hoàn tác.
+            Do you want to delete this transaction? This action will change the balance and cannot be undone.
           </p>
         </div>
       </Modal>

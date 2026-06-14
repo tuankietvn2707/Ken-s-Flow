@@ -27,12 +27,12 @@ export default function TransactionForm({ addTransaction }: Props) {
     try {
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey) {
-        console.error('Lỗi: Chưa cấu hình GEMINI_API_KEY.');
+        console.error('Error: GEMINI_API_KEY not configured.');
         setIsCategorizing(false);
         return;
       }
       const ai = new GoogleGenAI({ apiKey });
-      const prompt = `Phân loại giao dịch sau vào 1 danh mục ngắn gọn (1-3 từ). Giao dịch: "${description}". Loại: ${type === 'income' ? 'Thu nhập' : 'Chi tiêu'}. Chỉ trả về tên danh mục, không giải thích. Ví dụ: Ăn uống, Lương, Mua sắm, Tiền điện.`;
+      const prompt = `Categorize the following transaction into a short category (1-3 words). Transaction: "${description}". Type: ${type}. Only return the category name, without explanation. Example: Food, Salary, Shopping, Electric Bill.`;
       const response = await ai.models.generateContent({
         model: 'gemini-3-flash-preview',
         contents: prompt,
@@ -41,7 +41,7 @@ export default function TransactionForm({ addTransaction }: Props) {
         setCategory(response.text.trim());
       }
     } catch (error) {
-      console.error('Lỗi phân loại:', error);
+      console.error('Categorization error:', error);
     } finally {
       setIsCategorizing(false);
     }
@@ -85,7 +85,7 @@ export default function TransactionForm({ addTransaction }: Props) {
           <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-sm">
             <ReceiptText className="w-5 h-5" />
           </div>
-          <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Thêm Giao Dịch</h2>
+          <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Add Transaction</h2>
         </div>
       </div>
       
@@ -100,7 +100,7 @@ export default function TransactionForm({ addTransaction }: Props) {
               <div className={`p-1 rounded-full ${type === 'expense' ? 'bg-rose-100 text-rose-600' : 'bg-transparent'}`}>
                 <Minus className="w-3.5 h-3.5" />
               </div>
-              Chi Tiêu
+              Expense
             </button>
             <button
               type="button"
@@ -110,23 +110,23 @@ export default function TransactionForm({ addTransaction }: Props) {
               <div className={`p-1 rounded-full ${type === 'income' ? 'bg-emerald-100 text-emerald-600' : 'bg-transparent'}`}>
                 <Plus className="w-3.5 h-3.5" />
               </div>
-              Thu Nhập
+              Income
             </button>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <label className={`cursor-pointer py-3 px-4 rounded-[16px] border flex flex-col items-center justify-center gap-1.5 transition-all text-center ${source === 'cash' ? 'bg-sky-50 border-sky-200 text-sky-800 shadow-[0_2px_10px_rgba(14,165,233,0.06)]' : 'border-sky-100 bg-white/50 text-sky-900/50 hover:border-sky-300/50 hover:bg-white'} group`}>
               <input type="radio" value="cash" checked={source === 'cash'} onChange={() => setSource('cash')} className="sr-only" />
-              <span className={`text-[13px] font-extrabold tracking-wide uppercase transition-colors ${source === 'cash' ? 'text-sky-700' : 'group-hover:text-sky-900/70'}`}>Tiền mặt</span>
+              <span className={`text-[13px] font-extrabold tracking-wide uppercase transition-colors ${source === 'cash' ? 'text-sky-700' : 'group-hover:text-sky-900/70'}`}>Cash</span>
             </label>
             <label className={`cursor-pointer py-3 px-4 rounded-[16px] border flex flex-col items-center justify-center gap-1.5 transition-all text-center ${source === 'banking' ? 'bg-blue-50 border-blue-200 text-blue-800 shadow-[0_2px_10px_rgba(59,130,246,0.06)]' : 'border-sky-100 bg-white/50 text-sky-900/50 hover:border-sky-300/50 hover:bg-white'} group`}>
               <input type="radio" value="banking" checked={source === 'banking'} onChange={() => setSource('banking')} className="sr-only" />
-              <span className={`text-[13px] font-extrabold tracking-wide uppercase transition-colors ${source === 'banking' ? 'text-blue-700' : 'group-hover:text-blue-900/70'}`}>Ngân hàng</span>
+              <span className={`text-[13px] font-extrabold tracking-wide uppercase transition-colors ${source === 'banking' ? 'text-blue-700' : 'group-hover:text-blue-900/70'}`}>Banking</span>
             </label>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest pl-1">Số tiền (VNĐ)</label>
+            <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest pl-1">Amount (VNĐ)</label>
             <div className={`relative flex items-center transition-all duration-300 rounded-[16px] border ${type === 'expense' ? 'focus-within:ring-2 focus-within:ring-rose-200 focus-within:border-rose-300 bg-rose-50/30' : 'focus-within:ring-2 focus-within:ring-emerald-200 focus-within:border-emerald-300 bg-emerald-50/30'}`}>
               <span className={`absolute left-4 font-bold text-lg ${type === 'expense' ? 'text-rose-500' : 'text-emerald-500'}`}>đ</span>
               <Input
@@ -144,13 +144,13 @@ export default function TransactionForm({ addTransaction }: Props) {
           </div>
           
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest pl-1">Mô tả</label>
+            <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest pl-1">Description</label>
             <Input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               onBlur={handleDescriptionBlur}
-              placeholder="VD: Mua cà phê sáng"
+              placeholder="e.g.: Morning coffee"
               className="bg-white/80 border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20 py-2.5 rounded-[12px]"
               required
             />
@@ -158,10 +158,10 @@ export default function TransactionForm({ addTransaction }: Props) {
           
           <div className="space-y-1.5">
             <label className="flex items-center justify-between text-xs font-bold text-sky-950/60 uppercase tracking-widest pl-1 pr-1">
-              <span>Danh mục</span>
+              <span>Category</span>
               {isCategorizing && (
                 <span className="flex items-center gap-1 text-[10px] text-sky-500 bg-sky-50 px-2 py-0.5 rounded-full normal-case tracking-normal">
-                  <Sparkles className="w-3 h-3 animate-pulse" /> AI đang phân loại...
+                  <Sparkles className="w-3 h-3 animate-pulse" /> AI is categorizing...
                 </span>
               )}
             </label>
@@ -169,14 +169,14 @@ export default function TransactionForm({ addTransaction }: Props) {
               type="text"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              placeholder="VD: Ăn uống"
+              placeholder="e.g.: Food"
               className={`bg-white/80 border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20 py-2.5 rounded-[12px] transition-all ${isCategorizing ? 'opacity-50' : 'opacity-100'}`}
               required
             />
           </div>
           
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest pl-1">Ngày</label>
+            <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest pl-1">Date</label>
             <Input
               type="date"
               value={date}
@@ -197,7 +197,7 @@ export default function TransactionForm({ addTransaction }: Props) {
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
             ) : <Send className="w-4 h-4" />}
-            Lưu Giao Dịch
+            Save Transaction
           </Button>
         </form>
       </div>

@@ -4,21 +4,19 @@ import { motion, useMotionValue, useSpring } from 'motion/react';
 export default function AuraCursor() {
   const [isVisible, setIsVisible] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
-  const [isClicking, setIsClicking] = useState(false);
 
   // Mouse position values
   const cursorX = useMotionValue(-100);
   const cursorY = useMotionValue(-100);
 
-  // Outer ring physics (smooth, slightly elastic)
-  const ringSpringConfig = { damping: 25, stiffness: 400, mass: 0.1 };
-  const smoothX = useSpring(cursorX, ringSpringConfig);
-  const smoothY = useSpring(cursorY, ringSpringConfig);
+  // Ultra-smooth, lazy fluid physics - very relaxed and lag-free
+  const glowSpringConfig1 = { damping: 45, stiffness: 45, mass: 1.5 };
+  const glowX1 = useSpring(cursorX, glowSpringConfig1);
+  const glowY1 = useSpring(cursorY, glowSpringConfig1);
 
-  // Inner dot physics (instant follow)
-  const dotSpringConfig = { damping: 50, stiffness: 2000, mass: 0.05 };
-  const dotX = useSpring(cursorX, dotSpringConfig);
-  const dotY = useSpring(cursorY, dotSpringConfig);
+  const glowSpringConfig2 = { damping: 55, stiffness: 35, mass: 2.5 };
+  const glowX2 = useSpring(cursorX, glowSpringConfig2);
+  const glowY2 = useSpring(cursorY, glowSpringConfig2);
 
   useEffect(() => {
     const moveCursor = (e: MouseEvent) => {
@@ -26,7 +24,6 @@ export default function AuraCursor() {
       cursorY.set(e.clientY);
       if (!isVisible) setIsVisible(true);
 
-      // Check if hovering over clickable elements
       const target = e.target as HTMLElement;
       const isClickable = 
         target.tagName.toLowerCase() === 'button' ||
@@ -40,21 +37,15 @@ export default function AuraCursor() {
 
     const handleMouseLeave = () => setIsVisible(false);
     const handleMouseEnter = () => setIsVisible(true);
-    const handleMouseDown = () => setIsClicking(true);
-    const handleMouseUp = () => setIsClicking(false);
 
     window.addEventListener('mousemove', moveCursor);
     document.addEventListener('mouseleave', handleMouseLeave);
     document.addEventListener('mouseenter', handleMouseEnter);
-    document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('mouseup', handleMouseUp);
 
     return () => {
       window.removeEventListener('mousemove', moveCursor);
       document.removeEventListener('mouseleave', handleMouseLeave);
       document.removeEventListener('mouseenter', handleMouseEnter);
-      document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('mouseup', handleMouseUp);
     };
   }, [cursorX, cursorY, isVisible]);
 
@@ -66,62 +57,40 @@ export default function AuraCursor() {
 
   if (isTouchDevice) return null;
 
-  // Sizes based on interaction states
-  const ringSize = isHovering ? 64 : isClicking ? 24 : 40;
-  const dotSize = isHovering ? 0 : isClicking ? 12 : 8; // Hide dot when hovering to focus on ring
-  const ringOpacity = isHovering ? 1 : 0.6;
-
   return (
     <>
-      {/* Outer Rotating Gradient Ring */}
       <motion.div
-        className="fixed top-0 left-0 rounded-full pointer-events-none z-[9998] flex items-center justify-center mix-blend-difference"
+        className="fixed top-0 left-0 rounded-full pointer-events-none z-[-1] w-[400px] h-[400px] bg-sky-200/30 blur-[90px]"
         style={{
-          x: smoothX,
-          y: smoothY,
-          width: ringSize,
-          height: ringSize,
+          x: glowX1,
+          y: glowY1,
           translateX: '-50%',
           translateY: '-50%',
+          willChange: 'transform',
         }}
         animate={{
-          scale: isVisible ? 1 : 0,
-          opacity: isVisible ? ringOpacity : 0,
+          opacity: isVisible ? (isHovering ? 0.4 : 0.2) : 0,
+          scale: isHovering ? 1.1 : 1,
         }}
-        transition={{ type: 'spring', damping: 20, stiffness: 300, mass: 0.5 }}
-      >
-        <div className="absolute inset-0 rounded-full border-[1.5px] border-white/80 opacity-50"></div>
-        {/* Animated glowing border segment */}
-        <motion.div 
-          className="absolute inset-0 rounded-full border-t-2 border-r-2 border-transparent border-t-sky-400 border-r-indigo-400"
-          animate={{ rotate: 360 }}
-          transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-        />
-        {/* Inner subtle glow when hovering */}
-        <motion.div 
-          className="absolute inset-0 rounded-full bg-white/10 blur-md"
-          animate={{ opacity: isHovering ? 1 : 0, scale: isHovering ? 1.2 : 0.8 }}
-        />
-      </motion.div>
+        transition={{ duration: 1.2, ease: "easeOut" }}
+      />
       
-      {/* Inner Glowing Core (Instant follow) */}
       <motion.div
-        className="fixed top-0 left-0 bg-white rounded-full pointer-events-none z-[10000] mix-blend-difference"
+        className="fixed top-0 left-0 rounded-full pointer-events-none z-[-1] w-[600px] h-[600px] bg-indigo-200/20 blur-[120px]"
         style={{
-          x: dotX,
-          y: dotY,
-          width: dotSize,
-          height: dotSize,
-          translateX: '-50%',
-          translateY: '-50%',
-          boxShadow: '0 0 10px rgba(255,255,255,0.8), 0 0 20px rgba(56,189,248,0.6)'
+          x: glowX2,
+          y: glowY2,
+          translateX: '-40%',
+          translateY: '-60%',
+          willChange: 'transform',
         }}
         animate={{
-          scale: isVisible && !isHovering ? 1 : 0,
-          opacity: isVisible && !isHovering ? 1 : 0,
+          opacity: isVisible ? (isHovering ? 0.3 : 0.15) : 0,
+          scale: isHovering ? 1.05 : 1,
         }}
-        transition={{ type: 'spring', damping: 25, stiffness: 400 }}
+        transition={{ duration: 1.8, ease: "easeOut" }}
       />
     </>
   );
 }
+

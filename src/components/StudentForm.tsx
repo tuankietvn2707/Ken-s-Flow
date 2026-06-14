@@ -86,25 +86,25 @@ export default function StudentForm({ editingId, initialData, students, onClose,
     const errors: Record<string, string> = {};
     const currentYear = new Date().getFullYear();
 
-    if (!formData.lastName.trim()) errors.lastName = 'Vui lòng nhập Họ và Tên đệm.';
-    if (!formData.firstName.trim()) errors.firstName = 'Vui lòng nhập Tên học viên.';
+    if (!formData.lastName.trim()) errors.lastName = 'Please enter First Name.';
+    if (!formData.firstName.trim()) errors.firstName = 'Please enter Last Name.';
     
     if (formData.birthYear && (Number(formData.birthYear) < 1950 || Number(formData.birthYear) > currentYear)) {
-      errors.birthYear = 'Năm sinh không hợp lệ.';
+      errors.birthYear = 'Invalid birth year.';
     }
 
     if (!formData.fee) {
-      errors.fee = 'Vui lòng nhập Học phí mỗi buổi.';
+      errors.fee = 'Please enter Fee per session.';
     } else {
       const rawFeeStr = formData.fee.replace(/\D/g, '');
       if (!rawFeeStr || Number(rawFeeStr) <= 0) {
-        errors.fee = 'Học phí phải lớn hơn 0.';
+        errors.fee = 'Fee must be greater than 0.';
       }
     }
     
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setFormError('Vui lòng kiểm tra lại thông tin. Một số trường chưa hợp lệ.');
+      setFormError('Please check the input. Some fields are invalid.');
       return;
     }
     
@@ -140,7 +140,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
       }
       onClose();
     } catch (error) {
-      setFormError('Có lỗi xảy ra, vui lòng thử lại.');
+      setFormError('An error occurred, please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -150,12 +150,12 @@ export default function StudentForm({ editingId, initialData, students, onClose,
     <Modal
       isOpen={true}
       onClose={onClose}
-      title={editingId ? 'Sửa thông tin Học viên' : 'Thêm Học viên mới'}
+      title={editingId ? 'Edit Student Details' : 'Add New Student'}
       maxWidth="2xl"
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            Hủy
+            Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={isSubmitting}>
             {isSubmitting && (
@@ -164,7 +164,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
             )}
-            {editingId ? 'Lưu thay đổi' : 'Thêm Học viên'}
+            {editingId ? 'Save Changes' : 'Add Student'}
           </Button>
         </>
       }
@@ -179,7 +179,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
           >
             <AlertCircle className="w-5 h-5 shrink-0" />
             <div>
-              <p className="font-semibold">Có lỗi xảy ra</p>
+              <p className="font-semibold">Error</p>
               <p>{formError}</p>
             </div>
           </motion.div>
@@ -191,14 +191,14 @@ export default function StudentForm({ editingId, initialData, students, onClose,
         <fieldset className="bg-sky-50/40 p-4 rounded-2xl border border-sky-300/30">
           <legend className="text-sm font-semibold text-sky-600 bg-sky-50 px-3 py-1 rounded-full mb-2 flex items-center">
             <User className="w-4 h-4 mr-1.5" />
-            Phần 1: Thông tin cơ bản & Bối cảnh
+            Part 1: Basic Info & Background
           </legend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 mt-3">
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Họ và Tên đệm <span className="text-rose-500">*</span></label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">First Name <span className="text-rose-500">*</span></label>
               <Input
                 type="text"
-                placeholder="VD: Nguyễn Văn"
+                placeholder="e.g. John"
                 value={formData.lastName}
                 onChange={e => {
                   setFormData({...formData, lastName: e.target.value});
@@ -209,10 +209,10 @@ export default function StudentForm({ editingId, initialData, students, onClose,
               {fieldErrors.lastName && <p className="mt-1 text-xs text-rose-500">{fieldErrors.lastName}</p>}
             </div>
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Tên <span className="text-rose-500">*</span></label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Last Name <span className="text-rose-500">*</span></label>
               <Input
                 type="text"
-                placeholder="VD: A"
+                placeholder="e.g. Doe"
                 value={formData.firstName}
                 onChange={e => {
                   setFormData({...formData, firstName: e.target.value});
@@ -223,10 +223,10 @@ export default function StudentForm({ editingId, initialData, students, onClose,
               {fieldErrors.firstName && <p className="mt-1 text-xs text-rose-500">{fieldErrors.firstName}</p>}
             </div>
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Năm sinh</label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Birth Year</label>
               <Input
                 type="number"
-                placeholder="VD: 2009"
+                placeholder="e.g. 2009"
                 value={formData.birthYear}
                 onChange={e => {
                   setFormData({...formData, birthYear: e.target.value});
@@ -237,20 +237,20 @@ export default function StudentForm({ editingId, initialData, students, onClose,
               {fieldErrors.birthYear && <p className="mt-1 text-xs text-rose-500">{fieldErrors.birthYear}</p>}
             </div>
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Giới tính</label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Gender</label>
               <Select
                 value={formData.gender}
                 onChange={e => setFormData({...formData, gender: e.target.value})}
               >
-                <option value="Nam">Nam</option>
-                <option value="Nữ">Nữ</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
               </Select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Nghề nghiệp / Bối cảnh</label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Occupation / Background</label>
               <Input
                 type="text"
-                placeholder="VD: Học sinh, Nhân viên..."
+                placeholder="e.g. Student, Employee..."
                 value={formData.occupation}
                 onChange={e => setFormData({...formData, occupation: e.target.value})}
               />
@@ -262,35 +262,35 @@ export default function StudentForm({ editingId, initialData, students, onClose,
         <fieldset className="bg-sky-50/40 p-4 rounded-2xl border border-sky-300/30">
           <legend className="text-sm font-semibold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full mb-2 flex items-center">
             <BookOpen className="w-4 h-4 mr-1.5" />
-            Phần 2: Hồ sơ Học thuật
+            Part 2: Academic Profile
           </legend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 mt-3">
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Trình độ hiện tại</label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Current Level</label>
               <Select
                 value={formData.currentLevel}
                 onChange={e => setFormData({...formData, currentLevel: e.target.value})}
               >
-                <option value="">Chọn trình độ...</option>
-                <option value="Mất gốc">Mất gốc</option>
+                <option value="">Select level...</option>
+                <option value="Beginner">Beginner</option>
                 <option value="A1">A1</option>
                 <option value="A2">A2</option>
                 <option value="B1">B1</option>
                 <option value="B2">B2</option>
                 <option value="C1">C1</option>
-                <option value="Khác">Khác</option>
+                <option value="Other">Other</option>
               </Select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Mục tiêu học tập</label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Learning Goal</label>
               <Input
                 type="text"
-                placeholder="VD: VSTEP, IELTS, Giao tiếp..."
+                placeholder="e.g. VSTEP, IELTS, Communication..."
                 value={formData.goal}
                 onChange={e => setFormData({...formData, goal: e.target.value})}
               />
               <div className="mt-3">
-                <label className="block text-xs font-medium text-sky-700/80 mb-2">Màu sắc thẻ mục tiêu</label>
+                <label className="block text-xs font-medium text-sky-700/80 mb-2">Goal Card Color</label>
                 <div className="flex flex-wrap gap-2">
                   {['#D0E8FF', '#D1F2EB', '#D4EFDF', '#FCF3CF', '#FDEBD0', '#FAE5D3', '#FADBD8', '#E8DAEF', '#D7BDE2', '#F5B7B1', '#E5E7E9', '#E6E2D3'].map(color => (
                     <button
@@ -312,15 +312,15 @@ export default function StudentForm({ editingId, initialData, students, onClose,
         <fieldset className="bg-sky-50/40 p-4 rounded-2xl border border-sky-300/30">
           <legend className="text-sm font-semibold text-amber-600 bg-amber-50 px-3 py-1 rounded-full mb-2 flex items-center">
             <CreditCard className="w-4 h-4 mr-1.5" />
-            Phần 3: Quản lý Tài chính & Ghi chú
+            Part 3: Financial & Notes
           </legend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 mt-3">
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Học phí mỗi buổi (VNĐ) <span className="text-rose-500">*</span></label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Fee per session (VND) <span className="text-rose-500">*</span></label>
               <div className="relative">
                 <Input
                   type="text"
-                  placeholder="VD: 200,000"
+                  placeholder="e.g. 200,000"
                   value={formData.fee}
                   onChange={e => {
                     handleFeeChange(e);
@@ -329,45 +329,45 @@ export default function StudentForm({ editingId, initialData, students, onClose,
                   className={`pr-12 ${fieldErrors.fee ? 'border-rose-500 focus-visible:ring-rose-500' : ''}`}
                 />
                 <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                  <span className="text-sky-700/80 sm:text-sm">VNĐ</span>
+                  <span className="text-sky-700/80 sm:text-sm">VND</span>
                 </div>
               </div>
               {fieldErrors.fee && <p className="mt-1 text-xs text-rose-500">{fieldErrors.fee}</p>}
             </div>
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Chu kỳ thu học phí</label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Payment Cycle</label>
               <Select
                 value={formData.feeCycle}
                 onChange={e => setFormData({...formData, feeCycle: e.target.value})}
               >
-                <option value="8">8 buổi/lần</option>
-                <option value="12">12 buổi/lần</option>
+                <option value="8">8 sessions/time</option>
+                <option value="12">12 sessions/time</option>
               </Select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Lịch học ưu tiên</label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Preferred Schedule</label>
               <Input
                 type="text"
-                placeholder="VD: Tối Thứ 3/Thứ 5"
+                placeholder="e.g. Tue/Thu Evening"
                 value={formData.schedule}
                 onChange={e => setFormData({...formData, schedule: e.target.value})}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Trạng thái hoạt động</label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Status</label>
               <Select
                 value={formData.status}
                 onChange={e => setFormData({...formData, status: e.target.value as 'active' | 'inactive'})}
               >
-                <option value="active">Đang hoạt động</option>
-                <option value="inactive">Ngưng hoạt động</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
               </Select>
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-sky-900 mb-1">Ghi chú riêng</label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Private Notes</label>
               <Textarea
                 rows={3}
-                placeholder="Ghi chú về điểm mạnh, điểm yếu, lộ trình học..."
+                placeholder="Notes on strengths, weaknesses, learning path..."
                 value={formData.notes}
                 onChange={e => setFormData({...formData, notes: e.target.value})}
               />

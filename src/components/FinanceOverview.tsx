@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { PieChart as RePieChart, Pie, Cell, BarChart as ReBarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Transaction } from '../types';
 import { formatNumber } from './PersonalFinance';
 import { Input } from './ui/Input';
-import { Wallet, Banknote, Briefcase, TrendingUp, TrendingDown, LayoutList, Activity, ArrowUpRight, ArrowDownRight, PieChart as PieChartIcon, BarChart3 as BarChartIcon } from 'lucide-react';
+import { Button } from './ui/Button';
+import { Wallet, Banknote, Briefcase, TrendingUp, TrendingDown, LayoutList, Activity, ArrowUpRight, ArrowDownRight, PieChart as PieChartIcon, BarChart3 as BarChartIcon, Sparkles } from 'lucide-react';
+import { GoogleGenAI } from '@google/genai';
 
 const COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#60a5fa', '#818cf8', '#f87171', '#fb923c', '#2dd4bf'];
 
@@ -59,7 +61,7 @@ export default function FinanceOverview({
   const expensesByCategory = transactions
     .filter(t => t.type === 'expense')
     .reduce((acc, t) => {
-      const cat = t.category || 'Khác';
+      const cat = t.category || 'Other';
       acc[cat] = (acc[cat] || 0) + t.amount;
       return acc;
     }, {} as Record<string, number>);
@@ -84,24 +86,56 @@ export default function FinanceOverview({
     expense: monthlyData[month].expense
   }));
 
+  const [aiInsights, setAiInsights] = useState<string | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const generateAiInsights = async () => {
+    setIsGenerating(true);
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        console.error('Error: GEMINI_API_KEY not configured.');
+        setAiInsights('Error: GEMINI_API_KEY not configured.');
+        setIsGenerating(false);
+        return;
+      }
+      const ai = new GoogleGenAI({ apiKey });
+      
+      const briefTransactions = transactions.slice(0, 50).map(t => ({ desc: t.description, amount: t.amount, type: t.type, cat: t.category, date: t.date }));
+      const prompt = `Act as an expert financial advisor. Analyze the following recent transactions and provide a short, highly professional 3-4 sentence financial health summary. Point out any concerning spending trends, highlight positive savings, and offer one actionable piece of advice. Keep it concise. Use English.\n\nTransactions:\n${JSON.stringify(briefTransactions)}`;
+      
+      const response = await ai.models.generateContent({
+        model: 'gemini-3-flash-preview',
+        contents: prompt,
+      });
+      
+      setAiInsights(response.text || 'No insights generated.');
+    } catch (error) {
+      console.error('Error generating AI Insights:', error);
+      setAiInsights('Sorry, failed to generate AI insights at this moment.');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   return (
     <>
       <motion.div 
-        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
+        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.1 }}
         className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8"
       >
         <div className="flex flex-col gap-1.5 items-start">
-          <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Quản Lý Tài Chính</h1>
-          <p className="text-sky-700/80 font-medium text-lg">Theo dõi dòng tiền và mục tiêu cá nhân</p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Finance Management</h1>
+          <p className="text-sky-700/80 font-medium text-lg">Track cash flow and personal goals</p>
         </div>
         <div className="flex flex-col items-start md:items-end w-full md:w-auto">
-          <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-3 border-b border-sky-200/50 pb-1.5 w-full md:w-auto text-left md:text-right">Số dư đầu kỳ</p>
+          <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-3 border-b border-sky-200/50 pb-1.5 w-full md:w-auto text-left md:text-right">Initial Balance</p>
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
             <div className="flex items-center gap-2 bg-white/60 backdrop-blur-md px-5 py-2.5 rounded-[20px] border border-white shadow-[0_4px_16px_rgba(14,165,233,0.04)] focus-within:ring-2 focus-within:ring-sky-200 focus-within:shadow-[0_8px_24px_rgba(14,165,233,0.08)] transition-all duration-300 w-full sm:w-auto">
               <div className="p-1.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
                 <Banknote className="w-4 h-4" />
               </div>
-              <span className="text-sm font-bold text-sky-900/70 whitespace-nowrap hidden sm:block">Tiền mặt</span>
+              <span className="text-sm font-bold text-sky-900/70 whitespace-nowrap hidden sm:block">Cash</span>
               <Input 
                 type="text"
                 value={localCash === '' ? '' : formatNumber(Number(localCash) || 0)}
@@ -130,7 +164,7 @@ export default function FinanceOverview({
               <div className="p-1.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
                 <Briefcase className="w-4 h-4" />
               </div>
-              <span className="text-sm font-bold text-sky-900/70 whitespace-nowrap hidden sm:block">Ngân hàng</span>
+              <span className="text-sm font-bold text-sky-900/70 whitespace-nowrap hidden sm:block">Banking</span>
               <Input 
                 type="text"
                 value={localBanking === '' ? '' : formatNumber(Number(localBanking) || 0)}
@@ -169,28 +203,80 @@ export default function FinanceOverview({
           className="grid grid-cols-1 md:grid-cols-3 gap-6"
         >
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } } }}>
-            <DashboardCard title="Tổng Số Dư" amount={currentBalance} mainColor="text-sky-600" accentColor="bg-sky-50 border-sky-100" glowColor="text-sky-500" icon={Wallet} />
+            <DashboardCard title="Total Balance" amount={currentBalance} mainColor="text-sky-600" accentColor="bg-sky-50 border-sky-100" glowColor="text-sky-500" icon={Wallet} />
           </motion.div>
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } } }}>
-            <DashboardCard title="Tiền Mặt" amount={currentCashBalance} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={Banknote} />
+            <DashboardCard title="Cash" amount={currentCashBalance} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={Banknote} />
           </motion.div>
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } } }}>
-            <DashboardCard title="Ngân Hàng" amount={currentBankingBalance} mainColor="text-blue-600" accentColor="bg-blue-50 border-blue-100" glowColor="text-blue-500" icon={Briefcase} />
+            <DashboardCard title="Banking" amount={currentBankingBalance} mainColor="text-blue-600" accentColor="bg-blue-50 border-blue-100" glowColor="text-blue-500" icon={Briefcase} />
           </motion.div>
         </motion.div>
 
         <motion.div 
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.4 }}
+          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.4 }}
           className="grid grid-cols-1 md:grid-cols-2 gap-6"
         >
-          <DashboardCard title="Tổng Thu Nhập" amount={totalIncome} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={TrendingUp} trend="up" />
-          <DashboardCard title="Tổng Chi Tiêu" amount={totalExpense} mainColor="text-rose-600" accentColor="bg-rose-50 border-rose-100" glowColor="text-rose-500" icon={TrendingDown} trend="down" />
+          <DashboardCard title="Total Income" amount={totalIncome} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={TrendingUp} trend="up" />
+          <DashboardCard title="Total Expenses" amount={totalExpense} mainColor="text-rose-600" accentColor="bg-rose-50 border-rose-100" glowColor="text-rose-500" icon={TrendingDown} trend="down" />
         </motion.div>
       </div>
 
+      {transactions.length > 0 && (
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.45 }}
+          className="mt-8"
+        >
+          <div className="bg-gradient-to-r from-sky-50 to-indigo-50/50 backdrop-blur-md border border-sky-100 shadow-[0_8px_32px_rgba(14,165,233,0.06)] p-6 sm:p-8 rounded-[32px] flex flex-col relative overflow-hidden">
+            <div className="flex items-start justify-between gap-4 mb-4 relative z-10">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-2xl bg-indigo-100/80 text-indigo-600 shadow-sm">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-indigo-950 tracking-tight flex items-center gap-2 text-lg">
+                    AI Financial Advisor
+                  </h3>
+                  <p className="text-xs font-semibold text-indigo-800/60 uppercase tracking-widest mt-0.5">Automated Spending Analysis</p>
+                </div>
+              </div>
+              {!aiInsights && !isGenerating && (
+                 <Button 
+                   onClick={generateAiInsights}
+                   className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm hover:shadow-md text-xs px-5 py-2.5 rounded-[14px] transition-all"
+                 >
+                   Generate Insight
+                 </Button>
+              )}
+            </div>
+            
+            {isGenerating && (
+              <div className="flex items-center justify-center p-8 border border-white/40 bg-white/40 rounded-[24px] shadow-inner text-indigo-600/70 relative z-10">
+                 <Sparkles className="w-5 h-5 animate-pulse mr-2" />
+                 <span className="font-medium text-sm animate-pulse">Analyzing financial data...</span>
+              </div>
+            )}
+
+            {aiInsights && !isGenerating && (
+              <motion.div 
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="p-6 sm:p-8 border border-white/60 bg-white/60 rounded-[24px] shadow-[0_2px_12px_rgba(99,102,241,0.03)] backdrop-blur-sm relative z-10"
+              >
+                  <p className="text-indigo-950/90 text-[15px] sm:text-base leading-relaxed font-medium whitespace-pre-wrap">{aiInsights}</p>
+                  <div className="mt-5 pt-4 border-t border-indigo-100/50 flex justify-between items-center">
+                     <span className="text-[10px] sm:text-xs uppercase font-bold tracking-widest text-indigo-400">Generated by Gemini AI</span>
+                     <button onClick={generateAiInsights} className="text-indigo-600 hover:text-indigo-800 text-xs font-bold transition-colors">Regenerate</button>
+                  </div>
+              </motion.div>
+            )}
+          </div>
+        </motion.div>
+      )}
+
       {/* Charts */}
       <motion.div 
-        initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.5 }}
+        initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.5 }}
         className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8"
       >
         <div className="bg-white/60 backdrop-blur-md border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] p-8 rounded-[32px] h-[400px] flex flex-col group hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] transition-all duration-500">
@@ -198,7 +284,7 @@ export default function FinanceOverview({
             <div className="p-2 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 shadow-sm">
               <LayoutList className="w-5 h-5" />
             </div>
-            <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Cơ Cấu Chi Tiêu</h2>
+            <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Expense Structure</h2>
           </div>
           <div className="flex-1 w-full min-h-0 relative">
             {pieData.length > 0 ? (
@@ -234,8 +320,8 @@ export default function FinanceOverview({
                 <div className="w-16 h-16 bg-gradient-to-tr from-sky-100 to-sky-50 rotate-12 rounded-2xl flex items-center justify-center mb-4 border border-white shadow-sm">
                   <PieChartIcon className="w-8 h-8 text-sky-300" />
                 </div>
-                <p className="text-sm font-semibold text-sky-800">Chưa có giao dịch chi tiêu</p>
-                <p className="text-xs font-medium text-sky-600/70 mt-1">Dữ liệu sẽ hiển thị tại đây</p>
+                <p className="text-sm font-semibold text-sky-800">No expense transactions yet</p>
+                <p className="text-xs font-medium text-sky-600/70 mt-1">Data will appear here</p>
               </div>
             )}
           </div>
@@ -246,7 +332,7 @@ export default function FinanceOverview({
             <div className="p-2 rounded-xl bg-purple-50 text-purple-600 border border-purple-100 shadow-sm">
               <Activity className="w-5 h-5" />
             </div>
-            <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Thu / Chi Theo Tháng</h2>
+            <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Income / Expense by Month</h2>
           </div>
           <div className="flex-1 w-full min-h-0 relative">
             {barData.length > 0 ? (
@@ -285,8 +371,8 @@ export default function FinanceOverview({
                     contentStyle={{ borderRadius: '16px', border: '1px solid rgba(255,255,255,0.6)', boxShadow: '0 12px 40px rgba(14,165,233,0.18)', backgroundColor: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(16px)', fontWeight: 600, color: '#0f172a' }}
                   />
                   <Legend iconType="circle" wrapperStyle={{ fontSize: '13px', paddingTop: '10px', fontWeight: 600, color: '#334155' }} />
-                  <Bar dataKey="income" name="Thu nhập" fill="url(#incomeGrad)" radius={[8, 8, 8, 8]} filter="url(#barGlow2)" isAnimationActive={true} animationDuration={1000} animationEasing="ease-out" />
-                  <Bar dataKey="expense" name="Chi tiêu" fill="url(#expenseGrad)" radius={[8, 8, 8, 8]} filter="url(#barGlow2)" isAnimationActive={true} animationDuration={1000} animationEasing="ease-out" />
+                  <Bar dataKey="income" name="Income" fill="url(#incomeGrad)" radius={[8, 8, 8, 8]} filter="url(#barGlow2)" isAnimationActive={true} animationDuration={1000} animationEasing="ease-out" />
+                  <Bar dataKey="expense" name="Expense" fill="url(#expenseGrad)" radius={[8, 8, 8, 8]} filter="url(#barGlow2)" isAnimationActive={true} animationDuration={1000} animationEasing="ease-out" />
                 </ReBarChart>
               </ResponsiveContainer>
             ) : (
@@ -294,8 +380,8 @@ export default function FinanceOverview({
                 <div className="w-16 h-16 bg-gradient-to-tr from-sky-100 to-sky-50 -rotate-12 rounded-2xl flex items-center justify-center mb-4 border border-white shadow-sm">
                   <BarChartIcon className="w-8 h-8 text-sky-300" />
                 </div>
-                <p className="text-sm font-semibold text-sky-800">Chưa có giao dịch chi tiêu</p>
-                <p className="text-xs font-medium text-sky-600/70 mt-1">Dữ liệu sẽ hiển thị tại đây</p>
+                <p className="text-sm font-semibold text-sky-800">No expense transactions yet</p>
+                <p className="text-xs font-medium text-sky-600/70 mt-1">Data will appear here</p>
               </div>
             )}
           </div>

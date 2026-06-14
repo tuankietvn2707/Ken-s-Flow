@@ -35,7 +35,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
       link.href = dataUrl;
       link.click();
     } catch (err) {
-      console.error('Lỗi khi tạo ảnh biên lai:', err);
+      console.error('Error creating receipt image:', err);
     }
   };
 
@@ -51,7 +51,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
       pdf.addImage(dataUrl, 'PNG', 0, 0, receiptRef.current.offsetWidth, receiptRef.current.offsetHeight);
       pdf.save(`BienLai_${receiptData.student.name.replace(/\s+/g, '_')}_${new Date().getTime()}.pdf`);
     } catch (err) {
-      console.error('Lỗi khi in PDF:', err);
+      console.error('Error printing PDF:', err);
     }
   };
 
@@ -62,7 +62,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
         const blob = await (await fetch(dataUrl)).blob();
         const file = new File([blob], 'receipt.png', { type: blob.type });
         await navigator.share({
-          title: 'Biên lai thanh toán học phí',
+          title: 'Tuition Fee Receipt',
           files: [file],
         });
       } catch (err) {
@@ -130,9 +130,9 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                     <div className="text-right">
                       <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-600 font-bold text-sm mb-2 shadow-sm">
                         <CheckCircle2 className="w-4 h-4" />
-                        ĐÃ THANH TOÁN
+                        PAID
                       </div>
-                      <div className="text-sm font-medium text-sky-900/40">Mã GD: #{transactionId}</div>
+                      <div className="text-sm font-medium text-sky-900/40">TXN: #{transactionId}</div>
                     </div>
                   </div>
 
@@ -161,7 +161,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                     
                     <div className="relative z-10 flex items-center gap-2 opacity-90 mb-1">
                       <Wallet className="w-4 h-4" />
-                      <span className="text-sm font-medium uppercase">Tổng Thanh Toán</span>
+                      <span className="text-sm font-medium uppercase">Total Paid</span>
                     </div>
                     <div className="relative z-10 text-4xl sm:text-5xl font-black drop-shadow-sm">
                       {formatVND(receiptData.totalOwed)}
@@ -169,12 +169,12 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                   </div>
 
                   {/* Payment Details Grid */}
-                  <h4 className="text-sm font-extrabold text-sky-900/50 uppercase mb-4">Chi tiết thanh toán</h4>
+                  <h4 className="text-sm font-extrabold text-sky-900/50 uppercase mb-4">Payment Details</h4>
                   <div className="grid grid-cols-2 gap-3 mb-8">
                     <div className="bg-sky-50/50 rounded-xl p-4 border border-sky-100/50 flex flex-col gap-1 hover:bg-sky-50 transition-colors">
                       <div className="flex items-center gap-1.5 text-sky-600/70 mb-1">
                         <CalendarDays className="w-3.5 h-3.5" />
-                        <span className="text-xs font-medium uppercase">Số buổi</span>
+                        <span className="text-xs font-medium uppercase">Sessions</span>
                       </div>
                       <div className="font-extrabold text-sky-950 text-lg">{receiptData.totalUnpaidSessions} <span className="text-sm font-bold text-sky-900/50">/ {receiptData.student.feeCycle}</span></div>
                     </div>
@@ -182,7 +182,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                     <div className="bg-sky-50/50 rounded-xl p-4 border border-sky-100/50 flex flex-col gap-1 hover:bg-sky-50 transition-colors">
                       <div className="flex items-center gap-1.5 text-sky-600/70 mb-1">
                         <Receipt className="w-3.5 h-3.5" />
-                        <span className="text-xs font-medium uppercase">Đơn giá</span>
+                        <span className="text-xs font-medium uppercase">Unit Price</span>
                       </div>
                       <div className="font-extrabold text-sky-950 text-lg">{formatVND(receiptData.student.fee)}</div>
                     </div>
@@ -190,24 +190,24 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                     <div className="bg-sky-50/50 rounded-xl p-4 border border-sky-100/50 flex flex-col gap-1 mt-1 hover:bg-sky-50 transition-colors">
                       <div className="flex items-center gap-1.5 text-sky-600/70 mb-1">
                         <CreditCard className="w-3.5 h-3.5" />
-                        <span className="text-xs font-medium uppercase">Phương thức</span>
+                        <span className="text-xs font-medium uppercase">Method</span>
                       </div>
-                      <div className="font-extrabold text-sky-950 text-md">Chuyển khoản / Tiền mặt</div>
+                      <div className="font-extrabold text-sky-950 text-md">Transfer / Cash</div>
                     </div>
 
                     <div className="bg-sky-50/50 rounded-xl p-4 border border-sky-100/50 flex flex-col gap-1 mt-1 hover:bg-sky-50 transition-colors">
                       <div className="flex items-center gap-1.5 text-sky-600/70 mb-1">
                         <CalendarDays className="w-3.5 h-3.5" />
-                        <span className="text-xs font-medium uppercase">Ngày thu</span>
+                        <span className="text-xs font-medium uppercase">Collection Date</span>
                       </div>
                       <div className="font-extrabold text-sky-950 text-md">
-                        {paymentDate.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                        {paymentDate.toLocaleDateString('en-US', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                       </div>
                     </div>
                   </div>
 
                   {/* Sessions Timeline */}
-                  <h4 className="text-sm font-extrabold text-sky-900/50 uppercase mb-4">Các buổi học ({sortedClasses.length})</h4>
+                  <h4 className="text-sm font-extrabold text-sky-900/50 uppercase mb-4">Class Sessions ({sortedClasses.length})</h4>
                   <div className="space-y-3 mb-10">
                     {sortedClasses.map((c, index) => (
                       <div key={c.id} className="flex gap-4 p-3 rounded-xl hover:bg-sky-50/50 transition-colors">
@@ -218,17 +218,17 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                           <div className="flex justify-between items-start mb-0.5">
                             <span className="font-bold text-sky-950 text-sm">
                               {!isNaN(parseDateSafe(c.date).getTime()) 
-                                ? parseDateSafe(c.date).toLocaleDateString('vi-VN', {
+                                ? parseDateSafe(c.date).toLocaleDateString('en-US', {
                                     day: '2-digit', month: 'long', year: 'numeric'
                                   })
-                                : 'Ngày không hợp lệ'}
+                                : 'Invalid Date'}
                             </span>
                             <span className="text-xs font-extrabold bg-sky-50 text-sky-600 px-2 py-0.5 rounded-full border border-sky-100/50">
-                              {c.duration} buổi
+                              {c.duration} sessions
                             </span>
                           </div>
                           <p className="text-xs font-medium text-sky-900/60">
-                            {c.topic || "Không có ghi chú chủ đề học"}
+                            {c.topic || "No topic notes"}
                           </p>
                         </div>
                       </div>
@@ -240,12 +240,12 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                     <div className="flex flex-col items-center justify-center text-center space-y-3">
                       <p className="text-[13px] font-bold text-sky-900 italic block whitespace-nowrap">"Keep learning, keep growing."</p>
                       <p className="text-[12px] font-medium text-sky-900/60 leading-relaxed max-w-[80%] mx-auto mb-6 block">
-                        Chúc {getPronoun(receiptData.student.birthYear, receiptData.student.gender)} luôn giữ vững tinh thần học tập thật tốt. Cảm ơn đã đồng hành cùng TutorFlow.
+                        We wish {getPronoun(receiptData.student.birthYear, receiptData.student.gender)} continued success in your learning journey. Thank you for choosing TutorFlow.
                       </p>
                       
                       <div className="mt-2 mb-2 w-32 h-12 bg-[url('https://api.dicebear.com/7.x/initials/svg?seed=Tuấn Kiệt&fontFamily=Brush%20Script%20MT,cursive')] bg-contain bg-center bg-no-repeat opacity-60 mix-blend-multiply"></div>
-                      <p className="text-sm font-extrabold text-sky-950 uppercase mt-1">Võ Nguyễn Tuấn Kiệt</p>
-                      <p className="text-[11px] font-medium text-sky-900/40 mt-1">Generated at {paymentDate.toLocaleTimeString('vi-VN')} - {paymentDate.toLocaleDateString('vi-VN')}</p>
+                      <p className="text-sm font-extrabold text-sky-950 uppercase mt-1">Vo Nguyen Tuan Kiet</p>
+                      <p className="text-[11px] font-medium text-sky-900/40 mt-1">Generated at {paymentDate.toLocaleTimeString('en-US')} - {paymentDate.toLocaleDateString('en-US')}</p>
                     </div>
                   </div>
                 </div>
@@ -259,7 +259,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                 className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-sky-200 text-sky-700 font-bold hover:bg-sky-50 transition-colors shadow-sm"
               >
                 <Printer className="w-4 h-4" />
-                <span className="sm:hidden lg:inline">In PDF</span>
+                <span className="sm:hidden lg:inline">Print PDF</span>
               </button>
               
               <button
@@ -267,7 +267,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                 className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-sky-200 text-sky-700 font-bold hover:bg-sky-50 transition-colors shadow-sm"
               >
                 <Share2 className="w-4 h-4" />
-                <span className="sm:hidden lg:inline">Chia sẻ</span>
+                <span className="sm:hidden lg:inline">Share</span>
               </button>
 
               <button
@@ -275,7 +275,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                 className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-bold hover:shadow-[0_8px_20px_rgba(14,165,233,0.3)] transition-all duration-300 hover:-translate-y-0.5 flex-1 sm:flex-none"
               >
                 <Download className="w-4 h-4" />
-                Tải biên lai
+                Download Receipt
               </button>
             </div>
           </motion.div>

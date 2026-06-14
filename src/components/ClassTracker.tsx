@@ -102,19 +102,19 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
     
     // Manual validation
     if (!formData.studentId) {
-      setFormError('Vui lòng chọn học viên.');
+      setFormError('Please select a student.');
       return;
     }
     if (!formData.date) {
-      setFormError('Vui lòng chọn ngày học.');
+      setFormError('Please select a specific date.');
       return;
     }
     if (!formData.topic.trim()) {
-      setFormError('Vui lòng nhập chủ đề bài học.');
+      setFormError('Please enter a topic.');
       return;
     }
     if (!formData.duration || Number(formData.duration) <= 0) {
-      setFormError('Vui lòng nhập thời lượng hợp lệ.');
+      setFormError('Please enter a valid duration.');
       return;
     }
 
@@ -154,7 +154,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       closeForm();
     } catch (error) {
       console.error("Error saving class:", error);
-      alert("Đã có lỗi xảy ra khi lưu dữ liệu. Vui lòng kiểm tra kết nối mạng và thử lại.");
+      alert("An error occurred while saving. Please check your network and try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -213,7 +213,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   };
 
   const getStudentName = (id: string) => {
-    return students.find(s => s.id === id)?.name || 'Học viên không xác định';
+    return students.find(s => s.id === id)?.name || 'Unknown Student';
   };
 
   const sortedClasses = React.useMemo(() => {
@@ -262,12 +262,12 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   return (
     <div className="space-y-8 pb-10">
       <motion.div 
-        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
+        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.1 }}
         className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
       >
         <div className="flex flex-col gap-1 items-start">
-          <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Theo dõi Lớp học</h1>
-          <p className="text-slate-600 font-medium text-lg">Quản lý lịch học và trạng thái thanh toán học viên</p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Classes Tracker</h1>
+          <p className="text-slate-600 font-medium text-lg">Manage schedule and payment status</p>
         </div>
         <Button
           onClick={() => setIsFormOpen(true)}
@@ -275,13 +275,13 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
           <Plus className="w-5 h-5 mr-2 group-hover:scale-110 group-hover:rotate-90 transition-all duration-300 relative z-10" />
-          <span className="font-semibold text-[15px] relative z-10">Ghi nhận Lớp học</span>
+          <span className="font-semibold text-[15px] relative z-10">Add Class Record</span>
         </Button>
       </motion.div>
 
       {isFormOpen && (
         <motion.div 
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
+          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.15 }}
           className="mb-8 relative"
         >
           <div className="bg-white/60 backdrop-blur-md border border-white shadow-[0_8px_32px_rgba(0,0,0,0.06)] rounded-[32px] overflow-hidden p-8 relative">
@@ -296,7 +296,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
             
             <div className="mb-6">
               <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">
-                {editingId ? 'Sửa thông tin Lớp học' : 'Ghi nhận Lớp học mới'}
+                {editingId ? 'Edit Class Details' : 'Add New Class'}
               </h2>
             </div>
             
@@ -312,20 +312,20 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
               <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Học viên <span className="text-rose-500">*</span></label>
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Student <span className="text-rose-500">*</span></label>
                     <Select
                       value={formData.studentId}
                       onChange={e => setFormData({...formData, studentId: e.target.value})}
                       className="rounded-[16px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     >
-                      <option value="">Chọn học viên...</option>
+                      <option value="">Select Student...</option>
                       {students.filter(s => s.status !== 'inactive').map(s => (
                         <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Ngày học <span className="text-rose-500">*</span></label>
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Select Date <span className="text-rose-500">*</span></label>
                     <Input
                       type="date"
                       value={formData.date}
@@ -334,28 +334,28 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Khung giờ (Tùy chọn)</label>
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Time (Optional)</label>
                     <Input
                       type="text"
                       ref={timeInputRef}
                       value={formData.time}
                       onChange={e => setFormData({...formData, time: e.target.value})}
-                      placeholder="Chọn giờ..."
+                      placeholder="Select Time..."
                       className="rounded-[16px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     />
                   </div>
                   <div className="sm:col-span-2 space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Chủ đề bài học <span className="text-rose-500">*</span></label>
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Class Topic <span className="text-rose-500">*</span></label>
                     <Input
                       type="text"
-                      placeholder="VD: Thì hiện tại hoàn thành, Luyện nói..."
+                      placeholder="E.g., Present Perfect, Speaking..."
                       value={formData.topic}
                       onChange={e => setFormData({...formData, topic: e.target.value})}
                       className="rounded-[16px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Thời lượng (1 buổi = 1h30 phút) <span className="text-rose-500">*</span></label>
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Duration (1 session = 1.5 Hours) <span className="text-rose-500">*</span></label>
                     <Input
                       type="number"
                       min="0.5"
@@ -367,53 +367,53 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                   </div>
                   
                   <div className="sm:col-span-2 mt-4 pt-6 border-t border-sky-100/60">
-                    <h4 className="text-sm font-extrabold text-sky-600/90 uppercase tracking-widest mb-4">Đánh giá chi tiết buổi học</h4>
+                    <h4 className="text-sm font-extrabold text-sky-600/90 uppercase tracking-widest mb-4">Detailed Evaluation</h4>
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Điểm mạnh</label>
+                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Strengths</label>
                         <Textarea
                           rows={2}
-                          placeholder="Những điểm học viên làm tốt..."
+                          placeholder="What the student did well..."
                           value={formData.strengths}
                           onChange={e => setFormData({...formData, strengths: e.target.value})}
                           className="rounded-[20px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Điểm yếu</label>
+                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Weaknesses</label>
                         <Textarea
                           rows={2}
-                          placeholder="Những điểm học viên cần cải thiện..."
+                          placeholder="Areas of improvement..."
                           value={formData.weaknesses}
                           onChange={e => setFormData({...formData, weaknesses: e.target.value})}
                           className="rounded-[20px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Các lỗi sai</label>
+                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Mistakes</label>
                         <Textarea
                           rows={2}
-                          placeholder="Các lỗi sai thường gặp..."
+                          placeholder="Common mistakes..."
                           value={formData.mistakes}
                           onChange={e => setFormData({...formData, mistakes: e.target.value})}
                           className="rounded-[20px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Cách khắc phục</label>
+                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Remedies</label>
                         <Textarea
                           rows={2}
-                          placeholder="Giải pháp hoặc bài tập để khắc phục..."
+                          placeholder="Solutions or exercises to fix mistakes..."
                           value={formData.remedies}
                           onChange={e => setFormData({...formData, remedies: e.target.value})}
                           className="rounded-[20px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
                         />
                       </div>
                       <div className="sm:col-span-2 space-y-1.5">
-                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Soạn bài cho buổi sau</label>
+                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Next Lesson Prep</label>
                         <Textarea
                           rows={2}
-                          placeholder="Nội dung cần chuẩn bị cho buổi học tiếp theo..."
+                          placeholder="To prepare for the next lesson..."
                           value={formData.nextLessonPrep}
                           onChange={e => setFormData({...formData, nextLessonPrep: e.target.value})}
                           className="rounded-[20px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
@@ -429,7 +429,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                     onClick={closeForm}
                     className="rounded-[16px] border-sky-200 hover:bg-sky-50 font-semibold px-6"
                   >
-                    Hủy
+                    Cancel
                   </Button>
                   <Button
                     type="submit"
@@ -442,7 +442,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                       </svg>
                     )}
-                    {editingId ? 'Lưu thay đổi' : 'Lưu'}
+                    {editingId ? 'Save Changes' : 'Save'}
                   </Button>
                 </div>
               </form>
@@ -452,13 +452,13 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       )}
 
       <motion.div 
-        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
+        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.2 }}
         className="bg-white/60 backdrop-blur-md border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px] overflow-hidden relative"
       >
         <div className="bg-noise rounded-[32px]"></div>
         <div className="flex flex-col relative z-10">
           <div className="px-8 py-6 border-b border-sky-100/60 bg-gradient-to-b from-white/40 to-transparent flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <h3 className="text-xl font-extrabold text-sky-950 tracking-tight">Các buổi học gần đây</h3>
+            <h3 className="text-xl font-extrabold text-sky-950 tracking-tight">Recent Classes</h3>
             <div className="flex items-center gap-3 bg-white/50 backdrop-blur-md rounded-[20px] p-1.5 border border-white shadow-[0_4px_16px_rgba(14,165,233,0.03)] focus-within:ring-2 focus-within:ring-sky-200 focus-within:shadow-[0_8px_24px_rgba(14,165,233,0.08)] transition-all duration-300">
               <div className="flex items-center pl-3">
                 <Calendar className="w-4 h-4 text-sky-500" />
@@ -469,9 +469,9 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                 className="w-[130px] border-none bg-transparent hover:bg-sky-50/50 focus:ring-0 cursor-pointer !h-9 text-sm font-semibold text-sky-950 transition-colors"
                 style={{ WebkitAppearance: 'none' }}
               >
-                <option value="all">Tất cả tháng</option>
+                <option value="all">All Months</option>
                 {Array.from({ length: 12 }, (_, i) => i + 1).map(month => (
-                  <option key={month} value={month.toString()}>Tháng {month}</option>
+                  <option key={month} value={month.toString()}>Month {month}</option>
                 ))}
               </Select>
               <div className="w-px h-5 bg-sky-200/50 mx-1"></div>
@@ -481,7 +481,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                 className="w-[110px] border-none bg-transparent hover:bg-sky-50/50 focus:ring-0 cursor-pointer !h-9 text-sm font-semibold text-sky-950 transition-colors"
                 style={{ WebkitAppearance: 'none' }}
               >
-                <option value="all">Tất cả năm</option>
+                <option value="all">All Years</option>
                 {availableYears.map(year => (
                   <option key={year} value={year}>{year}</option>
                 ))}
@@ -492,19 +492,19 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
             <table className="min-w-full border-collapse">
               <thead className="bg-white/40 border-b border-sky-100/50 backdrop-blur-md sticky top-0 z-10">
                 <tr>
-                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Ngày/Giờ</th>
-                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Học viên</th>
-                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Chủ đề</th>
-                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Thời lượng</th>
-                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Trạng thái</th>
-                  <th scope="col" className="relative px-8 py-5"><span className="sr-only">Thao tác</span></th>
+                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Date/Time</th>
+                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Student</th>
+                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Topic</th>
+                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Duration</th>
+                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Status</th>
+                  <th scope="col" className="relative px-8 py-5"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-sky-50/50">
                 {paginatedClasses.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-8 py-16 text-center text-sm font-medium text-sky-700/60" >
-                      Chưa có lớp học nào được ghi nhận trong thời gian này.
+                      No classes recorded yet for the selected period.
                     </td>
                   </tr>
                 ) : (
@@ -513,7 +513,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                       <td className="px-8 py-5 whitespace-nowrap text-sm text-sky-950 font-bold tracking-tight">
                         {!isNaN(parseDateSafe(cls.date).getTime()) 
                           ? parseDateSafe(cls.date).toLocaleDateString('vi-VN') 
-                          : 'Ngày không hợp lệ'}
+                          : 'Invalid date'}
                         {cls.time && <span className="text-sky-600 ml-3 text-[11px] font-semibold bg-sky-50 border border-sky-100/60 px-2.5 py-1 rounded-full drop-shadow-sm">{cls.time}</span>}
                       </td>
                       <td className="px-8 py-5 whitespace-nowrap">
@@ -525,18 +525,18 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                         {cls.topic}
                       </td>
                       <td className="px-8 py-5 whitespace-nowrap text-sm text-sky-600 font-semibold">
-                        {cls.duration} <span className="text-sky-500/80 font-medium">buổi</span>
+                        {cls.duration} <span className="text-sky-500/80 font-medium">sessions</span>
                       </td>
                       <td className="px-8 py-5 whitespace-nowrap">
                         {cls.isPaid ? (
                           <span className="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-50/90 text-emerald-600 border border-emerald-100 shadow-sm backdrop-blur-sm gap-1.5 tracking-wide">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            Đã thanh toán
+                            Paid
                           </span>
                         ) : (
                           <span className="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-bold bg-orange-50/90 text-orange-600 border border-orange-100 shadow-sm backdrop-blur-sm gap-1.5 tracking-wide">
                             <AlertCircle className="w-3.5 h-3.5" />
-                            Chưa thanh toán
+                            Unpaid
                           </span>
                         )}
                       </td>
@@ -547,7 +547,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                             size="icon"
                             onClick={() => editClass(cls)} 
                             className="h-9 w-9 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white/50 backdrop-blur-sm border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
-                            title="Sửa"
+                            title="Edit"
                           >
                             <Edit2 className="w-4 h-4" />
                           </Button>
@@ -556,7 +556,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                             size="icon"
                             onClick={() => handleDelete(cls.id)} 
                             className="h-9 w-9 text-rose-500 hover:text-rose-600 hover:bg-rose-50 bg-white/50 backdrop-blur-sm border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
-                            title="Xóa"
+                            title="Delete"
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
@@ -572,7 +572,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           {totalPages > 1 && (
             <div className="px-8 py-4 border-t border-sky-50 flex items-center justify-between bg-white/50 backdrop-blur-sm rounded-b-3xl">
               <span className="text-sm font-medium text-sky-900/60">
-                Hiển thị {((currentPage - 1) * itemsPerPage) + 1} - {Math.min(currentPage * itemsPerPage, sortedClasses.length)} trong số {sortedClasses.length}
+                Showing {((currentPage - 1) * itemsPerPage) + 1} - {Math.min(currentPage * itemsPerPage, sortedClasses.length)} of {sortedClasses.length}
               </span>
               <div className="flex items-center gap-2">
                 <Button 
@@ -582,7 +582,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                   className="rounded-xl border-sky-100 text-sky-700 hover:bg-sky-50"
                   size="sm"
                 >
-                  Trước
+                  Previous
                 </Button>
                 <div className="flex bg-white shadow-sm border border-sky-100 rounded-xl overflow-hidden font-medium text-sm">
                    {Array.from({length: totalPages}, (_, i) => i + 1).map(page => (
@@ -602,7 +602,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                   className="rounded-xl border-sky-100 text-sky-700 hover:bg-sky-50"
                   size="sm"
                 >
-                  Sau
+                  Next
                 </Button>
               </div>
             </div>
@@ -615,11 +615,11 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
         isOpen={!!confirmDeleteId}
         onClose={() => setConfirmDeleteId(null)}
         maxWidth="sm"
-        title="Xác nhận xóa lớp học"
+        title="Confirm Deletion"
         footer={
           <>
             <Button variant="outline" onClick={() => setConfirmDeleteId(null)} className="flex-1 font-semibold rounded-[16px]">
-              Hủy
+              Cancel
             </Button>
             <Button 
               variant="danger" 
@@ -627,7 +627,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
               disabled={isDeleting}
               className="flex-1 font-semibold rounded-[16px]"
             >
-              {isDeleting ? 'Đang xóa...' : 'Xóa'}
+              {isDeleting ? 'Deleting...' : 'Delete'}
             </Button>
           </>
         }
@@ -638,7 +638,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
             <AlertTriangle className="w-8 h-8 text-rose-500 relative z-10" />
           </div>
           <p className="text-sky-800/90 text-center text-[15px] leading-relaxed max-w-[260px]">
-            Bạn có chắc chắn muốn xóa lớp học này? Hành động này <span className="font-bold text-rose-600">không thể hoàn tác</span>.
+            Are you sure you want to delete this class? This action <span className="font-bold text-rose-600">cannot be undone</span>.
           </p>
         </div>
       </Modal>

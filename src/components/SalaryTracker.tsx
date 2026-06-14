@@ -210,12 +210,12 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
     <div className="space-y-8 pb-10">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex flex-col gap-1 items-start">
-          <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Quản lý Lương</h1>
-          <p className="text-slate-600 font-medium text-lg">Theo dõi thu nhập cố định và các khoản trích nộp</p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Salary Management</h1>
+          <p className="text-slate-600 font-medium text-lg">Track fixed income and deductions</p>
         </div>
         <Button onClick={openAddModal} className="flex items-center gap-2 whitespace-nowrap shadow-md">
           <Plus className="w-5 h-5" />
-          Thêm Phiếu Lương
+          Add Salary Slip
         </Button>
       </div>
 
@@ -228,25 +228,25 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
               <div className="p-3 bg-gradient-to-br from-sky-100 to-sky-50 text-sky-600 rounded-2xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
                 <Banknote className="w-6 h-6" />
               </div>
-              <p className="font-bold text-slate-500 uppercase tracking-widest text-xs">Thực nhận gần nhất</p>
+              <p className="font-bold text-slate-500 uppercase tracking-widest text-xs">Latest Net Income</p>
             </div>
           </div>
           <div className="relative z-10 flex flex-col mt-2">
              <p className="text-4xl lg:text-5xl font-extrabold text-sky-950 tracking-tight">{formatVND(latestNet)}</p>
              {latestSlip && (
-               <p className="text-sm font-medium text-sky-700/70 mt-3 flex items-center gap-1.5"><Calendar className="w-4 h-4"/> Tháng {latestSlip.month}</p>
+               <p className="text-sm font-medium text-sky-700/70 mt-3 flex items-center gap-1.5"><Calendar className="w-4 h-4"/> Month {latestSlip.month}</p>
              )}
           </div>
         </motion.div>
 
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:shadow-[0_8px_40px_rgba(16,185,129,0.12)] transition-all duration-300 p-8 rounded-[24px] flex flex-col gap-2 relative overflow-hidden group hover:-translate-y-1 mt-1">
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.32, 0.72, 0, 1] }} className="bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:shadow-[0_8px_40px_rgba(16,185,129,0.12)] transition-all duration-300 p-8 rounded-[24px] flex flex-col gap-2 relative overflow-hidden group hover:-translate-y-1 mt-1">
           <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100/50 rounded-full blur-[40px] -mr-10 -mt-10 opacity-60 group-hover:bg-emerald-200/60 transition-colors pointer-events-none"></div>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
               <div className="p-3 bg-gradient-to-br from-emerald-100 to-emerald-50 text-emerald-600 rounded-2xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
                 <TrendingUp className="w-6 h-6" />
               </div>
-              <p className="font-bold text-slate-500 uppercase tracking-widest text-xs">Trung bình 6 tháng</p>
+              <p className="font-bold text-slate-500 uppercase tracking-widest text-xs">6-Month Average</p>
             </div>
           </div>
           <div className="relative z-10 flex flex-col mt-2">
@@ -255,14 +255,14 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
           </div>
         </motion.div>
         
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:shadow-[0_8px_40px_rgba(244,63,94,0.12)] transition-all duration-300 p-8 rounded-[24px] flex flex-col gap-2 relative overflow-hidden group hover:-translate-y-1 mt-1">
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.8, ease: [0.32, 0.72, 0, 1] }} className="bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:shadow-[0_8px_40px_rgba(244,63,94,0.12)] transition-all duration-300 p-8 rounded-[24px] flex flex-col gap-2 relative overflow-hidden group hover:-translate-y-1 mt-1">
           <div className="absolute top-0 right-0 w-32 h-32 bg-rose-100/50 rounded-full blur-[40px] -mr-10 -mt-10 opacity-60 group-hover:bg-rose-200/60 transition-colors pointer-events-none"></div>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
               <div className="p-3 bg-gradient-to-br from-rose-100 to-rose-50 text-rose-600 rounded-2xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
                 <Receipt className="w-6 h-6" />
               </div>
-              <p className="font-bold text-slate-500 uppercase tracking-widest text-xs">Thuế TNCN năm {currentYearStr}</p>
+              <p className="font-bold text-slate-500 uppercase tracking-widest text-xs">Personal Income Tax {currentYearStr}</p>
             </div>
           </div>
           <div className="relative z-10 flex flex-col mt-2">
@@ -274,7 +274,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
 
       {chartData.length > 0 && (
         <div className="bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-6 md:p-8 rounded-[24px]">
-          <h2 className="text-xl font-extrabold text-sky-950 mb-6 tracking-tight">Xu hướng Thực nhận (12 tháng)</h2>
+          <h2 className="text-xl font-extrabold text-sky-950 mb-6 tracking-tight">Net Income Trend (12 Months)</h2>
           <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -300,14 +300,14 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
 
       {/* Slip List */}
       <div className="space-y-6">
-        <h2 className="text-2xl font-extrabold text-sky-950 tracking-tight">Lịch sử Lương</h2>
+        <h2 className="text-2xl font-extrabold text-sky-950 tracking-tight">Salary History</h2>
         {sortedSlips.length === 0 ? (
           <div className="bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-12 rounded-[24px] text-center flex flex-col items-center">
             <div className="p-5 bg-sky-50 rounded-full mb-4 group-hover:scale-110 transition-transform">
               <Banknote className="w-12 h-12 text-sky-300" />
             </div>
-            <p className="text-lg font-bold text-slate-600 tracking-tight">Chưa có dữ liệu lương.</p>
-            <p className="text-sm font-medium text-slate-500 mt-2">Bấm "Thêm Phiếu Lương" để bắt đầu theo dõi thu nhập của bạn.</p>
+            <p className="text-lg font-bold text-slate-600 tracking-tight">No salary data.</p>
+            <p className="text-sm font-medium text-slate-500 mt-2">Click "Add Salary Slip" to start tracking your income.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -331,22 +331,22 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                           </div>
                         )}
                         <div className="flex items-center gap-3 mb-1">
-                          <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">Tháng {slip.month}</h3>
+                          <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">Month {slip.month}</h3>
                           {slip.status === 'received' ? (
                             <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full border border-emerald-200 shadow-sm">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Đã nhận
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Received
                             </span>
                           ) : (
                             <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2 py-1 rounded-full border border-amber-200 shadow-sm">
-                              <CircleDashed className="w-3.5 h-3.5" /> Chờ nhận
+                              <CircleDashed className="w-3.5 h-3.5" /> Pending
                             </span>
                           )}
                         </div>
                         <p className="text-sm font-medium text-slate-500 flex items-center gap-2 mt-2">
                           <Calendar className="w-4 h-4" />
-                          Ngày nhận: {parseDateSafe(slip.receivedDate).toLocaleDateString('vi-VN')}
+                          Date: {parseDateSafe(slip.receivedDate).toLocaleDateString('vi-VN')}
                           <span className="text-slate-300">|</span>
-                          {slip.paymentMethod === 'banking' ? 'Chuyển khoản' : 'Tiền mặt'}
+                          {slip.paymentMethod === 'banking' ? 'Banking' : 'Cash'}
                         </p>
                       </div>
                       
@@ -355,7 +355,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                           <Pencil className="w-4 h-4" />
                         </button>
                         <button onClick={() => {
-                          if (window.confirm('Bạn có chắc chắn muốn xóa phiếu lương này?')) deleteSalarySlip(slip.id);
+                          if (window.confirm('Are you sure you want to delete this slip?')) deleteSalarySlip(slip.id);
                         }} className="p-2 bg-slate-50 text-slate-600 rounded-xl hover:bg-rose-50 hover:text-rose-600 transition-colors shadow-sm">
                           <Trash className="w-4 h-4" />
                         </button>
@@ -365,27 +365,27 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-2 text-sm text-slate-600 relative z-10 flex-1">
                       <div className="space-y-3 p-4 bg-emerald-50/40 rounded-2xl border border-emerald-100/50 hover:border-emerald-200/60 transition-colors shadow-sm">
                         <p className="font-bold text-emerald-700 border-b border-emerald-100/60 pb-2 mb-3 tracking-tight uppercase text-xs flex items-center gap-1.5">
-                           <Plus className="w-3.5 h-3.5" /> Khoản thu nhập
+                           <Plus className="w-3.5 h-3.5" /> Incomes
                         </p>
-                        <div className="flex justify-between items-center bg-white/50 px-3 py-2 rounded-lg"><span>Lương cứng:</span> <span className="font-bold text-emerald-800">{formatVND(slip.baseSalary)}</span></div>
+                        <div className="flex justify-between items-center bg-white/50 px-3 py-2 rounded-lg"><span>Base Salary:</span> <span className="font-bold text-emerald-800">{formatVND(slip.baseSalary)}</span></div>
                         {slip.allowances?.map((a, i) => (
                            <div key={i} className="flex justify-between items-center px-3 py-1"><span>{a.label}:</span> <span className="font-semibold text-emerald-800">{formatVND(a.amount)}</span></div>
                         ))}
                         {slip.bonus > 0 && (
                           <div className="flex justify-between items-center px-3 py-1 mt-1 border-t border-emerald-100/50 pt-2">
-                            <span title={slip.bonusNote} className="truncate max-w-[120px]">Thưởng {slip.bonusNote ? `(${slip.bonusNote})` : ''}:</span> 
+                            <span title={slip.bonusNote} className="truncate max-w-[120px]">Bonus {slip.bonusNote ? `(${slip.bonusNote})` : ''}:</span> 
                             <span className="font-bold text-emerald-800">+{formatVND(slip.bonus)}</span>
                           </div>
                         )}
                       </div>
                       <div className="space-y-3 p-4 bg-rose-50/40 rounded-2xl border border-rose-100/50 hover:border-rose-200/60 transition-colors shadow-sm">
                          <p className="font-bold text-rose-700 border-b border-rose-100/60 pb-2 mb-3 tracking-tight uppercase text-xs flex items-center gap-1.5">
-                            <DollarSign className="w-3.5 h-3.5" /> Khoản trích trừ
+                            <DollarSign className="w-3.5 h-3.5" /> Deductions
                          </p>
-                        {slip.bhxh > 0 && <div className="flex justify-between items-center px-3 py-1"><span>BHXH (8%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhxh)}</span></div>}
-                        {slip.bhyt > 0 && <div className="flex justify-between items-center px-3 py-1"><span>BHYT (1.5%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhyt)}</span></div>}
-                        {slip.bhtn > 0 && <div className="flex justify-between items-center px-3 py-1"><span>BHTN (1%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhtn)}</span></div>}
-                        {slip.incomeTax > 0 && <div className="flex justify-between items-center bg-white/50 px-3 py-2 rounded-lg mt-1"><span>Thuế TNCN:</span> <span className="font-bold text-rose-800">-{formatVND(slip.incomeTax)}</span></div>}
+                        {slip.bhxh > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Social Ins (8%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhxh)}</span></div>}
+                        {slip.bhyt > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Health Ins (1.5%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhyt)}</span></div>}
+                        {slip.bhtn > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Unemployment (1%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhtn)}</span></div>}
+                        {slip.incomeTax > 0 && <div className="flex justify-between items-center bg-white/50 px-3 py-2 rounded-lg mt-1"><span>Income Tax:</span> <span className="font-bold text-rose-800">-{formatVND(slip.incomeTax)}</span></div>}
                         {slip.otherDeductions?.map((d, i) => (
                            <div key={i} className="flex justify-between items-center px-3 py-1"><span className="truncate max-w-[100px]">{d.label}:</span> <span className="font-semibold text-rose-800">-{formatVND(d.amount)}</span></div>
                         ))}
@@ -393,7 +393,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                     </div>
 
                     <div className="mt-6 pt-5 flex items-center justify-between border-t border-slate-100 relative z-10 rounded-b-2xl bg-gradient-to-r from-sky-50 to-indigo-50/30 -mx-6 md:-mx-8 -mb-6 md:-mb-8 px-6 md:px-8 pb-6 md:pb-8">
-                      <span className="text-slate-600 font-bold uppercase tracking-wider text-xs">Thực nhận</span>
+                      <span className="text-slate-600 font-bold uppercase tracking-wider text-xs">Net Pay</span>
                       <span className="text-3xl font-extrabold text-indigo-600 drop-shadow-sm">{formatVND(net)}</span>
                     </div>
                   </motion.div>
@@ -404,140 +404,159 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
         )}
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingSlip ? 'Cập nhật Phiếu Lương' : 'Thêm Phiếu Lương'} maxWidth="3xl">
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 p-4 rounded-xl border border-slate-100">
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1">Tháng lương</label>
-              <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} required />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1">Tên công ty (Tùy chọn)</label>
-              <Input type="text" placeholder="Tên công ty..." value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
-            </div>
-            <div>
-               <label className="block text-sm font-semibold text-slate-700 mb-1">Ngày nhận (dự kiến / thực tế)</label>
-              <Input type="date" value={receivedDate} onChange={(e) => setReceivedDate(e.target.value)} required />
-            </div>
-            <div>
-               <label className="block text-sm font-semibold text-slate-700 mb-1">Trạng thái</label>
-               <select 
-                  className="w-full h-11 px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 bg-white shadow-sm transition-all text-sm font-medium outline-none text-slate-700 appearance-none"
-                  value={status} onChange={(e) => setStatus(e.target.value as 'received' | 'pending')}
-               >
-                  <option value="received">Đã nhận</option>
-                  <option value="pending">Chờ nhận</option>
-               </select>
-            </div>
-             <div className="md:col-span-2">
-               <label className="block text-sm font-semibold text-slate-700 mb-1">Hình thức</label>
-               <select 
-                  className="w-full h-11 px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 bg-white shadow-sm transition-all text-sm font-medium outline-none text-slate-700 appearance-none"
-                  value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'banking' | 'cash')}
-               >
-                  <option value="banking">Chuyển khoản</option>
-                  <option value="cash">Tiền mặt</option>
-               </select>
-            </div>
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingSlip ? 'Update Salary Slip' : 'Add Salary Slip'} maxWidth="3xl">
+        <form onSubmit={handleSubmit} className="space-y-8">
+          <div className="space-y-3">
+             <div className="flex items-center gap-2 text-slate-800 font-bold uppercase tracking-wider text-sm mb-2">
+                <Calendar className="w-5 h-5 text-indigo-500 bg-indigo-50 p-1 rounded-lg" /> BASIC INFO
+             </div>
+             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 bg-slate-50/80 p-5 rounded-2xl border border-slate-200/60 shadow-sm relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-100/40 rounded-full blur-[40px] -mr-10 -mt-10 pointer-events-none"></div>
+                
+                <div className="relative z-10">
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-slate-400" /> Salary Month</label>
+                  <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} required className="bg-white" />
+                </div>
+                <div className="relative z-10">
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5"><Building className="w-3.5 h-3.5 text-slate-400" /> Company Name (Optional)</label>
+                  <Input type="text" placeholder="Company Name..." value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="bg-white" />
+                </div>
+                <div className="relative z-10">
+                   <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-slate-400" /> Received Date</label>
+                  <Input type="date" value={receivedDate} onChange={(e) => setReceivedDate(e.target.value)} required className="bg-white" />
+                </div>
+                <div className="relative z-10">
+                   <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-slate-400" /> Status</label>
+                   <select 
+                      className="w-full h-11 px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 bg-white shadow-sm transition-all text-sm font-medium outline-none text-slate-700 appearance-none"
+                      value={status} onChange={(e) => setStatus(e.target.value as 'received' | 'pending')}
+                   >
+                      <option value="received">Received</option>
+                      <option value="pending">Pending</option>
+                   </select>
+                </div>
+                 <div className="sm:col-span-2 relative z-10">
+                   <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5"><Banknote className="w-3.5 h-3.5 text-slate-400" /> Method</label>
+                   <select 
+                      className="w-full h-11 px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 bg-white shadow-sm transition-all text-sm font-medium outline-none text-slate-700 appearance-none"
+                      value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'banking' | 'cash')}
+                   >
+                      <option value="banking">Banking</option>
+                      <option value="cash">Cash</option>
+                   </select>
+                </div>
+              </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-emerald-700 font-bold border-b border-emerald-100 pb-2">
-                <Plus className="w-5 h-5" /> KHOẢN CỘNG (THU NHẬP)
+              <div className="flex items-center gap-2 text-emerald-700 font-bold uppercase tracking-wider text-sm mb-2">
+                <Plus className="w-6 h-6 bg-emerald-100 text-emerald-600 p-1 rounded-lg" /> INCOMES
               </div>
               
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Lương cơ bản (Gross)</label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">đ</span>
-                  <Input type="text" className="pl-10 text-emerald-900 font-bold bg-emerald-50/30" value={baseSalary} onChange={(e) => setBaseSalary(formatComma(e.target.value))} placeholder="VD: 20,000,000" />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-sm font-semibold text-slate-700 mb-1 flex justify-between items-center">
-                  Các Phụ cấp
-                  <button type="button" onClick={handleAddAllowance} className="text-xs text-sky-600 font-bold bg-sky-50 px-2 py-1 rounded-md hover:bg-sky-100 transition-colors">+ Thêm</button>
-                </label>
-                {allowances.map((item, index) => (
-                  <div key={index} className="flex gap-2 items-center">
-                     <Input placeholder="Tên phụ cấp (vd: Ăn trưa)" value={item.label} onChange={(e) => handleUpdateAllowance(index, 'label', e.target.value)} className="flex-1 text-sm h-10" />
-                     <Input type="text" placeholder="Số tiền" value={item.amount === 0 ? '' : formatComma(item.amount)} onChange={(e) => handleUpdateAllowance(index, 'amount', e.target.value)} className="w-32 text-sm h-10" />
-                     <button type="button" onClick={() => handleRemoveAllowance(index)} className="p-2 text-rose-500 hover:bg-rose-100 rounded-lg transition-colors"><Trash className="w-4 h-4" /></button>
+              <div className="bg-emerald-50/40 p-5 rounded-2xl border border-emerald-100/60 shadow-sm space-y-5 relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-200/20 rounded-full blur-[40px] -mr-10 -mt-10 pointer-events-none"></div>
+                <div className="relative z-10">
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Base Salary (Gross)</label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-emerald-500 font-extrabold">đ</span>
+                    <Input type="text" className="pl-10 text-emerald-900 font-bold bg-white border-emerald-200 focus:border-emerald-500 focus:ring-emerald-500/20 shadow-sm" value={baseSalary} onChange={(e) => setBaseSalary(formatComma(e.target.value))} placeholder="e.g. 20,000,000" />
                   </div>
-                ))}
-              </div>
+                </div>
 
-              <div className="pt-2 border-t border-slate-100">
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Thưởng (nếu có)</label>
-                <div className="flex gap-2">
-                   <Input type="text" placeholder="Số tiền" className="w-1/3" value={bonus} onChange={(e) => setBonus(formatComma(e.target.value))} />
-                   <Input placeholder="Ghi chú thưởng (vd: Thưởng dự án X)" className="flex-1" value={bonusNote} onChange={(e) => setBonusNote(e.target.value)} />
+                <div className="space-y-3 relative z-10">
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex justify-between items-center">
+                    Allowances
+                    <button type="button" onClick={handleAddAllowance} className="text-xs text-sky-600 font-bold bg-white border border-sky-200 shadow-sm px-2.5 py-1.5 rounded-lg hover:bg-sky-50 transition-colors flex items-center gap-1"><Plus className="w-3.5 h-3.5"/> Add Allowance</button>
+                  </label>
+                  {allowances.map((item, index) => (
+                    <div key={index} className="flex gap-2 items-center">
+                       <Input placeholder="Allowance name..." value={item.label} onChange={(e) => handleUpdateAllowance(index, 'label', e.target.value)} className="flex-1 text-sm bg-white" />
+                       <Input type="text" placeholder="Amount" value={item.amount === 0 ? '' : formatComma(item.amount)} onChange={(e) => handleUpdateAllowance(index, 'amount', e.target.value)} className="w-1/3 text-sm bg-white" />
+                       <button type="button" onClick={() => handleRemoveAllowance(index)} className="p-2.5 bg-white text-rose-500 hover:bg-rose-50 hover:text-rose-600 border border-rose-100 rounded-xl transition-colors shadow-sm"><Trash className="w-4 h-4" /></button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pt-5 border-t border-emerald-100 relative z-10">
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Bonus (if any)</label>
+                  <div className="flex gap-2">
+                     <Input type="text" placeholder="Amount" className="w-1/3 bg-white" value={bonus} onChange={(e) => setBonus(formatComma(e.target.value))} />
+                     <Input placeholder="Bonus note..." className="flex-1 bg-white" value={bonusNote} onChange={(e) => setBonusNote(e.target.value)} />
+                  </div>
                 </div>
               </div>
             </div>
 
             <div className="space-y-4">
-               <div className="flex items-center justify-between text-rose-700 font-bold border-b border-rose-100 pb-2">
-                <div className="flex items-center gap-2"><DollarSign className="w-5 h-5" /> KHOẢN TRỪ (ĐÓNG GÓP)</div>
-                <button type="button" onClick={autoFillInsurances} title="Tự động tính BHXH (8%), BHYT (1.5%), BHTN (1%) dựa trên lương cơ bản" className="text-xs bg-rose-50 text-rose-600 px-2 py-1 rounded-md hover:bg-rose-100 font-bold flex items-center gap-1 transition-colors"><Calculator className="w-3 h-3"/> Tạm tính BH</button>
+               <div className="flex items-center justify-between font-bold uppercase tracking-wider text-sm mb-2">
+                <div className="flex items-center gap-2 text-rose-700"><DollarSign className="w-6 h-6 bg-rose-100 text-rose-600 p-1.5 rounded-lg" /> DEDUCTIONS</div>
+                <button type="button" onClick={autoFillInsurances} title="Auto calc Social (8%), Health (1.5%), Unemployment (1%)" className="text-xs bg-rose-50 border border-rose-200 shadow-sm text-rose-600 px-2.5 py-1.5 rounded-lg hover:bg-rose-100 font-bold flex items-center gap-1.5 transition-colors"><Calculator className="w-3.5 h-3.5"/> Auto Calc Insurances</button>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                   <label className="block text-xs font-semibold text-slate-500 mb-1">BHXH (8%)</label>
-                   <Input type="text" className="h-10 text-sm" value={bhxh} onChange={(e) => setBhxh(formatComma(e.target.value))} />
-                </div>
-                <div>
-                   <label className="block text-xs font-semibold text-slate-500 mb-1">BHYT (1.5%)</label>
-                   <Input type="text" className="h-10 text-sm" value={bhyt} onChange={(e) => setBhyt(formatComma(e.target.value))} />
-                </div>
-                <div>
-                   <label className="block text-xs font-semibold text-slate-500 mb-1">BHTN (1%)</label>
-                   <Input type="text" className="h-10 text-sm" value={bhtn} onChange={(e) => setBhtn(formatComma(e.target.value))} />
-                </div>
-              </div>
-
-               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Thuế TNCN</label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">đ</span>
-                  <Input type="text" className="pl-10 text-rose-900 font-bold bg-rose-50/30" value={incomeTax} onChange={(e) => setIncomeTax(formatComma(e.target.value))} />
-                </div>
-              </div>
-
-               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-slate-700 mb-1 flex justify-between items-center">
-                  Khấu trừ khác
-                  <button type="button" onClick={handleAddDeduction} className="text-xs text-sky-600 font-bold bg-sky-50 px-2 py-1 rounded-md hover:bg-sky-100 transition-colors">+ Thêm</button>
-                </label>
-                {otherDeductions.map((item, index) => (
-                  <div key={index} className="flex gap-2 items-center">
-                     <Input placeholder="Lý do" value={item.label} onChange={(e) => handleUpdateDeduction(index, 'label', e.target.value)} className="flex-1 text-sm h-10" />
-                     <Input type="text" placeholder="Số tiền" value={item.amount === 0 ? '' : formatComma(item.amount)} onChange={(e) => handleUpdateDeduction(index, 'amount', e.target.value)} className="w-32 text-sm h-10" />
-                     <button type="button" onClick={() => handleRemoveDeduction(index)} className="p-2 text-rose-500 hover:bg-rose-100 rounded-lg transition-colors"><Trash className="w-4 h-4" /></button>
+             <div className="bg-rose-50/40 p-5 rounded-2xl border border-rose-100/60 shadow-sm space-y-5 relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-rose-200/20 rounded-full blur-[40px] -mr-10 -mt-10 pointer-events-none"></div>
+                <div className="grid grid-cols-3 gap-3 relative z-10">
+                  <div>
+                     <label className="block text-xs font-semibold text-slate-600 mb-1.5">Social Ins (8%)</label>
+                     <Input type="text" className="h-11 text-sm bg-white" value={bhxh} onChange={(e) => setBhxh(formatComma(e.target.value))} />
                   </div>
-                ))}
-              </div>
+                  <div>
+                     <label className="block text-xs font-semibold text-slate-600 mb-1.5">Health Ins (1.5%)</label>
+                     <Input type="text" className="h-11 text-sm bg-white" value={bhyt} onChange={(e) => setBhyt(formatComma(e.target.value))} />
+                  </div>
+                  <div>
+                     <label className="block text-xs font-semibold text-slate-600 mb-1.5">Unemployment (1%)</label>
+                     <Input type="text" className="h-11 text-sm bg-white" value={bhtn} onChange={(e) => setBhtn(formatComma(e.target.value))} />
+                  </div>
+                </div>
+
+                 <div className="relative z-10">
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Income Tax</label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-rose-400 font-extrabold">đ</span>
+                    <Input type="text" className="pl-10 text-rose-900 font-bold bg-white border-rose-200 focus:border-rose-500 focus:ring-rose-500/20 shadow-sm" value={incomeTax} onChange={(e) => setIncomeTax(formatComma(e.target.value))} />
+                  </div>
+                </div>
+
+                 <div className="space-y-3 pt-5 border-t border-rose-100 relative z-10">
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex justify-between items-center">
+                    Other Deductions
+                    <button type="button" onClick={handleAddDeduction} className="text-xs text-sky-600 font-bold bg-white border border-sky-200 shadow-sm px-2.5 py-1.5 rounded-lg hover:bg-sky-50 transition-colors flex items-center gap-1"><Plus className="w-3.5 h-3.5"/> Add Deduction</button>
+                  </label>
+                  {otherDeductions.map((item, index) => (
+                    <div key={index} className="flex gap-2 items-center">
+                       <Input placeholder="Deduction reason..." value={item.label} onChange={(e) => handleUpdateDeduction(index, 'label', e.target.value)} className="flex-1 text-sm bg-white" />
+                       <Input type="text" placeholder="Amount" value={item.amount === 0 ? '' : formatComma(item.amount)} onChange={(e) => handleUpdateDeduction(index, 'amount', e.target.value)} className="w-1/3 text-sm bg-white" />
+                       <button type="button" onClick={() => handleRemoveDeduction(index)} className="p-2.5 bg-white text-rose-500 hover:bg-rose-50 hover:text-rose-600 border border-rose-100 shadow-sm rounded-xl transition-colors"><Trash className="w-4 h-4" /></button>
+                    </div>
+                  ))}
+                </div>
+             </div>
             </div>
           </div>
           
-          <div className="bg-sky-50 rounded-2xl p-6 border border-sky-100 flex flex-col md:flex-row justify-between items-center gap-4">
-             <div>
-                <p className="text-sm font-bold text-slate-500 uppercase tracking-widest mb-1">Tạm tính Thực nhận</p>
-                <div className="flex items-center gap-3">
-                   <span className="text-sm font-semibold text-emerald-600" title="Gross">+{formatVND(previewGross)}</span>
-                   <span className="text-slate-300">-</span>
-                   <span className="text-sm font-semibold text-rose-600" title="Deductions">-{formatVND(previewDeductions)}</span>
-                </div>
-             </div>
-             <p className="text-4xl font-extrabold text-sky-600 tracking-tight">{formatVND(previewNet)}</p>
+          <div className="relative overflow-hidden rounded-2xl shadow-lg border border-sky-500/20">
+             <div className="absolute inset-0 bg-gradient-to-r from-sky-600 via-indigo-600 to-purple-600"></div>
+             <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-[80px] pointer-events-none"></div>
+             <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/10 rounded-full blur-[80px] pointer-events-none"></div>
+             
+             <div className="relative z-10 p-6 md:p-8 flex flex-col md:flex-row justify-between items-center gap-6">
+               <div>
+                  <p className="text-sky-100 font-bold uppercase tracking-widest mb-2 text-sm flex items-center gap-2"><Banknote className="w-5 h-5"/> Net Projections</p>
+                  <div className="flex items-center gap-3">
+                     <span className="text-sm font-semibold text-emerald-200 bg-emerald-900/30 px-3 py-1 rounded-full border border-emerald-400/20" title="Total Gross">+{formatVND(previewGross)}</span>
+                     <span className="text-white/40 font-light">-</span>
+                     <span className="text-sm font-semibold text-rose-200 bg-rose-900/30 px-3 py-1 rounded-full border border-rose-400/20" title="Total Deductions">-{formatVND(previewDeductions)}</span>
+                  </div>
+               </div>
+               <p className="text-4xl md:text-5xl font-extrabold text-white tracking-tight drop-shadow-md">{formatVND(previewNet)}</p>
+            </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-            <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Hủy</Button>
-            <Button type="submit">Lưu Phiếu Lương</Button>
+          <div className="flex justify-end gap-3 pt-6 border-t border-slate-100">
+            <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)} className="px-6">Cancel</Button>
+            <Button type="submit" className="px-8 bg-sky-600 hover:bg-sky-700 shadow-lg shadow-sky-500/30">Save Slip</Button>
           </div>
         </form>
       </Modal>

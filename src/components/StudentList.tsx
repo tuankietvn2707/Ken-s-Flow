@@ -162,8 +162,8 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
           : 'bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100'
         }`}
       >
-        <option value="active">Hoạt động</option>
-        <option value="inactive">Ngưng</option>
+        <option value="active">Active</option>
+        <option value="inactive">Inactive</option>
       </Select>
     </div>
   );
@@ -202,17 +202,17 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
           <h3 className={`font-extrabold text-slate-800 text-lg line-clamp-1 group-hover:text-${themeColor}-600 transition-colors tracking-tight`}>
             {student.lastName} {student.firstName}
           </h3>
-          <p className="text-sm font-medium text-slate-500 mb-4">{student.occupation || 'Chưa cập nhật nghề nghiệp'}</p>
+          <p className="text-sm font-medium text-slate-500 mb-4">{student.occupation || 'N/A'}</p>
           
           <div className="space-y-3 mt-4">
             <div className="flex justify-between items-center text-sm bg-slate-50/50 p-2 rounded-xl border border-slate-100/50">
-              <span className="text-slate-500 font-semibold flex items-center gap-1.5"><BookOpen className="w-4 h-4 text-slate-400"/> Mục tiêu</span>
+              <span className="text-slate-500 font-semibold flex items-center gap-1.5"><BookOpen className="w-4 h-4 text-slate-400"/> Goal</span>
               <span className="font-bold text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200/50 shadow-sm" style={{ backgroundColor: student.targetColor || '#f8fafc' }}>
                 {student.goal || 'N/A'}
               </span>
             </div>
             <div className="flex justify-between items-center text-sm px-2">
-              <span className="text-slate-500 font-semibold flex items-center gap-1.5"><Wallet className="w-4 h-4 text-emerald-400"/> Học phí</span>
+              <span className="text-slate-500 font-semibold flex items-center gap-1.5"><Wallet className="w-4 h-4 text-emerald-400"/> Fee</span>
               <span className="font-extrabold text-emerald-600">{formatVND(student.fee)}</span>
             </div>
           </div>
@@ -224,7 +224,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               onClick={(e) => { e.stopPropagation(); onEdit(student); }}
               className="bg-white/80 hover:bg-white shadow-sm border-slate-200 text-slate-600 font-semibold rounded-xl"
             >
-              Chỉnh sửa
+              Edit
             </Button>
             <Button 
               variant="danger"
@@ -273,7 +273,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
                 {student.lastName} {student.firstName}
               </div>
               <div className="text-[13px] font-medium text-sky-600/70 mt-0.5">
-                {student.occupation || 'Chưa cập nhật'}
+                {student.occupation || 'N/A'}
               </div>
             </div>
           </div>
@@ -288,7 +288,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
             className="px-3 py-1.5 inline-flex text-[11px] leading-5 font-bold rounded-full text-sky-900 border border-white shadow-sm backdrop-blur-sm"
             style={{ backgroundColor: student.targetColor || '#f1f5f9' }}
           >
-            {student.goal || 'Chưa cập nhật'}
+            {student.goal || 'No Goal Set'}
           </span>
         </td>
         <td className="px-6 py-5 whitespace-nowrap text-sm text-sky-950 font-bold border-b border-sky-50/50">
@@ -301,7 +301,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               size="icon"
               onClick={(e) => { e.stopPropagation(); onEdit(student); }} 
               className="h-9 w-9 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white/50 backdrop-blur-sm border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
-              title="Sửa"
+              title="Edit"
             >
               <Edit2 className="w-4 h-4" />
             </Button>
@@ -310,7 +310,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               size="icon" 
               onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(student.id); }} 
               className="h-9 w-9 text-rose-500 hover:text-rose-600 hover:bg-rose-50 bg-white/50 backdrop-blur-sm border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
-              title="Xóa"
+              title="Delete"
             >
               <Trash2 className="w-4 h-4" />
             </Button>
@@ -328,7 +328,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
           <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-sky-400" />
           <Input 
             type="text" 
-            placeholder="Tìm kiếm học viên..." 
+            placeholder="Search students..." 
             value={searchQueryRaw}
             onChange={(e) => setSearchQueryRaw(e.target.value)}
             className="w-full pl-10 pr-4 bg-sky-50/50"
@@ -343,7 +343,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               onClick={() => setFilter('all')} 
               className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors h-auto ${filter === 'all' ? 'bg-white shadow-sm text-sky-900 border border-sky-200/50 hover:bg-white' : 'text-sky-600 hover:text-sky-900'}`}
             >
-              Tất cả
+              All
             </Button>
             <Button 
               variant="ghost"
@@ -351,7 +351,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               onClick={() => setFilter('active')} 
               className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors h-auto ${filter === 'active' ? 'bg-white shadow-sm text-sky-900 border border-sky-200/50 hover:bg-white' : 'text-sky-600 hover:text-sky-900'}`}
             >
-              Hoạt động
+              Active
             </Button>
             <Button 
               variant="ghost"
@@ -359,7 +359,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               onClick={() => setFilter('unpaid')} 
               className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors h-auto ${filter === 'unpaid' ? 'bg-white shadow-sm text-sky-900 border border-sky-200/50 hover:bg-white' : 'text-sky-600 hover:text-sky-900'}`}
             >
-              Chưa đóng phí
+              Unpaid
             </Button>
           </div>
 
@@ -370,10 +370,10 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
             onChange={(e) => setSortBy(e.target.value as any)}
             className="w-auto truncate"
           >
-            <option value="order">Sắp xếp tùy chỉnh</option>
-            <option value="nameAsc">Tên (A-Z)</option>
-            <option value="nameDesc">Tên (Z-A)</option>
-            <option value="feeDesc">Học phí (Cao-Thấp)</option>
+            <option value="order">Custom Sort</option>
+            <option value="nameAsc">Name (A-Z)</option>
+            <option value="nameDesc">Name (Z-A)</option>
+            <option value="feeDesc">Fee (High-Low)</option>
           </Select>
 
           <div className="flex items-center bg-sky-50/50 p-1 rounded-xl border border-sky-100 hidden sm:flex">
@@ -382,7 +382,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               size="icon"
               onClick={() => setViewMode('list')} 
               className={`p-1.5 rounded-lg transition-colors h-8 w-8 ${viewMode === 'list' ? 'bg-white shadow-sm text-sky-700 hover:bg-white' : 'text-sky-400 hover:text-sky-700'}`}
-              title="Danh sách"
+              title="List"
             >
               <List className="w-5 h-5" />
             </Button>
@@ -391,7 +391,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               size="icon"
               onClick={() => setViewMode('grid')} 
               className={`p-1.5 rounded-lg transition-colors h-8 w-8 ${viewMode === 'grid' ? 'bg-white shadow-sm text-sky-700 hover:bg-white' : 'text-sky-400 hover:text-sky-700'}`}
-              title="Lưới"
+              title="Grid"
             >
               <LayoutGrid className="w-5 h-5" />
             </Button>
@@ -410,9 +410,9 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
             <div className="w-24 h-24 bg-sky-50 rounded-full flex items-center justify-center mb-6">
               <Search className="w-10 h-10 text-sky-300" />
             </div>
-            <h3 className="text-xl font-bold text-sky-900 mb-2">Không tìm thấy học viên</h3>
+            <h3 className="text-xl font-bold text-sky-900 mb-2">No students found</h3>
             <p className="text-sky-600 max-w-md">
-              Không có học viên nào khớp với điều kiện tìm kiếm/lọc hiện tại. Vui lòng thay đổi bộ lọc hoặc thêm học viên mới.
+              No students match your current search/filter. Please change the filter or add a new student.
             </p>
           </motion.div>
         ) : (
@@ -436,11 +436,11 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
                   <thead className="bg-white/40 border-b border-sky-100/50 backdrop-blur-md sticky top-0 z-10">
                     <tr>
                       <th scope="col" className="w-10 px-6 py-5"></th>
-                      <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Học sinh</th>
-                      <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Trạng thái</th>
-                      <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Mục tiêu</th>
-                      <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Học phí/buổi</th>
-                      <th scope="col" className="relative px-6 py-5"><span className="sr-only">Thao tác</span></th>
+                      <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Student</th>
+                      <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Status</th>
+                      <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Goal</th>
+                      <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Fee/Session</th>
+                      <th scope="col" className="relative px-6 py-5"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   {filter === 'active' && sortBy === 'order' && !searchQuery ? (
@@ -481,7 +481,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
       {totalPages > 1 && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white/60 backdrop-blur-md border border-white p-4 rounded-2xl shadow-sm mt-4">
           <p className="text-sm font-medium text-sky-900/60">
-            Hiển thị <span className="font-semibold text-sky-900">{paginatedStudents.length}</span> / <span className="font-semibold text-sky-900">{filteredAndSortedStudents.length}</span> học viên
+            Showing <span className="font-semibold text-sky-900">{paginatedStudents.length}</span> / <span className="font-semibold text-sky-900">{filteredAndSortedStudents.length}</span> students
           </p>
           <div className="flex items-center gap-1">
             <Button
@@ -529,7 +529,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         footer={
           <>
             <Button variant="outline" onClick={() => setConfirmDeleteId(null)} className="flex-1">
-              Hủy
+              Cancel
             </Button>
             <Button 
               variant="danger" 
@@ -539,18 +539,18 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               }}
               className="flex-1"
             >
-              Xóa gốc rễ
+              Delete
             </Button>
           </>
         }
       >
-        <div className="flex flex-col items-center pt-2">
+      <div className="flex flex-col items-center pt-2">
           <div className="flex items-center justify-center w-12 h-12 rounded-full bg-rose-100 mb-4">
             <AlertTriangle className="w-6 h-6 text-rose-600" />
           </div>
-          <h3 className="text-xl font-bold text-sky-950 text-center mb-2">Xác nhận xóa</h3>
+          <h3 className="text-xl font-bold text-sky-950 text-center mb-2">Confirm Deletion</h3>
           <p className="text-sky-700/80 text-center text-sm">
-            Bạn có chắc chắn muốn xóa học viên này? Hành động này không thể hoàn tác và sẽ xóa toàn bộ lịch sử học tập, thanh toán liên quan.
+            Are you sure you want to delete this student? This action cannot be undone and will delete all related class and payment history.
           </p>
         </div>
       </Modal>

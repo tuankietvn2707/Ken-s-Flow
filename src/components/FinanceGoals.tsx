@@ -69,8 +69,8 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
         type: 'expense',
         source: 'banking', // Default to banking for deposit
         amount,
-        description: `Nạp tiền vào mục tiêu: ${goal.name}`,
-        category: 'Tiết kiệm',
+        description: `Deposit to goal: ${goal.name}`,
+        category: 'Savings',
         date: new Date().toISOString().split('T')[0],
       };
       await addTransaction(newTx);
@@ -93,7 +93,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
             <div className="p-2 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 shadow-sm">
               <Target className="w-5 h-5" />
             </div>
-            <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Mục Tiêu Tiết Kiệm</h2>
+            <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Savings Goals</h2>
           </div>
           <Button 
             variant="ghost" 
@@ -116,10 +116,10 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                 className="mb-6 space-y-4 overflow-hidden border-b border-sky-100 pb-6"
               >
                 <div>
-                  <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest mb-1.5 pl-1">Tên mục tiêu</label>
+                  <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest mb-1.5 pl-1">Goal Name</label>
                   <Input
                     type="text" 
-                    placeholder="VD: Mua Macbook mới..." 
+                    placeholder="e.g.: Buy new Macbook..." 
                     value={goalName} 
                     onChange={e => setGoalName(e.target.value)}
                     className="bg-white/80 border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20"
@@ -127,7 +127,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest mb-1.5 pl-1">Số tiền mục tiêu (VNĐ)</label>
+                  <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest mb-1.5 pl-1">Target Amount (VNĐ)</label>
                   <Input
                     type="text" 
                     placeholder="0 đ" 
@@ -151,7 +151,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
                   )}
-                  {isSubmitting ? 'Đang thêm...' : 'Lưu Mục Tiêu'}
+                  {isSubmitting ? 'Saving...' : 'Save Goal'}
                 </Button>
               </motion.form>
             )}
@@ -202,7 +202,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                         <Input
                           type="text" 
                           autoFocus 
-                          placeholder="Số tiền nạp..."
+                          placeholder="Deposit amount..."
                           value={depositAmountStr}
                           onChange={e => {
                             const val = e.target.value.replace(/[^0-9]/g, '');
@@ -243,7 +243,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                         variant="ghost"
                         className="w-full text-sm font-bold text-sky-700 bg-sky-50/50 hover:bg-sky-100 hover:text-sky-800 border border-sky-100 shadow-sm rounded-xl py-2 h-auto hover:shadow-md transition-all group/btn flex items-center justify-center gap-1.5"
                       >
-                        Nạp Tiết Kiệm
+                        Deposit Savings
                         <ArrowRight className="w-3.5 h-3.5 opacity-50 group-hover/btn:opacity-100 transition-opacity" />
                       </Button>
                     )
@@ -256,8 +256,8 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                   <div className="w-16 h-16 bg-sky-50 rounded-full flex items-center justify-center mb-3">
                      <Target className="w-7 h-7 text-sky-300" />
                   </div>
-                  <p className="text-[15px] font-semibold text-sky-900 mb-1">Chưa có mục tiêu nào</p>
-                  <p className="text-[13px] text-sky-600/70 max-w-[250px]">Hãy thêm mục tiêu để bắt đầu hành trình tiết kiệm của bạn nhé.</p>
+                  <p className="text-[15px] font-semibold text-sky-900 mb-1">No goals yet</p>
+                  <p className="text-[13px] text-sky-600/70 max-w-[250px]">Add a goal to start your savings journey.</p>
                </div>
             )}
           </div>
@@ -271,7 +271,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
         footer={
           <>
             <Button variant="outline" onClick={() => setConfirmDeleteId(null)} className="flex-1 rounded-xl">
-              Hủy
+              Cancel
             </Button>
             <Button 
               variant="danger" 
@@ -281,7 +281,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
               }}
               className="flex-1 rounded-xl"
             >
-              Xóa
+              Delete
             </Button>
           </>
         }
@@ -290,9 +290,9 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
           <div className="flex items-center justify-center w-14 h-14 rounded-[20px] bg-rose-50 border border-rose-100 mb-5 shadow-sm">
             <AlertTriangle className="w-7 h-7 text-rose-500" />
           </div>
-          <h3 className="text-xl font-extrabold text-sky-950 text-center mb-2 tracking-tight">Xóa mục tiêu</h3>
+          <h3 className="text-xl font-extrabold text-sky-950 text-center mb-2 tracking-tight">Delete Goal</h3>
           <p className="text-sky-700/80 text-center text-[15px] leading-relaxed">
-            Bạn có muốn xóa mục tiêu này? Các giao dịch đã nạp trước đó sẽ được giữ lại.
+            Do you want to delete this goal? Previous deposits will be kept as expenses in your transaction history.
           </p>
         </div>
       </Modal>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip } from './types';
-import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote } from 'lucide-react';
+import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown } from 'lucide-react';
 import { auth, db } from './firebase';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc } from 'firebase/firestore';
@@ -17,6 +17,7 @@ const PersonalFinance = lazy(() => import('./components/PersonalFinance'));
 const GlobalChatbot = lazy(() => import('./components/GlobalChatbot'));
 
 import Login from './components/Login';
+import AuraCursor from './components/AuraCursor';
 
 import { Button } from './components/ui/Button';
 import { Input } from './components/ui/Input';
@@ -50,6 +51,20 @@ export default function App() {
   const [displayName, setDisplayName] = useState<string>('');
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [loadingAuth, setLoadingAuth] = useState(true);
+  const [showSplash, setShowSplash] = useState(true);
+  const [fontLoaded, setFontLoaded] = useState(false);
+
+  useEffect(() => {
+    document.fonts.ready.then(() => setFontLoaded(true));
+  }, []);
+  
+  useEffect(() => {
+    if (!fontLoaded) return;
+    const timer = setTimeout(() => {
+      setShowSplash(false);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [fontLoaded]);
   
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<ClassSession[]>([]);
@@ -58,7 +73,38 @@ export default function App() {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [salarySlips, setSalarySlips] = useState<SalarySlip[]>([]);
   const [initialBalance, setInitialBalance] = useState<{ cash: number; banking: number }>({ cash: 0, banking: 0 });
-  const [activeTab, setActiveTab] = useState('dashboard');
+  
+  const [activeTab, setActiveTabState] = useState('dashboard');
+  const [direction, setDirection] = useState(1); // 1 = forward, -1 = backward
+
+  const tabOrder = ['dashboard', 'students', 'classes', 'finances', 'salary', 'personal_finance'];
+
+  const setActiveTab = useCallback((newTab: string | ((prev: string) => string)) => {
+    setActiveTabState((prevActive) => {
+      const resolvedTab = typeof newTab === 'function' ? newTab(prevActive) : newTab;
+      const prevIdx = tabOrder.indexOf(prevActive);
+      const newIdx = tabOrder.indexOf(resolvedTab);
+      
+      if (prevIdx !== -1 && newIdx !== -1) {
+        setDirection(newIdx >= prevIdx ? 1 : -1);
+      }
+      return resolvedTab;
+    });
+  }, []);
+
+  const [isNavExpanded, setIsNavExpanded] = useState(false);
+  const navRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setIsNavExpanded(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const [isGlobalHistoryOpen, setIsGlobalHistoryOpen] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -180,10 +226,10 @@ export default function App() {
   const handleLogout = async () => {
     try {
       await signOut(auth);
-      toast.success('Đã đăng xuất');
+      toast.success('Signed out successfully');
     } catch (error) {
       console.error("Error signing out:", error);
-      toast.error('Có lỗi xảy ra khi đăng xuất');
+      toast.error('An error occurred while signing out');
     }
   };
 
@@ -193,10 +239,10 @@ export default function App() {
     try {
       await setDoc(doc(db, `users/${user.uid}/students`, student.id), student);
       setStudents(prev => [...prev, student]);
-      toast.success('Thêm học viên thành công');
+      toast.success('Student added successfully');
     } catch (error) {
       console.error("Error adding student:", error);
-      toast.error('Có lỗi xảy ra khi thêm học viên');
+      toast.error('An error occurred while adding student');
     }
   }, [user]);
 
@@ -205,10 +251,10 @@ export default function App() {
     try {
       await setDoc(doc(db, `users/${user.uid}/students`, student.id), student);
       setStudents(prev => prev.map(s => s.id === student.id ? student : s));
-      toast.success('Cập nhật học viên thành công');
+      toast.success('Student updated successfully');
     } catch (error) {
       console.error("Error updating student:", error);
-      toast.error('Có lỗi xảy ra khi cập nhật học viên');
+      toast.error('An error occurred while updating student');
     }
   }, [user]);
 
@@ -217,10 +263,10 @@ export default function App() {
     try {
       await deleteDoc(doc(db, `users/${user.uid}/students`, id));
       setStudents(prev => prev.filter(s => s.id !== id));
-      toast.success('Đã xóa học viên');
+      toast.success('Student deleted');
     } catch (error) {
       console.error("Error deleting student:", error);
-      toast.error('Có lỗi xảy ra khi xóa học viên');
+      toast.error('An error occurred while deleting student');
     }
   }, [user]);
 
@@ -230,10 +276,10 @@ export default function App() {
     try {
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cls);
       setClasses(prev => [cls, ...prev]);
-      toast.success('Thêm lớp học thành công');
+      toast.success('Class added successfully');
     } catch (error) {
       console.error("Error adding class:", error);
-      toast.error('Có lỗi xảy ra khi thêm lớp học');
+      toast.error('An error occurred while adding class');
       throw error;
     }
   }, [user]);
@@ -243,10 +289,10 @@ export default function App() {
     try {
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cls);
       setClasses(prev => prev.map(c => c.id === cls.id ? cls : c));
-      toast.success('Cập nhật lớp học thành công');
+      toast.success('Class updated successfully');
     } catch (error) {
       console.error("Error updating class:", error);
-      toast.error('Có lỗi xảy ra khi cập nhật lớp học');
+      toast.error('An error occurred while updating class');
       throw error;
     }
   }, [user]);
@@ -256,10 +302,10 @@ export default function App() {
     try {
       await deleteDoc(doc(db, `users/${user.uid}/classes`, id));
       setClasses(prev => prev.filter(c => c.id !== id));
-      toast.success('Đã xóa lớp học');
+      toast.success('Class deleted');
     } catch (error) {
       console.error("Error deleting class:", error);
-      toast.error('Có lỗi xảy ra khi xóa lớp học');
+      toast.error('An error occurred while deleting class');
     }
   }, [user]);
 
@@ -289,10 +335,10 @@ export default function App() {
       await batch.commit();
       setClasses(prev => prev.map(c => classIds.includes(c.id) ? { ...c, isPaid: true, paymentBatchId: batchId } : c));
       setFinanceHistory(prev => [newHistoryRecord, ...prev].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
-      toast.success('Đã xác nhận thanh toán');
+      toast.success('Payment confirmed');
     } catch (error) {
       console.error("Error marking classes as paid:", error);
-      toast.error('Có lỗi xảy ra khi xác nhận thanh toán');
+      toast.error('An error occurred while confirming payment');
     }
   };
 
@@ -319,10 +365,10 @@ export default function App() {
       ));
       
       setFinanceHistory(prev => prev.filter(h => h.id !== batchIdStr));
-      toast.success('Đã xóa lịch sử giao dịch và hoàn tác thanh toán liên quan');
+      toast.success('Transaction history deleted and related payment reversed');
     } catch (error) {
       console.error("Error deleting finance history:", error);
-      toast.error('Có lỗi xảy ra khi xóa lịch sử giao dịch');
+      toast.error('An error occurred while deleting transaction history');
     } finally {
       hideLoading();
     }
@@ -354,10 +400,10 @@ export default function App() {
       ));
       
       setFinanceHistory(prev => prev.filter(h => h.id !== latestBatchId.toString()));
-      toast.success('Đã hoàn tác thanh toán gần nhất');
+      toast.success('Last payment reversed');
     } catch (error) {
       console.error("Error undoing payment:", error);
-      toast.error('Có lỗi xảy ra khi hoàn tác');
+      toast.error('An error occurred while reversing payment');
     } finally {
       hideLoading();
     }
@@ -369,10 +415,10 @@ export default function App() {
     try {
       await setDoc(doc(db, `users/${user.uid}/transactions`, tx.id), tx);
       setTransactions(prev => [tx, ...prev]);
-      toast.success('Thêm giao dịch thành công');
+      toast.success('Transaction added successfully');
     } catch (error) {
       console.error("Error adding transaction:", error);
-      toast.error('Có lỗi xảy ra khi thêm giao dịch');
+      toast.error('An error occurred while adding transaction');
     }
   };
 
@@ -381,10 +427,10 @@ export default function App() {
     try {
       await deleteDoc(doc(db, `users/${user.uid}/transactions`, id));
       setTransactions(prev => prev.filter(t => t.id !== id));
-      toast.success('Đã xóa giao dịch');
+      toast.success('Transaction deleted');
     } catch (error) {
       console.error("Error deleting transaction:", error);
-      toast.error('Có lỗi xảy ra khi xóa giao dịch');
+      toast.error('An error occurred while deleting transaction');
     }
   };
 
@@ -393,10 +439,10 @@ export default function App() {
     try {
       await setDoc(doc(db, `users/${user.uid}/goals`, goal.id), goal);
       setGoals(prev => [...prev, goal]);
-      toast.success('Thêm mục tiêu thành công');
+      toast.success('Goal added successfully');
     } catch (error) {
       console.error("Error adding goal:", error);
-      toast.error('Có lỗi xảy ra khi thêm mục tiêu');
+      toast.error('An error occurred while adding goal');
     }
   };
 
@@ -405,10 +451,10 @@ export default function App() {
     try {
       await setDoc(doc(db, `users/${user.uid}/goals`, goal.id), goal);
       setGoals(prev => prev.map(g => g.id === goal.id ? goal : g));
-      toast.success('Cập nhật mục tiêu thành công');
+      toast.success('Goal updated successfully');
     } catch (error) {
       console.error("Error updating goal:", error);
-      toast.error('Có lỗi xảy ra khi cập nhật mục tiêu');
+      toast.error('An error occurred while updating goal');
     }
   };
 
@@ -417,10 +463,10 @@ export default function App() {
     try {
       await deleteDoc(doc(db, `users/${user.uid}/goals`, id));
       setGoals(prev => prev.filter(g => g.id !== id));
-      toast.success('Đã xóa mục tiêu');
+      toast.success('Goal deleted');
     } catch (error) {
       console.error("Error deleting goal:", error);
-      toast.error('Có lỗi xảy ra khi xóa mục tiêu');
+      toast.error('An error occurred while deleting goal');
     }
   };
 
@@ -429,10 +475,10 @@ export default function App() {
     try {
       await setDoc(doc(db, `users/${user.uid}/salarySlips`, slip.id), slip);
       setSalarySlips(prev => [...prev, slip]);
-      toast.success('Thêm phiếu lương thành công');
+      toast.success('Salary slip added successfully');
     } catch (error) {
       console.error("Error adding salary slip:", error);
-      toast.error('Có lỗi xảy ra khi thêm phiếu lương');
+      toast.error('An error occurred while adding salary slip');
     }
   };
 
@@ -441,10 +487,10 @@ export default function App() {
     try {
       await setDoc(doc(db, `users/${user.uid}/salarySlips`, slip.id), slip);
       setSalarySlips(prev => prev.map(s => s.id === slip.id ? slip : s));
-      toast.success('Cập nhật phiếu lương thành công');
+      toast.success('Salary slip updated successfully');
     } catch (error) {
       console.error("Error updating salary slip:", error);
-      toast.error('Có lỗi xảy ra khi cập nhật phiếu lương');
+      toast.error('An error occurred while updating salary slip');
     }
   };
 
@@ -453,10 +499,10 @@ export default function App() {
     try {
       await deleteDoc(doc(db, `users/${user.uid}/salarySlips`, id));
       setSalarySlips(prev => prev.filter(s => s.id !== id));
-      toast.success('Đã xóa phiếu lương');
+      toast.success('Salary slip deleted');
     } catch (error) {
       console.error("Error deleting salary slip:", error);
-      toast.error('Có lỗi xảy ra khi xóa phiếu lương');
+      toast.error('An error occurred while deleting salary slip');
     }
   };
 
@@ -465,10 +511,10 @@ export default function App() {
     try {
       await setDoc(doc(db, `users/${user.uid}/settings/finance`), { initialBalance: balance });
       setInitialBalance(balance);
-      toast.success('Cập nhật số dư thành công');
+      toast.success('Balance updated successfully');
     } catch (error) {
       console.error("Error updating initial balance:", error);
-      toast.error('Có lỗi xảy ra khi cập nhật số dư');
+      toast.error('An error occurred while updating balance');
     }
   };
 
@@ -488,11 +534,11 @@ export default function App() {
 
       setTransactions([]);
       setInitialBalance(newBalances);
-      toast.success('Đã chốt sổ thành công');
+      toast.success('Balance consolidated successfully');
       
     } catch (error) {
       console.error("Error consolidating finance:", error);
-      toast.error('Có lỗi xảy ra khi chốt sổ');
+      toast.error('An error occurred while consolidating balance');
     } finally {
       hideLoading();
     }
@@ -540,7 +586,95 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen text-slate-900 font-sans relative overflow-x-clip bg-slate-50">
+    <>
+      <AnimatePresence>
+        {showSplash && (
+          <motion.div 
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0, filter: 'blur(10px)', scale: 1.05 }}
+            transition={{ duration: 0.6, ease: [0.25, 0.46, 0.45, 0.94] }}
+            className="fixed inset-0 min-h-screen flex items-center justify-center bg-slate-50 z-[9999] overflow-hidden"
+          >
+            {/* Animated Background */}
+            <div className="absolute top-0 -left-4 w-96 h-96 bg-sky-300 rounded-full mix-blend-multiply filter blur-[80px] opacity-40 animate-blob pointer-events-none"></div>
+            <div className="absolute top-0 -right-4 w-96 h-96 bg-purple-300 rounded-full mix-blend-multiply filter blur-[80px] opacity-40 animate-blob animation-delay-2000 pointer-events-none"></div>
+            <div className="absolute -bottom-8 left-20 w-96 h-96 bg-emerald-300 rounded-full mix-blend-multiply filter blur-[80px] opacity-40 animate-blob animation-delay-4000 pointer-events-none"></div>
+
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94] }}
+              className="flex flex-col items-center justify-center relative z-10"
+            >
+              <div className="bg-sky-500 text-white p-4 rounded-2xl shadow-lg mb-6 ring-4 ring-sky-100 relative">
+                <motion.div
+                  animate={{ 
+                    rotate: [0, 10, -10, 0],
+                    scale: [1, 1.1, 1]
+                  }}
+                  transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                >
+                  <Wallet className="w-12 h-12" />
+                </motion.div>
+                <div className="absolute inset-0 bg-sky-400 blur-xl opacity-50 -z-10 rounded-full"></div>
+              </div>
+              
+              <div className="h-28 flex items-center justify-center mb-0 overflow-visible relative">
+                <div className="relative text-7xl sm:text-[90px] font-['Dancing_Script'] font-bold select-none leading-relaxed py-2 pr-4 pl-2">
+                  {/* Invisible placeholder to establish fixed layout boundaries so nothing jumps */}
+                  <span className="opacity-0">TutorFlow</span>
+                  
+                  {/* Fluid slanted wipe effect to trace the cursive letters perfectly */}
+                  <motion.div
+                    initial={{ clipPath: "polygon(0 0, 0% 0, -10% 100%, 0 100%)" }}
+                    animate={{ 
+                      clipPath: [
+                        "polygon(0 0, 0% 0, -10% 100%, 0 100%)",
+                        "polygon(0 0, 20% 0, 10% 100%, 0 100%)",
+                        "polygon(0 0, 32% 0, 22% 100%, 0 100%)",
+                        "polygon(0 0, 40% 0, 30% 100%, 0 100%)",
+                        "polygon(0 0, 50% 0, 40% 100%, 0 100%)",
+                        "polygon(0 0, 60% 0, 50% 100%, 0 100%)",
+                        "polygon(0 0, 75% 0, 65% 100%, 0 100%)",
+                        "polygon(0 0, 82% 0, 72% 100%, 0 100%)",
+                        "polygon(0 0, 90% 0, 80% 100%, 0 100%)",
+                        "polygon(0 0, 120% 0, 110% 100%, 0 100%)",
+                      ]
+                    }}
+                    transition={{ 
+                      duration: 3.5, 
+                      times: [0, 0.15, 0.25, 0.33, 0.45, 0.55, 0.73, 0.81, 0.91, 1],
+                      ease: "linear", 
+                      delay: 0.5 
+                    }}
+                    className="absolute inset-0 bg-clip-text text-transparent bg-gradient-to-r from-sky-500 to-indigo-500 py-2 pr-4 pl-2 whitespace-nowrap"
+                  >
+                    TutorFlow
+                  </motion.div>
+                </div>
+              </div>
+              
+              <motion.p 
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 1.5, duration: 0.8 }}
+                className="text-slate-500 font-medium tracking-wide uppercase text-sm mb-10"
+              >
+                Finance & Student Manager
+              </motion.p>
+              
+              <motion.div 
+                initial={{ width: 0 }}
+                animate={{ width: 200 }}
+                transition={{ delay: 1.8, duration: 2.5, ease: "easeInOut" }}
+                className="h-1 bg-gradient-to-r from-sky-400 to-indigo-400 rounded-full"
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="min-h-screen text-slate-900 font-sans relative overflow-x-clip bg-slate-50">
       {/* Animated Mesh Gradients & Floating Elements */}
       <div className="absolute top-0 -left-4 w-72 h-72 bg-sky-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob pointer-events-none"></div>
       <div className="absolute top-0 -right-4 w-72 h-72 bg-purple-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob animation-delay-2000 pointer-events-none"></div>
@@ -584,77 +718,99 @@ export default function App() {
       </div>
 
       <Toaster position="top-center" richColors theme="light" />
-      <nav className="bg-white/70 backdrop-blur-2xl border-b border-white/50 fixed w-full top-0 z-50 shadow-sm transition-all">
+      <nav className="bg-white/45 backdrop-blur-3xl border-b border-white/20 fixed w-full top-0 z-50 shadow-[0_4px_30px_rgba(0,0,0,0.02)] transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex">
-              <div className="flex-shrink-0 flex items-center">
-                <button 
-                  onClick={() => window.location.reload()}
-                  className="cursor-pointer hover:opacity-80 transition-opacity flex bg-transparent outline-none border-none p-0"
-                >
-                  <div className="flex items-center gap-2 m-0 p-2 px-3">
-                    <div className="bg-sky-500 text-white p-1.5 rounded-lg shadow-sm">
-                      <Wallet className="w-5 h-5" />
-                    </div>
-                    <span className="text-xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-sky-600 to-indigo-600 tracking-tight">
-                      TutorFlow
-                    </span>
+          <div className="flex items-center h-16 relative w-full">
+            <div className="flex-1 flex items-center justify-start">
+              <button 
+                onClick={() => window.location.reload()}
+                className="cursor-pointer hover:opacity-80 transition-opacity flex bg-transparent outline-none border-none p-0"
+              >
+                <div className="flex items-center gap-2 m-0 p-2 px-3">
+                  <div className="bg-sky-500 text-white p-1.5 rounded-lg shadow-sm">
+                    <Wallet className="w-5 h-5" />
                   </div>
-                </button>
-              </div>
-              <div className="hidden sm:ml-6 sm:flex sm:items-center sm:space-x-2">
-                <TabButton 
-                  active={activeTab === 'dashboard'} 
-                  onClick={() => setActiveTab('dashboard')}
-                  icon={<LayoutDashboard className="w-4 h-4 mr-2" />}
-                  label="Tổng quan"
-                  colorClass="glass-active text-slate-900 border-sky-200/50"
-                  hoverClass="hover:bg-slate-50/50 hover:text-slate-800"
-                />
-                <TabButton 
-                  active={activeTab === 'students'} 
-                  onClick={() => setActiveTab('students')}
-                  icon={<Users className="w-4 h-4 mr-2" />}
-                  label="Học viên"
-                  colorClass="glass-active text-slate-900 border-sky-200/50"
-                  hoverClass="hover:bg-slate-50/50 hover:text-slate-800"
-                />
-                <TabButton 
-                  active={activeTab === 'classes'} 
-                  onClick={() => setActiveTab('classes')}
-                  icon={<BookOpen className="w-4 h-4 mr-2" />}
-                  label="Lớp học"
-                  colorClass="glass-active text-slate-900 border-sky-200/50"
-                  hoverClass="hover:bg-slate-50/50 hover:text-slate-800"
-                />
-                <TabButton 
-                  active={activeTab === 'finances'} 
-                  onClick={() => setActiveTab('finances')}
-                  icon={<DongSign className="w-4 h-4 mr-2" />}
-                  label="Tài chính"
-                  colorClass="glass-active text-slate-900 border-sky-200/50"
-                  hoverClass="hover:bg-slate-50/50 hover:text-slate-800"
-                />
-                <TabButton 
-                  active={activeTab === 'salary'} 
-                  onClick={() => setActiveTab('salary')}
-                  icon={<Banknote className="w-4 h-4 mr-2" />}
-                  label="Lương"
-                  colorClass="glass-active text-slate-900 border-sky-200/50"
-                  hoverClass="hover:bg-slate-50/50 hover:text-slate-800"
-                />
-                <TabButton 
-                  active={activeTab === 'personal_finance'} 
-                  onClick={() => setActiveTab('personal_finance')}
-                  icon={<Wallet className="w-4 h-4 mr-2" />}
-                  label="Thu - Chi"
-                  colorClass="glass-active text-slate-900 border-sky-200/50"
-                  hoverClass="hover:bg-slate-50/50 hover:text-slate-800"
-                />
-              </div>
+                  <span className="text-xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-sky-600 to-indigo-600 tracking-tight">
+                    TutorFlow
+                  </span>
+                </div>
+              </button>
             </div>
-            <div className="flex items-center">
+            
+            <div className="flex-shrink-0 hidden sm:flex items-center justify-center pointer-events-auto z-20" ref={navRef}>
+              <motion.div 
+                layout
+                transition={{ type: "spring", stiffness: 130, damping: 20, mass: 1 }}
+                className={`flex items-center bg-white/60 backdrop-blur-3xl border border-sky-200/50 rounded-2xl shadow-sm ${isNavExpanded ? 'gap-2 p-1.5' : 'p-1'}`}
+              >
+                <AnimatePresence mode="popLayout">
+                  {(() => {
+                    const tabsList = [
+                      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+                      { id: 'students', label: 'Students', icon: Users },
+                      { id: 'classes', label: 'Classes', icon: BookOpen },
+                      { id: 'finances', label: 'Finances', icon: DongSign },
+                      { id: 'salary', label: 'Salary', icon: Banknote },
+                      { id: 'personal_finance', label: 'Income/Expense', icon: Wallet },
+                    ];
+                    
+                    const orderedTabs = isNavExpanded 
+                      ? tabsList
+                      : [tabsList.find(t => t.id === activeTab)!];
+
+                    return orderedTabs.map((tab) => {
+                      const isActive = activeTab === tab.id;
+                      
+                      return (
+                        <motion.button
+                          layout
+                          key={tab.id}
+                          initial={{ opacity: 0, scale: 0.9, filter: 'blur(4px)' }}
+                          animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+                          exit={{ opacity: 0, scale: 0.9, filter: 'blur(4px)', transition: { duration: 0.2, ease: "easeOut" } }}
+                          transition={{ type: "spring", stiffness: 130, damping: 20, mass: 1 }}
+                          onClick={() => {
+                            if (!isNavExpanded) {
+                              setIsNavExpanded(true);
+                            } else {
+                              setActiveTab(tab.id);
+                              setIsNavExpanded(false);
+                            }
+                          }}
+                          className={`relative flex items-center px-4 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer outline-none border-none ${
+                            isActive ? 'text-sky-700' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                          }`}
+                        >
+                          {isActive && (
+                            <motion.div
+                              layoutId="activeTabPill"
+                              className="absolute inset-0 bg-gradient-to-r from-sky-50 to-indigo-50 rounded-xl border border-sky-200/60 shadow-[0_2px_12px_rgba(14,165,233,0.12)]"
+                              transition={{ type: 'spring', stiffness: 130, damping: 20, mass: 1 }}
+                            />
+                          )}
+                          <span className="relative z-10 flex items-center whitespace-nowrap">
+                            <tab.icon className="w-4 h-4 mr-2" />
+                            {tab.label}
+                          </span>
+                          {!isNavExpanded && isActive && (
+                            <motion.div 
+                              layout 
+                              initial={{ opacity: 0, scale: 0.5 }} 
+                              animate={{ opacity: 1, scale: 1 }} 
+                              className="relative z-10 ml-2 text-sky-500"
+                            >
+                              <ChevronDown className="w-4 h-4" />
+                            </motion.div>
+                          )}
+                        </motion.button>
+                      );
+                    });
+                  })()}
+                </AnimatePresence>
+              </motion.div>
+            </div>
+            
+            <div className="flex-1 flex items-center justify-end">
               <UserMenu user={user} handleLogout={handleLogout} onViewHistory={() => setIsGlobalHistoryOpen(true)} />
             </div>
           </div>
@@ -665,43 +821,43 @@ export default function App() {
            <MobileTabButton 
               active={activeTab === 'dashboard'} 
               onClick={() => setActiveTab('dashboard')}
-              label="Tổng quan"
+              label="Dashboard"
               colorClass="glass-active text-slate-900 border-sky-200/50"
             />
             <MobileTabButton 
               active={activeTab === 'students'} 
               onClick={() => setActiveTab('students')}
-              label="Học viên"
+              label="Students"
               colorClass="glass-active text-slate-900 border-sky-200/50"
             />
             <MobileTabButton 
               active={activeTab === 'classes'} 
               onClick={() => setActiveTab('classes')}
-              label="Lớp học"
+              label="Classes"
               colorClass="glass-active text-slate-900 border-sky-200/50"
             />
             <MobileTabButton 
               active={activeTab === 'finances'} 
               onClick={() => setActiveTab('finances')}
-              label="Tài chính"
+              label="Finances"
               colorClass="glass-active text-slate-900 border-sky-200/50"
             />
             <MobileTabButton 
               active={activeTab === 'salary'} 
               onClick={() => setActiveTab('salary')}
-              label="Lương"
+              label="Salary"
               colorClass="glass-active text-slate-900 border-sky-200/50"
             />
             <MobileTabButton 
               active={activeTab === 'personal_finance'} 
               onClick={() => setActiveTab('personal_finance')}
-              label="Thu - Chi"
+              label="Income/Expense"
               colorClass="glass-active text-slate-900 border-sky-200/50"
             />
         </div>
       </nav>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-8">
+      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-8">
         {loadingData ? (
           <div className="py-10">
             <div className="max-w-4xl mx-auto space-y-6">
@@ -722,50 +878,52 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] }}
-            >
-              <Suspense fallback={
-                <div className="py-10">
-                  <div className="max-w-4xl mx-auto space-y-6">
-                    <div className="skeleton h-10 w-1/3"></div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
-                      <div className="skeleton-card h-40"></div>
-                      <div className="skeleton-card h-40" style={{ animationDelay: '0.15s' }}></div>
-                      <div className="skeleton-card h-40" style={{ animationDelay: '0.3s' }}></div>
-                    </div>
+          <div className="relative">
+            <Suspense fallback={
+              <div className="py-10">
+                <div className="max-w-4xl mx-auto space-y-6">
+                  <div className="skeleton h-10 w-1/3"></div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
+                    <div className="skeleton-card h-40"></div>
+                    <div className="skeleton-card h-40" style={{ animationDelay: '0.15s' }}></div>
+                    <div className="skeleton-card h-40" style={{ animationDelay: '0.3s' }}></div>
                   </div>
                 </div>
-              }>
-                {activeTab === 'dashboard' && <Dashboard students={students} classes={classes} salarySlips={salarySlips} setActiveTab={setActiveTab} displayName={displayName} />}
-                {activeTab === 'students' && <StudentManagement students={students} addStudent={addStudent} updateStudent={updateStudent} deleteStudent={deleteStudent} classes={classes} markClassesAsPaid={markClassesAsPaid} />}
-                {activeTab === 'classes' && <ClassTracker students={students} classes={classes} addClass={addClass} updateClass={updateClass} deleteClass={deleteClass} />}
-                {activeTab === 'finances' && <FinancialTracking students={students} classes={classes} markClassesAsPaid={markClassesAsPaid} undoLastPayment={undoLastPayment} />}
-                {activeTab === 'salary' && <SalaryTracker salarySlips={salarySlips} addSalarySlip={addSalarySlip} updateSalarySlip={updateSalarySlip} deleteSalarySlip={deleteSalarySlip} />}
-                {activeTab === 'personal_finance' && (
-                  <PersonalFinance 
-                    transactions={transactions}
-                    financeHistory={financeHistory}
-                    goals={goals}
-                    initialBalance={initialBalance}
-                    addTransaction={addTransaction}
-                    deleteTransaction={deleteTransaction}
-                    addGoal={addGoal}
-                    updateGoal={updateGoal}
-                    deleteGoal={deleteGoal}
-                    updateInitialBalance={updateInitialBalance}
-                    consolidateAndResetBalance={consolidateAndResetBalance}
-                    deleteFinanceHistory={deleteFinanceHistory}
-                  />
-                )}
-              </Suspense>
-            </motion.div>
-          </AnimatePresence>
+              </div>
+            }>
+              <div className={activeTab === 'dashboard' ? 'block animate-fade-in' : 'hidden'}>
+                <Dashboard students={students} classes={classes} salarySlips={salarySlips} setActiveTab={setActiveTab} displayName={displayName} />
+              </div>
+              <div className={activeTab === 'students' ? 'block animate-fade-in' : 'hidden'}>
+                <StudentManagement students={students} addStudent={addStudent} updateStudent={updateStudent} deleteStudent={deleteStudent} classes={classes} markClassesAsPaid={markClassesAsPaid} />
+              </div>
+              <div className={activeTab === 'classes' ? 'block animate-fade-in' : 'hidden'}>
+                <ClassTracker students={students} classes={classes} addClass={addClass} updateClass={updateClass} deleteClass={deleteClass} />
+              </div>
+              <div className={activeTab === 'finances' ? 'block animate-fade-in' : 'hidden'}>
+                <FinancialTracking students={students} classes={classes} markClassesAsPaid={markClassesAsPaid} undoLastPayment={undoLastPayment} />
+              </div>
+              <div className={activeTab === 'salary' ? 'block animate-fade-in' : 'hidden'}>
+                <SalaryTracker salarySlips={salarySlips} addSalarySlip={addSalarySlip} updateSalarySlip={updateSalarySlip} deleteSalarySlip={deleteSalarySlip} />
+              </div>
+              <div className={activeTab === 'personal_finance' ? 'block animate-fade-in' : 'hidden'}>
+                <PersonalFinance 
+                  transactions={transactions}
+                  financeHistory={financeHistory}
+                  goals={goals}
+                  initialBalance={initialBalance}
+                  addTransaction={addTransaction}
+                  deleteTransaction={deleteTransaction}
+                  addGoal={addGoal}
+                  updateGoal={updateGoal}
+                  deleteGoal={deleteGoal}
+                  updateInitialBalance={updateInitialBalance}
+                  consolidateAndResetBalance={consolidateAndResetBalance}
+                  deleteFinanceHistory={deleteFinanceHistory}
+                />
+              </div>
+            </Suspense>
+          </div>
         )}
       </main>
 
@@ -773,7 +931,7 @@ export default function App() {
         isOpen={isGlobalHistoryOpen} 
         onClose={() => setIsGlobalHistoryOpen(false)} 
         maxWidth="5xl" 
-        title="Lịch sử giao dịch"
+        title="Transaction History"
       >
         <div className="mb-4">
           {financeHistory.length > 0 ? (
@@ -781,8 +939,8 @@ export default function App() {
           ) : (
             <div className="text-center py-20 bg-sky-50/50 rounded-[32px] border border-sky-100/50 shadow-inner">
               <History className="w-16 h-16 text-sky-200 mx-auto mb-4" />
-              <p className="text-sky-800 font-medium text-lg">Chưa có lịch sử giao dịch nào.</p>
-              <p className="text-sky-600/70 mt-1">Lịch sử sẽ xuất hiện khi bạn xác nhận thu học phí của học viên.</p>
+              <p className="text-sky-800 font-medium text-lg">No transaction history yet.</p>
+              <p className="text-sky-600/70 mt-1">History will appear when you confirm tuition collection.</p>
             </div>
           )}
         </div>
@@ -813,11 +971,15 @@ export default function App() {
         <div id="loading-overlay" className="fixed inset-0 z-[120] flex items-center justify-center bg-sky-900/20 backdrop-blur-md">
           <div className="flex flex-col items-center bg-white/80 p-8 rounded-3xl shadow-2xl border border-white/60 backdrop-blur-xl">
             <div className="animate-spin rounded-full h-12 w-12 border-4 border-sky-200 border-b-sky-600 mb-4"></div>
-            <span className="text-sky-950 font-bold tracking-tight">Đang xử lý...</span>
+            <span className="text-sky-950 font-bold tracking-tight">Processing...</span>
           </div>
         </div>
       )}
+
+      {/* Embedded High-end cursor track light */}
+      <AuraCursor />
     </div>
+    </>
   );
 }
 
@@ -886,11 +1048,11 @@ function Onboarding({ onSave }: { onSave: (name: string) => void }) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="text-center space-y-4">
-          <div className="text-4xl animate-bounce">👋</div>
+          <div></div>
           <h1 className="text-2xl font-bold text-sky-950">
-            Chào mừng <span className="text-sky-600">{name}</span> đến với WebApp!
+            Welcome <span className="text-sky-600">{name}</span> to WebApp!
           </h1>
-          <p className="text-sky-700/80 animate-pulse">Đang chuẩn bị không gian làm việc cho bạn...</p>
+          <p className="text-sky-700/80 animate-pulse">Preparing your workspace...</p>
         </div>
       </div>
     );
@@ -903,20 +1065,20 @@ function Onboarding({ onSave }: { onSave: (name: string) => void }) {
           <div className="w-16 h-16 bg-indigo-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <BookOpen className="w-8 h-8 text-sky-600" />
           </div>
-          <h1 className="text-2xl font-bold text-sky-950">Chào mừng bạn!</h1>
-          <p className="text-sky-700/80">Chúng tôi rất vui khi có bạn đồng hành.</p>
+          <h1 className="text-2xl font-bold text-sky-950">Welcome!</h1>
+          <p className="text-sky-700/80">We are glad to have you on board.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-sky-900 mb-2">Bạn là_______?</label>
+            <label className="block text-sm font-medium text-sky-900 mb-2">You are_______?</label>
             <Input
               type="text"
               required
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Nhập tên của bạn..."
+              placeholder="Enter your name..."
               className="bg-white/70"
             />
           </div>
@@ -924,7 +1086,7 @@ function Onboarding({ onSave }: { onSave: (name: string) => void }) {
             type="submit"
             className="w-full py-6 text-base"
           >
-            Bắt đầu ngay
+            Start Now
           </Button>
         </form>
       </div>
@@ -992,7 +1154,7 @@ function UserMenu({ user, handleLogout, onViewHistory }: { user: User, handleLog
               className="flex items-center w-full px-5 py-3.5 text-sm text-sky-700 hover:bg-sky-50 transition-colors gap-3 font-medium border-b border-sky-50"
             >
               <History className="w-4 h-4 text-sky-500" />
-              Lịch sử giao dịch
+              Transaction History
             </button>
 
             <button
@@ -1003,7 +1165,7 @@ function UserMenu({ user, handleLogout, onViewHistory }: { user: User, handleLog
               className="flex items-center w-full px-5 py-3.5 text-sm text-rose-600 hover:bg-rose-50 transition-colors gap-3 justify-center font-medium"
             >
               <LogOut className="w-4 h-4" />
-              Đăng xuất
+              Sign Out
             </button>
           </motion.div>
         )}

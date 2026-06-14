@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Student, ClassSession, formatVND, parseDateSafe } from '../types';
-import { Users, Calendar, Plus, UserPlus, CalendarPlus, CreditCard, ArrowUpRight, Banknote, TrendingUp } from 'lucide-react';
+import { Users, Calendar, Plus, UserPlus, CalendarPlus, CreditCard, ArrowUpRight, Banknote, TrendingUp, ChevronDown, Target } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Input } from './ui/Input';
 import { SalarySlip } from '../types';
+import { NumberTicker } from './ui/NumberTicker';
+import { ProgressRadial } from './ui/ProgressRadial';
 import {
   BarChart,
   Bar,
@@ -41,13 +43,13 @@ const DongSign = ({ className }: { className?: string }) => (
 );
 
 const weeklyScheduleData = [
-  { name: 'T2', sessions: 1, hours: 2 },
-  { name: 'T3', sessions: 2, hours: 3 },
-  { name: 'T4', sessions: 1, hours: 1.5 },
-  { name: 'T5', sessions: 3, hours: 4.5 },
-  { name: 'T6', sessions: 0, hours: 0 },
-  { name: 'T7', sessions: 4, hours: 6 },
-  { name: 'CN', sessions: 2, hours: 3 },
+  { name: 'Mon', sessions: 1, hours: 2 },
+  { name: 'Tue', sessions: 2, hours: 3 },
+  { name: 'Wed', sessions: 1, hours: 1.5 },
+  { name: 'Thu', sessions: 3, hours: 4.5 },
+  { name: 'Fri', sessions: 0, hours: 0 },
+  { name: 'Sat', sessions: 4, hours: 6 },
+  { name: 'Sun', sessions: 2, hours: 3 },
 ];
 
 const formatYAxisCurrency = (value: number) => {
@@ -62,19 +64,19 @@ const formatYAxisCurrency = (value: number) => {
 
 const CustomBarTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
-    const dayName = label === 'CN' ? 'Chủ Nhật' : `Thứ ${label.replace('T', '')}`;
+    const dayName = label;
     return (
       <div className="bg-white/90 backdrop-blur-2xl p-4 border border-white/60 shadow-[0_8px_32px_rgba(14,165,233,0.15)] rounded-2xl min-w-[160px]">
         <p className="font-bold text-slate-800 mb-2 text-sm tracking-tight">{dayName}</p>
         <div className="space-y-1.5">
           <p className="text-sm flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.5)]"></span>
-            <span className="font-semibold text-sky-700">{payload[0].value} buổi học</span>
+            <span className="font-semibold text-sky-700">{payload[0].value} sessions</span>
           </p>
           {payload[1] && (
             <p className="text-sm flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-indigo-400 shadow-[0_0_6px_rgba(129,140,248,0.5)]"></span>
-              <span className="font-medium text-slate-600">{payload[1].value} giờ</span>
+              <span className="font-medium text-slate-600">{payload[1].value} hours</span>
             </p>
           )}
         </div>
@@ -97,21 +99,21 @@ const CustomAreaTooltip = ({ active, payload, label }: any) => {
           <div className="flex justify-between items-center gap-6">
             <span className="flex items-center gap-2 text-sm">
               <span className="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.5)]"></span>
-              <span className="text-slate-600 font-medium">Kỳ vọng</span>
+              <span className="text-slate-600 font-medium">Expected</span>
             </span>
             <span className="font-bold text-slate-800 tabular-nums">{formatVND(potential)}</span>
           </div>
           <div className="flex justify-between items-center gap-6">
             <span className="flex items-center gap-2 text-sm">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]"></span>
-              <span className="text-emerald-700 font-medium">Đã thu</span>
+              <span className="text-emerald-700 font-medium">Paid</span>
             </span>
             <span className="font-bold text-emerald-600 tabular-nums">{formatVND(actual)}</span>
           </div>
           <div className="flex justify-between items-center gap-6 pt-3 border-t border-slate-100/60">
             <span className="flex items-center gap-2 text-sm">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]"></span>
-              <span className="text-amber-700 font-medium">Chờ thu</span>
+              <span className="text-amber-700 font-medium">Pending</span>
             </span>
             <span className="font-bold text-amber-600 tabular-nums">{formatVND(remaining)}</span>
           </div>
@@ -135,6 +137,28 @@ export default function Dashboard({ students, classes, salarySlips = [], setActi
     const now = new Date();
     return `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
   });
+  const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  
+  const [pickerYear, setPickerYear] = useState(() => parseInt(selectedMonth.split('-')[0]));
+
+  useEffect(() => {
+    if (isMonthPickerOpen) {
+      setPickerYear(parseInt(selectedMonth.split('-')[0]));
+    }
+  }, [isMonthPickerOpen, selectedMonth]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+        setIsMonthPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   // Calculate financial data dynamically based on selected month
   let tongTienCoTheThu = 0;
@@ -168,9 +192,9 @@ export default function Dashboard({ students, classes, salarySlips = [], setActi
   const soTienCoTheThuConLai = tongTienCoTheThu - soTienThanhToan - choThanhToan;
 
   const donutData = [
-    { name: 'Số tiền thanh toán', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: '#10b981' }, // Emerald 500
-    { name: 'Chờ thanh toán', value: choThanhToan > 0 ? choThanhToan : 0, fill: '#f59e0b' }, // Amber 500
-    { name: 'Số tiền có thể thu còn lại', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: '#38bdf8' } // Sky 400
+    { name: 'Paid Amount', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: '#10b981' }, // Emerald 500
+    { name: 'Pending Payment', value: choThanhToan > 0 ? choThanhToan : 0, fill: '#f59e0b' }, // Amber 500
+    { name: 'Remaining Collectible', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: '#38bdf8' } // Sky 400
   ];
 
   // Calculate classes this week
@@ -233,179 +257,258 @@ export default function Dashboard({ students, classes, salarySlips = [], setActi
   }, 0);
 
   const totalMonthlyIncome = selectedMonthNetSalary + soTienThanhToan;
+  
+  // Dashboard Target
+  const defaultMonthlyTarget = Math.max(15000000, Math.ceil(totalMonthlyIncome / 5000000) * 5000000);
+  const targetProgressPercent = Math.min(100, Math.round((totalMonthlyIncome / defaultMonthlyTarget) * 100));
 
   const getGreeting = () => {
     const hour = new Date().getHours();
-    const name = displayName || 'bạn';
-    if (hour < 12) return `Chào buổi sáng, ${name}!`;
-    if (hour < 18) return `Chào buổi chiều, ${name}!`;
-    return `Chào buổi tối, ${name}!`;
+    const name = displayName || 'there';
+    if (hour < 12) return `Good morning, ${name}!`;
+    if (hour < 18) return `Good afternoon, ${name}!`;
+    return `Good evening, ${name}!`;
   };
 
   return (
-    <div className="space-y-8 pb-10">
-      <div className="flex flex-col gap-1 items-start">
-        <motion.h1 
-          initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, ease: 'easeOut' }}
-          className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1"
-        >
-          {getGreeting()}
-        </motion.h1>
-        <motion.p
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}
-          className="text-slate-600 font-medium text-lg"
-        >
-          Dưới đây là tình hình hoạt động trung tâm của bạn
-        </motion.p>
+    <div className="space-y-8 pb-10 relative">
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-indigo-100/40 to-transparent blur-[100px] rounded-full pointer-events-none -z-10"></div>
+      
+      <div className="flex flex-col md:flex-row justify-between md:items-end items-start gap-4 mb-2">
+        <div className="flex flex-col gap-1 items-start">
+          <motion.h1 
+            initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.32, 0.72, 0, 1] }}
+            className="text-3xl sm:text-4xl font-extrabold tracking-tight drop-shadow-sm pb-1 animate-rainbow-text"
+          >
+            {getGreeting()}
+          </motion.h1>
+          <motion.p
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3, duration: 0.8 }}
+            className="text-slate-500 font-medium text-lg"
+          >
+            Financial overview and activity for Month {selectedMonth.split('-')[1]}
+          </motion.p>
+        </div>
+        
+        <div className="relative shrink-0 z-50" ref={pickerRef}>
+          <motion.button
+            initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4, duration: 0.8, ease: [0.32, 0.72, 0, 1] }}
+            type="button"
+            onClick={() => setIsMonthPickerOpen(!isMonthPickerOpen)}
+            className={`flex items-center gap-3 border transition-all duration-300 rounded-2xl px-5 py-3.5 shadow-sm hover:shadow-md ${isMonthPickerOpen ? 'bg-indigo-600 border-indigo-600 text-white shadow-indigo-500/20' : 'bg-white border-slate-200 hover:border-indigo-200 text-slate-700'}`}
+          >
+            <div className={`p-1.5 rounded-lg ${isMonthPickerOpen ? 'bg-white/20' : 'bg-indigo-50'}`}>
+              <Calendar className={`w-5 h-5 ${isMonthPickerOpen ? 'text-white' : 'text-indigo-600'}`} />
+            </div>
+            <div className="flex flex-col text-left">
+               <span className={`text-[10px] font-bold uppercase tracking-wider ${isMonthPickerOpen ? 'text-indigo-200' : 'text-slate-400'}`}>Filter by</span>
+               <span className="font-bold text-sm leading-none shrink-0 mt-0.5">Month {selectedMonth.split('-')[1]}, {selectedMonth.split('-')[0]}</span>
+            </div>
+            <ChevronDown className={`w-5 h-5 ml-2 transition-transform duration-300 ${isMonthPickerOpen ? 'rotate-180 text-white/70' : 'text-slate-400'}`} />
+          </motion.button>
+          {isMonthPickerOpen && (
+            <div className="absolute right-0 top-[calc(100%+0.5rem)] w-[300px] bg-white/95 backdrop-blur-2xl rounded-3xl shadow-[0_24px_80px_-12px_rgba(0,0,0,0.2)] border border-slate-100/80 p-5 origin-top-right animate-in fade-in zoom-in-95 duration-200">
+              <div className="flex items-center justify-between mb-5 bg-slate-50 rounded-2xl p-2 border border-slate-100">
+                <button onClick={() => setPickerYear(y => y - 1)} className="p-2 hover:bg-white rounded-xl text-slate-500 transition-all hover:shadow-sm">
+                   <ChevronDown className="w-5 h-5 rotate-90" />
+                </button>
+                <span className="font-extrabold text-slate-800 tracking-tight text-xl">{pickerYear}</span>
+                <button onClick={() => setPickerYear(y => y + 1)} className="p-2 hover:bg-white rounded-xl text-slate-500 transition-all hover:shadow-sm">
+                   <ChevronDown className="w-5 h-5 -rotate-90" />
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2.5">
+                 {monthNames.map((name, idx) => {
+                    const monthStr = (idx + 1).toString().padStart(2, '0');
+                    const value = `${pickerYear}-${monthStr}`;
+                    const isSelected = selectedMonth === value;
+                    return (
+                      <button
+                         key={monthStr}
+                         onClick={() => {
+                            setSelectedMonth(value);
+                            setIsMonthPickerOpen(false);
+                         }}
+                         className={`py-3 text-sm font-bold rounded-2xl transition-all ${isSelected ? 'bg-gradient-to-br from-indigo-500 to-indigo-600 text-white shadow-lg shadow-indigo-500/30 ring-2 ring-indigo-500 ring-offset-2 ring-offset-white' : 'text-slate-600 bg-white hover:bg-indigo-50 hover:text-indigo-700 border border-slate-100 hover:border-indigo-200'}`}
+                      >
+                         {monthNames[idx]}
+                      </button>
+                    )
+                 })}
+              </div>
+              <div className="mt-5 pt-4 border-t border-slate-100 flex justify-center">
+                 <button 
+                    onClick={() => {
+                       const now = new Date();
+                       setSelectedMonth(`${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`);
+                       setIsMonthPickerOpen(false);
+                    }}
+                    className="flex items-center gap-2 text-sm font-bold text-indigo-600 bg-indigo-50 px-6 py-2.5 rounded-full hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
+                 >
+                    Current Month Data
+                 </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
       
       <motion.div 
+
         initial="hidden" animate="visible"
         variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.12 } } }}
-        className="grid grid-cols-1 md:grid-cols-3 gap-6"
+        className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"
       >
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           onClick={() => setActiveTab && setActiveTab('students')}
-          className="bg-white/80 backdrop-blur-2xl border border-white/80 shadow-sm overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_10px_40px_-10px_rgba(56,189,248,0.3)] hover:bg-white group relative"
+          className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(56,189,248,0.12)] group relative"
         >
-          <div className="bg-noise rounded-[24px]"></div>
-          <div className="absolute top-0 right-0 p-4 opacity-50 group-hover:opacity-100 transition-opacity z-10">
-             <ArrowUpRight className="w-5 h-5 text-slate-400 group-hover:text-sky-500" />
+          <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/60 rounded-full blur-[40px] -mr-10 -mt-10 transition-colors group-hover:bg-sky-200/60 pointer-events-none"></div>
+          <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+             <ArrowUpRight className="w-4 h-4 text-sky-500" />
           </div>
-          <div className="p-8 relative z-10">
-            <div className="flex flex-col gap-6">
-              <div className="flex justify-between items-start">
-                <div className="bg-gradient-to-br from-sky-100 to-sky-50 p-3 rounded-2xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
-                  <Users className="h-7 w-7 text-sky-500" />
-                </div>
+          <div className="p-5 relative z-10 flex flex-col h-full justify-between">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="bg-gradient-to-br from-sky-100 to-sky-50 p-2.5 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
+                <Users className="h-5 w-5 text-sky-500" />
               </div>
-              <div>
-                <dt className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Học viên hoạt động</dt>
-                <dd className="text-5xl font-extrabold text-slate-800 tracking-tight">{students.filter(s => s.status !== 'inactive').length}</dd>
-              </div>
+              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1">Active Students</dt>
+            </div>
+            <div className="mt-2 text-right">
+              <dd className="text-2xl lg:text-3xl font-extrabold text-slate-800 tracking-tight">
+                <NumberTicker value={students.filter(s => s.status !== 'inactive').length} />
+              </dd>
             </div>
           </div>
+          {/* Glare effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/40 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
 
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           onClick={() => setActiveTab && setActiveTab('classes')}
-          className="bg-white/80 backdrop-blur-2xl border border-white/80 shadow-sm overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_10px_40px_-10px_rgba(16,185,129,0.3)] hover:bg-white group relative"
+          className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(16,185,129,0.12)] group relative"
         >
-          <div className="bg-noise rounded-[24px]"></div>
-          <div className="absolute top-0 right-0 p-4 opacity-50 group-hover:opacity-100 transition-opacity z-10">
-             <ArrowUpRight className="w-5 h-5 text-slate-400 group-hover:text-emerald-500" />
+          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100/60 rounded-full blur-[40px] -mr-10 -mt-10 transition-colors group-hover:bg-emerald-200/60 pointer-events-none"></div>
+          <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+             <ArrowUpRight className="w-4 h-4 text-emerald-500" />
           </div>
-          <div className="p-8 relative z-10">
-            <div className="flex flex-col gap-6">
-              <div className="flex justify-between items-start">
-                <div className="bg-gradient-to-br from-emerald-100 to-emerald-50 p-3 rounded-2xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
-                  <Calendar className="h-7 w-7 text-emerald-600" />
-                </div>
+          <div className="p-5 relative z-10 flex flex-col h-full justify-between">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="bg-gradient-to-br from-emerald-100 to-emerald-50 p-2.5 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
+                <Calendar className="h-5 w-5 text-emerald-600" />
               </div>
-              <div>
-                <dt className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Lớp học tuần này</dt>
-                <dd className="text-5xl font-extrabold text-slate-800 tracking-tight">{classesThisWeek}</dd>
-              </div>
+              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1">Classes This Week</dt>
+            </div>
+            <div className="mt-2 text-right">
+              <dd className="text-2xl lg:text-3xl font-extrabold text-slate-800 tracking-tight">
+                <NumberTicker value={classesThisWeek} />
+              </dd>
             </div>
           </div>
+          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/40 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
 
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           onClick={() => setActiveTab && setActiveTab('finances')}
-          className="bg-white/80 backdrop-blur-2xl border border-white/80 shadow-sm overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_10px_40px_-10px_rgba(245,158,11,0.3)] hover:bg-white group relative"
+          className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(245,158,11,0.12)] group relative"
         >
-          <div className="bg-noise rounded-[24px]"></div>
-          <div className="absolute top-0 right-0 p-4 opacity-50 group-hover:opacity-100 transition-opacity z-10">
-             <ArrowUpRight className="w-5 h-5 text-slate-400 group-hover:text-amber-500" />
+          <div className="absolute top-0 right-0 w-32 h-32 bg-amber-100/60 rounded-full blur-[40px] -mr-10 -mt-10 transition-colors group-hover:bg-amber-200/60 pointer-events-none"></div>
+          <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+             <ArrowUpRight className="w-4 h-4 text-amber-500" />
           </div>
-          <div className="p-8 relative z-10">
-            <div className="flex flex-col gap-6">
-              <div className="flex justify-between items-start">
-                <div className="bg-gradient-to-br from-amber-100 to-amber-50 p-3 rounded-2xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
-                  <Banknote className="h-7 w-7 text-amber-600" />
-                </div>
+          <div className="p-5 relative z-10 flex flex-col h-full justify-between">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="bg-gradient-to-br from-amber-100 to-amber-50 p-2.5 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
+                <Banknote className="h-5 w-5 text-amber-600" />
               </div>
-              <div>
-                <dt className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Chờ thanh toán</dt>
-                <dd className="text-3xl lg:text-4xl font-extrabold text-slate-800 tracking-tight leading-tight mt-1 truncate">{formatVND(choThanhToan)}</dd>
-              </div>
+              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1 leading-tight">Pending Payments</dt>
+            </div>
+            <div className="mt-2 text-right">
+              <dd className="text-2xl lg:text-3xl font-extrabold text-slate-800 tracking-tight truncate">
+                <NumberTicker value={choThanhToan} isCurrency />
+              </dd>
             </div>
           </div>
+          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/40 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
 
          <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           onClick={() => setActiveTab && setActiveTab('salary')}
-          className="bg-white/80 backdrop-blur-2xl border border-white/80 shadow-sm overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_10px_40px_-10px_rgba(14,165,233,0.3)] hover:bg-white group relative"
+          className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(14,165,233,0.12)] group relative"
         >
-          <div className="bg-noise rounded-[24px]"></div>
-          <div className="absolute top-0 right-0 p-4 opacity-50 group-hover:opacity-100 transition-opacity z-10">
-             <ArrowUpRight className="w-5 h-5 text-slate-400 group-hover:text-sky-500" />
+          <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-100/60 rounded-full blur-[40px] -mr-10 -mt-10 transition-colors group-hover:bg-indigo-200/60 pointer-events-none"></div>
+          <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+             <ArrowUpRight className="w-4 h-4 text-indigo-500" />
           </div>
-          <div className="p-8 relative z-10">
-            <div className="flex flex-col gap-6">
-              <div className="flex justify-between items-start">
-                <div className="bg-gradient-to-br from-indigo-100 to-indigo-50 p-3 rounded-2xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
-                  <CreditCard className="h-7 w-7 text-indigo-600" />
-                </div>
+          <div className="p-5 relative z-10 flex flex-col h-full justify-between">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="bg-gradient-to-br from-indigo-100 to-indigo-50 p-2.5 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
+                <CreditCard className="h-5 w-5 text-indigo-600" />
               </div>
-              <div>
-                <dt className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Lương Net tháng {selectedMonth.split('-')[1]}</dt>
-                <dd className="text-3xl lg:text-4xl font-extrabold text-indigo-700 tracking-tight leading-tight mt-1 truncate">{formatVND(selectedMonthNetSalary)}</dd>
-              </div>
+              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1">Net Salary</dt>
+            </div>
+            <div className="mt-2 text-right">
+              <dd className="text-2xl lg:text-3xl font-extrabold text-indigo-700 tracking-tight truncate">
+                <NumberTicker value={selectedMonthNetSalary} isCurrency />
+              </dd>
             </div>
           </div>
+          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/40 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
 
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
-          className="bg-white/80 backdrop-blur-2xl border border-white/80 shadow-sm overflow-hidden rounded-[24px] hover:bg-white group relative md:col-span-2"
+          className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] relative group hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(236,72,153,0.12)] transition-all duration-300"
         >
-          <div className="bg-noise rounded-[24px]"></div>
-          <div className="p-8 relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="flex flex-col gap-4">
-              <div className="flex justify-between items-start">
-                <div className="bg-gradient-to-br from-emerald-100 to-emerald-50 p-3 rounded-2xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
-                   <TrendingUp className="h-7 w-7 text-emerald-600" />
+          <div className="absolute top-0 right-0 w-32 h-32 bg-pink-100/60 rounded-full blur-[40px] -mr-10 -mt-10 transition-colors group-hover:bg-pink-200/60 pointer-events-none"></div>
+          <div className="p-4 relative z-10 flex flex-col h-full justify-between">
+            <div className="flex justify-between items-center mb-2">
+              <div className="flex items-center gap-2">
+                <div className="bg-gradient-to-br from-pink-100 to-pink-50 p-2 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
+                  <Target className="h-4 w-4 text-pink-500" />
                 </div>
+                <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">My Target</dt>
               </div>
-              <div>
-                <dt className="text-sm font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-2">
-                  Tổng thu nhập <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md text-[10px]">Tháng {selectedMonth.split('-')[1]}</span>
-                </dt>
-                <dd className="text-4xl lg:text-5xl font-extrabold text-emerald-600 tracking-tight leading-tight mt-1 truncate">{formatVND(totalMonthlyIncome)}</dd>
-              </div>
+              <div className="text-[10px] font-extrabold text-pink-500 bg-pink-50 px-1.5 py-0.5 rounded-md inline-block">{formatVND(defaultMonthlyTarget)}</div>
             </div>
-            <div className="space-y-3 w-full md:w-1/2 p-4 bg-slate-50/50 rounded-xl border border-slate-100">
-               <div className="flex justify-between text-sm">
-                  <span className="text-slate-600 font-medium">Lương Net</span>
-                  <span className="font-bold text-slate-800">{formatVND(selectedMonthNetSalary)}</span>
-               </div>
-               <div className="flex justify-between text-sm">
-                  <span className="text-slate-600 font-medium">Gia sư (đã thu)</span>
-                  <span className="font-bold text-slate-800">{formatVND(soTienThanhToan)}</span>
-               </div>
-               <div className="pt-2 border-t border-slate-200/50 flex justify-between text-sm">
-                  <span className="text-emerald-700 font-bold uppercase tracking-wider text-[11px]">Tổng cộng</span>
-                  <span className="font-extrabold text-emerald-700">{formatVND(totalMonthlyIncome)}</span>
-               </div>
+            
+            <div className="flex items-center gap-3 mt-1">
+              <div className="shrink-0 group-hover:scale-105 transition-transform duration-500 ease-out">
+                <ProgressRadial 
+                  progress={targetProgressPercent} 
+                  size={42} 
+                  strokeWidth={5} 
+                  color="stroke-pink-500" 
+                  backgroundColor="stroke-pink-100"
+                >
+                  <span className="text-xs font-black text-slate-800">{targetProgressPercent}%</span>
+                </ProgressRadial>
+              </div>
+              <div className="flex-1 text-right overflow-hidden">
+                <dt className="text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Earned</dt>
+                <dd className="text-xl lg:text-2xl font-extrabold text-slate-800 tracking-tight truncate">
+                  <NumberTicker value={totalMonthlyIncome} isCurrency />
+                </dd>
+              </div>
             </div>
           </div>
+          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/40 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
       </motion.div>
 
       <motion.div 
-        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, ease: 'easeOut' }}
+        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.8, ease: [0.32, 0.72, 0, 1] }}
         className="grid grid-cols-1 lg:grid-cols-2 gap-8"
       >
         {/* Revenue Trend Chart (50%) */}
         <div className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-sm rounded-[24px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:shadow-lg transition-all duration-300 relative overflow-hidden">
           <div className="bg-noise rounded-[24px]"></div>
           <div className="p-8 flex flex-col h-full min-h-[500px] relative z-10">
-            <h3 className="text-xl font-bold text-slate-800 tracking-tight mb-8">Xu hướng doanh thu</h3>
+            <h3 className="text-xl font-bold text-slate-800 tracking-tight mb-8">Revenue Trend</h3>
             <div className="flex-1 w-full min-h-0">
               <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                 <BarChart data={dynamicRevenueTrendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -435,37 +538,23 @@ export default function Dashboard({ students, classes, salarySlips = [], setActi
                   <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 13, fontWeight: 500 }} tickFormatter={formatYAxisCurrency} dx={-10} />
                   <RechartsTooltip content={<CustomAreaTooltip />} cursor={{ fill: '#f0f9ff', opacity: 0.5, radius: 8 }} />
                   <Legend verticalAlign="top" height={40} iconType="circle" wrapperStyle={{ paddingBottom: '24px', fontSize: '13px', fontWeight: 600, color: '#475569' }} />
-                  <Bar dataKey="potential" name="Tổng thu kỳ vọng" fill="url(#colorPotential)" radius={[8, 8, 0, 0]} maxBarSize={42} isAnimationActive={true} animationDuration={800} animationEasing="ease-out" filter="url(#barGlow)" />
-                  <Bar dataKey="actual" name="Đã thanh toán" fill="url(#colorActual)" radius={[8, 8, 0, 0]} maxBarSize={42} isAnimationActive={true} animationDuration={1000} animationEasing="ease-out" filter="url(#barGlow)" />
-                  <Bar dataKey="remaining" name="Chờ thanh toán" fill="url(#colorRemaining)" radius={[8, 8, 0, 0]} maxBarSize={42} isAnimationActive={true} animationDuration={1200} animationEasing="ease-out" filter="url(#barGlow)" />
+                  <Bar dataKey="potential" name="Expected Revenue" fill="url(#colorPotential)" radius={[8, 8, 0, 0]} maxBarSize={42} isAnimationActive={true} animationDuration={800} animationEasing="ease-out" filter="url(#barGlow)" />
+                  <Bar dataKey="actual" name="Paid" fill="url(#colorActual)" radius={[8, 8, 0, 0]} maxBarSize={42} isAnimationActive={true} animationDuration={1000} animationEasing="ease-out" filter="url(#barGlow)" />
+                  <Bar dataKey="remaining" name="Pending" fill="url(#colorRemaining)" radius={[8, 8, 0, 0]} maxBarSize={42} isAnimationActive={true} animationDuration={1200} animationEasing="ease-out" filter="url(#barGlow)" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
         </div>
 
-        {/* Tỷ lệ thu hồi học phí (Donut Chart) (50%) */}
+        {/* Tuition Recovery Donut Chart (50%) */}
         <div className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-sm rounded-[24px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:shadow-lg transition-all duration-300 relative overflow-hidden">
           <div className="bg-noise rounded-[24px]"></div>
           <div className="p-8 flex-1 min-h-[500px] flex flex-col relative z-10">
             <div className="flex justify-between items-center mb-8 gap-4">
-              <h3 className="text-xl font-bold text-slate-800 tracking-tight">Thu hồi học phí</h3>
-              <div className="relative shrink-0 group">
-                <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 hover:border-slate-300 transition-all duration-300 rounded-[12px] px-4 py-2">
-                  <Calendar className="w-5 h-5 text-slate-500" />
-                  <input
-                    type="month"
-                    id="financialMonthFilter"
-                    value={selectedMonth}
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        setSelectedMonth(e.target.value);
-                      }
-                    }}
-                    className="bg-transparent border-none p-0 text-slate-700 font-semibold focus:ring-0 cursor-pointer outline-none w-[110px] text-sm"
-                    style={{ WebkitAppearance: 'none' }}
-                  />
-                </div>
+              <h3 className="text-xl font-bold text-slate-800 tracking-tight">Tuition Recovery</h3>
+              <div className="bg-sky-50 text-sky-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-sky-100">
+                 Month {selectedMonth.split('-')[1]}, {selectedMonth.split('-')[0]}
               </div>
             </div>
             
@@ -508,37 +597,70 @@ export default function Dashboard({ students, classes, salarySlips = [], setActi
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                   <span className="text-5xl leading-none font-extrabold text-slate-800 tracking-tighter drop-shadow-sm">{(tongTienCoTheThu > 0 ? (soTienThanhToan / tongTienCoTheThu) * 100 : 0).toFixed(0)}%</span>
-                  <span className="text-[0.65rem] font-bold text-slate-500 uppercase tracking-[0.25em] mt-3 opacity-60">Hoàn thành</span>
+                  <span className="text-[0.65rem] font-bold text-slate-500 uppercase tracking-[0.25em] mt-3 opacity-60">Completed</span>
                 </div>
               </motion.div>
             </div>
             
             <div className="mt-8 bg-white/60 backdrop-blur-md rounded-[24px] p-6 ring-1 ring-white/60 shadow-sm border border-slate-100/50">
               <div className="flex justify-between items-center pb-5 border-b border-slate-100/60 mb-5">
-                <span className="text-[0.8rem] font-bold text-slate-600 uppercase tracking-widest">Tổng thu kỳ vọng</span>
+                <span className="text-[0.8rem] font-bold text-slate-600 uppercase tracking-widest">Expected Revenue</span>
                 <span className="font-extrabold text-xl text-slate-800 tracking-tight">{formatVND(tongTienCoTheThu)}</span>
               </div>
               <div className="space-y-4">
                 <div className="flex items-center justify-between group/item">
                   <div className="flex items-center gap-3 w-1/2">
                     <div className="w-3 h-3 rounded-full bg-[#10b981] shadow-[0_0_8px_rgba(16,185,129,0.4)]"></div>
-                    <span className="text-sm font-semibold text-slate-700 truncate">Đã thanh toán</span>
+                    <span className="text-sm font-semibold text-slate-700 truncate">Paid</span>
                   </div>
                   <span className="font-bold text-slate-800 text-right w-1/2">{formatVND(soTienThanhToan)}</span>
                 </div>
                 <div className="flex items-center justify-between group/item">
                   <div className="flex items-center gap-3 w-1/2">
                     <div className="w-3 h-3 rounded-full bg-[#f59e0b] shadow-[0_0_8px_rgba(245,158,11,0.4)]"></div>
-                    <span className="text-sm font-semibold text-slate-700 truncate">Chờ thanh toán</span>
+                    <span className="text-sm font-semibold text-slate-700 truncate">Pending</span>
                   </div>
                   <span className="font-bold text-slate-800 text-right w-1/2">{formatVND(choThanhToan)}</span>
                 </div>
                 <div className="flex items-center justify-between group/item">
                   <div className="flex items-center gap-3 w-1/2">
                     <div className="w-3 h-3 rounded-full bg-[#38bdf8] shadow-[0_0_8px_rgba(56,189,248,0.4)]"></div>
-                    <span className="text-sm font-semibold text-slate-700 truncate">Có thể thu thêm</span>
+                    <span className="text-sm font-semibold text-slate-700 truncate">Collectible</span>
                   </div>
                   <span className="font-bold text-slate-800 text-right w-1/2">{formatVND(soTienCoTheThuConLai)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 bg-gradient-to-br from-emerald-50/50 to-emerald-100/50 backdrop-blur-md rounded-[24px] p-6 ring-1 ring-emerald-200/50 shadow-sm border border-emerald-100 border-t-white relative overflow-hidden group/income">
+              <div className="absolute -right-6 -top-6 text-emerald-200/50 w-24 h-24 transform rotate-12 transition-transform group-hover/income:scale-110 duration-700 pointer-events-none">
+                <TrendingUp className="w-full h-full" />
+              </div>
+              <div className="relative z-10">
+                <div className="flex justify-between items-center pb-4 border-b border-white/60 mb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 bg-emerald-100/80 rounded-lg shadow-inner">
+                      <TrendingUp className="w-4 h-4 text-emerald-600" />
+                    </div>
+                    <span className="text-[0.8rem] font-bold text-emerald-700 uppercase tracking-widest">Total Income</span>
+                  </div>
+                  <span className="font-extrabold text-2xl text-emerald-600 tracking-tight">{formatVND(totalMonthlyIncome)}</span>
+                </div>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+                      <span className="text-slate-600 font-medium text-xs uppercase tracking-wider">Net Salary</span>
+                    </div>
+                    <span className="font-bold text-slate-700 text-sm">{formatVND(selectedMonthNetSalary)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                      <span className="text-slate-600 font-medium text-xs uppercase tracking-wider">Tutor (Paid)</span>
+                    </div>
+                    <span className="font-bold text-slate-700 text-sm">{formatVND(soTienThanhToan)}</span>
+                  </div>
                 </div>
               </div>
             </div>

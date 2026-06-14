@@ -43,8 +43,8 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
             <Clock className="w-6 h-6 relative z-10" />
           </div>
           <div>
-            <h2 className="text-2xl font-extrabold text-sky-950 tracking-tight">Lịch Sử Giao Dịch</h2>
-            <p className="text-[15px] font-medium text-sky-900/60 mt-1">Các phiên thu học phí</p>
+            <h2 className="text-2xl font-extrabold text-sky-950 tracking-tight">Transaction History</h2>
+            <p className="text-[15px] font-medium text-sky-900/60 mt-1">Tuition collection sessions</p>
           </div>
         </div>
         
@@ -87,7 +87,7 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
                                  setDeletingRecordId(record.id);
                                }}
                                className="w-8 h-8 rounded-full bg-white border border-rose-100 shadow-sm flex items-center justify-center text-rose-400 group-hover:text-rose-600 group-hover:bg-rose-50 transition-colors z-20 hover:scale-110"
-                               title="Xóa giao dịch"
+                               title="Delete transaction"
                              >
                                <Trash2 className="w-4 h-4" />
                              </button>
@@ -100,7 +100,7 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
                         <div className="flex gap-4 pt-4 border-t border-sky-100/50 relative z-10 w-full justify-between items-center">
                            <div className="flex items-center gap-1.5 text-sky-700/80 bg-sky-50/80 px-2 py-1 rounded-lg">
                              <CheckCircle className="w-3.5 h-3.5 text-sky-500" />
-                             <span className="text-[12px] font-bold">{record.unpaidSessions} buổi</span>
+                             <span className="text-[12px] font-bold">{record.unpaidSessions} sessions</span>
                            </div>
                            <span className="text-[16px] font-extrabold text-emerald-600">+{formatVND(record.amount)}</span>
                         </div>
@@ -124,8 +124,8 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
               <FileSpreadsheet className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-2xl font-extrabold text-sky-950 tracking-tight">Chi Tiết Biên Lai</h3>
-              <p className="text-[14px] font-medium text-sky-900/60 mt-1">{selectedHistoryRecord ? new Date(selectedHistoryRecord.timestamp).toLocaleString('vi-VN') : ''}</p>
+              <h3 className="text-2xl font-extrabold text-sky-950 tracking-tight">Receipt Details</h3>
+              <p className="text-[14px] font-medium text-sky-900/60 mt-1">{selectedHistoryRecord ? new Date(selectedHistoryRecord.timestamp).toLocaleString('en-US') : ''}</p>
             </div>
           </div>
         }
@@ -137,18 +137,18 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
                <h4 className="text-3xl font-black text-emerald-600">{formatVND(selectedHistoryRecord.amount)}</h4>
              </div>
              <div>
-               <h4 className="font-extrabold text-sky-950 text-base mb-3 border-b border-sky-100 pb-2">Thông tin thanh toán</h4>
+               <h4 className="font-extrabold text-sky-950 text-base mb-3 border-b border-sky-100 pb-2">Payment Information</h4>
                <div className="space-y-3">
                  <div className="flex justify-between items-center text-[14px]">
-                   <span className="text-sky-700/70 font-medium">Học viên</span>
+                   <span className="text-sky-700/70 font-medium">Student</span>
                    <span className="font-bold text-sky-950">{selectedHistoryRecord.studentName}</span>
                  </div>
                  <div className="flex justify-between items-center text-[14px]">
-                   <span className="text-sky-700/70 font-medium">Số buổi đã thu</span>
-                   <span className="font-bold text-sky-950">{selectedHistoryRecord.unpaidSessions} buổi</span>
+                   <span className="text-sky-700/70 font-medium">Sessions Collected</span>
+                   <span className="font-bold text-sky-950">{selectedHistoryRecord.unpaidSessions} sessions</span>
                  </div>
                  <div className="flex justify-between items-center text-[14px]">
-                   <span className="text-sky-700/70 font-medium">Mã giao dịch</span>
+                   <span className="text-sky-700/70 font-medium">Transaction ID</span>
                    <span className="font-bold text-sky-950">{selectedHistoryRecord.id}</span>
                  </div>
                </div>
@@ -161,18 +161,18 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
         isOpen={!!deletingRecordId}
         onClose={() => setDeletingRecordId(null)}
         maxWidth="sm"
-        title="Xóa lịch sử giao dịch"
+        title="Delete Transaction History"
         footer={
           <>
             <Button variant="outline" onClick={() => setDeletingRecordId(null)} className="flex-1 font-semibold rounded-[16px]">
-              Hủy
+              Cancel
             </Button>
             <Button 
               variant="danger" 
               onClick={handleDelete}
               className="flex-1 font-semibold rounded-[16px]"
             >
-              Xóa lịch sử
+              Delete
             </Button>
           </>
         }
@@ -183,7 +183,7 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
             <AlertTriangle className="w-8 h-8 text-rose-500 relative z-10" />
           </div>
           <p className="text-sky-800/90 text-center text-[15px] leading-relaxed max-w-[260px]">
-            Bạn có chắc muốn xoá lịch sử giao dịch này? Hành động này sẽ hoàn tác cả các buổi học đã được đánh dấu là <span className="font-bold text-emerald-600">Đã thanh toán</span>.
+            Are you sure you want to delete this transaction history? This action will also revert the class sessions that were marked as <span className="font-bold text-emerald-600">Paid</span>.
           </p>
         </div>
       </Modal>

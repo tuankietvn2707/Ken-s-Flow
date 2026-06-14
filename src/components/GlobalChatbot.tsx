@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MessageCircle, X, Send, Bot, User, FileText, Download } from 'lucide-react';
+import { MessageCircle, X, Send, Bot, User, FileText, Download, Sparkles } from 'lucide-react';
 import { GoogleGenAI } from '@google/genai';
 import OpenAI from 'openai';
 import { Transaction, Goal, TransactionType, Student, ClassSession } from '../types';
@@ -68,7 +68,7 @@ export default function GlobalChatbot({
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
-    { id: '1', sender: 'ai', text: 'Chào bạn! Mình là trợ lý AI. Mình có thể giúp gì cho bạn hôm nay (về học viên, lịch học hay tài chính)?' }
+    { id: '1', sender: 'ai', text: 'Xin chào! Mình là TutorFlow AI Assistant. Mình có thể giúp gì cho bạn hôm nay (quản lý học viên, xếp lịch học, thống kê tài chính...)?' }
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -136,12 +136,12 @@ export default function GlobalChatbot({
     try {
       // Context for AI
       const systemInstruction = `
-Bạn là trợ lý AI thông minh, quản lý cả học viên, lịch dạy học và tài chính cá nhân.
+Bạn là trợ lý AI thông minh "TutorFlow AI Assistant", quản lý cả học viên, lịch dạy học và tài chính cá nhân. Luôn luôn trả lời bằng Tiếng Việt.
 Dữ liệu hiện tại của người dùng:
 - Giao dịch gần đây: ${JSON.stringify(transactions.slice(0, 50))}
 - Mục tiêu tiết kiệm: ${JSON.stringify(goals)}
-- Học viên hiện tại: ${JSON.stringify(students.map(s => ({id: s.id, name: s.name, phone: s.phone, currentSubject: s.currentSubject})))}
-- Lịch học: ${JSON.stringify(classes.slice(0, 20).map(c => ({id: c.id, studentId: c.studentId, date: c.date, time: c.time, status: c.status})))}
+- Current students: ${JSON.stringify(students.map(s => ({id: s.id, name: s.name, currentLevel: s.currentLevel, goal: s.goal})))}
+- Class sessions: ${JSON.stringify(classes.slice(0, 20).map(c => ({id: c.id, studentId: c.studentId, date: c.date, topic: c.topic, isPaid: c.isPaid})))}
 
 QUY TẮC QUAN TRỌNG:
 1. NẾU người dùng yêu cầu thực hiện thao tác Thêm/Sửa/Xóa (Học viên, Lịch học, Giao dịch, Mục tiêu), bạn PHẢI phân tích và trả về DUY NHẤT một chuỗi JSON hợp lệ, KHÔNG có markdown hay văn bản nào khác.
@@ -149,14 +149,14 @@ Cấu trúc JSON: {"action": "<tên_hành_động>", "data": { <dữ liệu tư�
 
 Các action hỗ trợ:
 - "add_transaction": {"type": "expense" | "income", "source": "cash" | "banking", "amount": number, "description": "string", "category": "string"}
-- "add_student": {"name": "string", "phone": "string", "email": "string", "fee": number, "currentSubject": "string", "parentDetails": "string"}
-- "add_class": {"studentId": "string", "date": "YYYY-MM-DD", "time": "HH:MM", "duration": number, "status": "scheduled" | "completed" | "cancelled", "notes": "string"}
-- "update_class": {"id": "string", "status": "scheduled" | "completed" | "cancelled"}
+- "add_student": {"name": "string", "occupation": "string", "currentLevel": "string", "goal": "string", "fee": number, "feeCycle": number, "schedule": "string", "notes": "string"}
+- "add_class": {"studentId": "string", "date": "YYYY-MM-DD", "time": "HH:MM", "topic": "string", "duration": number}
+- "update_class": {"id": "string", "isPaid": boolean}
 
 * Chú ý: NẾU thông tin chưa đủ (ví dụ thiếu mã học viên, số tiền), KHÔNG trả về JSON. Thay vào đó hãy đặt câu hỏi văn bản để hỏi người dùng lấy thêm chi tiết. Để tìm studentId, hãy dựa vào tên trong danh sách.
 
 2. NẾU người dùng hỏi thông tin (VD: học viên, lịch học, báo cáo tài chính, tổng thu chi):
-Hãy trả lời như một người trợ lý đắc lực, dựa vào phân tích từ dữ liệu JSON được cung cấp. Trả lời chi tiết nhưng súc tích, dễ hiểu, dùng emoji để sinh động. KHÔNG trả về JSON.
+Hãy trả lời như một người trợ lý đắc lực, thân thiện, dựa vào phân tích từ dữ liệu JSON được cung cấp. Trả lời chi tiết nhưng súc tích, dễ hiểu, dùng emoji để sinh động. KHÔNG trả về JSON, LUÔN LUÔN dùng tiếng Việt.
       `;
 
       const callGemini = async () => {
@@ -250,13 +250,15 @@ Hãy trả lời như một người trợ lý đắc lực, dựa vào phân t�
           } else if (action === 'add_student') {
              const newStudent: Student = {
                 id: Date.now().toString(),
-                name: data.name,
-                phone: data.phone || '',
-                email: data.email || '',
-                fee: data.fee,
-                currentSubject: data.currentSubject || '',
-                parentDetails: data.parentDetails || '',
-                joinDate: new Date().toISOString().split('T')[0]
+                name: data.name || '',
+                birthYear: '',
+                occupation: data.occupation || '',
+                currentLevel: data.currentLevel || '',
+                goal: data.goal || '',
+                fee: data.fee || 0,
+                feeCycle: data.feeCycle || 0,
+                schedule: data.schedule || '',
+                notes: data.notes || '',
              };
              addStudent(newStudent);
              aiResponseText = `Đã thêm học viên mới: ${data.name} (Học phí: ${formatNumber(data.fee)}đ). (${usedModel})`;
@@ -266,19 +268,18 @@ Hãy trả lời như một người trợ lý đắc lực, dựa vào phân t�
                 studentId: data.studentId,
                 date: data.date,
                 time: data.time || '18:00',
+                topic: data.topic || '',
                 duration: data.duration || 60,
-                status: data.status || 'scheduled',
-                notes: data.notes || '',
                 isPaid: false
              };
              await addClass(newClass);
              const sName = students.find((s: Student) => s.id === data.studentId)?.name || 'Học viên';
-             aiResponseText = `Đã lên lịch học cho ${sName} vào ${data.date} ${data.time}. (${usedModel})`;
+             aiResponseText = `Đã lên lịch học cho ${sName} vào ${data.date} lúc ${data.time}. (${usedModel})`;
           } else if (action === 'update_class') {
              const cls = classes.find((c: ClassSession) => c.id === data.id);
              if (cls) {
-                await updateClass({...cls, status: data.status || 'completed'});
-                aiResponseText = `Đã cập nhật trạng thái lớp học thành ${data.status}. (${usedModel})`;
+                await updateClass({...cls, isPaid: data.isPaid || false});
+                aiResponseText = `Đã cập nhật trạng thái thanh toán của lớp học. (${usedModel})`;
              } else {
                 aiResponseText = `Không tìm thấy lớp học yêu cầu cập nhật. (${usedModel})`;
              }
@@ -338,31 +339,46 @@ Hãy trả lời như một người trợ lý đắc lực, dựa vào phân t�
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.9 }}
+            initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.9 }}
-            className="absolute bottom-16 right-0 w-80 sm:w-96 glass-panel rounded-2xl shadow-2xl border border-sky-300/30 overflow-hidden flex flex-col"
-            style={{ height: '500px', maxHeight: '80vh' }}
+            exit={{ opacity: 0, y: 20, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 300, damping: 25 }}
+            className="absolute bottom-20 right-0 w-[340px] sm:w-[400px] bg-white/70 backdrop-blur-3xl rounded-[32px] shadow-[0_12px_40px_rgba(14,165,233,0.15)] border border-white overflow-hidden flex flex-col"
+            style={{ height: '560px', maxHeight: '85vh' }}
           >
             {/* Header */}
-            <div className="bg-gradient-to-r from-cyan-500 to-blue-500 p-4 flex justify-between items-center text-white">
-              <div className="flex items-center gap-2">
-                <Bot className="w-6 h-6" />
-                <span className="font-semibold">Trợ lý Trí tuệ nhân tạo (AI)</span>
+            <div className="bg-sky-500/80 backdrop-blur-md p-5 flex justify-between items-center text-white relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-sky-400 rounded-full blur-[40px] -mr-16 -mt-16 pointer-events-none"></div>
+              <div className="flex items-center gap-3 relative z-10">
+                <div className="w-11 h-11 bg-gradient-to-tr from-sky-300 to-white rounded-[16px] shadow-sm flex items-center justify-center backdrop-blur-md border border-white/50">
+                  <Sparkles className="w-6 h-6 text-sky-600 drop-shadow-sm" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-white text-[15px] tracking-wide drop-shadow-sm">TutorFlow AI Assistant</h3>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span>
+                    <span className="text-sky-50 text-[11px] font-medium uppercase tracking-wider">Online</span>
+                  </div>
+                </div>
               </div>
-              <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)} className="hover:bg-white/20 h-8 w-8 text-white rounded-full transition-colors">
+              <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)} className="hover:bg-white/20 h-8 w-8 text-white rounded-full transition-colors relative z-10">
                 <X className="w-5 h-5" />
               </Button>
             </div>
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-sky-50/40 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-sky-50/20 backdrop-blur-md custom-scrollbar relative">
               {messages.map(msg => (
                 <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[80%] p-3 rounded-2xl text-sm whitespace-pre-wrap ${
+                  {msg.sender === 'ai' && (
+                    <div className="w-8 h-8 rounded-[12px] bg-gradient-to-tr from-sky-200 to-white shadow-sm border border-white flex items-center justify-center mr-2 flex-shrink-0 mt-auto">
+                       <Sparkles className="w-4 h-4 text-sky-600" />
+                    </div>
+                  )}
+                  <div className={`max-w-[75%] p-3.5 rounded-[20px] text-[14px] leading-relaxed relative ${
                     msg.sender === 'user' 
-                      ? 'bg-blue-500 text-white rounded-br-sm' 
-                      : 'glass-panel border border-sky-300/30 rounded-bl-sm shadow-sm'
+                      ? 'bg-gradient-to-tr from-sky-500 to-sky-400 text-white rounded-br-sm shadow-md' 
+                      : 'bg-white/80 backdrop-blur-md text-sky-950 border border-white rounded-bl-sm shadow-[0_4px_12px_rgba(14,165,233,0.04)]'
                   }`}>
                     {msg.sender === 'ai' ? (
                       msg.isTyping ? (
@@ -383,11 +399,14 @@ Hãy trả lời như một người trợ lý đắc lực, dựa vào phân t�
                 </div>
               ))}
               {isLoading && (
-                <div className="flex justify-start">
-                  <div className="glass-panel border border-sky-300/30 p-3 rounded-2xl rounded-bl-sm shadow-sm flex gap-1">
-                    <span className="w-2 h-2 bg-cyan-500 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></span>
-                    <span className="w-2 h-2 bg-cyan-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></span>
-                    <span className="w-2 h-2 bg-cyan-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></span>
+                <div className="flex justify-start items-end">
+                   <div className="w-8 h-8 rounded-[12px] bg-gradient-to-tr from-sky-200 to-white shadow-sm border border-white flex items-center justify-center mr-2 flex-shrink-0">
+                       <Sparkles className="w-4 h-4 text-sky-600" />
+                    </div>
+                  <div className="bg-white/80 backdrop-blur-md border border-white p-4 rounded-[20px] rounded-bl-sm shadow-sm flex items-center gap-1.5 h-10">
+                    <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></span>
+                    <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></span>
+                    <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></span>
                   </div>
                 </div>
               )}
@@ -395,33 +414,38 @@ Hãy trả lời như một người trợ lý đắc lực, dựa vào phân t�
             </div>
 
             {/* Quick Actions */}
-            <div className="px-4 py-2 bg-white/50 border-t border-sky-100 flex gap-2 overflow-x-auto custom-scrollbar">
-              <Button variant="secondary" size="sm" onClick={() => handleQuickAction('Báo cáo tuần')} className="whitespace-nowrap rounded-full text-xs h-8">
-                <FileText className="w-3 h-3 mr-1" /> TT Tài chính
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => handleSend('Hôm nay tôi có lịch dạy học viên nào không?')} className="whitespace-nowrap rounded-full text-xs h-8">
-                <FileText className="w-3 h-3 mr-1" /> Lịch dạy hôm nay
-              </Button>
+            <div className="px-5 py-3 bg-white/40 backdrop-blur-md border-t border-sky-100/50 flex gap-2 overflow-x-auto custom-scrollbar shadow-[0_-4px_12px_rgba(0,0,0,0.02)] relative z-10">
+              <button 
+                onClick={() => handleQuickAction('Báo cáo tuần')} 
+                className="whitespace-nowrap rounded-full text-xs h-8 px-4 font-bold bg-white text-sky-700 hover:bg-sky-50 border border-sky-100 shadow-sm flex items-center transition-all hover:scale-105 active:scale-95"
+              >
+                <FileText className="w-3.5 h-3.5 mr-1.5 text-sky-400" /> Tài chính tuần này
+              </button>
+              <button 
+                onClick={() => handleSend('Hôm nay tôi có lịch dạy học viên nào không?')} 
+                className="whitespace-nowrap rounded-full text-xs h-8 px-4 font-bold bg-white text-sky-700 hover:bg-sky-50 border border-sky-100 shadow-sm flex items-center transition-all hover:scale-105 active:scale-95"
+              >
+                <FileText className="w-3.5 h-3.5 mr-1.5 text-sky-400" /> Lịch dạy hôm nay
+              </button>
             </div>
 
             {/* Input */}
-            <div className="p-3 bg-white border-t border-sky-100 rounded-b-3xl">
-              <form onSubmit={(e) => { e.preventDefault(); handleSend(); }} className="flex gap-2">
-                <Input
+            <div className="p-4 bg-white/60 backdrop-blur-xl rounded-b-[32px]">
+              <form onSubmit={(e) => { e.preventDefault(); handleSend(); }} className="relative flex items-center">
+                <input
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Nhập tin nhắn..."
-                  className="rounded-full bg-sky-50"
+                  placeholder="Nhắn TutorFlow AI..."
+                  className="w-full bg-white/80 border border-sky-100/60 shadow-sm rounded-[20px] py-3 pl-5 pr-14 text-sky-950 font-medium placeholder-sky-900/30 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-300 transition-all text-sm"
                 />
-                <Button 
+                <button 
                   type="submit" 
-                  size="icon"
                   disabled={!input.trim() || isLoading}
-                  className="rounded-full w-10 h-10 flex-shrink-0"
+                  className="absolute right-2 w-10 h-10 flex items-center justify-center bg-gradient-to-tr from-sky-500 to-sky-400 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-[16px] shadow-sm transition-all"
                 >
-                  <Send className="w-4 h-4 ml-1" />
-                </Button>
+                  <Send className="w-4 h-4" />
+                </button>
               </form>
             </div>
           </motion.div>
@@ -429,13 +453,27 @@ Hãy trả lời như một người trợ lý đắc lực, dựa vào phân t�
       </AnimatePresence>
 
       {/* FAB Button */}
-      <Button
-        size="icon"
+      <motion.button
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
         onClick={() => setIsOpen(!isOpen)}
-        className="w-14 h-14 rounded-full shadow-lg hover:scale-110 transition-transform h-14 w-14"
+        className="w-16 h-16 rounded-[24px] bg-gradient-to-tr from-sky-400 to-sky-300 text-white shadow-[0_8px_24px_rgba(56,189,248,0.4)] hover:shadow-[0_12px_32px_rgba(56,189,248,0.5)] flex items-center justify-center transition-all relative"
       >
-        {isOpen ? <X className="w-6 h-6" /> : <MessageCircle className="w-6 h-6" />}
-      </Button>
+        {!isOpen && (
+           <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-rose-500 border-[2.5px] border-white rounded-full shadow-sm"></span>
+        )}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={isOpen ? "close" : "open"}
+            initial={{ rotate: -90, opacity: 0 }}
+            animate={{ rotate: 0, opacity: 1 }}
+            exit={{ rotate: 90, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            {isOpen ? <X className="w-7 h-7 drop-shadow-sm" /> : <Sparkles className="w-7 h-7 drop-shadow-sm" />}
+          </motion.div>
+        </AnimatePresence>
+      </motion.button>
     </div>
   );
 }

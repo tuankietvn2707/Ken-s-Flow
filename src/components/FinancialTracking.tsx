@@ -121,27 +121,27 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
   return (
     <div className="space-y-8 pb-10">
       <motion.div 
-        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
+        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.1 }}
         className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
       >
         <div className="flex flex-col gap-1 items-start">
-          <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Quản lý Tài chính</h1>
-          <p className="text-sky-700/80 font-medium text-lg">Theo dõi công nợ và thu học phí</p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Financial Management</h1>
+          <p className="text-sky-700/80 font-medium text-lg">Track outstanding balances and tuition payments</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto mt-2 sm:mt-0">
           <div className="px-6 py-4 bg-white/90 rounded-[24px] shadow-sm border border-sky-100 flex flex-col items-start min-w-[200px]">
-            <span className="text-[11px] font-bold text-emerald-600/80 uppercase tracking-widest mb-1">Số tiền có thể thu</span>
+            <span className="text-[11px] font-bold text-emerald-600/80 uppercase tracking-widest mb-1">Potential Revenue</span>
             <span className="text-2xl font-extrabold text-emerald-600 tracking-tight">{formatVND(totalPotentialRevenue)}</span>
           </div>
           <div className="px-6 py-4 bg-white/90 rounded-[24px] shadow-sm border border-rose-100 flex flex-col items-start min-w-[200px]">
-            <span className="text-[11px] font-bold text-rose-600/80 uppercase tracking-widest mb-1">Chờ Thanh Toán</span>
+            <span className="text-[11px] font-bold text-rose-600/80 uppercase tracking-widest mb-1">Pending Payment</span>
             <span className="text-2xl font-extrabold text-rose-600 tracking-tight">{formatVND(totalOutstanding)}</span>
           </div>
         </div>
       </motion.div>
 
       <motion.div 
-        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
+        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.2 }}
         className="bg-white/40 backdrop-blur-md rounded-[32px] shadow-[0_8px_32px_rgba(0,0,0,0.06)] border border-white/60 overflow-hidden relative"
       >
         <div className="bg-noise rounded-[32px]"></div>
@@ -149,19 +149,19 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
           <table className="min-w-full border-collapse">
             <thead className="bg-white/40 border-b border-sky-100/50 backdrop-blur-md sticky top-0 z-10">
               <tr>
-                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Học viên</th>
-                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Học phí/Buổi</th>
-                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Số buổi chưa thu</th>
-                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Số tiền có thể thu</th>
-                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Chờ Thanh Toán</th>
-                <th scope="col" className="px-6 py-5 text-right text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Thao tác</th>
+                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Student</th>
+                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Fee/Session</th>
+                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Unpaid Sessions</th>
+                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Potential Revenue</th>
+                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Pending Payment</th>
+                <th scope="col" className="px-6 py-5 text-right text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-sky-50/50">
               {allFinancials.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-10 text-center text-sm font-medium text-sky-700/60" >
-                    Chưa có học viên nào. Vui lòng thêm học viên để theo dõi tài chính.
+                    No students found. Please add a student to track financials.
                   </td>
                 </tr>
               ) : (
@@ -179,7 +179,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                           className="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold border shadow-sm backdrop-blur-sm transition-all duration-300 w-fit"
                           style={getDynamicSessionStyle(totalUnpaidSessions, student.feeCycle || 8)}
                         >
-                          {totalUnpaidSessions} / {student.feeCycle || 8} buổi
+                          {totalUnpaidSessions} / {student.feeCycle || 8} sessions
                         </span>
                         {/* Gradient Progress Bar */}
                         <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -222,7 +222,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                             undoLastPayment(student.id);
                           }}
                           disabled={!hasPaidClasses}
-                          title="Hoàn tác lần thanh toán gần nhất"
+                          title="Undo last payment"
                           className="h-9 w-9 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white/50 backdrop-blur-sm border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
                         >
                           <RotateCcw className="w-4 h-4" />
@@ -242,7 +242,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                           className={`rounded-[14px] shadow-[0_4px_16px_rgba(14,165,233,0.3)] hover:shadow-[0_8px_24px_rgba(14,165,233,0.4)] ${unpaidClasses.length > 0 ? 'bg-sky-500 hover:bg-sky-600 text-white' : 'bg-white/50 text-sky-800'}`}
                         >
                           <CheckCircle className="w-4 h-4 mr-1.5" />
-                          Đã thanh toán
+                          Mark as Paid
                         </Button>
                       </div>
                     </td>
