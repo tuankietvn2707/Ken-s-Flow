@@ -42,8 +42,12 @@ export default function Login() {
         setCachedAccessToken(credential.accessToken);
       }
     } catch (err: any) {
-      console.error(err);
-      setError(err.message || 'Đăng nhập Google thất bại.');
+      console.error('Login error:', err);
+      if (err.code === 'auth/unauthorized-domain') {
+        setError('Tên miền này chưa được xác thực. Hãy vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền của bạn (vd: ken-s-flow.vercel.app).');
+      } else {
+        setError(err.message || 'Đăng nhập Google thất bại.');
+      }
     } finally {
       setLoading(false);
       setSigningIn(false);
