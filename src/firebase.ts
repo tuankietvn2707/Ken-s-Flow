@@ -2,7 +2,6 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, User } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getAnalytics } from 'firebase/analytics';
-import firebaseAppletConfig from '../firebase-applet-config.json';
 
 // Cấu hình Firebase của bạn
 export const firebaseConfig = {
@@ -20,10 +19,6 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const googleProvider = new GoogleAuthProvider(); // For basic login
-
-// Khởi tạo app thứ 2 để dùng cho Calendar OAuth (cung cấp bởi hệ thống AI Studio)
-const calendarApp = initializeApp(firebaseAppletConfig, 'calendarApp');
-export const calendarAuth = getAuth(calendarApp);
 
 export const calendarGoogleProvider = new GoogleAuthProvider();
 // Request Calendar scopes ONLY for calendar sync

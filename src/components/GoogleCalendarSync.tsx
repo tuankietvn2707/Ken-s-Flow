@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink } from 'lucide-react';
-import { getCachedAccessToken, calendarAuth, calendarGoogleProvider, setCachedAccessToken, setSigningIn } from '../firebase';
+import { getCachedAccessToken, auth, calendarGoogleProvider, setCachedAccessToken, setSigningIn } from '../firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 
 interface CalendarEvent {
@@ -57,7 +57,7 @@ export default function GoogleCalendarSync() {
     setLoading(true);
     setSigningIn(true);
     try {
-      const result = await signInWithPopup(calendarAuth, calendarGoogleProvider);
+      const result = await signInWithPopup(auth, calendarGoogleProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (credential?.accessToken) {
         setCachedAccessToken(credential.accessToken);
