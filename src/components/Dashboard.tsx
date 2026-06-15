@@ -21,6 +21,7 @@ import {
   Cell,
   Legend,
 } from 'recharts';
+import GoogleCalendarSync from './GoogleCalendarSync';
 
 const DongSign = ({ className }: { className?: string }) => (
   <svg
@@ -667,6 +668,8 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
           </div>
         </div>
       </motion.div>
+
+      <GoogleCalendarSync />
     </div>
   );
 }

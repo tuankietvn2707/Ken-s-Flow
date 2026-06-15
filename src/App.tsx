@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip } from './types';
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown } from 'lucide-react';
-import { auth, db } from './firebase';
+import { auth, db, setCachedAccessToken } from './firebase';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc } from 'firebase/firestore';
 import { Toaster, toast } from 'sonner';
@@ -115,6 +115,9 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
+      if (!currentUser) {
+        setCachedAccessToken(null);
+      }
       setLoadingAuth(false);
     });
     return () => unsubscribe();

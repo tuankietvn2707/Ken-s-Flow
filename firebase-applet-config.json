@@ -1,9 +1,9 @@
 {
-  "apiKey": "AIzaSyCrvihJ12N8HqznCRL0-JJzHfl04qyNBjw",
-  "authDomain": "tutorflow-def01.firebaseapp.com",
-  "projectId": "tutorflow-def01",
-  "storageBucket": "tutorflow-def01.firebasestorage.app",
-  "messagingSenderId": "11163283172",
-  "appId": "1:11163283172:web:455dde44215387a48506f1",
-  "measurementId": "G-7FDQMGN1J4"
+  "projectId": "secret-standard-1szp9",
+  "appId": "1:991158097246:web:42ee1e330a665c0884abcf",
+  "apiKey": "AIzaSyCLLxng9JPJldKCSCM7JhsPmlJx5QWQ3gU",
+  "authDomain": "secret-standard-1szp9.firebaseapp.com",
+  "storageBucket": "secret-standard-1szp9.firebasestorage.app",
+  "messagingSenderId": "991158097246",
+  "measurementId": ""
 }
