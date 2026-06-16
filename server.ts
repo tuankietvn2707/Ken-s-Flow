@@ -37,9 +37,10 @@ async function startServer() {
         return res.status(400).json({ error: "Missing messages or prompt" });
       }
 
-      if (process.env.GEMINI_API_KEY) {
+      const apiKey = process.env.GEMINI_API_KEY || "AQ.Ab8RN6KYJ_M9u1dG3Kk3fsPDgIznMcQkDJOkDHPZoRW3r0o5cw";
+      if (apiKey) {
         try {
-          const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+          const ai = new GoogleGenAI({ apiKey });
           const response = await ai.models.generateContent({
             model: 'gemini-2.5-flash',
             contents: geminiContents,
