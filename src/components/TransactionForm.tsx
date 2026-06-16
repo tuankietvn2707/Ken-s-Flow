@@ -25,20 +25,15 @@ export default function TransactionForm({ addTransaction }: Props) {
     if (!description || description.length < 3) return;
     setIsCategorizing(true);
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        console.error('Error: GEMINI_API_KEY not configured.');
-        setIsCategorizing(false);
-        return;
-      }
-      const ai = new GoogleGenAI({ apiKey });
       const prompt = `Categorize the following transaction into a short category (1-3 words). Transaction: "${description}". Type: ${type}. Only return the category name, without explanation. Example: Food, Salary, Shopping, Electric Bill.`;
-      const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
-        contents: prompt,
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt })
       });
-      if (response.text) {
-        setCategory(response.text.trim());
+      const data = await res.json();
+      if (res.ok && data.reply) {
+        setCategory(data.reply.trim());
       }
     } catch (error) {
       console.error('Categorization error:', error);

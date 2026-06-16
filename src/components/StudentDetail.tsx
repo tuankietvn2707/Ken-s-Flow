@@ -28,15 +28,6 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
   const generateAiSummary = async () => {
     setIsGeneratingSummary(true);
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        console.error('Error: GEMINI_API_KEY not configured.');
-        setAiSummary('Error: GEMINI_API_KEY not configured.');
-        setIsGeneratingSummary(false);
-        return;
-      }
-      const ai = new GoogleGenAI({ apiKey });
-      
       const studentClasses = classes.filter(c => c.studentId === student.id).sort((a, b) => parseDateSafe(a.date).getTime() - parseDateSafe(b.date).getTime());
       
       let promptData = `Student: ${student.name}, Level: ${student.currentLevel}, Goal: ${student.goal}\n\nClasses history:\n`;
@@ -46,12 +37,17 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
       
       const prompt = `Based on the following class history for student ${student.name}, provide a concise, encouraging, and highly professional 3-4 sentence summary of their learning progress, highlighting key improvements, persistent weaknesses, and what they should focus on next. Use English.\n\n${promptData}`;
       
-      const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
-        contents: prompt,
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt })
       });
-      
-      setAiSummary(response.text || 'No summary generated.');
+      const data = await res.json();
+      if (res.ok) {
+        setAiSummary(data.reply || 'No summary generated.');
+      } else {
+        setAiSummary(data.error || 'Failed to generate summary.');
+      }
     } catch (error) {
       console.error('Error generating summary:', error);
       setAiSummary('Sorry, failed to generate AI summary at this moment.');

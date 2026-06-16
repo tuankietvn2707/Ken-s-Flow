@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MessageCircle, X, Send, Bot, User, FileText, Download, Sparkles } from 'lucide-react';
-import { GoogleGenAI } from '@google/genai';
-import OpenAI from 'openai';
 import { getCachedAccessToken } from '../firebase';
 import { Transaction, Goal, TransactionType, Student, ClassSession } from '../types';
 import { formatNumber } from './PersonalFinance';
@@ -61,6 +59,36 @@ const TypingMessage = ({ text, onComplete, onUpdate }: { text: string, onComplet
   return <span dangerouslySetInnerHTML={{ __html: formatText(displayedText) }} />;
 };
 
+const ChatInput = ({ onSend, isLoading }: { onSend: (text: string) => void, isLoading: boolean }) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = inputRef.current?.value;
+    if (!val || !val.trim() || isLoading) return;
+    onSend(val);
+    if (inputRef.current) inputRef.current.value = '';
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="relative flex items-center">
+      <input
+        type="text"
+        ref={inputRef}
+        placeholder="Nhắn TutorFlow AI..."
+        className="w-full bg-white/80 border border-sky-100/60 shadow-sm rounded-[20px] py-3 pl-5 pr-14 text-sky-950 font-medium placeholder-sky-900/30 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-300 transition-all text-sm"
+      />
+      <button 
+        type="submit" 
+        disabled={isLoading}
+        className="absolute right-2 w-10 h-10 flex items-center justify-center bg-gradient-to-tr from-sky-500 to-sky-400 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-[16px] shadow-sm transition-all"
+      >
+        <Send className="w-4 h-4" />
+      </button>
+    </form>
+  );
+};
+
 export default function GlobalChatbot({ 
   transactions, goals, students, classes, 
   addTransaction, addStudent, updateStudent, deleteStudent,
@@ -71,7 +99,6 @@ export default function GlobalChatbot({
   const [messages, setMessages] = useState<Message[]>([
     { id: '1', sender: 'ai', text: 'Xin chào! Mình là TutorFlow AI Assistant. Mình có thể giúp gì cho bạn hôm nay (quản lý học viên, xếp lịch học, thống kê tài chính...)?' }
   ]);
-  const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -126,12 +153,11 @@ export default function GlobalChatbot({
     };
   }, [transactions]);
 
-  const handleSend = async (text: string = input) => {
+  const handleSend = async (text: string) => {
     if (!text.trim()) return;
 
     const userMsg: Message = { id: Date.now().toString(), sender: 'user', text };
     setMessages(prev => [...prev, userMsg]);
-    setInput('');
     setIsLoading(true);
 
     try {
@@ -207,76 +233,38 @@ Các action hỗ trợ:
 Hãy trả lời như một người trợ lý đắc lực, thân thiện, dựa vào phân tích từ dữ liệu JSON được cung cấp. Trả lời chi tiết nhưng súc tích, dễ hiểu, dùng emoji để sinh động. KHÔNG trả về JSON, LUÔN LUÔN dùng tiếng Việt.
       `;
 
-      const callGemini = async () => {
-        const apiKey = process.env.GEMINI_API_KEY;
-        if (!apiKey) throw new Error("Missing_GEMINI_API_KEY");
-        const ai = new GoogleGenAI({ apiKey });
-        
+      const callChatAPI = async () => {
         const formattedHistoryForGemini = [...messages].filter(m => m.id !== '1').map(m => ({
           role: m.sender === 'user' ? 'user' : 'model',
           parts: [{ text: m.text }]
         }));
         formattedHistoryForGemini.push({ role: 'user', parts: [{ text }] });
 
-        const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: formattedHistoryForGemini,
-          config: {
-            systemInstruction: systemInstruction,
-            temperature: 0.7,
-          }
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: formattedHistoryForGemini,
+            systemInstruction
+          })
         });
-        return response.text || '';
-      };
 
-      const callOpenAI = async () => {
-        const apiKey = process.env.OPENAI_API_KEY;
-        if (!apiKey) throw new Error("Missing_OPENAI_API_KEY");
-        const openai = new OpenAI({ apiKey, dangerouslyAllowBrowser: true });
-        
-        const formattedHistoryForOpenAI: OpenAI.Chat.ChatCompletionMessageParam[] = [...messages].filter(m => m.id !== '1').map(m => ({
-          role: m.sender === 'user' ? 'user' : 'assistant',
-          content: m.text
-        }));
-        formattedHistoryForOpenAI.push({ role: 'user', content: text });
-
-        const response = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
-          messages: [
-            { role: 'system', content: systemInstruction },
-            ...formattedHistoryForOpenAI
-          ],
-          temperature: 0.7,
-        });
-        return response.choices[0].message.content || '';
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Server error');
+        }
+        return { reply: data.reply, usedModel: data.model };
       };
 
       let reply = '';
       let usedModel = '';
 
       try {
-        // Try Gemini first
-        reply = await callGemini();
-        usedModel = 'Gemini';
-      } catch (geminiError: any) {
-        const errStr = geminiError?.message || String(geminiError);
-        const isQuotaOrMissing = errStr.includes('429') || errStr.includes('Quota') || errStr.includes('RESOURCE_EXHAUSTED') || errStr.includes('503') || errStr.includes('Missing_GEMINI_API_KEY');
-        
-        if (isQuotaOrMissing) {
-          console.warn('Gemini failed or missing, falling back to OpenAI...', errStr);
-          try {
-            reply = await callOpenAI();
-            usedModel = 'ChatGPT';
-          } catch (openAiError: any) {
-            const oaErrStr = openAiError?.message || String(openAiError);
-            if (errStr.includes('Missing_GEMINI_API_KEY') && oaErrStr.includes('Missing_OPENAI_API_KEY')) {
-                throw new Error("Chưa cấu hình GEMINI_API_KEY hoặc OPENAI_API_KEY. Vui lòng thêm biến môi trường.");
-            }
-            throw new Error(`Cả Gemini và ChatGPT đều gặp lỗi hoặc hết lượt.\nGemini: ${errStr}\nChatGPT: ${oaErrStr}`);
-          }
-        } else {
-          throw geminiError;
-        }
+        const result = await callChatAPI();
+        reply = result.reply;
+        usedModel = result.usedModel;
+      } catch (error: any) {
+        throw new Error(error.message || String(error));
       }
       
       // Check if reply is a JSON action
@@ -531,22 +519,7 @@ Hãy trả lời như một người trợ lý đắc lực, thân thiện, dự
 
             {/* Input */}
             <div className="p-4 bg-white/60 backdrop-blur-xl rounded-b-[32px]">
-              <form onSubmit={(e) => { e.preventDefault(); handleSend(); }} className="relative flex items-center">
-                <input
-                  type="text"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="Nhắn TutorFlow AI..."
-                  className="w-full bg-white/80 border border-sky-100/60 shadow-sm rounded-[20px] py-3 pl-5 pr-14 text-sky-950 font-medium placeholder-sky-900/30 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-300 transition-all text-sm"
-                />
-                <button 
-                  type="submit" 
-                  disabled={!input.trim() || isLoading}
-                  className="absolute right-2 w-10 h-10 flex items-center justify-center bg-gradient-to-tr from-sky-500 to-sky-400 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-[16px] shadow-sm transition-all"
-                >
-                  <Send className="w-4 h-4" />
-                </button>
-              </form>
+              <ChatInput onSend={handleSend} isLoading={isLoading} />
             </div>
           </motion.div>
         )}

@@ -92,24 +92,20 @@ export default function FinanceOverview({
   const generateAiInsights = async () => {
     setIsGenerating(true);
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        console.error('Error: GEMINI_API_KEY not configured.');
-        setAiInsights('Error: GEMINI_API_KEY not configured.');
-        setIsGenerating(false);
-        return;
-      }
-      const ai = new GoogleGenAI({ apiKey });
-      
       const briefTransactions = transactions.slice(0, 50).map(t => ({ desc: t.description, amount: t.amount, type: t.type, cat: t.category, date: t.date }));
       const prompt = `Act as an expert financial advisor. Analyze the following recent transactions and provide a short, highly professional 3-4 sentence financial health summary. Point out any concerning spending trends, highlight positive savings, and offer one actionable piece of advice. Keep it concise. Use English.\n\nTransactions:\n${JSON.stringify(briefTransactions)}`;
       
-      const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
-        contents: prompt,
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt })
       });
-      
-      setAiInsights(response.text || 'No insights generated.');
+      const data = await res.json();
+      if (res.ok) {
+        setAiInsights(data.reply || 'No insights generated.');
+      } else {
+        setAiInsights(data.error || 'Failed to generate insights.');
+      }
     } catch (error) {
       console.error('Error generating AI Insights:', error);
       setAiInsights('Sorry, failed to generate AI insights at this moment.');
