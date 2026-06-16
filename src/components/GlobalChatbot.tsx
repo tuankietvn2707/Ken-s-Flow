@@ -206,12 +206,13 @@ Thời gian hiện tại của thiết bị: ${currentDate}
 Dữ liệu hiện tại của người dùng:
 - Giao dịch gần đây: ${JSON.stringify(transactions.slice(0, 50))}
 - Mục tiêu tiết kiệm: ${JSON.stringify(goals)}
-- Current students: ${JSON.stringify(students.map(s => ({id: s.id, name: s.name, fullName: ((s.lastName || '') + ' ' + (s.firstName || '')).trim(), currentLevel: s.currentLevel, goal: s.goal})))}
+- Current students (Danh sách học viên): ${JSON.stringify(students.map(s => ({id: s.id, name: s.name, fullName: ((s.lastName || '') + ' ' + (s.firstName || '')).trim(), currentLevel: s.currentLevel, goal: s.goal, status: s.status})))}
 - Class sessions: ${JSON.stringify(classes.slice(0, 20).map(c => ({id: c.id, studentId: c.studentId, date: c.date, topic: c.topic, isPaid: c.isPaid})))}
 - Sự kiện trên Google Calendar (14 ngày tới): ${calendarInfo}
 
 QUY TẮC QUAN TRỌNG:
-1. NẾU người dùng yêu cầu thực hiện thao tác Thêm/Sửa/Xóa (Học viên, Lịch học, Giao dịch, Mục tiêu), bạn PHẢI phân tích và trả về DUY NHẤT một chuỗi JSON hợp lệ, KHÔNG có markdown hay văn bản nào khác.
+1. Bạn phải đếm số lượng học viên, số lượng phiên học, số tiền thu chi một cách CHÍNH XÁC DỰA VÀO DỮ LIỆU. KHÔNG tự bịa ra số. Hãy chú ý trường "status" của học viên (active hoặc inactive).
+2. NẾU người dùng yêu cầu thực hiện thao tác Thêm/Sửa/Xóa (Học viên, Lịch học, Giao dịch, Mục tiêu), bạn PHẢI phân tích và trả về DUY NHẤT một chuỗi JSON hợp lệ, KHÔNG có markdown hay văn bản nào khác.
 Cấu trúc JSON: {"action": "<tên_hành_động>", "data": { <dữ liệu tương ứng> }}
 
 Các action hỗ trợ:
