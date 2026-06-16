@@ -131,9 +131,10 @@ interface DashboardProps {
   salarySlips?: SalarySlip[];
   setActiveTab?: (tab: string) => void;
   displayName?: string;
+  addClass?: (cls: ClassSession) => Promise<void>;
 }
 
-export default function Dashboard({ students, classes, salarySlips = [], setActiveTab, displayName }: DashboardProps) {
+export default function Dashboard({ students, classes, salarySlips = [], setActiveTab, displayName, addClass }: DashboardProps) {
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
@@ -200,7 +201,9 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
 
   // Calculate classes this week
   const now = new Date();
-  const startOfWeek = new Date(now.setDate(now.getDate() - now.getDay()));
+  const dayOfWeek = now.getDay() === 0 ? 7 : now.getDay();
+  const startOfWeek = new Date(now);
+  startOfWeek.setDate(now.getDate() - dayOfWeek + 1);
   startOfWeek.setHours(0, 0, 0, 0);
   
   const endOfWeek = new Date(startOfWeek);
@@ -669,7 +672,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
         </div>
       </motion.div>
 
-      <GoogleCalendarSync />
+      <GoogleCalendarSync students={students} addClass={addClass} classes={classes} />
     </div>
   );
 }

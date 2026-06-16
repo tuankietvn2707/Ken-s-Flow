@@ -18,23 +18,25 @@ export const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const googleProvider = new GoogleAuthProvider(); // For basic login
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.addScope('https://www.googleapis.com/auth/calendar.events');
+googleProvider.addScope('https://www.googleapis.com/auth/calendar.readonly');
 
-export const calendarGoogleProvider = new GoogleAuthProvider();
-// Request Calendar scopes ONLY for calendar sync
-calendarGoogleProvider.addScope('https://www.googleapis.com/auth/calendar.events');
-calendarGoogleProvider.addScope('https://www.googleapis.com/auth/calendar.readonly');
-calendarGoogleProvider.setCustomParameters({
-  prompt: 'consent'
-});
 
 // Caching token
-let cachedAccessToken: string | null = null;
 let isSigningIn = false;
 
 export const setSigningIn = (val: boolean) => isSigningIn = val;
-export const setCachedAccessToken = (token: string | null) => cachedAccessToken = token;
-export const getCachedAccessToken = () => cachedAccessToken;
+export const setCachedAccessToken = (token: string | null) => {
+  if (token) {
+    localStorage.setItem('google_access_token', token);
+  } else {
+    localStorage.removeItem('google_access_token');
+  }
+};
+export const getCachedAccessToken = () => {
+  return localStorage.getItem('google_access_token');
+};
 
 // Khởi tạo Analytics (chỉ chạy trên trình duyệt)
 export const analytics = typeof window !== 'undefined' ? getAnalytics(app) : null;

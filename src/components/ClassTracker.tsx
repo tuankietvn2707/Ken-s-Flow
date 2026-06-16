@@ -52,6 +52,20 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
     }
     return avatarColors[Math.abs(hash) % avatarColors.length];
   };
+
+  const calculateTimeRange = (startTime: string | undefined, durationSessions: number) => {
+    if (!startTime) return '';
+    const [hours, minutes] = startTime.split(':').map(Number);
+    if (isNaN(hours) || isNaN(minutes)) return startTime;
+    
+    const totalMinutes = hours * 60 + minutes + (durationSessions * 90);
+    const endHours = Math.floor(totalMinutes / 60) % 24;
+    const endMinutes = Math.round(totalMinutes % 60);
+    
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    
+    return `${startTime} - ${pad(endHours)}:${pad(endMinutes)}`;
+  };
   
   const [formData, setFormData] = useState({
     studentId: '',
@@ -482,7 +496,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                         {!isNaN(parseDateSafe(cls.date).getTime()) 
                           ? parseDateSafe(cls.date).toLocaleDateString('vi-VN') 
                           : 'Invalid date'}
-                        {cls.time && <span className="text-sky-600 ml-3 text-[11px] font-semibold bg-sky-50 border border-sky-100/60 px-2.5 py-1 rounded-full drop-shadow-sm">{cls.time}</span>}
+                        {cls.time && <span className="text-sky-600 ml-3 text-[11px] font-semibold bg-sky-50 border border-sky-100/60 px-2.5 py-1 rounded-full drop-shadow-sm whitespace-nowrap">{calculateTimeRange(cls.time, cls.duration)}</span>}
                       </td>
                       <td className="px-8 py-5 whitespace-nowrap">
                         <span className={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold backdrop-blur-md border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-transform group-hover:scale-105 duration-300 ${getStudentColor(cls.studentId)}`}>

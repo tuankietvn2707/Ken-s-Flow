@@ -895,7 +895,7 @@ export default function App() {
               </div>
             }>
               <div className={activeTab === 'dashboard' ? 'block animate-fade-in' : 'hidden'}>
-                <Dashboard students={students} classes={classes} salarySlips={salarySlips} setActiveTab={setActiveTab} displayName={displayName} />
+                <Dashboard students={students} classes={classes} salarySlips={salarySlips} setActiveTab={setActiveTab} displayName={displayName} addClass={addClass} />
               </div>
               <div className={activeTab === 'students' ? 'block animate-fade-in' : 'hidden'}>
                 <StudentManagement students={students} addStudent={addStudent} updateStudent={updateStudent} deleteStudent={deleteStudent} classes={classes} markClassesAsPaid={markClassesAsPaid} />

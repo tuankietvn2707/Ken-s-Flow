@@ -1,8 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
-import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink } from 'lucide-react';
-import { getCachedAccessToken, auth, calendarGoogleProvider, setCachedAccessToken, setSigningIn } from '../firebase';
+import { motion, AnimatePresence } from 'motion/react';
+import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X } from 'lucide-react';
+import { getCachedAccessToken, auth, googleProvider, setCachedAccessToken, setSigningIn } from '../firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { Student, ClassSession } from '../types';
+import { getAvatarColor } from './StudentManagementUtils';
+import { Modal } from './ui/Modal';
+import { Button } from './ui/Button';
+import { Input } from './ui/Input';
 
 interface CalendarEvent {
   id: string;
@@ -18,24 +23,49 @@ interface CalendarEvent {
   htmlLink: string;
 }
 
-export default function GoogleCalendarSync() {
+interface Props {
+  students?: Student[];
+  classes?: ClassSession[];
+  addClass?: (cls: ClassSession) => Promise<void>;
+}
+
+export default function GoogleCalendarSync({ students = [], classes = [], addClass }: Props) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [accessToken, setAccessToken] = useState<string | null>(getCachedAccessToken());
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [newSummary, setNewSummary] = useState('');
+  const [newDate, setNewDate] = useState('');
+  const [newStartTime, setNewStartTime] = useState('');
+  const [newEndTime, setNewEndTime] = useState('');
+  
+  const [recordingEvent, setRecordingEvent] = useState<{ event: CalendarEvent, student: Student, dateObj: Date } | null>(null);
+  const [recordTopic, setRecordTopic] = useState('');
+  const [recordDuration, setRecordDuration] = useState(1);
 
   const fetchEvents = async () => {
     if (!accessToken) return;
     setLoading(true);
     setError('');
     try {
-      const timeMin = new Date().toISOString();
-      const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${timeMin}&maxResults=5&orderBy=startTime&singleEvents=true`, {
+      const now = new Date();
+      const dayOfWeek = now.getDay() === 0 ? 7 : now.getDay();
+      const startOfWeek = new Date(now);
+      startOfWeek.setDate(now.getDate() - dayOfWeek + 1);
+      startOfWeek.setHours(0, 0, 0, 0);
+
+      const endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(endOfWeek.getDate() + 6);
+      endOfWeek.setHours(23, 59, 59, 999);
+
+      const timeMin = startOfWeek.toISOString();
+      const timeMax = endOfWeek.toISOString();
+
+      const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${timeMin}&timeMax=${timeMax}&maxResults=100&orderBy=startTime&singleEvents=true`, {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!res.ok) {
-        const errText = await res.text();
-        console.error('Calendar API Error:', res.status, errText);
         if (res.status === 401 || res.status === 403) {
           setAccessToken(null);
           setCachedAccessToken(null);
@@ -57,7 +87,7 @@ export default function GoogleCalendarSync() {
     setLoading(true);
     setSigningIn(true);
     try {
-      const result = await signInWithPopup(auth, calendarGoogleProvider);
+      const result = await signInWithPopup(auth, googleProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (credential?.accessToken) {
         setCachedAccessToken(credential.accessToken);
@@ -80,8 +110,171 @@ export default function GoogleCalendarSync() {
     }
   };
 
+  const deleteEvent = async (e: React.MouseEvent, eventId: string) => {
+    e.preventDefault();
+    if (!accessToken) return;
+    if (!window.confirm("Bạn có chắc chắn muốn xóa lịch này không?")) return;
+    
+    try {
+      const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!res.ok) throw new Error('Không thể xóa sự kiện');
+      fetchEvents();
+    } catch (err) {
+      console.error(err);
+      alert('Đã xảy ra lỗi khi xóa sự kiện.');
+    }
+  };
+
+  const addEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken || !newSummary || !newDate || !newStartTime || !newEndTime) return;
+    
+    try {
+      const startDateTime = new Date(`${newDate}T${newStartTime}`);
+      const endDateTime = new Date(`${newDate}T${newEndTime}`);
+      
+      const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events`, {
+        method: 'POST',
+        headers: { 
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          summary: newSummary,
+          start: {
+            dateTime: startDateTime.toISOString(),
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+          },
+          end: {
+            dateTime: endDateTime.toISOString(),
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+          }
+        }),
+      });
+      
+      if (!res.ok) throw new Error('Không thể thêm sự kiện');
+      
+      setIsAddModalOpen(false);
+      setNewSummary('');
+      setNewDate('');
+      setNewStartTime('');
+      setNewEndTime('');
+      fetchEvents();
+    } catch (err) {
+      console.error(err);
+      alert('Đã xảy ra lỗi khi thêm sự kiện.');
+    }
+  };
+
+  // Tính năng được coi như "AI matching" - nhận diện từ khoá thông minh dựa trên danh sách sinh viên
+  const getMatchedStudent = (summary?: string) => {
+    if (!summary || !students.length) return null;
+    
+    // Normalize both strings to remove Vietnamese accents for better matching
+    const normalizeStr = (str: string) => str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/đ/g, "d");
+    
+    const lowerSummary = normalizeStr(summary);
+    
+    const matchedStudent = students.find(s => {
+      const name = normalizeStr(s.name);
+      const full = normalizeStr(`${s.lastName || ''} ${s.firstName || ''}`.trim());
+      
+      const createWordRegex = (word: string) => {
+        if (!word) return null;
+        const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`\\b${escaped}\\b`, 'i');
+      };
+
+      // Extract all possible 2+ word combinations from a string
+      // e.g. "doan thanh phat" => ["doan thanh phat", "doan thanh", "thanh phat"]
+      const getCombinations = (str: string) => {
+        const words = str.split(/\s+/).filter(Boolean);
+        const combs: string[] = [];
+        if (words.length >= 2) {
+            combs.push(words.join(' ')); // Full match
+            // Adding 2-word combinations if length >= 3
+            if (words.length >= 3) {
+               combs.push(words.slice(-2).join(' ')); // Last two words (e.g. Thanh Phat)
+               combs.push(words.slice(0, 2).join(' ')); // First two words
+            }
+        } else if (words.length === 1) {
+            combs.push(words[0]);
+        }
+        return combs;
+      };
+
+      const nameCombinations = getCombinations(name);
+      const fullCombinations = getCombinations(full);
+      
+      const allCombs = Array.from(new Set([...nameCombinations, ...fullCombinations]));
+
+      return allCombs.some(comb => {
+        const regex = createWordRegex(comb);
+        return regex && regex.test(lowerSummary);
+      });
+    });
+
+    return matchedStudent || null;
+  };
+
+  const matchEventColor = (matchedStudent: Student | null) => {
+    if (matchedStudent) {
+      const avatarColorStr = getAvatarColor(matchedStudent.id);
+      const colorMatch = avatarColorStr.match(/text-([a-z]+)-600/);
+      if (colorMatch) {
+         return colorMatch[1]; 
+      }
+    }
+    return null;
+  };
+
+  const openRecordModal = (event: CalendarEvent, student: Student, dateObj: Date) => {
+    if (!addClass) return;
+    setRecordingEvent({ event, student, dateObj });
+    setRecordTopic(event.summary);
+    setRecordDuration(1);
+  };
+
+  const handleQuickRecord = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addClass || !recordingEvent) return;
+    
+    const { event, student, dateObj } = recordingEvent;
+    
+    // Check if a class already exists for this student on this date and time
+    const yyyy = dateObj.getFullYear();
+    const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const dd = String(dateObj.getDate()).padStart(2, '0');
+    const isoDate = `${yyyy}-${mm}-${dd}`;
+    
+    const timeStr = event.start.dateTime ? dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+    
+    if (classes?.some(c => c.studentId === student.id && c.date === isoDate && (!c.time || c.time === timeStr))) {
+      alert('Lớp học này dường như đã được ghi nhận vào hệ thống rồi!');
+      return;
+    }
+
+    try {
+      await addClass({
+        id: Date.now().toString(),
+        studentId: student.id,
+        date: isoDate,
+        time: timeStr,
+        topic: recordTopic,
+        duration: recordDuration,
+        isPaid: false
+      });
+      alert(`Đã ghi nhận lớp học cho ${student.name}!`);
+      setRecordingEvent(null);
+    } catch (e) {
+      alert('Có lỗi xảy ra khi ghi nhận!');
+    }
+  };
+
   useEffect(() => {
-    // Check if token becomes available
     const checkToken = () => {
       const token = getCachedAccessToken();
       if (token && token !== accessToken) {
@@ -144,21 +337,31 @@ export default function GoogleCalendarSync() {
       animate={{ opacity: 1, y: 0 }}
       className="mt-8 bg-white/80 backdrop-blur-xl border border-indigo-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[24px] overflow-hidden"
     >
-      <div className="p-6 border-b border-indigo-50 flex items-center justify-between bg-gradient-to-r from-indigo-50/50 to-transparent">
+      <div className="p-6 border-b border-indigo-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/50 to-transparent">
         <div className="flex items-center gap-3">
           <div className="bg-indigo-100 text-indigo-600 p-2 rounded-xl">
             <CalendarIcon className="w-5 h-5" />
           </div>
-          <h3 className="text-lg font-bold text-slate-800 tracking-tight">Lịch sắp tới</h3>
+          <h3 className="text-lg font-bold text-slate-800 tracking-tight">Lịch tuần này</h3>
         </div>
-        <button 
-          onClick={fetchEvents}
-          disabled={loading}
-          className="flex items-center gap-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700 bg-white px-3 py-1.5 rounded-lg border border-indigo-100 shadow-sm transition-colors disabled:opacity-50"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          Đồng bộ
-        </button>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setIsAddModalOpen(true)}
+            className="flex items-center gap-2 text-sm font-semibold text-white hover:bg-indigo-700 bg-indigo-600 px-3 py-1.5 rounded-lg shadow-sm transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Thêm
+          </button>
+          <button 
+            onClick={fetchEvents}
+            disabled={loading}
+            className="flex items-center gap-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700 bg-white px-3 py-1.5 rounded-lg border border-indigo-100 shadow-sm transition-colors disabled:opacity-50"
+            title="Đồng bộ thủ công"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            Tải lại
+          </button>
+        </div>
       </div>
 
       <div className="p-6">
@@ -175,43 +378,225 @@ export default function GoogleCalendarSync() {
             <p className="text-slate-500 font-medium">Không có sự kiện sắp tới nào trong Google Calendar của bạn.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {events.map((event) => {
-              const startStr = event.start.dateTime || event.start.date;
-              const dateObj = startStr ? new Date(startStr) : new Date();
+          <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-7 gap-4">
+            {(() => {
+              const daysOfWeek = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
+              const groupedEvents = Array.from({ length: 7 }, () => [] as CalendarEvent[]);
               
-              const isAllDay = !event.start.dateTime;
-              
-              return (
-                <a 
-                  key={event.id}
-                  href={event.htmlLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group block bg-white border border-slate-100 hover:border-indigo-200 shadow-sm hover:shadow-md rounded-[16px] p-5 transition-all duration-300 relative overflow-hidden"
-                >
-                  <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-full blur-[20px] -mr-8 -mt-8 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                  <div className="relative z-10">
-                    <h4 className="font-bold text-slate-800 line-clamp-1 group-hover:text-indigo-600 transition-colors">
-                      {event.summary || '(No Title)'}
-                    </h4>
-                    <div className="mt-3 flex items-center gap-2 text-sm text-slate-500">
-                      <Clock className="w-4 h-4 text-indigo-400" />
-                      <span className="font-medium">
-                        {dateObj.toLocaleDateString('vi-VN', { weekday: 'short', month: 'short', day: 'numeric' })}
-                        {!isAllDay && ` • ${dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`}
-                      </span>
-                    </div>
+              events.forEach(event => {
+                const startStr = event.start.dateTime || event.start.date;
+                const dateObj = startStr ? new Date(startStr) : new Date();
+                let day = dateObj.getDay();
+                day = day === 0 ? 6 : day - 1; 
+                groupedEvents[day].push(event);
+              });
+
+              return daysOfWeek.map((dayName, index) => (
+                <div key={dayName} className="flex flex-col gap-3">
+                  <div className="font-bold text-slate-700 text-sm text-center bg-slate-100 py-2 rounded-xl border border-slate-200">
+                    {dayName}
                   </div>
-                  <div className="absolute bottom-4 right-4 opacity-0 group-hover:opacity-100 transition-all translate-x-2 group-hover:translate-x-0">
-                    <ExternalLink className="w-4 h-4 text-indigo-300" />
+                  <div className="flex flex-col gap-3 min-h-[120px] bg-slate-50/50 rounded-2xl p-2 border border-slate-100">
+                    {groupedEvents[index].length === 0 ? (
+                      <div className="text-center text-slate-400 text-sm py-6">Trống</div>
+                    ) : (
+                      groupedEvents[index].map((event) => {
+                        const startStr = event.start.dateTime || event.start.date;
+                        const dateObj = startStr ? new Date(startStr) : new Date();
+                        const isAllDay = !event.start.dateTime;
+                        
+                        let bgColor = 'bg-white';
+                        let textColor = 'text-slate-800';
+                        let hoverTextColor = 'group-hover:text-indigo-600';
+                        let borderHover = 'hover:border-indigo-200';
+                        let gradientFrom = 'from-indigo-50';
+                        let gradientTo = 'to-purple-50';
+                        let iconColor = 'text-indigo-400';
+
+                        const themeMap: Record<string, any> = {
+                          red: { bg: 'bg-red-50/80', text: 'text-red-900', hoverText: 'group-hover:text-red-700', borderHover: 'hover:border-red-300', gradFrom: 'from-red-100', icon: 'text-red-500' },
+                          orange: { bg: 'bg-orange-50/80', text: 'text-orange-900', hoverText: 'group-hover:text-orange-700', borderHover: 'hover:border-orange-300', gradFrom: 'from-orange-100', icon: 'text-orange-500' },
+                          amber: { bg: 'bg-amber-50/80', text: 'text-amber-900', hoverText: 'group-hover:text-amber-700', borderHover: 'hover:border-amber-300', gradFrom: 'from-amber-100', icon: 'text-amber-500' },
+                          yellow: { bg: 'bg-yellow-50/80', text: 'text-yellow-900', hoverText: 'group-hover:text-yellow-700', borderHover: 'hover:border-yellow-300', gradFrom: 'from-yellow-100', icon: 'text-yellow-500' },
+                          lime: { bg: 'bg-lime-50/80', text: 'text-lime-900', hoverText: 'group-hover:text-lime-700', borderHover: 'hover:border-lime-300', gradFrom: 'from-lime-100', icon: 'text-lime-500' },
+                          green: { bg: 'bg-green-50/80', text: 'text-green-900', hoverText: 'group-hover:text-green-700', borderHover: 'hover:border-green-300', gradFrom: 'from-green-100', icon: 'text-green-500' },
+                          emerald: { bg: 'bg-emerald-50/80', text: 'text-emerald-900', hoverText: 'group-hover:text-emerald-700', borderHover: 'hover:border-emerald-300', gradFrom: 'from-emerald-100', icon: 'text-emerald-500' },
+                          teal: { bg: 'bg-teal-50/80', text: 'text-teal-900', hoverText: 'group-hover:text-teal-700', borderHover: 'hover:border-teal-300', gradFrom: 'from-teal-100', icon: 'text-teal-500' },
+                          cyan: { bg: 'bg-cyan-50/80', text: 'text-cyan-900', hoverText: 'group-hover:text-cyan-700', borderHover: 'hover:border-cyan-300', gradFrom: 'from-cyan-100', icon: 'text-cyan-500' },
+                          blue: { bg: 'bg-blue-50/80', text: 'text-blue-900', hoverText: 'group-hover:text-blue-700', borderHover: 'hover:border-blue-300', gradFrom: 'from-blue-100', icon: 'text-blue-500' },
+                          sky: { bg: 'bg-sky-50/80', text: 'text-sky-900', hoverText: 'group-hover:text-sky-700', borderHover: 'hover:border-sky-300', gradFrom: 'from-sky-100', icon: 'text-sky-500' },
+                          indigo: { bg: 'bg-indigo-50/80', text: 'text-indigo-900', hoverText: 'group-hover:text-indigo-700', borderHover: 'hover:border-indigo-300', gradFrom: 'from-indigo-100', icon: 'text-indigo-500' },
+                          violet: { bg: 'bg-violet-50/80', text: 'text-violet-900', hoverText: 'group-hover:text-violet-700', borderHover: 'hover:border-violet-300', gradFrom: 'from-violet-100', icon: 'text-violet-500' },
+                          purple: { bg: 'bg-purple-50/80', text: 'text-purple-900', hoverText: 'group-hover:text-purple-700', borderHover: 'hover:border-purple-300', gradFrom: 'from-purple-100', icon: 'text-purple-500' },
+                          fuchsia: { bg: 'bg-fuchsia-50/80', text: 'text-fuchsia-900', hoverText: 'group-hover:text-fuchsia-700', borderHover: 'hover:border-fuchsia-300', gradFrom: 'from-fuchsia-100', icon: 'text-fuchsia-500' },
+                          pink: { bg: 'bg-pink-50/80', text: 'text-pink-900', hoverText: 'group-hover:text-pink-700', borderHover: 'hover:border-pink-300', gradFrom: 'from-pink-100', icon: 'text-pink-500' },
+                          rose: { bg: 'bg-rose-50/80', text: 'text-rose-900', hoverText: 'group-hover:text-rose-700', borderHover: 'hover:border-rose-300', gradFrom: 'from-rose-100', icon: 'text-rose-500' },
+                          slate: { bg: 'bg-slate-50/80', text: 'text-slate-900', hoverText: 'group-hover:text-slate-700', borderHover: 'hover:border-slate-300', gradFrom: 'from-slate-100', icon: 'text-slate-500' },
+                        };
+
+                        const matchedStudent = getMatchedStudent(event.summary);
+                        const matchedTheme = matchEventColor(matchedStudent);
+                        if (matchedTheme && themeMap[matchedTheme]) {
+                           const t = themeMap[matchedTheme];
+                           bgColor = t.bg;
+                           textColor = t.text;
+                           hoverTextColor = t.hoverText;
+                           borderHover = t.borderHover;
+                           gradientFrom = t.gradFrom;
+                           iconColor = t.icon;
+                        }
+
+                        const endStr = event.end?.dateTime || event.end?.date;
+                        const endDateObj = endStr ? new Date(endStr) : null;
+                        
+                        return (
+                          <div
+                            key={event.id}
+                            onClick={() => addClass && matchedStudent ? openRecordModal(event, matchedStudent, dateObj) : null}
+                            className={`group block ${bgColor} border border-slate-100 ${borderHover} shadow-sm hover:shadow-md rounded-[16px] p-3 transition-all duration-300 relative overflow-hidden ${addClass && matchedStudent ? 'cursor-pointer' : ''}`}
+                          >
+                            <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-br ${gradientFrom} ${gradientTo} rounded-full blur-[20px] -mr-8 -mt-8 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none`}></div>
+                            <div className="relative z-10 w-full pr-6">
+                              <h4 className={`font-bold ${textColor} text-sm line-clamp-2 ${hoverTextColor} transition-colors leading-tight`}>
+                                {event.summary || '(No Title)'}
+                              </h4>
+                              <div className="mt-2 flex items-center justify-between">
+                                <div className="flex flex-col gap-1.5 text-[11px] text-slate-500">
+                                  <div className="flex items-center gap-1.5">
+                                    <Clock className={`w-3.5 h-3.5 ${iconColor} shrink-0`} />
+                                    <span className="font-medium truncate">
+                                      {isAllDay ? 'Cả ngày' : `${dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${endDateObj ? ` - ${endDateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : ''}`}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); deleteEvent(e, event.id); }}
+                              className="absolute top-2 right-2 p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg opacity-0 group-hover:opacity-100 transition-all z-20"
+                              title="Xóa sự kiện"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                            <a 
+                              href={event.htmlLink}
+                              onClick={(e) => e.stopPropagation()}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-all translate-x-2 group-hover:translate-x-0 z-20`}
+                              title="Mở trong Google Calendar"
+                            >
+                              <ExternalLink className={`w-3.5 h-3.5 ${iconColor} hover:text-indigo-600 transition-colors`} />
+                            </a>
+                          </div>
+                        );
+                      })
+                    )}
                   </div>
-                </a>
-              );
-            })}
+                </div>
+              ));
+            })()}
           </div>
         )}
       </div>
+      
+      <Modal
+        isOpen={recordingEvent !== null}
+        onClose={() => setRecordingEvent(null)}
+        title="Ghi nhận lớp học"
+      >
+        {recordingEvent && (
+          <form onSubmit={handleQuickRecord} className="space-y-4 pt-4">
+            <div className="bg-sky-50/50 p-4 rounded-xl border border-sky-100 mb-6">
+              <p className="text-sm font-semibold text-sky-900 mb-1">
+                Học viên: <span className="font-bold text-sky-700">{recordingEvent.student.name}</span>
+              </p>
+              <p className="text-sm font-medium text-sky-800">
+                Lịch học: {recordingEvent.dateObj.toLocaleDateString('vi-VN')} {recordingEvent.event.start.dateTime ? `lúc ${recordingEvent.dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : '(Cả ngày)'}
+              </p>
+            </div>
+            
+            <div className="space-y-1.5">
+              <label className="block text-sm font-semibold text-slate-700">Chủ đề / Nội dung bài học</label>
+              <Input
+                required
+                value={recordTopic}
+                onChange={(e) => setRecordTopic(e.target.value)}
+                placeholder="VD: Luyện đề Listening Test 1..."
+              />
+            </div>
+            
+            <div className="space-y-1.5">
+              <label className="block text-sm font-semibold text-slate-700">Thời lượng (số buổi quy đổi)</label>
+              <Input
+                type="number"
+                step="0.5"
+                min="0.5"
+                required
+                value={recordDuration}
+                onChange={(e) => setRecordDuration(Number(e.target.value))}
+              />
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <Button type="button" variant="outline" onClick={() => setRecordingEvent(null)}>
+                Hủy
+              </Button>
+              <Button type="submit">
+                Ghi nhận
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Thêm Lịch Mới">
+        <form onSubmit={addEvent} className="p-1 space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">Tiêu đề</label>
+            <Input 
+              value={newSummary} 
+              onChange={e => setNewSummary(e.target.value)} 
+              placeholder="Nhập tiêu đề sự kiện..." 
+              required
+            />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Ngày diễn ra</label>
+              <Input 
+                type="date"
+                value={newDate} 
+                onChange={e => setNewDate(e.target.value)} 
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Giờ bắt đầu</label>
+              <Input 
+                type="time" 
+                value={newStartTime} 
+                onChange={e => setNewStartTime(e.target.value)} 
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Giờ kết thúc</label>
+              <Input 
+                type="time" 
+                value={newEndTime} 
+                onChange={e => setNewEndTime(e.target.value)} 
+                required
+              />
+            </div>
+          </div>
+          <div className="pt-4 flex justify-end gap-3 border-t border-slate-100 mt-6">
+            <Button type="button" variant="ghost" onClick={() => setIsAddModalOpen(false)}>Hủy</Button>
+            <Button type="submit">Lưu sự kiện</Button>
+          </div>
+        </form>
+      </Modal>
+
     </motion.div>
   );
 }

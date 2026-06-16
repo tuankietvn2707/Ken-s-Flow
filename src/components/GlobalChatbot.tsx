@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { MessageCircle, X, Send, Bot, User, FileText, Download, Sparkles } from 'lucide-react';
 import { GoogleGenAI } from '@google/genai';
 import OpenAI from 'openai';
+import { getCachedAccessToken } from '../firebase';
 import { Transaction, Goal, TransactionType, Student, ClassSession } from '../types';
 import { formatNumber } from './PersonalFinance';
 import { Button } from './ui/Button';
@@ -134,14 +135,54 @@ export default function GlobalChatbot({
     setIsLoading(true);
 
     try {
+      let calendarInfo = "Người dùng chưa kết nối Google Calendar hoặc không có lịch.";
+      const token = getCachedAccessToken();
+      if (token) {
+        try {
+          const now = new Date();
+          const startOfWeek = new Date(now);
+          startOfWeek.setDate(now.getDate() - now.getDay());
+          startOfWeek.setHours(0, 0, 0, 0);
+
+          const endOfWeek = new Date(startOfWeek);
+          endOfWeek.setDate(endOfWeek.getDate() + 14); // next 14 days
+          endOfWeek.setHours(23, 59, 59, 999);
+
+          const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${startOfWeek.toISOString()}&timeMax=${endOfWeek.toISOString()}&maxResults=50&orderBy=startTime&singleEvents=true`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const events = data.items || [];
+            if (events.length > 0) {
+              calendarInfo = JSON.stringify(events.map((e: any) => ({
+                summary: e.summary,
+                start: e.start.dateTime || e.start.date,
+                end: e.end.dateTime || e.end.date,
+              })));
+            } else {
+              calendarInfo = "Không có sự kiện sắp tới trong 2 tuần (Google Calendar).";
+            }
+          } else {
+             calendarInfo = "Không thể lấy lịch Google Calendar do phiên đăng nhập có thể đã hết hạn.";
+          }
+        } catch (err) {
+          console.error("Error fetching calendar:", err);
+        }
+      }
+
+      const currentDate = new Date().toLocaleString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
       // Context for AI
       const systemInstruction = `
 Bạn là trợ lý AI thông minh "TutorFlow AI Assistant", quản lý cả học viên, lịch dạy học và tài chính cá nhân. Luôn luôn trả lời bằng Tiếng Việt.
+Thời gian hiện tại của thiết bị: ${currentDate}
 Dữ liệu hiện tại của người dùng:
 - Giao dịch gần đây: ${JSON.stringify(transactions.slice(0, 50))}
 - Mục tiêu tiết kiệm: ${JSON.stringify(goals)}
-- Current students: ${JSON.stringify(students.map(s => ({id: s.id, name: s.name, currentLevel: s.currentLevel, goal: s.goal})))}
+- Current students: ${JSON.stringify(students.map(s => ({id: s.id, name: s.name, fullName: ((s.lastName || '') + ' ' + (s.firstName || '')).trim(), currentLevel: s.currentLevel, goal: s.goal})))}
 - Class sessions: ${JSON.stringify(classes.slice(0, 20).map(c => ({id: c.id, studentId: c.studentId, date: c.date, topic: c.topic, isPaid: c.isPaid})))}
+- Sự kiện trên Google Calendar (14 ngày tới): ${calendarInfo}
 
 QUY TẮC QUAN TRỌNG:
 1. NẾU người dùng yêu cầu thực hiện thao tác Thêm/Sửa/Xóa (Học viên, Lịch học, Giao dịch, Mục tiêu), bạn PHẢI phân tích và trả về DUY NHẤT một chuỗi JSON hợp lệ, KHÔNG có markdown hay văn bản nào khác.
@@ -149,11 +190,18 @@ Cấu trúc JSON: {"action": "<tên_hành_động>", "data": { <dữ liệu tư�
 
 Các action hỗ trợ:
 - "add_transaction": {"type": "expense" | "income", "source": "cash" | "banking", "amount": number, "description": "string", "category": "string"}
+- "delete_transaction": {"id": "string"}
 - "add_student": {"name": "string", "occupation": "string", "currentLevel": "string", "goal": "string", "fee": number, "feeCycle": number, "schedule": "string", "notes": "string"}
-- "add_class": {"studentId": "string", "date": "YYYY-MM-DD", "time": "HH:MM", "topic": "string", "duration": number}
+- "update_student": {"id": "string", "name"?: "string", "fee"?: number, "feeCycle"?: number, "schedule"?: "string", "notes"?: "string"}
+- "delete_student": {"id": "string"}
+- "add_class": {"studentId": "string", "date": "YYYY-MM-DD", "time": "HH:MM", "topic": "string", "duration": number} (Dùng để GHI NHẬN LỚP HỌC, điểm danh, lưu lịch học. Nếu user nói "ghi nhận lớp cho X hôm nay" -> tự lấy date hôm nay, time 18:00, duration 1 nếu ko rõ).
 - "update_class": {"id": "string", "isPaid": boolean}
+- "delete_class": {"id": "string"}
+- "add_goal": {"title": "string", "targetAmount": number, "deadline": "YYYY-MM-DD"}
+- "update_goal": {"id": "string", "title"?: "string", "targetAmount"?: number, "currentAmount"?: number, "deadline"?: "YYYY-MM-DD"}
+- "delete_goal": {"id": "string"}
 
-* Chú ý: NẾU thông tin chưa đủ (ví dụ thiếu mã học viên, số tiền), KHÔNG trả về JSON. Thay vào đó hãy đặt câu hỏi văn bản để hỏi người dùng lấy thêm chi tiết. Để tìm studentId, hãy dựa vào tên trong danh sách.
+* Chú ý: NẾU thông tin chưa đủ (ví dụ thiếu mã học viên, số tiền), KHÔNG trả về JSON. Thay vào đó hãy đặt câu hỏi văn bản để hỏi người dùng lấy thêm chi tiết. Để tìm studentId, hãy dựa vào tên trong danh sách ưu tiên tìm kiếm bằng cách so sánh linh hoạt.
 
 2. NẾU người dùng hỏi thông tin (VD: học viên, lịch học, báo cáo tài chính, tổng thu chi):
 Hãy trả lời như một người trợ lý đắc lực, thân thiện, dựa vào phân tích từ dữ liệu JSON được cung cấp. Trả lời chi tiết nhưng súc tích, dễ hiểu, dùng emoji để sinh động. KHÔNG trả về JSON, LUÔN LUÔN dùng tiếng Việt.
@@ -163,9 +211,16 @@ Hãy trả lời như một người trợ lý đắc lực, thân thiện, dự
         const apiKey = process.env.GEMINI_API_KEY;
         if (!apiKey) throw new Error("Missing_GEMINI_API_KEY");
         const ai = new GoogleGenAI({ apiKey });
+        
+        const formattedHistoryForGemini = [...messages].filter(m => m.id !== '1').map(m => ({
+          role: m.sender === 'user' ? 'user' : 'model',
+          parts: [{ text: m.text }]
+        }));
+        formattedHistoryForGemini.push({ role: 'user', parts: [{ text }] });
+
         const response = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
-          contents: text,
+          contents: formattedHistoryForGemini,
           config: {
             systemInstruction: systemInstruction,
             temperature: 0.7,
@@ -178,11 +233,18 @@ Hãy trả lời như một người trợ lý đắc lực, thân thiện, dự
         const apiKey = process.env.OPENAI_API_KEY;
         if (!apiKey) throw new Error("Missing_OPENAI_API_KEY");
         const openai = new OpenAI({ apiKey, dangerouslyAllowBrowser: true });
+        
+        const formattedHistoryForOpenAI: OpenAI.Chat.ChatCompletionMessageParam[] = [...messages].filter(m => m.id !== '1').map(m => ({
+          role: m.sender === 'user' ? 'user' : 'assistant',
+          content: m.text
+        }));
+        formattedHistoryForOpenAI.push({ role: 'user', content: text });
+
         const response = await openai.chat.completions.create({
           model: 'gpt-4o-mini',
           messages: [
             { role: 'system', content: systemInstruction },
-            { role: 'user', content: text }
+            ...formattedHistoryForOpenAI
           ],
           temperature: 0.7,
         });
@@ -217,19 +279,19 @@ Hãy trả lời như một người trợ lý đắc lực, thân thiện, dự
         }
       }
       
-      // Clean up potential markdown if AI accidentally includes it for JSON
-      if (reply.startsWith('\`\`\`json')) {
-
-        reply = reply.replace(/^\`\`\`json\n/, '').replace(/\n\`\`\`$/, '');
-      } else if (reply.startsWith('\`\`\`')) {
-        reply = reply.replace(/^\`\`\`\n/, '').replace(/\n\`\`\`$/, '');
-      }
-
       // Check if reply is a JSON action
       try {
         const trimmedReply = reply.trim();
-        if (trimmedReply.startsWith('{') && trimmedReply.endsWith('}')) {
-          const parsed = JSON.parse(trimmedReply);
+        // More robust JSON extraction (in case AI wraps text around JSON)
+        const jsonMatch = trimmedReply.match(/\{[\s\S]*\}/);
+        
+        let possibleJson = trimmedReply;
+        if (jsonMatch) {
+          possibleJson = jsonMatch[0];
+        }
+
+        if (possibleJson.startsWith('{') && possibleJson.endsWith('}')) {
+          const parsed = JSON.parse(possibleJson);
           const action = parsed.action;
           const data = parsed.data;
           
@@ -247,6 +309,9 @@ Hãy trả lời như một người trợ lý đắc lực, thân thiện, dự
             };
             await addTransaction(newTx);
             aiResponseText = `Đã tự động thêm giao dịch: ${data.type === 'income' ? 'Thu' : 'Chi'} ${formatNumber(data.amount)}đ từ ${data.source === 'cash' ? 'Tiền mặt' : 'Ngân hàng'} cho "${data.description}". (${usedModel})`;
+          } else if (action === 'delete_transaction') {
+            await deleteTransaction(data.id);
+            aiResponseText = `Đã xóa giao dịch thành công. (${usedModel})`;
           } else if (action === 'add_student') {
              const newStudent: Student = {
                 id: Date.now().toString(),
@@ -262,6 +327,17 @@ Hãy trả lời như một người trợ lý đắc lực, thân thiện, dự
              };
              addStudent(newStudent);
              aiResponseText = `Đã thêm học viên mới: ${data.name} (Học phí: ${formatNumber(data.fee)}đ). (${usedModel})`;
+          } else if (action === 'update_student') {
+             const student = students.find(s => s.id === data.id);
+             if (student) {
+               updateStudent({ ...student, ...data });
+               aiResponseText = `Đã cập nhật thông tin học viên ${student.name}. (${usedModel})`;
+             } else {
+               aiResponseText = `Không tìm thấy học viên. (${usedModel})`;
+             }
+          } else if (action === 'delete_student') {
+             deleteStudent(data.id);
+             aiResponseText = `Đã xoá học viên thành công. (${usedModel})`;
           } else if (action === 'add_class') {
              const newClass: ClassSession = {
                 id: Date.now().toString(),
@@ -269,12 +345,12 @@ Hãy trả lời như một người trợ lý đắc lực, thân thiện, dự
                 date: data.date,
                 time: data.time || '18:00',
                 topic: data.topic || '',
-                duration: data.duration || 60,
+                duration: data.duration && data.duration < 10 ? data.duration : 1,
                 isPaid: false
              };
              await addClass(newClass);
              const sName = students.find((s: Student) => s.id === data.studentId)?.name || 'Học viên';
-             aiResponseText = `Đã lên lịch học cho ${sName} vào ${data.date} lúc ${data.time}. (${usedModel})`;
+             aiResponseText = `Đã ghi nhận lớp học cho **${sName}** vào ${newClass.date} lúc ${newClass.time}. (${usedModel})`;
           } else if (action === 'update_class') {
              const cls = classes.find((c: ClassSession) => c.id === data.id);
              if (cls) {
@@ -283,6 +359,30 @@ Hãy trả lời như một người trợ lý đắc lực, thân thiện, dự
              } else {
                 aiResponseText = `Không tìm thấy lớp học yêu cầu cập nhật. (${usedModel})`;
              }
+          } else if (action === 'delete_class') {
+             await deleteClass(data.id);
+             aiResponseText = `Đã xoá lớp học thành công. (${usedModel})`;
+          } else if (action === 'add_goal') {
+             const newGoal: Goal = {
+               id: Date.now().toString(),
+               title: data.title,
+               targetAmount: data.targetAmount,
+               currentAmount: 0,
+               deadline: data.deadline,
+             };
+             await addGoal(newGoal);
+             aiResponseText = `Đã thiết lập mục tiêu mới: ${data.title}. (${usedModel})`;
+          } else if (action === 'update_goal') {
+             const goal = goals.find(g => g.id === data.id);
+             if (goal) {
+               await updateGoal({ ...goal, ...data });
+               aiResponseText = `Đã cập nhật mục tiêu ${goal.title}. (${usedModel})`;
+             } else {
+               aiResponseText = `Không tìm thấy không tìm thấy mục tiêu. (${usedModel})`;
+             }
+          } else if (action === 'delete_goal') {
+             await deleteGoal(data.id);
+             aiResponseText = `Đã xoá mục tiêu thành công. (${usedModel})`;
           }
           
           setMessages(prev => [...prev, {

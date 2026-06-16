@@ -66,6 +66,20 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
     return totalDuration * student.fee;
   };
 
+  const calculateTimeRange = (startTime: string | undefined, durationSessions: number) => {
+    if (!startTime) return '';
+    const [hours, minutes] = startTime.split(':').map(Number);
+    if (isNaN(hours) || isNaN(minutes)) return startTime;
+    
+    const totalMinutes = hours * 60 + minutes + (durationSessions * 90);
+    const endHours = Math.floor(totalMinutes / 60) % 24;
+    const endMinutes = Math.round(totalMinutes % 60);
+    
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    
+    return `${startTime} - ${pad(endHours)}:${pad(endMinutes)}`;
+  };
+
   const renderClassCard = (cls: ClassSession, idx: number, isPaid: boolean) => (
     <motion.div 
       initial={{ opacity: 0, y: 15 }}
@@ -75,10 +89,18 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
     >
       <Card className="overflow-hidden border border-sky-100 shadow-[0_4px_16px_rgba(14,165,233,0.03)] bg-white/70 backdrop-blur-sm">
           <div className={`${isPaid ? 'bg-emerald-50/50 border-emerald-100/50' : 'bg-blue-50/50 border-blue-100/50'} px-6 py-4 border-b flex justify-between items-center`}>
-          <div className={`font-bold ${isPaid ? 'text-emerald-900' : 'text-blue-900'}`}>
-            Session {idx + 1} <span className="opacity-70 font-medium ml-2">({!isNaN(parseDateSafe(cls.date).getTime()) ? parseDateSafe(cls.date).toLocaleDateString('vi-VN') : 'Invalid date'})</span>
+          <div className={`font-bold ${isPaid ? 'text-emerald-900' : 'text-blue-900'} flex items-center flex-wrap gap-2`}>
+            <span>Session {idx + 1}</span>
+            <span className="opacity-70 font-medium text-sm">
+              ({!isNaN(parseDateSafe(cls.date).getTime()) ? parseDateSafe(cls.date).toLocaleDateString('vi-VN') : 'Invalid date'})
+            </span>
+            {cls.time && (
+              <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full drop-shadow-sm whitespace-nowrap ${isPaid ? 'bg-emerald-100/80 text-emerald-700' : 'bg-blue-100/80 text-blue-700'}`}>
+                {calculateTimeRange(cls.time, cls.duration)}
+              </span>
+            )}
           </div>
-          <div className={`text-sm font-bold px-3 py-1 rounded-full border ${isPaid ? 'text-emerald-700 bg-emerald-100/50 border-emerald-200' : 'text-blue-700 bg-blue-100/50 border-blue-200'} shadow-sm backdrop-blur-md`}>
+          <div className={`text-sm font-bold px-3 py-1 rounded-full border hidden sm:block ${isPaid ? 'text-emerald-700 bg-emerald-100/50 border-emerald-200' : 'text-blue-700 bg-blue-100/50 border-blue-200'} shadow-sm backdrop-blur-md`}>
             {cls.duration} sessions
           </div>
         </div>
