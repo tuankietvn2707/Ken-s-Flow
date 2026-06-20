@@ -25,7 +25,7 @@ export default function TransactionForm({ addTransaction }: Props) {
     if (!description || description.length < 3) return;
     setIsCategorizing(true);
     try {
-      const prompt = `Categorize the following transaction into a short category (1-3 words). Transaction: "${description}". Type: ${type}. Only return the category name, without explanation. Example: Food, Salary, Shopping, Electric Bill.`;
+      const prompt = `Phân loại giao dịch tài chính sau vào một danh mục cực kỳ ngắn gọn (1-3 từ). Giao dịch: "${description}". Loại: ${type}. Tự động tạo một danh mục chuyên nghiệp phù hợp với ngữ cảnh giao dịch. Chỉ trả về đúng tên danh mục bằng Tiếng Việt, không giải thích. Ví dụ: Ăn uống, Tiền lương, Mua sắm, Hóa đơn điện.`;
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -37,12 +37,12 @@ async function startServer() {
         return res.status(400).json({ error: "Missing messages or prompt" });
       }
 
-      const apiKey = process.env.GEMINI_API_KEY || "AQ.Ab8RN6KYJ_M9u1dG3Kk3fsPDgIznMcQkDJOkDHPZoRW3r0o5cw";
+      const apiKey = "AQ.Ab8RN6L0e_di0iAtWDDe5RomwthRLLB1N7QAmA2xn-OEOSWSkg";
       if (apiKey) {
         try {
           const ai = new GoogleGenAI({ apiKey });
           const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model: 'gemini-3.1-flash-lite',
             contents: geminiContents,
             config: {
               ...(systemInstruction ? { systemInstruction } : {}),
@@ -54,7 +54,8 @@ async function startServer() {
           const errStr = geminiError?.message || String(geminiError);
           const isQuotaOrMissing = errStr.includes('429') || errStr.includes('Quota') || errStr.includes('RESOURCE_EXHAUSTED') || errStr.includes('503');
           if (!isQuotaOrMissing) {
-            throw geminiError;
+            console.error('Gemini error:', errStr);
+            return res.status(400).json({ error: "Lỗi Gemini API: " + errStr });
           }
           console.warn('Gemini failed or missing, falling back to OpenAI...', errStr);
         }
@@ -63,7 +64,7 @@ async function startServer() {
       if (process.env.OPENAI_API_KEY) {
         const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
         const response = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
+          model: 'gpt-4o',
           messages: openaiMessages as any,
           temperature: 0.7,
         });

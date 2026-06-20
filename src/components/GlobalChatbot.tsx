@@ -204,16 +204,16 @@ export default function GlobalChatbot({
 Bạn là trợ lý AI thông minh "TutorFlow AI Assistant", quản lý cả học viên, lịch dạy học và tài chính cá nhân. Luôn luôn trả lời bằng Tiếng Việt.
 Thời gian hiện tại của thiết bị: ${currentDate}
 Dữ liệu hiện tại của người dùng:
-- Giao dịch gần đây: ${JSON.stringify(transactions.slice(0, 50))}
+- Giao dịch (Toàn bộ): ${JSON.stringify(transactions)}
 - Mục tiêu tiết kiệm: ${JSON.stringify(goals)}
-- Current students (Danh sách học viên): ${JSON.stringify(students.map(s => ({id: s.id, name: s.name, fullName: ((s.lastName || '') + ' ' + (s.firstName || '')).trim(), currentLevel: s.currentLevel, goal: s.goal, status: s.status})))}
-- Class sessions: ${JSON.stringify(classes.slice(0, 20).map(c => ({id: c.id, studentId: c.studentId, date: c.date, topic: c.topic, isPaid: c.isPaid})))}
+- Danh sách học viên (Toàn bộ): ${JSON.stringify(students.map(s => ({id: s.id, name: s.name, fullName: ((s.lastName || '') + ' ' + (s.firstName || '')).trim(), currentLevel: s.currentLevel, goal: s.goal, status: s.status, schedule: s.schedule, fee: s.fee, feeCycle: s.feeCycle})))}
+- Phiên dạy học / Điểm danh (Toàn bộ): ${JSON.stringify(classes.map(c => ({id: c.id, studentId: c.studentId, date: c.date, topic: c.topic, isPaid: c.isPaid, duration: c.duration})))}
 - Sự kiện trên Google Calendar (14 ngày tới): ${calendarInfo}
 
-QUY TẮC QUAN TRỌNG:
-1. Bạn phải đếm số lượng học viên, số lượng phiên học, số tiền thu chi một cách CHÍNH XÁC DỰA VÀO DỮ LIỆU. KHÔNG tự bịa ra số. Hãy chú ý trường "status" của học viên (active hoặc inactive).
-2. NẾU người dùng yêu cầu thực hiện thao tác Thêm/Sửa/Xóa (Học viên, Lịch học, Giao dịch, Mục tiêu), bạn PHẢI phân tích và trả về DUY NHẤT một chuỗi JSON hợp lệ, KHÔNG có markdown hay văn bản nào khác.
-Cấu trúc JSON: {"action": "<tên_hành_động>", "data": { <dữ liệu tương ứng> }}
+QUY TẮC QUAN TRỌNG NHẤT KHÔNG ĐƯỢC QUÊN:
+1. Bạn phải đếm số lượng học viên, số lượng phiên học, số tiền thu chi một cách TUYỆT ĐỐI CHÍNH XÁC từ DỮ LIỆU ĐƯỢC CUNG CẤP. Tính toán cẩn thận và kỹ lưỡng. Hãy chú ý trường "status" của học viên (active hoặc inactive). Nếu người dùng hỏi "có bao nhiêu học viên đang hoạt động", hãy đếm số lượng có status="active" trong "Danh sách học viên". KHÔNG trả lời sai lệch.
+2. NẾU người dùng mong muốn thực hiện hành động GHI hoặc XÓA hoặc CẬP NHẬT lên hệ thống (Thêm/Sửa/Xóa Học viên, Lịch học, Giao dịch, Mục tiêu), bạn PHẢI phân tích và trả về DUY NHẤT một chuỗi JSON hợp lệ, KHÔNG có markdown, KHÔNG có backticks chữ (ví dụ \`\`\`json), văn bản nào khác.
+Cấu trúc JSON: {"action": "<tên_hành_động>", "data": { <dữ liệu> }}
 
 Các action hỗ trợ:
 - "add_transaction": {"type": "expense" | "income", "source": "cash" | "banking", "amount": number, "description": "string", "category": "string"}
@@ -221,17 +221,17 @@ Các action hỗ trợ:
 - "add_student": {"name": "string", "occupation": "string", "currentLevel": "string", "goal": "string", "fee": number, "feeCycle": number, "schedule": "string", "notes": "string"}
 - "update_student": {"id": "string", "name"?: "string", "fee"?: number, "feeCycle"?: number, "schedule"?: "string", "notes"?: "string"}
 - "delete_student": {"id": "string"}
-- "add_class": {"studentId": "string", "date": "YYYY-MM-DD", "time": "HH:MM", "topic": "string", "duration": number} (Dùng để GHI NHẬN LỚP HỌC, điểm danh, lưu lịch học. Nếu user nói "ghi nhận lớp cho X hôm nay" -> tự lấy date hôm nay, time 18:00, duration 1 nếu ko rõ).
+- "add_class": {"studentId": "string", "date": "YYYY-MM-DD", "time": "HH:MM", "topic": "string", "duration": number}
 - "update_class": {"id": "string", "isPaid": boolean}
 - "delete_class": {"id": "string"}
 - "add_goal": {"title": "string", "targetAmount": number, "deadline": "YYYY-MM-DD"}
 - "update_goal": {"id": "string", "title"?: "string", "targetAmount"?: number, "currentAmount"?: number, "deadline"?: "YYYY-MM-DD"}
 - "delete_goal": {"id": "string"}
 
-* Chú ý: NẾU thông tin chưa đủ (ví dụ thiếu mã học viên, số tiền), KHÔNG trả về JSON. Thay vào đó hãy đặt câu hỏi văn bản để hỏi người dùng lấy thêm chi tiết. Để tìm studentId, hãy dựa vào tên trong danh sách ưu tiên tìm kiếm bằng cách so sánh linh hoạt.
+* CẢNH BÁO JSON: NẾU thông tin rỗng hoặc chưa đủ (ví dụ thiếu mã học viên, số tiền), KHÔNG trả về JSON. Thay vào đó đưa ra text tiếng việt hỏi lại user. Khi trả về JSON, không bao bọc bằng tag code (ví dụ \`\`\`json), chỉ trả về object rỗng.
 
-2. NẾU người dùng hỏi thông tin (VD: học viên, lịch học, báo cáo tài chính, tổng thu chi):
-Hãy trả lời như một người trợ lý đắc lực, thân thiện, dựa vào phân tích từ dữ liệu JSON được cung cấp. Trả lời chi tiết nhưng súc tích, dễ hiểu, dùng emoji để sinh động. KHÔNG trả về JSON, LUÔN LUÔN dùng tiếng Việt.
+3. NẾU người dùng hỏi thông tin (VD: thống kê học viên, tính tổng tiền, nợ, lịch học, báo cáo tài chính, tổng thu chi), hoặc nói chuyện phiếm:
+Hãy trả lời văn bản bình thường như một người trợ lý đắc lực, siêu cấp tư duy logic. Dựa vào phân tích DỮ LIỆU JSON ĐƯỢC CUNG CẤP CỦA CHÍNH HỌ để tính toán. Hãy tính toán thận trọng. Dùng markdown để format (danh sách, in đậm) và emoji sinh động. LUÔN LUÔN dùng tiếng Việt. KHÔNG TRẢ VỀ JSON ở trường hợp này.
       `;
 
       const callChatAPI = async () => {
@@ -354,18 +354,18 @@ Hãy trả lời như một người trợ lý đắc lực, thân thiện, dự
           } else if (action === 'add_goal') {
              const newGoal: Goal = {
                id: Date.now().toString(),
-               title: data.title,
+               name: data.title || data.name,
                targetAmount: data.targetAmount,
                currentAmount: 0,
                deadline: data.deadline,
              };
              await addGoal(newGoal);
-             aiResponseText = `Đã thiết lập mục tiêu mới: ${data.title}. (${usedModel})`;
+             aiResponseText = `Đã thiết lập mục tiêu mới: ${data.title || data.name}. (${usedModel})`;
           } else if (action === 'update_goal') {
              const goal = goals.find(g => g.id === data.id);
              if (goal) {
                await updateGoal({ ...goal, ...data });
-               aiResponseText = `Đã cập nhật mục tiêu ${goal.title}. (${usedModel})`;
+               aiResponseText = `Đã cập nhật mục tiêu ${goal.name}. (${usedModel})`;
              } else {
                aiResponseText = `Không tìm thấy không tìm thấy mục tiêu. (${usedModel})`;
              }
@@ -464,7 +464,7 @@ Hãy trả lời như một người trợ lý đắc lực, thân thiện, dự
                        <Sparkles className="w-4 h-4 text-sky-600" />
                     </div>
                   )}
-                  <div className={`max-w-[75%] p-3.5 rounded-[20px] text-[14px] leading-relaxed relative ${
+                  <div className={`max-w-[75%] lg:max-w-[85%] p-3.5 rounded-[20px] text-[15px] leading-relaxed relative whitespace-pre-wrap ${
                     msg.sender === 'user' 
                       ? 'bg-gradient-to-tr from-sky-500 to-sky-400 text-white rounded-br-sm shadow-md' 
                       : 'bg-white/80 backdrop-blur-md text-sky-950 border border-white rounded-bl-sm shadow-[0_4px_12px_rgba(14,165,233,0.04)]'

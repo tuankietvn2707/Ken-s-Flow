@@ -92,8 +92,8 @@ export default function FinanceOverview({
   const generateAiInsights = async () => {
     setIsGenerating(true);
     try {
-      const briefTransactions = transactions.slice(0, 50).map(t => ({ desc: t.description, amount: t.amount, type: t.type, cat: t.category, date: t.date }));
-      const prompt = `Act as an expert financial advisor. Analyze the following recent transactions and provide a short, highly professional 3-4 sentence financial health summary. Point out any concerning spending trends, highlight positive savings, and offer one actionable piece of advice. Keep it concise. Use English.\n\nTransactions:\n${JSON.stringify(briefTransactions)}`;
+      const briefTransactions = transactions.map(t => ({ desc: t.description, amount: t.amount, type: t.type, cat: t.category, date: t.date }));
+      const prompt = `Bạn là một chuyên gia tài chính. Hãy phân tích các giao dịch sau và cung cấp một bản tóm tắt siêu ngắn gọn, súc tích về tình hình sức khỏe tài chính (khoảng 4-6 câu). Chỉ ra các xu hướng chi tiêu đáng lo ngại, nhấn mạnh vào khoản tiết kiệm tích cực và đưa ra một lời khuyên thiết thực. Phân tích chi tiết nhất có thể. Viết bằng Tiếng Việt thân thiện.\n\nGiao dịch:\n${JSON.stringify(briefTransactions)}`;
       
       const res = await fetch('/api/chat', {
         method: 'POST',

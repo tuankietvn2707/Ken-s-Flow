@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Student, ClassSession, formatVND, parseDateSafe } from '../types';
-import { BookOpen, Calendar, ChevronUp, ChevronDown, Sparkles } from 'lucide-react';
+import { BookOpen, Calendar, ChevronUp, ChevronDown, Sparkles, Share2, Copy, Check } from 'lucide-react';
 import { getAvatarColor } from './StudentManagementUtils';
 import { Button } from './ui/Button';
 import { Card, CardContent } from './ui/Card';
 import { Modal } from './ui/Modal';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { GoogleGenAI } from '@google/genai';
+import { auth } from '../firebase';
+import { QRCodeSVG } from 'qrcode.react';
 
 interface Props {
   student: Student;
@@ -20,9 +22,21 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
   const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>({});
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const toggleMonth = (monthKey: string) => {
     setExpandedMonths(prev => ({ ...prev, [monthKey]: !prev[monthKey] }));
+  };
+
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy text: ', err);
+    }
   };
 
   const generateAiSummary = async () => {
@@ -35,7 +49,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
           promptData += `Session ${i+1} (${cls.date}): Topic: ${cls.topic}. Strengths: ${cls.strengths || 'None'}. Weaknesses: ${cls.weaknesses || 'None'}. Mistakes: ${cls.mistakes || 'None'}. Remedies: ${cls.remedies || 'None'}.\n`;
       });
       
-      const prompt = `Based on the following class history for student ${student.name}, provide a concise, encouraging, and highly professional 3-4 sentence summary of their learning progress, highlighting key improvements, persistent weaknesses, and what they should focus on next. Use English.\n\n${promptData}`;
+      const prompt = `Bạn là một giáo viên chuyên nghiệp. Dựa vào lịch sử học tập sau của học viên ${student.name}, hãy đưa ra một bản tóm tắt cực kỳ chuyên nghiệp (nhưng thân thiện, độ dài 4-6 câu) về tiến độ học tập, và sự tiến bộ, những điểm yếu còn tồn tại, và những gì học viên cần tập trung sắp tới. Viết bằng Tiếng Việt.\n\n${promptData}`;
       
       const res = await fetch('/api/chat', {
         method: 'POST',
@@ -149,17 +163,73 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
                <span className="text-sm font-semibold text-sky-800">Actions</span>
              </div>
            </div>
-           <Button
-            variant="secondary"
-            className="rounded-[14px]"
-            onClick={() => {
-              onClose();
-              onEdit(student);
-            }}
-           >
-            Edit Profile
-           </Button>
+           <div className="flex items-center gap-2">
+             <Button
+               variant="outline"
+               className="rounded-[14px] bg-white text-sky-700 border-sky-200 hover:bg-sky-50"
+               onClick={() => setShowShareModal(true)}
+             >
+               <Share2 className="w-4 h-4 mr-2" />
+               Share Link
+             </Button>
+             <Button
+              variant="secondary"
+              className="rounded-[14px]"
+              onClick={() => {
+                onClose();
+                onEdit(student);
+              }}
+             >
+              Edit Profile
+             </Button>
+           </div>
         </div>
+
+        {/* Share Modal */}
+        <AnimatePresence>
+          {showShareModal && (
+            <Modal
+              isOpen={true}
+              onClose={() => setShowShareModal(false)}
+              title="Chia sẻ thông tin học viên"
+              maxWidth="md"
+            >
+              <div className="flex flex-col items-center py-4 space-y-6">
+                <div className="bg-sky-50 text-sky-800 p-4 rounded-xl text-sm font-medium border border-sky-100 text-center w-full">
+                  Học viên có thể xem lịch học và học phí bằng liên kết này.
+                </div>
+                
+                <div className="p-4 bg-white rounded-2xl shadow-sm border border-slate-100">
+                  <QRCodeSVG 
+                    value={`${window.location.origin}/shared/${auth.currentUser?.uid}/${student.id}`} 
+                    size={200}
+                    level="Q"
+                    includeMargin={true}
+                  />
+                </div>
+
+                <div className="w-full space-y-2">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Liên kết công khai (Public Link)</label>
+                  <div className="flex items-center gap-2">
+                    <input 
+                      type="text" 
+                      readOnly 
+                      value={`${window.location.origin}/shared/${auth.currentUser?.uid}/${student.id}`}
+                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none text-slate-600 focus:border-sky-300"
+                    />
+                    <Button 
+                      variant={copiedLink ? "primary" : "secondary"}
+                      className="px-4 py-2.5 rounded-xl shrink-0"
+                      onClick={() => copyToClipboard(`${window.location.origin}/shared/${auth.currentUser?.uid}/${student.id}`)}
+                    >
+                      {copiedLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4 text-slate-600" />}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </Modal>
+          )}
+        </AnimatePresence>
 
         <Card className="p-8 bg-white/60 backdrop-blur-sm border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px]">
           <div className="flex flex-col md:flex-row items-start md:items-center gap-8">

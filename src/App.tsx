@@ -135,16 +135,18 @@ export default function App() {
   const fetchData = async (uid: string) => {
     setLoadingData(true);
     try {
+      console.log('Fetching data for user:', uid);
       const [studentsSnap, classesSnap, transactionsSnap, historySnap, goalsSnap, salarySlipsSnap, settingsSnap, profileSnap] = await Promise.all([
-        getDocs(collection(db, `users/${uid}/students`)),
-        getDocs(collection(db, `users/${uid}/classes`)),
-        getDocs(collection(db, `users/${uid}/transactions`)),
-        getDocs(collection(db, `users/${uid}/financeHistory`)),
-        getDocs(collection(db, `users/${uid}/goals`)),
-        getDocs(collection(db, `users/${uid}/salarySlips`)),
-        getDoc(doc(db, `users/${uid}/settings/finance`)),
-        getDoc(doc(db, `users/${uid}/profile/info`))
+        getDocs(collection(db, `users/${uid}/students`)).catch(e => { console.error('Error fetching students:', e); throw e; }),
+        getDocs(collection(db, `users/${uid}/classes`)).catch(e => { console.error('Error fetching classes:', e); throw e; }),
+        getDocs(collection(db, `users/${uid}/transactions`)).catch(e => { console.error('Error fetching transactions:', e); throw e; }),
+        getDocs(collection(db, `users/${uid}/financeHistory`)).catch(e => { console.error('Error fetching financeHistory:', e); throw e; }),
+        getDocs(collection(db, `users/${uid}/goals`)).catch(e => { console.error('Error fetching goals:', e); throw e; }),
+        getDocs(collection(db, `users/${uid}/salarySlips`)).catch(e => { console.error('Error fetching salarySlips:', e); throw e; }),
+        getDoc(doc(db, `users/${uid}/settings/finance`)).catch(e => { console.error('Error fetching settings/finance:', e); throw e; }),
+        getDoc(doc(db, `users/${uid}/profile/info`)).catch(e => { console.error('Error fetching profile/info:', e); throw e; })
       ]);
+      console.log('Successfully fetched all data snaps');
       
       if (profileSnap.exists()) {
         setDisplayName(profileSnap.data().displayName || '');
@@ -169,55 +171,119 @@ export default function App() {
       setInitialBalance(settingsData.initialBalance || { cash: 0, banking: 0 });
 
       // Migration logic from localStorage to Firestore
-      if (transactionsData.length === 0 && goalsData.length === 0 && !settingsSnap.exists()) {
-        try {
-          const localTxs = localStorage.getItem('pf_transactions');
-          const localGoals = localStorage.getItem('pf_goals');
-          const localBalance = localStorage.getItem('pf_initial_balance');
+      try {
+        let madeChanges = false;
+        const batch = writeBatch(db);
 
-          if (localTxs || localGoals || localBalance) {
-            const batch = writeBatch(db);
-            let hasData = false;
-
-            if (localTxs) {
-              const txs = JSON.parse(localTxs) as Transaction[];
-              if (Array.isArray(txs)) {
-                txs.forEach(tx => {
-                  batch.set(doc(db, `users/${uid}/transactions`, tx.id), tx);
-                });
-                setTransactions(txs);
-                hasData = true;
-              }
-            }
-
-            if (localGoals) {
-              const gs = JSON.parse(localGoals) as Goal[];
-              if (Array.isArray(gs)) {
-                gs.forEach(g => {
-                  batch.set(doc(db, `users/${uid}/goals`, g.id), g);
-                });
-                setGoals(gs);
-                hasData = true;
-              }
-            }
-
-            if (localBalance) {
-              const balance = Number(localBalance);
-              if (!isNaN(balance)) {
-                batch.set(doc(db, `users/${uid}/settings/finance`), { initialBalance: balance });
-                setInitialBalance({ cash: balance, banking: 0 });
-                hasData = true;
-              }
-            }
-
-            if (hasData) {
-              await batch.commit();
-              console.log("Successfully migrated local data to Firestore.");
+        if (studentsData.length === 0) {
+          const localStudents = localStorage.getItem('tutorflow_students');
+          if (localStudents) {
+            const items = JSON.parse(localStudents) as Student[];
+            if (Array.isArray(items) && items.length > 0) {
+              items.forEach(item => {
+                batch.set(doc(db, `users/${uid}/students`, item.id), item);
+              });
+              setStudents(items);
+              madeChanges = true;
             }
           }
-        } catch (migrateError) {
-          console.error("Error during migration:", migrateError);
         }
+
+        if (classesData.length === 0) {
+          const localClasses = localStorage.getItem('tutorflow_classes');
+          if (localClasses) {
+            const items = JSON.parse(localClasses) as ClassSession[];
+            if (Array.isArray(items) && items.length > 0) {
+              items.forEach(item => {
+                batch.set(doc(db, `users/${uid}/classes`, item.id), item);
+              });
+              setClasses(items);
+              madeChanges = true;
+            }
+          }
+        }
+
+        if (historyData.length === 0) {
+          const localHistory = localStorage.getItem('tutorflow_finance_history') || localStorage.getItem('pf_finance_history');
+          if (localHistory) {
+            const items = JSON.parse(localHistory) as FinanceHistoryRecord[];
+            if (Array.isArray(items) && items.length > 0) {
+              items.forEach(item => {
+                batch.set(doc(db, `users/${uid}/financeHistory`, item.id), item);
+              });
+              setFinanceHistory(items);
+              madeChanges = true;
+            }
+          }
+        }
+
+        if (salarySlipsData.length === 0) {
+          const localSlips = localStorage.getItem('tutorflow_salary_slips');
+          if (localSlips) {
+            const items = JSON.parse(localSlips) as SalarySlip[];
+            if (Array.isArray(items) && items.length > 0) {
+              items.forEach(item => {
+                batch.set(doc(db, `users/${uid}/salarySlips`, item.id), item);
+              });
+              setSalarySlips(items);
+              madeChanges = true;
+            }
+          }
+        }
+
+        if (transactionsData.length === 0) {
+          const localTxs = localStorage.getItem('tutorflow_transactions') || localStorage.getItem('pf_transactions') || localStorage.getItem('transactions');
+          if (localTxs) {
+            const txs = JSON.parse(localTxs) as Transaction[];
+            if (Array.isArray(txs) && txs.length > 0) {
+              txs.forEach(tx => {
+                batch.set(doc(db, `users/${uid}/transactions`, tx.id), tx);
+              });
+              setTransactions(txs);
+              madeChanges = true;
+            }
+          }
+        }
+
+        if (goalsData.length === 0) {
+          const localGoals = localStorage.getItem('tutorflow_goals') || localStorage.getItem('pf_goals') || localStorage.getItem('goals');
+          if (localGoals) {
+            const gs = JSON.parse(localGoals) as Goal[];
+            if (Array.isArray(gs) && gs.length > 0) {
+              gs.forEach(g => {
+                batch.set(doc(db, `users/${uid}/goals`, g.id), g);
+              });
+              setGoals(gs);
+              madeChanges = true;
+            }
+          }
+        }
+
+        if (!settingsSnap.exists() || typeof settingsSnap.data().initialBalance === 'number') {
+          const localBalance = localStorage.getItem('tutorflow_initial_balance') || localStorage.getItem('pf_initial_balance') || localStorage.getItem('initial_balance');
+          let balanceVal = 0;
+          if (localBalance) {
+            const num = Number(localBalance);
+            if (!isNaN(num)) balanceVal = num;
+          } else if (settingsSnap.exists() && typeof settingsSnap.data().initialBalance === 'number') {
+            balanceVal = settingsSnap.data().initialBalance;
+          }
+          
+          if (balanceVal !== 0 || !settingsSnap.exists()) {
+            batch.set(doc(db, `users/${uid}/settings/finance`), { 
+              initialBalance: { cash: balanceVal, banking: 0 } 
+            });
+            setInitialBalance({ cash: balanceVal, banking: 0 });
+            madeChanges = true;
+          }
+        }
+
+        if (madeChanges) {
+          await batch.commit();
+          console.log("Successfully migrated local data to Firestore.");
+        }
+      } catch (migrateError) {
+        console.error("Error during migration:", migrateError);
       }
     } catch (error) {
       console.error("Error fetching data:", error);
