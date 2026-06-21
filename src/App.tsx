@@ -806,7 +806,12 @@ export default function App() {
               </button>
             </div>
             
-            <div className="flex-shrink-0 hidden sm:flex items-center justify-center pointer-events-auto z-20" ref={navRef}>
+            <div 
+              className="flex-shrink-0 hidden sm:flex items-center justify-center pointer-events-auto z-20" 
+              ref={navRef}
+              onMouseEnter={() => setIsNavExpanded(true)}
+              onMouseLeave={() => setIsNavExpanded(false)}
+            >
               <motion.div 
                 layout
                 transition={{ type: "spring", stiffness: 130, damping: 20, mass: 1 }}
@@ -838,14 +843,7 @@ export default function App() {
                           animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
                           exit={{ opacity: 0, scale: 0.9, filter: 'blur(4px)', transition: { duration: 0.2, ease: "easeOut" } }}
                           transition={{ type: "spring", stiffness: 130, damping: 20, mass: 1 }}
-                          onClick={() => {
-                            if (!isNavExpanded) {
-                              setIsNavExpanded(true);
-                            } else {
-                              setActiveTab(tab.id);
-                              setIsNavExpanded(false);
-                            }
-                          }}
+                          onClick={() => setActiveTab(tab.id)}
                           className={`relative flex items-center px-4 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer outline-none border-none ${
                             isActive ? 'text-sky-700' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
                           }`}
