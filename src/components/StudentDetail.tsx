@@ -218,7 +218,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
                       className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none text-slate-600 focus:border-sky-300"
                     />
                     <Button 
-                      variant={copiedLink ? "primary" : "secondary"}
+                      variant={copiedLink ? "default" : "secondary"}
                       className="px-4 py-2.5 rounded-xl shrink-0"
                       onClick={() => copyToClipboard(`${window.location.origin}/shared/${auth.currentUser?.uid}/${student.id}`)}
                     >

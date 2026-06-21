@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import ReactPlayer from 'react-player';
 import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip } from './types';
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, Youtube, X, Image as ImageIcon, Volume2, VolumeX, Play, Pause } from 'lucide-react';
 import { auth, db, setCachedAccessToken } from './firebase';
@@ -53,48 +54,48 @@ function getYoutubeId(url: string) {
 }
 
 function YoutubeBackground({ url, volume, isPlaying }: { url: string, volume: number, isPlaying: boolean }) {
-  const videoId = getYoutubeId(url);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-
-  const applyVolumeAndState = () => {
-    if (!iframeRef.current?.contentWindow) return;
-    iframeRef.current.contentWindow.postMessage(JSON.stringify({
-      event: 'command',
-      func: 'setVolume',
-      args: [volume]
-    }), '*');
-    
-    iframeRef.current.contentWindow.postMessage(JSON.stringify({
-      event: 'command',
-      func: volume > 0 ? 'unMute' : 'mute',
-      args: []
-    }), '*');
-
-    iframeRef.current.contentWindow.postMessage(JSON.stringify({
-      event: 'command',
-      func: isPlaying ? 'playVideo' : 'pauseVideo',
-      args: []
-    }), '*');
-  };
+  const [hasInteracted, setHasInteracted] = useState(false);
 
   useEffect(() => {
-    applyVolumeAndState();
-  }, [volume, isPlaying]);
+    const handleInteraction = () => setHasInteracted(true);
+    document.addEventListener('click', handleInteraction, { once: true });
+    document.addEventListener('keydown', handleInteraction, { once: true });
+    return () => {
+      document.removeEventListener('click', handleInteraction);
+      document.removeEventListener('keydown', handleInteraction);
+    };
+  }, []);
 
-  if (!videoId) return null;
+  if (!url) return null;
 
   return (
-    <div className="fixed inset-0 w-full h-full z-[-10] overflow-hidden bg-black pointer-events-none">
-      <iframe
-        ref={iframeRef}
-        key={videoId}
-        onLoad={applyVolumeAndState}
-        src={`https://www.youtube.com/embed/${videoId}?autoplay=1&loop=1&playlist=${videoId}&controls=0&showinfo=0&autohide=1&enablejsapi=1&mute=1`}
-        allow="autoplay; fullscreen; encrypted-media"
-        className="absolute top-1/2 left-1/2 w-[100vw] h-[56.25vw] min-h-[100vh] min-w-[177.77vh] -translate-x-1/2 -translate-y-1/2 scale-[1.2] opacity-80 pointer-events-none"
-        style={{ width: '100vw', height: '56.25vw', minHeight: '100vh', minWidth: '177.77vh' }}
-        frameBorder="0"
-      />
+    <div className="fixed inset-0 w-full h-full z-[-10] overflow-hidden bg-black pointer-events-none flex justify-center items-center">
+      <div className="absolute top-1/2 left-1/2 w-[100vw] h-[56.25vw] min-h-[100vh] min-w-[177.77vh] -translate-x-1/2 -translate-y-1/2 scale-[1.2] opacity-80 overflow-hidden pointer-events-none">
+        <ReactPlayer
+          url={url}
+          playing={isPlaying}
+          volume={volume / 100}
+          muted={volume === 0 || !hasInteracted}
+          width="100%"
+          height="100%"
+          loop={true}
+          controls={false}
+          config={{
+            youtube: {
+              playerVars: {
+                showinfo: 0,
+                controls: 0,
+                rel: 0,
+                modestbranding: 1,
+                iv_load_policy: 3,
+                disablekb: 1,
+                autoplay: 1,
+              } as any
+            }
+          }}
+          className="pointer-events-none"
+        />
+      </div>
     </div>
   );
 }
