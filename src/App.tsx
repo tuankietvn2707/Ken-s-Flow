@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip } from './types';
-import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown } from 'lucide-react';
+import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, Youtube, X, Image as ImageIcon, Volume2, VolumeX, Play, Pause } from 'lucide-react';
 import { auth, db, setCachedAccessToken } from './firebase';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc } from 'firebase/firestore';
@@ -46,6 +46,59 @@ const DongSign = ({ className }: { className?: string }) => (
   </svg>
 );
 
+function getYoutubeId(url: string) {
+  const regExp = /^.*(?:youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/;
+  const match = url.match(regExp);
+  return (match && match[1].length === 11) ? match[1] : '';
+}
+
+function YoutubeBackground({ url, volume, isPlaying }: { url: string, volume: number, isPlaying: boolean }) {
+  const videoId = getYoutubeId(url);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  const applyVolumeAndState = () => {
+    if (!iframeRef.current?.contentWindow) return;
+    iframeRef.current.contentWindow.postMessage(JSON.stringify({
+      event: 'command',
+      func: 'setVolume',
+      args: [volume]
+    }), '*');
+    
+    iframeRef.current.contentWindow.postMessage(JSON.stringify({
+      event: 'command',
+      func: volume > 0 ? 'unMute' : 'mute',
+      args: []
+    }), '*');
+
+    iframeRef.current.contentWindow.postMessage(JSON.stringify({
+      event: 'command',
+      func: isPlaying ? 'playVideo' : 'pauseVideo',
+      args: []
+    }), '*');
+  };
+
+  useEffect(() => {
+    applyVolumeAndState();
+  }, [volume, isPlaying]);
+
+  if (!videoId) return null;
+
+  return (
+    <div className="fixed inset-0 w-full h-full z-[-10] overflow-hidden bg-black pointer-events-none">
+      <iframe
+        ref={iframeRef}
+        key={videoId}
+        onLoad={applyVolumeAndState}
+        src={`https://www.youtube.com/embed/${videoId}?autoplay=1&loop=1&playlist=${videoId}&controls=0&showinfo=0&autohide=1&enablejsapi=1&mute=1`}
+        allow="autoplay; fullscreen; encrypted-media"
+        className="absolute top-1/2 left-1/2 w-[100vw] h-[56.25vw] min-h-[100vh] min-w-[177.77vh] -translate-x-1/2 -translate-y-1/2 scale-[1.2] opacity-80 pointer-events-none"
+        style={{ width: '100vw', height: '56.25vw', minHeight: '100vh', minWidth: '177.77vh' }}
+        frameBorder="0"
+      />
+    </div>
+  );
+}
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [displayName, setDisplayName] = useState<string>('');
@@ -65,6 +118,15 @@ export default function App() {
     }, 6000);
     return () => clearTimeout(timer);
   }, [fontLoaded]);
+  
+  const [youtubeBgUrl, setYoutubeBgUrl] = useState(() => localStorage.getItem('tutorflow_youtube_bg') || '');
+  const [youtubeVolume, setYoutubeVolume] = useState(() => Number(localStorage.getItem('tutorflow_youtube_volume') ?? 50));
+  const [youtubeIsPlaying, setYoutubeIsPlaying] = useState(() => {
+    const stored = localStorage.getItem('tutorflow_youtube_playing');
+    return stored !== null ? stored === 'true' : true;
+  });
+  const [showThemeModal, setShowThemeModal] = useState(false);
+  const [tempYoutubeUrl, setTempYoutubeUrl] = useState('');
   
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<ClassSession[]>([]);
@@ -743,36 +805,42 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <div className="min-h-screen text-slate-900 font-sans relative overflow-x-clip bg-slate-50">
-      {/* Animated Mesh Gradients & Floating Elements */}
-      <div className="absolute top-0 -left-4 w-72 h-72 bg-sky-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob pointer-events-none"></div>
-      <div className="absolute top-0 -right-4 w-72 h-72 bg-purple-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob animation-delay-2000 pointer-events-none"></div>
-      <div className="absolute -bottom-8 left-20 w-72 h-72 bg-emerald-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob animation-delay-4000 pointer-events-none"></div>
+      <div className={`min-h-screen text-slate-900 font-sans relative overflow-x-clip ${youtubeBgUrl ? 'bg-transparent' : 'bg-slate-50'}`}>
+      {/* Background Layer */}
+      {youtubeBgUrl ? (
+        <YoutubeBackground url={youtubeBgUrl} volume={youtubeVolume} isPlaying={youtubeIsPlaying} />
+      ) : (
+        <>
+          <div className="absolute top-0 -left-4 w-72 h-72 bg-sky-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob pointer-events-none"></div>
+          <div className="absolute top-0 -right-4 w-72 h-72 bg-purple-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob animation-delay-2000 pointer-events-none"></div>
+          <div className="absolute -bottom-8 left-20 w-72 h-72 bg-emerald-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob animation-delay-4000 pointer-events-none"></div>
 
-      {/* 3D Decorative Floating Elements */}
-      <div className="absolute top-[15%] left-[5%] animate-float-slow opacity-60 pointer-events-none">
-        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="20" cy="20" r="18" stroke="url(#paint0_linear)" strokeWidth="4" strokeDasharray="4 4" />
-          <defs>
-            <linearGradient id="paint0_linear" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#38BDF8" stopOpacity="0.8" />
-              <stop offset="1" stopColor="#818CF8" stopOpacity="0.2" />
-            </linearGradient>
-          </defs>
-        </svg>
-      </div>
+          {/* 3D Decorative Floating Elements */}
+          <div className="absolute top-[15%] left-[5%] animate-float-slow opacity-60 pointer-events-none">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="20" cy="20" r="18" stroke="url(#paint0_linear)" strokeWidth="4" strokeDasharray="4 4" />
+              <defs>
+                <linearGradient id="paint0_linear" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                  <stop stopColor="#38BDF8" stopOpacity="0.8" />
+                  <stop offset="1" stopColor="#818CF8" stopOpacity="0.2" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
 
-      <div className="absolute top-[40%] right-[8%] animate-float opacity-50 pointer-events-none">
-        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M16 0V32M0 16H32" stroke="url(#paint1_linear)" strokeWidth="6" strokeLinecap="round" />
-          <defs>
-            <linearGradient id="paint1_linear" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#A78BFA" stopOpacity="0.8" />
-              <stop offset="1" stopColor="#34D399" stopOpacity="0.2" />
-            </linearGradient>
-          </defs>
-        </svg>
-      </div>
+          <div className="absolute top-[40%] right-[8%] animate-float opacity-50 pointer-events-none">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M16 0V32M0 16H32" stroke="url(#paint1_linear)" strokeWidth="6" strokeLinecap="round" />
+              <defs>
+                <linearGradient id="paint1_linear" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                  <stop stopColor="#A78BFA" stopOpacity="0.8" />
+                  <stop offset="1" stopColor="#34D399" stopOpacity="0.2" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+        </>
+      )}
 
       <div className="absolute bottom-[20%] right-[15%] animate-float-fast opacity-40 pointer-events-none">
         <svg width="60" height="60" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -878,7 +946,7 @@ export default function App() {
             </div>
             
             <div className="flex-1 flex items-center justify-end">
-              <UserMenu user={user} handleLogout={handleLogout} onViewHistory={() => setIsGlobalHistoryOpen(true)} />
+              <UserMenu user={user} handleLogout={handleLogout} onViewHistory={() => setIsGlobalHistoryOpen(true)} onChangeTheme={() => { setTempYoutubeUrl(youtubeBgUrl); setShowThemeModal(true); }} />
             </div>
           </div>
         </div>
@@ -993,6 +1061,128 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Global Theme Modal */}
+      <AnimatePresence>
+        {showThemeModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-slate-100"
+            >
+              <div className="flex items-center justify-between p-4 border-b border-slate-100 bg-slate-50/50">
+                <h3 className="font-semibold text-slate-800 flex items-center gap-2">
+                  <Youtube className="w-5 h-5 text-rose-500" />
+                  YouTube Background
+                </h3>
+                <button
+                  onClick={() => setShowThemeModal(false)}
+                  className="p-2 -mr-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              
+              <div className="p-6 space-y-4 text-sm text-slate-600">
+                <p>
+                  Paste a YouTube video link to set it as your background theme. 
+                  Make sure it's a valid link (e.g., https://www.youtube.com/watch?v=...).
+                </p>
+
+                {youtubeBgUrl && (
+                  <div className="bg-sky-50/50 p-4 rounded-xl border border-sky-100 flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-sky-800 uppercase tracking-wider flex items-center gap-1">
+                         <Youtube className="w-3.5 h-3.5" /> Now Playing
+                      </span>
+                      <button
+                        onClick={() => {
+                          const newPlaying = !youtubeIsPlaying;
+                          setYoutubeIsPlaying(newPlaying);
+                          localStorage.setItem('tutorflow_youtube_playing', String(newPlaying));
+                        }}
+                        className="p-1.5 bg-white shadow-sm border border-sky-200 rounded-lg hover:bg-sky-50 text-sky-600 transition-colors"
+                      >
+                        {youtubeIsPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => {
+                          const newVolume = youtubeVolume === 0 ? 50 : 0;
+                          setYoutubeVolume(newVolume);
+                          localStorage.setItem('tutorflow_youtube_volume', String(newVolume));
+                        }}
+                        className="text-sky-600/60 hover:text-sky-600 transition-colors"
+                      >
+                        {youtubeVolume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                      </button>
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={youtubeVolume}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setYoutubeVolume(val);
+                          localStorage.setItem('tutorflow_youtube_volume', String(val));
+                        }}
+                        className="w-full h-1.5 bg-sky-200 rounded-lg appearance-none cursor-pointer accent-sky-600"
+                      />
+                      <span className="text-xs font-medium text-sky-700 w-8">{youtubeVolume}%</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2 pt-2">
+                  <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                    YouTube URL
+                  </label>
+                  <input
+                    type="url"
+                    value={tempYoutubeUrl}
+                    onChange={(e) => setTempYoutubeUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 p-4 border-t border-slate-100 bg-slate-50/50">
+                <button
+                  onClick={() => {
+                    setYoutubeBgUrl('');
+                    localStorage.removeItem('tutorflow_youtube_bg');
+                    setShowThemeModal(false);
+                  }}
+                  className="flex-1 px-4 py-2 text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors font-medium flex items-center justify-center gap-2"
+                >
+                  <ImageIcon className="w-4 h-4" />
+                  Default Theme
+                </button>
+                <button
+                  onClick={() => {
+                    setYoutubeBgUrl(tempYoutubeUrl);
+                    if (tempYoutubeUrl) {
+                      localStorage.setItem('tutorflow_youtube_bg', tempYoutubeUrl);
+                    } else {
+                      localStorage.removeItem('tutorflow_youtube_bg');
+                    }
+                    setShowThemeModal(false);
+                  }}
+                  className="flex-1 px-4 py-2 text-white bg-rose-600 rounded-xl hover:bg-rose-700 transition-colors font-medium flex items-center justify-center gap-2"
+                >
+                  <Youtube className="w-4 h-4" />
+                  Apply Theme
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       <Modal 
         isOpen={isGlobalHistoryOpen} 
@@ -1161,7 +1351,7 @@ function Onboarding({ onSave }: { onSave: (name: string) => void }) {
   );
 }
 
-function UserMenu({ user, handleLogout, onViewHistory }: { user: User, handleLogout: () => void, onViewHistory: () => void }) {
+function UserMenu({ user, handleLogout, onViewHistory, onChangeTheme }: { user: User, handleLogout: () => void, onViewHistory: () => void, onChangeTheme: () => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -1222,6 +1412,17 @@ function UserMenu({ user, handleLogout, onViewHistory }: { user: User, handleLog
             >
               <History className="w-4 h-4 text-sky-500" />
               Transaction History
+            </button>
+
+            <button
+              onClick={() => {
+                setIsOpen(false);
+                onChangeTheme();
+              }}
+              className="flex items-center w-full px-5 py-3.5 text-sm text-sky-700 hover:bg-sky-50 transition-colors gap-3 font-medium border-b border-sky-50"
+            >
+              <Youtube className="w-4 h-4 text-rose-500" />
+              Theme Settings
             </button>
 
             <button

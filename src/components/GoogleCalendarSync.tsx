@@ -77,7 +77,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
       setEvents(data.items || []);
     } catch (err: any) {
       console.error(err);
-      setError('Could not sync calendar events.');
+      setError(err.message || 'Could not sync calendar events.');
     } finally {
       setLoading(false);
     }
