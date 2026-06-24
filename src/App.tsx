@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip } from './types';
-import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText } from 'lucide-react';
+import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check } from 'lucide-react';
 import { auth, db, setCachedAccessToken } from './firebase';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
-import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { Toaster, toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -74,6 +74,7 @@ export default function App() {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [salarySlips, setSalarySlips] = useState<SalarySlip[]>([]);
   const [initialBalance, setInitialBalance] = useState<{ cash: number; banking: number }>({ cash: 0, banking: 0 });
+  const [notifications, setNotifications] = useState<any[]>([]);
   
   const [activeTab, setActiveTabState] = useState('dashboard');
   const [direction, setDirection] = useState(1); // 1 = forward, -1 = backward
@@ -132,6 +133,67 @@ export default function App() {
       setClasses([]);
     }
   }, [user]);
+
+  // Real-time notifications listener
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      return;
+    }
+    const q = query(
+      collection(db, `users/${user.uid}/notifications`),
+      orderBy('timestamp', 'desc')
+    );
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setNotifications(data);
+    }, (error) => {
+      console.error("Error watching notifications:", error);
+    });
+    return () => unsubscribe();
+  }, [user]);
+
+  const confirmNotificationPayment = async (notification: any) => {
+    if (!user) return;
+    try {
+      setIsProcessing(true);
+      // 1. Mark classes as paid and write finance history record
+      await markClassesAsPaid(
+        notification.studentId, 
+        notification.classIds, 
+        notification.studentName, 
+        notification.amount, 
+        notification.classesCount
+      );
+
+      // 2. Update notification status to 'approved'
+      const notificationRef = doc(db, `users/${user.uid}/notifications`, notification.id);
+      await setDoc(notificationRef, { status: 'approved' }, { merge: true });
+      
+      toast.success('Đã xác nhận đóng học phí thành công!');
+    } catch (error) {
+      console.error("Error confirming notification payment:", error);
+      toast.error('Có lỗi xảy ra khi xác nhận thanh toán');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const deleteNotification = async (id: string) => {
+    if (!user) return;
+    try {
+      // Set status to 'rejected'
+      const notificationRef = doc(db, `users/${user.uid}/notifications`, id);
+      await setDoc(notificationRef, { status: 'rejected' }, { merge: true });
+      toast.success('Đã từ chối/hủy yêu cầu thanh toán');
+    } catch (error) {
+      console.error("Error rejecting notification:", error);
+      toast.error('Có lỗi xảy ra khi hủy yêu cầu');
+    }
+  };
 
   const fetchData = async (uid: string) => {
     setLoadingData(true);
@@ -886,6 +948,13 @@ export default function App() {
             </div>
             
             <div className="flex-1 flex items-center justify-end">
+              <NotificationMenu 
+                notifications={notifications} 
+                onConfirm={confirmNotificationPayment} 
+                onDelete={deleteNotification}
+                students={students}
+                classes={classes}
+              />
               <UserMenu user={user} handleLogout={handleLogout} onViewHistory={() => setIsGlobalHistoryOpen(true)} />
             </div>
           </div>
@@ -1175,6 +1244,132 @@ function Onboarding({ onSave }: { onSave: (name: string) => void }) {
           </Button>
         </form>
       </div>
+    </div>
+  );
+}
+
+function NotificationMenu({ 
+  notifications, 
+  onConfirm, 
+  onDelete, 
+  students, 
+  classes 
+}: { 
+  notifications: any[], 
+  onConfirm: (notification: any) => Promise<void>, 
+  onDelete: (id: string) => Promise<void>, 
+  students: Student[], 
+  classes: ClassSession[] 
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const pendingCount = notifications.filter(n => n.status === 'pending').length;
+
+  return (
+    <div className="relative mr-3" ref={menuRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-10 h-10 rounded-full bg-slate-50 border border-slate-100 text-slate-600 hover:text-sky-600 font-bold flex items-center justify-center hover:bg-sky-50 transition-colors focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 relative cursor-pointer outline-none"
+      >
+        <Bell className="w-5 h-5" />
+        {pendingCount > 0 && (
+          <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white rounded-full text-[10px] font-extrabold flex items-center justify-center border border-white animate-bounce">
+            {pendingCount}
+          </span>
+        )}
+      </button>
+
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 10, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.95 }}
+            transition={{ duration: 0.15 }}
+            className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-sky-100 overflow-hidden z-50 flex flex-col origin-top-right transform"
+          >
+            <div className="px-4 py-3.5 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
+              <span className="font-bold text-xs text-sky-900 uppercase tracking-wider">Thông báo học phí</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-white px-2 py-0.5 rounded-full border border-sky-100/50">
+                {notifications.length} tổng số
+              </span>
+            </div>
+
+            <div className="max-h-96 overflow-y-auto divide-y divide-slate-50">
+              {notifications.length === 0 ? (
+                <div className="p-8 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
+                  <BellOff className="w-8 h-8 text-slate-300 animate-pulse" />
+                  <p className="text-xs font-medium">Chưa có thông báo nào!</p>
+                </div>
+              ) : (
+                notifications.map((n) => {
+                  const dateStr = n.timestamp ? new Date(n.timestamp).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) + ' ' + new Date(n.timestamp).toLocaleDateString('vi-VN') : '';
+                  return (
+                    <div key={n.id} className={`p-4 transition-colors hover:bg-slate-50/60 flex flex-col gap-2 ${n.status === 'pending' ? 'bg-sky-50/20' : ''}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2">
+                          <span className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${n.status === 'pending' ? 'bg-amber-500' : n.status === 'approved' ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                          <div>
+                            <p className="text-xs font-extrabold text-slate-800">
+                              {n.studentName} <span className="font-normal text-slate-500">đã báo đóng học phí</span>
+                            </p>
+                            <p className="text-[10px] text-slate-400 font-medium mt-0.5">{dateStr}</p>
+                          </div>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide border ${
+                          n.status === 'pending' 
+                            ? 'bg-amber-50 border-amber-200 text-amber-700' 
+                            : n.status === 'approved'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            : 'bg-slate-50 border-slate-200 text-slate-500'
+                        }`}>
+                          {n.status === 'pending' ? 'Chờ duyệt' : n.status === 'approved' ? 'Đã đóng' : 'Đã hủy'}
+                        </span>
+                      </div>
+
+                      <div className="bg-white border border-slate-100 rounded-xl p-2.5 text-[11px] text-slate-600 font-medium leading-relaxed space-y-1 shadow-sm">
+                        <div>Số tiền: <strong className="text-emerald-600">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n.amount)}</strong> ({n.classesCount} buổi)</div>
+                        <div className="break-all font-mono text-[10px] bg-slate-50 p-1.5 rounded border border-slate-100/50"><strong>Nội dung:</strong> {n.transferNote}</div>
+                      </div>
+
+                      {n.status === 'pending' && (
+                        <div className="flex gap-2 justify-end mt-1">
+                          <button
+                            type="button"
+                            onClick={() => onDelete(n.id)}
+                            className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-bold transition-all cursor-pointer border-none"
+                          >
+                            Hủy
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onConfirm(n)}
+                            className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 shadow-md shadow-sky-600/10 transition-all cursor-pointer border-none"
+                          >
+                            <Check className="w-3.5 h-3.5" /> Xác nhận đã nhận
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

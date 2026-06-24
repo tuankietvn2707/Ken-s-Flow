@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { db } from '../firebase';
-import { doc, getDoc, collection, getDocs, query, where, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, getDocs, query, where, updateDoc, addDoc } from 'firebase/firestore';
 import { Student, ClassSession, PaymentSettings } from '../types';
 import { 
   BookOpen, Calendar, CheckCircle2, XCircle, AlertCircle, TrendingUp, 
   Wallet, ChevronLeft, ChevronRight, Paperclip, FileText, Upload, 
   X, Send, Star, MessageSquare, Clock, AlertTriangle, Download, Check,
-  QrCode, CreditCard, Copy, ExternalLink, ShieldCheck
+  QrCode, CreditCard, Copy, ExternalLink, ShieldCheck, Maximize2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
@@ -24,6 +24,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [paymentError, setPaymentError] = useState<string>('');
   const [showPaymentDetails, setShowPaymentDetails] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
+  const [zoomedQr, setZoomedQr] = useState(false);
+  const [pendingNotification, setPendingNotification] = useState<any>(null);
+  const [submittingPayment, setSubmittingPayment] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -86,6 +89,21 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       classesData.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
       setClasses(classesData);
 
+      // Fetch pending payment notification
+      try {
+        const notificationsRef = collection(db, `users/${tutorId}/notifications`);
+        const nq = query(notificationsRef, where('studentId', '==', studentId), where('status', '==', 'pending'));
+        const nSnap = await getDocs(nq);
+        if (!nSnap.empty) {
+          const matched = nSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))[0];
+          setPendingNotification(matched);
+        } else {
+          setPendingNotification(null);
+        }
+      } catch (err) {
+        console.error("Error fetching notifications for student:", err);
+      }
+
     } catch (err: any) {
       console.error("Error fetching portal data:", err);
       setError('Đã xảy ra lỗi khi tải dữ liệu. Chi tiết: ' + (err?.message || 'Unknown error'));
@@ -138,6 +156,64 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                    .replace(/Đ/g, 'D')
                    .replace(/[^a-zA-Z0-9 ]/g, '')
                    .toUpperCase();
+  };
+
+  const downloadQrCode = async () => {
+    if (!paymentSettings) return;
+    const qrUrl = `https://img.vietqr.io/image/${paymentSettings.bankId}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`;
+    try {
+      const response = await fetch(qrUrl);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vietqr_${student?.name || 'hoc_phi'}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      toast.success('Đã tải mã QR xuống!');
+    } catch (err) {
+      console.error('CORS download failed, opening in new tab:', err);
+      window.open(qrUrl, '_blank');
+      toast.success('Đã mở ảnh mã QR ở tab mới. Bạn có thể nhấn giữ hoặc click chuột phải để lưu!');
+    }
+  };
+
+  const handleConfirmPayment = async () => {
+    if (unpaidTotal === 0 || !student) return;
+    
+    setSubmittingPayment(true);
+    try {
+      const unpaidClasses = classes.filter(c => !c.isPaid);
+      const classIds = unpaidClasses.map(c => c.id);
+
+      const notificationData = {
+        studentId,
+        studentName: student.name,
+        amount: unpaidTotal,
+        transferNote: getTransferNote(),
+        timestamp: new Date().toISOString(),
+        status: 'pending',
+        classesCount: unpaidClassesCount,
+        classIds: classIds
+      };
+
+      const notificationsRef = collection(db, `users/${tutorId}/notifications`);
+      const docRef = await addDoc(notificationsRef, notificationData);
+      
+      setPendingNotification({
+        id: docRef.id,
+        ...notificationData
+      });
+      
+      toast.success('Đã gửi thông báo chuyển khoản học phí thành công tới giáo viên!');
+    } catch (err: any) {
+      console.error("Error confirming payment:", err);
+      toast.error('Gửi thông báo thất bại: ' + (err?.message || String(err)));
+    } finally {
+      setSubmittingPayment(false);
+    }
   };
 
   // Homework list
@@ -394,7 +470,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 className="bg-slate-50/70 rounded-2xl p-6 border border-slate-100 overflow-hidden text-left"
               >
                 {paymentSettings && paymentSettings.bankId && paymentSettings.accountNo && paymentSettings.accountName && paymentSettings.enabled !== false ? (
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                  <>
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                     {/* Text and fields */}
                     <div className="md:col-span-7 space-y-4">
                       <div className="flex items-center gap-2 text-emerald-700">
@@ -466,18 +543,90 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
                     {/* QR Code column */}
                     <div className="md:col-span-5 flex flex-col items-center justify-center p-2">
-                      <div className="bg-white p-3.5 rounded-2xl border border-slate-200/60 shadow-md text-center flex flex-col items-center max-w-[220px]">
-                        <img
-                          src={`https://img.vietqr.io/image/${paymentSettings.bankId}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
-                          alt="VietQR Payment Code"
-                          className="w-40 h-40 object-contain rounded-lg"
-                        />
+                      <div className="bg-white p-3.5 rounded-2xl border border-slate-200/60 shadow-md text-center flex flex-col items-center max-w-[220px] w-full">
+                        <div 
+                          className="relative group cursor-zoom-in overflow-hidden rounded-lg w-full flex justify-center"
+                          onClick={() => setZoomedQr(true)}
+                        >
+                          <img
+                            src={`https://img.vietqr.io/image/${paymentSettings.bankId}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
+                            alt="VietQR Payment Code"
+                            className="w-40 h-40 object-contain transition-transform group-hover:scale-105 duration-200"
+                          />
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center text-white rounded-lg">
+                            <Maximize2 className="w-5 h-5" />
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex items-center gap-2 w-full">
+                          <button
+                            type="button"
+                            onClick={() => setZoomedQr(true)}
+                            className="flex-1 py-1.5 px-2 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-colors border border-slate-100 cursor-pointer outline-none"
+                          >
+                            <Maximize2 className="w-3 h-3" /> Phóng to
+                          </button>
+                          <button
+                            type="button"
+                            onClick={downloadQrCode}
+                            className="flex-1 py-1.5 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-colors border border-emerald-100/50 cursor-pointer outline-none"
+                          >
+                            <Download className="w-3 h-3" /> Tải về
+                          </button>
+                        </div>
+
                         <div className="mt-2.5 flex items-center gap-1 text-[10px] font-bold text-emerald-600 uppercase tracking-wider">
                           <QrCode className="w-3.5 h-3.5 animate-pulse" /> Quét mã để trả học phí
                         </div>
                       </div>
                     </div>
                   </div>
+
+                  <div className="border-t border-slate-100 mt-6 pt-5 flex flex-col items-center text-center">
+                    {pendingNotification ? (
+                      <div className="bg-amber-50 border border-amber-200/50 rounded-2xl p-4 max-w-lg w-full flex items-start gap-3 text-left">
+                        <Clock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5 animate-spin" />
+                        <div>
+                          <h4 className="text-xs font-extrabold text-amber-800 uppercase tracking-wider mb-1">Đang chờ giáo viên xác nhận</h4>
+                          <p className="text-xs text-amber-700 font-medium">
+                            Bạn đã báo chuyển khoản số tiền <span className="font-bold">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pendingNotification.amount)}</span> thành công.
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-1 font-medium leading-relaxed">
+                            Giáo viên đang kiểm tra tài khoản và sẽ cập nhật trạng thái học phí của bạn sớm nhất!
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="max-w-lg w-full">
+                        <p className="text-xs text-slate-400 font-medium mb-3">
+                          Sau khi đã hoàn tất chuyển khoản thành công trên ứng dụng ngân hàng, vui lòng nhấn nút dưới đây để thông báo tự động cho giáo viên xác nhận nhanh nhất!
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handleConfirmPayment}
+                          disabled={submittingPayment || unpaidTotal === 0}
+                          className={`w-full py-3.5 rounded-2xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border-none outline-none ${
+                            unpaidTotal === 0
+                              ? 'bg-slate-100 text-slate-400 cursor-not-allowed shadow-none'
+                              : 'bg-sky-600 hover:bg-sky-700 text-white shadow-sky-600/10 hover:scale-[1.01]'
+                          }`}
+                        >
+                          {submittingPayment ? (
+                            <>
+                              <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/80 border-b-transparent"></div>
+                              Đang gửi yêu cầu...
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 className="w-4.5 h-4.5" />
+                              Xác nhận tôi đã chuyển khoản học phí
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
                 ) : (
                   <div className="flex flex-col items-center justify-center text-center p-8 bg-amber-50/60 rounded-2xl border border-dashed border-amber-200">
                     <AlertTriangle className="w-12 h-12 text-amber-500 mb-3 animate-bounce" />
@@ -1044,6 +1193,63 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           </div>
         )}
       </div>
+
+      {/* Zoomed QR Modal */}
+      <AnimatePresence>
+        {zoomedQr && paymentSettings && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[9999] flex items-center justify-center p-4"
+            onClick={() => setZoomedQr(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              className="bg-white p-6 rounded-3xl max-w-sm w-full relative shadow-2xl flex flex-col items-center"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setZoomedQr(false)}
+                className="absolute top-4 right-4 p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-500 rounded-full transition-colors border-none outline-none cursor-pointer flex items-center justify-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <h3 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider mb-4 mt-2">Mã QR Thanh Toán</h3>
+              
+              <img
+                src={`https://img.vietqr.io/image/${paymentSettings.bankId}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
+                alt="VietQR Payment Code Large"
+                className="w-72 h-72 object-contain rounded-xl border border-slate-100 shadow-inner"
+              />
+
+              <p className="text-xs text-slate-500 text-center font-medium mt-4 px-2 leading-relaxed">
+                Quét mã bằng ứng dụng ngân hàng của bạn, hoặc tải xuống điện thoại để thanh toán nhanh chóng.
+              </p>
+
+              <div className="mt-5 flex gap-3 w-full">
+                <button
+                  type="button"
+                  onClick={() => setZoomedQr(false)}
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer border-none outline-none"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  onClick={downloadQrCode}
+                  className="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/10 flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-none outline-none"
+                >
+                  <Download className="w-4 h-4" /> Tải xuống máy
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       
       <div className="mt-12 text-center text-slate-400 text-sm pb-8">
         Được gửi từ <span className="font-semibold text-slate-500">TutorFlow</span>

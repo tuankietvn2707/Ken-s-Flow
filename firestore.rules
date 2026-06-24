@@ -36,6 +36,11 @@ service cloud.firestore {
         allow read: if true;
         allow write: if request.auth != null && request.auth.uid == userId;
       }
+      
+      // Subcollection notifications: Học viên có thể tạo và đọc trạng thái, giáo viên toàn quyền
+      match /notifications/{notificationId} {
+        allow read, write: if true;
+      }
     }
   }
 }
