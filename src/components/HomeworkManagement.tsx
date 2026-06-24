@@ -47,9 +47,9 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
 
   const handleEditFileChange = (file: File) => {
     setEditFileError('');
-    const MAX_SIZE = 500 * 1024; // 500KB
+    const MAX_SIZE = 2 * 1024 * 1024; // 2MB
     if (file.size > MAX_SIZE) {
-      setEditFileError('File vượt quá giới hạn 500KB. Vui lòng chọn file nhỏ hơn.');
+      setEditFileError('File vượt quá giới hạn 2MB. Vui lòng chọn file nhỏ hơn.');
       return;
     }
     

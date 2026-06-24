@@ -89,10 +89,10 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   const handleFileChange = (file: File) => {
     setFileError('');
     
-    // File size validation (limit to 500KB due to Firestore limitations)
-    const MAX_SIZE = 500 * 1024; // 500KB
+    // File size validation (limit to 2MB due to Firestore limitations)
+    const MAX_SIZE = 2 * 1024 * 1024; // 2MB
     if (file.size > MAX_SIZE) {
-      setFileError('File vượt quá 500KB. Vui lòng chọn file nhỏ hơn.');
+      setFileError('File vượt quá 2MB. Vui lòng chọn file nhỏ hơn.');
       return;
     }
     

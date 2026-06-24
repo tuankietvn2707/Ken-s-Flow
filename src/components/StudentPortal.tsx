@@ -245,10 +245,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const handleFileChange = (file: File) => {
     setFileError('');
     
-    // Limit file size to 500KB due to Firestore document limits
-    const MAX_SIZE = 500 * 1024;
+    // Limit file size to 2MB due to Firestore document limits
+    const MAX_SIZE = 2 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
-      setFileError('File vượt quá giới hạn 500KB. Vui lòng tải lên file nhỏ hơn.');
+      setFileError('File vượt quá giới hạn 2MB. Vui lòng tải lên file nhỏ hơn.');
       return;
     }
 
