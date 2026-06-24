@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Student, ClassSession, parseDateSafe } from '../types';
-import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -80,6 +80,39 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
     nextLessonPrep: ''
   });
 
+  const [homeworkFile, setHomeworkFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [fileError, setFileError] = useState('');
+
+  const handleFileChange = (file: File) => {
+    setFileError('');
+    
+    // File size validation (limit to 2MB)
+    const MAX_SIZE = 2 * 1024 * 1024; // 2MB
+    if (file.size > MAX_SIZE) {
+      setFileError('File exceeds 2MB limit. Please upload a smaller document.');
+      return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setHomeworkFile({
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          data: reader.result
+        });
+      } else {
+        setFileError('Failed to read file. Please try again.');
+      }
+    };
+    reader.onerror = () => {
+      setFileError('Failed to read file. Please try again.');
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
@@ -117,7 +150,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           weaknesses: formData.weaknesses,
           mistakes: formData.mistakes,
           remedies: formData.remedies,
-          nextLessonPrep: formData.nextLessonPrep
+          nextLessonPrep: formData.nextLessonPrep,
+          homeworkFile: homeworkFile || undefined
         });
       } else {
         await addClass({
@@ -132,7 +166,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           weaknesses: formData.weaknesses,
           mistakes: formData.mistakes,
           remedies: formData.remedies,
-          nextLessonPrep: formData.nextLessonPrep
+          nextLessonPrep: formData.nextLessonPrep,
+          homeworkFile: homeworkFile || undefined
         });
       }
       closeForm();
@@ -157,6 +192,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       remedies: cls.remedies || '',
       nextLessonPrep: cls.nextLessonPrep || ''
     });
+    setHomeworkFile(cls.homeworkFile || null);
     setEditingId(cls.id);
     setIsFormOpen(true);
   };
@@ -194,6 +230,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       remedies: '',
       nextLessonPrep: ''
     });
+    setHomeworkFile(null);
   };
 
   const getStudentName = (id: string) => {
@@ -400,6 +437,94 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                           onChange={e => setFormData({...formData, nextLessonPrep: e.target.value})}
                           className="rounded-[20px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
                         />
+                      </div>
+                      
+                      <div className="sm:col-span-2 space-y-2 mt-2">
+                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide flex items-center gap-1.5">
+                          <Paperclip className="w-4 h-4 text-sky-600" />
+                          Homework Assignment (Word, PDF, Images... Max 2MB)
+                        </label>
+                        
+                        {!homeworkFile ? (
+                          <div 
+                            className="border-2 border-dashed border-sky-200/80 hover:border-sky-400/80 rounded-2xl p-6 bg-sky-50/20 hover:bg-sky-50/50 transition-all duration-300 text-center relative group cursor-pointer"
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              const file = e.dataTransfer.files?.[0];
+                              if (file) handleFileChange(file);
+                            }}
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            <input 
+                              type="file" 
+                              ref={fileInputRef}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handleFileChange(file);
+                              }}
+                              className="hidden"
+                              accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.txt,.xls,.xlsx"
+                            />
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <div className="p-3 bg-sky-100/60 text-sky-600 rounded-full group-hover:scale-110 transition-transform duration-300 shadow-sm border border-white">
+                                <Upload className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <p className="text-sm font-bold text-sky-950">
+                                  Drag & drop or <span className="text-sky-600 underline">choose file</span> to upload
+                                </p>
+                                <p className="text-xs font-semibold text-slate-400/90 mt-1">
+                                  Supports Word (.doc, .docx), PDF, Excel, txt, or Images
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="bg-sky-50/40 backdrop-blur-sm border border-sky-100 rounded-2xl p-4 flex items-center justify-between shadow-[0_2px_12px_rgba(14,165,233,0.03)]">
+                            <div className="flex items-center gap-3">
+                              <div className="p-2.5 bg-sky-100/60 text-sky-600 rounded-xl border border-white">
+                                <FileText className="w-5 h-5" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-sky-950 truncate max-w-[200px] sm:max-w-md">{homeworkFile.name}</p>
+                                <p className="text-[11px] font-semibold text-slate-400/90 uppercase tracking-wider mt-0.5">
+                                  {(homeworkFile.size / 1024).toFixed(1)} KB • {homeworkFile.name.split('.').pop()?.toUpperCase()}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const link = document.createElement('a');
+                                  link.href = homeworkFile.data;
+                                  link.download = homeworkFile.name;
+                                  link.click();
+                                }}
+                                className="px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-white border border-sky-100 rounded-xl hover:bg-sky-50 shadow-sm transition-all flex items-center gap-1"
+                              >
+                                Tải xuống
+                              </button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setHomeworkFile(null)}
+                                className="w-8 h-8 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-100"
+                              >
+                                <X className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* Error message for file selection */}
+                        {fileError && (
+                          <p className="text-xs font-semibold text-rose-500 mt-1 flex items-center gap-1">
+                            <AlertTriangle className="w-3.5 h-3.5" /> {fileError}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>

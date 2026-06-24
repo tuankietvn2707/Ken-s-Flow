@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Student, ClassSession, formatVND, parseDateSafe } from '../types';
-import { BookOpen, Calendar, ChevronUp, ChevronDown, Sparkles, Share2, Copy, Check } from 'lucide-react';
+import { BookOpen, Calendar, ChevronUp, ChevronDown, Sparkles, Share2, Copy, Check, Paperclip, FileText } from 'lucide-react';
 import { getAvatarColor } from './StudentManagementUtils';
 import { Button } from './ui/Button';
 import { Card, CardContent } from './ui/Card';
@@ -143,6 +143,34 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
               <p className="text-[12px] font-bold text-sky-700 mb-2 flex items-center gap-2 uppercase tracking-wide">📝 Next Lesson Prep</p>
               <p className="text-[15px] font-medium text-sky-900 whitespace-pre-wrap">{cls.nextLessonPrep || '—'}</p>
             </div>
+            {cls.homeworkFile && (
+              <div className="md:col-span-2 lg:col-span-3 bg-sky-50/80 border border-sky-100 rounded-[20px] p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-0.5">📚 Bài tập về nhà / Homework</p>
+                    <p className="text-sm font-extrabold text-sky-950 truncate max-w-[200px] sm:max-w-md">{cls.homeworkFile.name}</p>
+                    <p className="text-[11px] font-semibold text-slate-400 mt-0.5">
+                      {(cls.homeworkFile.size / 1024).toFixed(1)} KB • {cls.homeworkFile.name.split('.').pop()?.toUpperCase()}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const link = document.createElement('a');
+                    link.href = cls.homeworkFile!.data;
+                    link.download = cls.homeworkFile!.name;
+                    link.click();
+                  }}
+                  className="px-4 py-2 text-xs font-extrabold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-sm transition-all flex items-center gap-1.5 self-stretch sm:self-auto justify-center cursor-pointer shrink-0"
+                >
+                  <Paperclip className="w-3.5 h-3.5" /> Tải bài tập
+                </button>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

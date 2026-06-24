@@ -45,7 +45,7 @@ export function Modal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
-            className="absolute inset-0 bg-sky-900/10 backdrop-blur-sm"
+            className="absolute inset-0 bg-slate-950/50 backdrop-blur-[6px]"
             onClick={onClose}
           />
           <motion.div
@@ -54,7 +54,7 @@ export function Modal({
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
             className={cn(
-              "bg-white/80 backdrop-blur-md rounded-[32px] w-full flex flex-col border border-white/60 relative max-h-[90vh] shadow-[0_24px_64px_rgba(14,165,233,0.12)] ring-1 ring-sky-100/50 object-contain z-10",
+              "bg-white rounded-[32px] w-full flex flex-col border border-slate-100 relative max-h-[90vh] shadow-[0_24px_64px_rgba(15,23,42,0.12)] ring-1 ring-slate-100 object-contain z-10",
               maxWidthClasses[maxWidth],
               className
             )}

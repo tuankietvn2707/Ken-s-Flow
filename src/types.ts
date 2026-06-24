@@ -33,6 +33,29 @@ export interface ClassSession {
   mistakes?: string;
   remedies?: string;
   nextLessonPrep?: string;
+  homeworkFile?: {
+    name: string;
+    type: string;
+    size: number;
+    data: string; // Base64 Data URL
+  };
+  homeworkDownloaded?: boolean;
+  homeworkDownloadedAt?: string;
+  studentSubmission?: {
+    text?: string;
+    file?: {
+      name: string;
+      type: string;
+      size: number;
+      data: string; // Base64 Data URL
+    };
+    submittedAt?: string;
+  };
+  teacherFeedback?: {
+    comment?: string;
+    grade?: string;
+    feedbackAt?: string;
+  };
 }
 
 export const formatVND = (amount: number | string | undefined | null) => {

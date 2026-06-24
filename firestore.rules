@@ -12,7 +12,7 @@ service cloud.firestore {
     }
     
     match /users/{userId}/classes/{classId} {
-      allow read: if true;
+      allow read, update: if true;
     }
   }
 }
