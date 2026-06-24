@@ -87,10 +87,10 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   const handleFileChange = (file: File) => {
     setFileError('');
     
-    // File size validation (limit to 2MB)
-    const MAX_SIZE = 2 * 1024 * 1024; // 2MB
+    // File size validation (limit to 500KB due to Firestore limitations)
+    const MAX_SIZE = 500 * 1024; // 500KB
     if (file.size > MAX_SIZE) {
-      setFileError('File exceeds 2MB limit. Please upload a smaller document.');
+      setFileError('File vượt quá 500KB. Vui lòng chọn file nhỏ hơn.');
       return;
     }
     
@@ -139,7 +139,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
     
     try {
       if (editingId) {
-        await updateClass({
+        const payload: any = {
           ...classes.find(c => c.id === editingId)!,
           studentId: formData.studentId,
           date: formData.date,
@@ -151,10 +151,15 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           mistakes: formData.mistakes,
           remedies: formData.remedies,
           nextLessonPrep: formData.nextLessonPrep,
-          homeworkFile: homeworkFile || undefined
-        });
+        };
+        if (homeworkFile) {
+          payload.homeworkFile = homeworkFile;
+        } else {
+          payload.homeworkFile = null;
+        }
+        await updateClass(payload);
       } else {
-        await addClass({
+        const payload: any = {
           id: crypto.randomUUID(),
           studentId: formData.studentId,
           date: formData.date,
@@ -167,8 +172,11 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           mistakes: formData.mistakes,
           remedies: formData.remedies,
           nextLessonPrep: formData.nextLessonPrep,
-          homeworkFile: homeworkFile || undefined
-        });
+        };
+        if (homeworkFile) {
+          payload.homeworkFile = homeworkFile;
+        }
+        await addClass(payload);
       }
       closeForm();
     } catch (error) {
@@ -442,7 +450,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                       <div className="sm:col-span-2 space-y-2 mt-2">
                         <label className="block text-sm font-bold text-sky-900/90 tracking-wide flex items-center gap-1.5">
                           <Paperclip className="w-4 h-4 text-sky-600" />
-                          Homework Assignment (Word, PDF, Images... Max 2MB)
+                          Homework Assignment (Word, PDF, Images... Max 500KB)
                         </label>
                         
                         {!homeworkFile ? (

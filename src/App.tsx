@@ -307,7 +307,8 @@ export default function App() {
   const addStudent = useCallback(async (student: Student) => {
     if (!user) return;
     try {
-      await setDoc(doc(db, `users/${user.uid}/students`, student.id), student);
+      const cleanStudent = Object.fromEntries(Object.entries(student).filter(([_, v]) => v !== undefined));
+      await setDoc(doc(db, `users/${user.uid}/students`, student.id), cleanStudent);
       setStudents(prev => [...prev, student]);
       toast.success('Student added successfully');
     } catch (error) {
@@ -319,7 +320,8 @@ export default function App() {
   const updateStudent = useCallback(async (student: Student) => {
     if (!user) return;
     try {
-      await setDoc(doc(db, `users/${user.uid}/students`, student.id), student);
+      const cleanStudent = Object.fromEntries(Object.entries(student).filter(([_, v]) => v !== undefined));
+      await setDoc(doc(db, `users/${user.uid}/students`, student.id), cleanStudent);
       setStudents(prev => prev.map(s => s.id === student.id ? student : s));
       toast.success('Student updated successfully');
     } catch (error) {
@@ -344,7 +346,8 @@ export default function App() {
   const addClass = useCallback(async (cls: ClassSession) => {
     if (!user) return;
     try {
-      await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cls);
+      const cleanCls = Object.fromEntries(Object.entries(cls).filter(([_, v]) => v !== undefined));
+      await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
       setClasses(prev => [cls, ...prev]);
       toast.success('Class added successfully');
     } catch (error) {
@@ -357,7 +360,8 @@ export default function App() {
   const updateClass = useCallback(async (cls: ClassSession) => {
     if (!user) return;
     try {
-      await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cls);
+      const cleanCls = Object.fromEntries(Object.entries(cls).filter(([_, v]) => v !== undefined));
+      await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
       setClasses(prev => prev.map(c => c.id === cls.id ? cls : c));
       toast.success('Class updated successfully');
     } catch (error) {

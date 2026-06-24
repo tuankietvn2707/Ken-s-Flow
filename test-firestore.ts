@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore, doc, getDoc, collection, getDocs, query, where, setDoc } from 'firebase/firestore';
+import { getFirestore, doc, updateDoc, setDoc } from 'firebase/firestore';
 
 const firebaseConfig = {
   projectId: "tutorflow-def01",
@@ -10,21 +10,14 @@ const db = getFirestore(app);
 
 async function run() {
   try {
-    const d = await getDoc(doc(db, "users/test/students/test"));
-    console.log("getDoc:", d.exists());
-    const classesRef = collection(db, `users/test/classes`);
-    const q = query(classesRef, where('studentId', '==', "test"));
-    const classesSnap = await getDocs(q);
-    console.log("getDocs:", classesSnap.size);
-
-    const goalRef = doc(db, 'users/test/goals/test');
+    const classRef = doc(db, 'users/7eFqCrWwuAbKehTAxrPmbHxCSAP2/classes/a16dadc4-b89f-4128-94ed-9ae03233d1b7');
     try {
-      await setDoc(goalRef, { test: 1 });
-      console.log('setDoc success');
-    } catch (e) {
-      console.error('setDoc error:', e.message);
+      await updateDoc(classRef, { studentStatus: 'completed' });
+      console.log('updateDoc success');
+    } catch (e: any) {
+      console.error('updateDoc error:', e.message);
     }
-  } catch (e) {
+  } catch (e: any) {
     console.error(e.message);
   }
   process.exit(0);

@@ -54,7 +54,13 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       const q = query(classesRef, where('studentId', '==', studentId));
       const classesSnap = await getDocs(q);
       
-      const classesData = classesSnap.docs.map(doc => doc.data() as ClassSession);
+      const classesData = classesSnap.docs.map(doc => {
+        const data = doc.data() as ClassSession;
+        return {
+          ...data,
+          id: data.id || doc.id
+        };
+      });
       // Sort descending by date
       classesData.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
       setClasses(classesData);
@@ -113,26 +119,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
   // Download tracking
   const handleDownloadHomework = async (cls: ClassSession) => {
-    // Save to Firestore that student downloaded this homework
-    if (!cls.homeworkDownloaded) {
-      try {
-        const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
-        await updateDoc(classRef, {
-          homeworkDownloaded: true,
-          homeworkDownloadedAt: new Date().toISOString()
-        });
-        
-        // Update local state
-        setClasses(prev => prev.map(c => c.id === cls.id ? {
-          ...c,
-          homeworkDownloaded: true,
-          homeworkDownloadedAt: new Date().toISOString()
-        } : c));
-      } catch (err) {
-        console.error('Error updating download status:', err);
-      }
-    }
-
     // Trigger download
     const link = document.createElement('a');
     link.href = cls.homeworkFile!.data;
@@ -144,10 +130,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const handleFileChange = (file: File) => {
     setFileError('');
     
-    // Limit file size to 2MB
-    const MAX_SIZE = 2 * 1024 * 1024;
+    // Limit file size to 500KB due to Firestore document limits
+    const MAX_SIZE = 500 * 1024;
     if (file.size > MAX_SIZE) {
-      setFileError('File vượt quá giới hạn 2MB. Vui lòng tải lên file nhỏ hơn.');
+      setFileError('File vượt quá giới hạn 500KB. Vui lòng tải lên file nhỏ hơn.');
       return;
     }
 
@@ -186,11 +172,15 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     setSubmittingAnswer(true);
     try {
       const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
-      const submission = {
+      
+      const submission: any = {
         text: answerText.trim(),
-        file: answerFile || undefined,
         submittedAt: new Date().toISOString()
       };
+      
+      if (answerFile) {
+        submission.file = answerFile;
+      }
 
       await updateDoc(classRef, {
         studentSubmission: submission
@@ -205,9 +195,13 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       setSelectedHomeworkId(null);
       setAnswerText('');
       setAnswerFile(null);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error submitting answer:', err);
-      setFileError('Có lỗi xảy ra khi nộp bài. Vui lòng thử lại.');
+      let errMsg = err?.message || '';
+      if (!errMsg && typeof err === 'object') {
+        try { errMsg = JSON.stringify(err); } catch(e) {}
+      }
+      setFileError('Có lỗi xảy ra khi nộp bài: ' + (errMsg || 'Vui lòng thử lại.'));
     } finally {
       setSubmittingAnswer(false);
     }
@@ -559,7 +553,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                           <div className="space-y-1.5">
                             <label className="text-xs font-bold text-slate-500 flex items-center gap-1">
                               <Paperclip className="w-3.5 h-3.5" />
-                              Đính kèm file lời giải (Word, PDF, ảnh... Max 2MB)
+                              Đính kèm file lời giải (Word, PDF, ảnh... Max 500KB)
                             </label>
 
                             {!answerFile ? (
