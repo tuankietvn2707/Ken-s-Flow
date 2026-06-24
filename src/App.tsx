@@ -3,7 +3,7 @@ import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalaryS
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check } from 'lucide-react';
 import { auth, db, setCachedAccessToken } from './firebase';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
-import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, orderBy, addDoc } from 'firebase/firestore';
 import { Toaster, toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -45,6 +45,21 @@ const DongSign = ({ className }: { className?: string }) => (
     <path d="M7 20h12" />
   </svg>
 );
+
+const createStudentNotification = async (tutorId: string, studentId: string, title: string, message: string, type: 'payment' | 'homework' | 'grade') => {
+  try {
+    const notificationsRef = collection(db, `users/${tutorId}/students/${studentId}/notifications`);
+    await addDoc(notificationsRef, {
+      title,
+      message,
+      type,
+      timestamp: new Date().toISOString(),
+      read: false
+    });
+  } catch (err) {
+    console.error("Error creating student notification:", err);
+  }
+};
 
 
 export default function App() {
@@ -173,6 +188,15 @@ export default function App() {
       const notificationRef = doc(db, `users/${user.uid}/notifications`, notification.id);
       await setDoc(notificationRef, { status: 'approved' }, { merge: true });
       
+      // 3. Create real-time notification for student
+      await createStudentNotification(
+        user.uid,
+        notification.studentId,
+        'Học phí đã được xác nhận ✅',
+        `Giáo viên đã xác nhận bạn đóng thành công học phí ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(notification.amount)} cho ${notification.classesCount} buổi học.`,
+        'payment'
+      );
+
       toast.success('Đã xác nhận đóng học phí thành công!');
     } catch (error) {
       console.error("Error confirming notification payment:", error);
@@ -182,16 +206,65 @@ export default function App() {
     }
   };
 
-  const deleteNotification = async (id: string) => {
+  const deleteNotification = async (notification: any) => {
     if (!user) return;
     try {
       // Set status to 'rejected'
-      const notificationRef = doc(db, `users/${user.uid}/notifications`, id);
+      const notificationRef = doc(db, `users/${user.uid}/notifications`, notification.id);
       await setDoc(notificationRef, { status: 'rejected' }, { merge: true });
+
+      // Create real-time notification for student
+      await createStudentNotification(
+        user.uid,
+        notification.studentId,
+        'Yêu cầu học phí bị từ chối ❌',
+        `Giáo viên từ chối xác nhận thanh toán số tiền ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(notification.amount)}. Vui lòng kiểm tra lại nội dung chuyển khoản hoặc liên hệ giáo viên.`,
+        'payment'
+      );
+
       toast.success('Đã từ chối/hủy yêu cầu thanh toán');
     } catch (error) {
       console.error("Error rejecting notification:", error);
       toast.error('Có lỗi xảy ra khi hủy yêu cầu');
+    }
+  };
+
+  const markNotificationAsRead = async (id: string) => {
+    if (!user) return;
+    try {
+      const ref = doc(db, `users/${user.uid}/notifications`, id);
+      await setDoc(ref, { read: true }, { merge: true });
+    } catch (e) {
+      console.error("Error marking notification read:", e);
+    }
+  };
+
+  const markAllNotificationsAsRead = async () => {
+    if (!user) return;
+    try {
+      const batch = writeBatch(db);
+      notifications.forEach(n => {
+        if (!n.read) {
+          const ref = doc(db, `users/${user.uid}/notifications`, n.id);
+          batch.update(ref, { read: true });
+        }
+      });
+      await batch.commit();
+      toast.success('Đã đánh dấu tất cả là đã đọc!');
+    } catch (e) {
+      console.error("Error marking all read:", e);
+    }
+  };
+
+  const deleteNotificationDoc = async (id: string) => {
+    if (!user) return;
+    try {
+      const ref = doc(db, `users/${user.uid}/notifications`, id);
+      await deleteDoc(ref);
+      toast.success('Đã xóa thông báo khỏi danh sách');
+    } catch (e) {
+      console.error("Error deleting notification doc:", e);
+      toast.error('Có lỗi xảy ra khi xóa thông báo');
     }
   };
 
@@ -422,16 +495,48 @@ export default function App() {
   const updateClass = useCallback(async (cls: ClassSession) => {
     if (!user) return;
     try {
+      const prevCls = classes.find(c => c.id === cls.id);
+      
       const cleanCls = Object.fromEntries(Object.entries(cls).filter(([_, v]) => v !== undefined));
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
       setClasses(prev => prev.map(c => c.id === cls.id ? cls : c));
+
+      // Trigger student notifications if homework is updated or feedback is added
+      if (prevCls) {
+        const hasNewHomework = (cls.homeworkFile || (cls.homeworkQuiz && cls.homeworkQuiz.length > 0)) && 
+                               (!prevCls.homeworkFile && (!prevCls.homeworkQuiz || prevCls.homeworkQuiz.length === 0));
+                               
+        const hasNewFeedback = cls.teacherFeedback && 
+                               (!prevCls.teacherFeedback || prevCls.teacherFeedback.feedbackAt !== cls.teacherFeedback.feedbackAt);
+
+        if (hasNewHomework) {
+          await createStudentNotification(
+            user.uid,
+            cls.studentId,
+            'Bài tập mới được giao 📝',
+            `Giáo viên vừa giao bài tập mới cho buổi học ngày ${new Date(cls.date).toLocaleDateString('vi-VN')}.`,
+            'homework'
+          );
+        }
+
+        if (hasNewFeedback) {
+          await createStudentNotification(
+            user.uid,
+            cls.studentId,
+            'Bài tập đã được chấm điểm ⭐',
+            `Bài tập buổi học ngày ${new Date(cls.date).toLocaleDateString('vi-VN')} đã được chấm điểm. Điểm số: ${cls.teacherFeedback?.grade || 'Đã đánh giá'}. Nhận xét: ${cls.teacherFeedback?.comment || 'Không có'}`,
+            'grade'
+          );
+        }
+      }
+
       toast.success('Class updated successfully');
     } catch (error) {
       console.error("Error updating class:", error);
       toast.error('An error occurred while updating class');
       throw error;
     }
-  }, [user]);
+  }, [user, classes]);
 
   const deleteClass = useCallback(async (id: string) => {
     if (!user) return;
@@ -952,6 +1057,9 @@ export default function App() {
                 notifications={notifications} 
                 onConfirm={confirmNotificationPayment} 
                 onDelete={deleteNotification}
+                onMarkAsRead={markNotificationAsRead}
+                onMarkAllAsRead={markAllNotificationsAsRead}
+                onDeleteNotificationDoc={deleteNotificationDoc}
                 students={students}
                 classes={classes}
               />
@@ -1252,12 +1360,18 @@ function NotificationMenu({
   notifications, 
   onConfirm, 
   onDelete, 
+  onMarkAsRead,
+  onMarkAllAsRead,
+  onDeleteNotificationDoc,
   students, 
   classes 
 }: { 
   notifications: any[], 
   onConfirm: (notification: any) => Promise<void>, 
-  onDelete: (id: string) => Promise<void>, 
+  onDelete: (notification: any) => Promise<void>, 
+  onMarkAsRead: (id: string) => Promise<void>,
+  onMarkAllAsRead: () => Promise<void>,
+  onDeleteNotificationDoc: (id: string) => Promise<void>,
   students: Student[], 
   classes: ClassSession[] 
 }) {
@@ -1274,7 +1388,7 @@ function NotificationMenu({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const pendingCount = notifications.filter(n => n.status === 'pending').length;
+  const unreadCount = notifications.filter(n => !n.read).length;
 
   return (
     <div className="relative mr-3" ref={menuRef}>
@@ -1284,9 +1398,9 @@ function NotificationMenu({
         className="w-10 h-10 rounded-full bg-slate-50 border border-slate-100 text-slate-600 hover:text-sky-600 font-bold flex items-center justify-center hover:bg-sky-50 transition-colors focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 relative cursor-pointer outline-none"
       >
         <Bell className="w-5 h-5" />
-        {pendingCount > 0 && (
+        {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white rounded-full text-[10px] font-extrabold flex items-center justify-center border border-white animate-bounce">
-            {pendingCount}
+            {unreadCount}
           </span>
         )}
       </button>
@@ -1300,11 +1414,22 @@ function NotificationMenu({
             transition={{ duration: 0.15 }}
             className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-sky-100 overflow-hidden z-50 flex flex-col origin-top-right transform"
           >
-            <div className="px-4 py-3.5 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
               <span className="font-bold text-xs text-sky-900 uppercase tracking-wider">Thông báo học phí</span>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-white px-2 py-0.5 rounded-full border border-sky-100/50">
-                {notifications.length} tổng số
-              </span>
+              <div className="flex items-center gap-2">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={onMarkAllAsRead}
+                    className="text-[10px] font-bold text-sky-600 hover:text-sky-800 bg-white hover:bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-100 transition-all cursor-pointer outline-none"
+                  >
+                    Đọc tất cả
+                  </button>
+                )}
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-white px-2 py-1 rounded-full border border-sky-100/50 shrink-0">
+                  {notifications.length} tổng số
+                </span>
+              </div>
             </div>
 
             <div className="max-h-96 overflow-y-auto divide-y divide-slate-50">
@@ -1317,10 +1442,10 @@ function NotificationMenu({
                 notifications.map((n) => {
                   const dateStr = n.timestamp ? new Date(n.timestamp).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) + ' ' + new Date(n.timestamp).toLocaleDateString('vi-VN') : '';
                   return (
-                    <div key={n.id} className={`p-4 transition-colors hover:bg-slate-50/60 flex flex-col gap-2 ${n.status === 'pending' ? 'bg-sky-50/20' : ''}`}>
+                    <div key={n.id} className={`p-4 transition-colors hover:bg-slate-50/60 flex flex-col gap-2 relative group ${!n.read ? 'bg-sky-50/10' : ''}`}>
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-start gap-2">
-                          <span className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${n.status === 'pending' ? 'bg-amber-500' : n.status === 'approved' ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                          <span className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${!n.read ? 'bg-sky-500 animate-pulse' : 'bg-slate-300'}`} />
                           <div>
                             <p className="text-xs font-extrabold text-slate-800">
                               {n.studentName} <span className="font-normal text-slate-500">đã báo đóng học phí</span>
@@ -1328,6 +1453,35 @@ function NotificationMenu({
                             <p className="text-[10px] text-slate-400 font-medium mt-0.5">{dateStr}</p>
                           </div>
                         </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          {!n.read && (
+                            <button
+                              type="button"
+                              title="Đánh dấu đã đọc"
+                              onClick={() => onMarkAsRead(n.id)}
+                              className="p-1 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            title="Xóa thông báo"
+                            onClick={() => onDeleteNotificationDoc(n.id)}
+                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="bg-white border border-slate-100 rounded-xl p-2.5 text-[11px] text-slate-600 font-medium leading-relaxed space-y-1 shadow-sm">
+                        <div>Số tiền: <strong className="text-emerald-600">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n.amount)}</strong> ({n.classesCount} buổi)</div>
+                        <div className="break-all font-mono text-[10px] bg-slate-50 p-1.5 rounded border border-slate-100/50"><strong>Nội dung:</strong> {n.transferNote}</div>
+                      </div>
+
+                      <div className="flex items-center justify-between mt-1 gap-2">
                         <span className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide border ${
                           n.status === 'pending' 
                             ? 'bg-amber-50 border-amber-200 text-amber-700' 
@@ -1337,31 +1491,26 @@ function NotificationMenu({
                         }`}>
                           {n.status === 'pending' ? 'Chờ duyệt' : n.status === 'approved' ? 'Đã đóng' : 'Đã hủy'}
                         </span>
-                      </div>
 
-                      <div className="bg-white border border-slate-100 rounded-xl p-2.5 text-[11px] text-slate-600 font-medium leading-relaxed space-y-1 shadow-sm">
-                        <div>Số tiền: <strong className="text-emerald-600">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n.amount)}</strong> ({n.classesCount} buổi)</div>
-                        <div className="break-all font-mono text-[10px] bg-slate-50 p-1.5 rounded border border-slate-100/50"><strong>Nội dung:</strong> {n.transferNote}</div>
+                        {n.status === 'pending' && (
+                          <div className="flex gap-2 justify-end">
+                            <button
+                              type="button"
+                              onClick={() => onDelete(n)}
+                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-bold transition-all cursor-pointer border-none outline-none"
+                            >
+                              Hủy
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onConfirm(n)}
+                              className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 shadow-md shadow-sky-600/10 transition-all cursor-pointer border-none outline-none"
+                            >
+                              <Check className="w-3.5 h-3.5" /> Xác nhận đã nhận
+                            </button>
+                          </div>
+                        )}
                       </div>
-
-                      {n.status === 'pending' && (
-                        <div className="flex gap-2 justify-end mt-1">
-                          <button
-                            type="button"
-                            onClick={() => onDelete(n.id)}
-                            className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-bold transition-all cursor-pointer border-none"
-                          >
-                            Hủy
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onConfirm(n)}
-                            className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 shadow-md shadow-sky-600/10 transition-all cursor-pointer border-none"
-                          >
-                            <Check className="w-3.5 h-3.5" /> Xác nhận đã nhận
-                          </button>
-                        </div>
-                      )}
                     </div>
                   );
                 })

@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { db } from '../firebase';
-import { doc, getDoc, collection, getDocs, query, where, updateDoc, addDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, getDocs, query, where, updateDoc, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy } from 'firebase/firestore';
 import { Student, ClassSession, PaymentSettings } from '../types';
 import { 
   BookOpen, Calendar, CheckCircle2, XCircle, AlertCircle, TrendingUp, 
   Wallet, ChevronLeft, ChevronRight, Paperclip, FileText, Upload, 
   X, Send, Star, MessageSquare, Clock, AlertTriangle, Download, Check,
-  QrCode, CreditCard, Copy, ExternalLink, ShieldCheck, Maximize2
+  QrCode, CreditCard, Copy, ExternalLink, ShieldCheck, Maximize2, Bell, BellOff
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
@@ -47,38 +47,45 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     setCurrentPage(1);
   }, [studentId, activePortalTab]);
 
-  const fetchPortalData = async () => {
-    try {
-      const studentRef = doc(db, `users/${tutorId}/students`, studentId);
-      const studentSnap = await getDoc(studentRef);
+  useEffect(() => {
+    if (!tutorId || !studentId) return;
 
-      if (!studentSnap.exists()) {
+    setLoading(true);
+
+    // 1. Listen to Student Profile
+    const studentRef = doc(db, `users/${tutorId}/students`, studentId);
+    const unsubStudent = onSnapshot(studentRef, (snap) => {
+      if (!snap.exists()) {
         setError('Không tìm thấy thông tin học viên. Liên kết có thể không hợp lệ.');
         setLoading(false);
         return;
       }
+      setStudent(snap.data() as Student);
+      setLoading(false);
+    }, (err) => {
+      console.error("Error watching student:", err);
+      setError('Lỗi khi kết nối dữ liệu học viên.');
+      setLoading(false);
+    });
 
-      setStudent(studentSnap.data() as Student);
-
-      // Fetch payment settings
-      try {
-        const paymentRef = doc(db, `users/${tutorId}/settings/payment`);
-        const paymentSnap = await getDoc(paymentRef);
-        if (paymentSnap.exists()) {
-          setPaymentSettings(paymentSnap.data() as PaymentSettings);
-        } else {
-          setPaymentError('Payment settings document does not exist.');
-        }
-      } catch (err: any) {
-        console.error("Error fetching payment settings:", err);
-        setPaymentError(err?.message || String(err));
+    // 2. Listen to Payment Settings
+    const paymentRef = doc(db, `users/${tutorId}/settings/payment`);
+    const unsubPayment = onSnapshot(paymentRef, (snap) => {
+      if (snap.exists()) {
+        setPaymentSettings(snap.data() as PaymentSettings);
+      } else {
+        setPaymentError('Payment settings document does not exist.');
       }
+    }, (err) => {
+      console.error("Error watching payment settings:", err);
+      setPaymentError('Lỗi tải cấu hình thanh toán.');
+    });
 
-      const classesRef = collection(db, `users/${tutorId}/classes`);
-      const q = query(classesRef, where('studentId', '==', studentId));
-      const classesSnap = await getDocs(q);
-      
-      const classesData = classesSnap.docs.map(doc => {
+    // 3. Listen to Classes
+    const classesRef = collection(db, `users/${tutorId}/classes`);
+    const classesQuery = query(classesRef, where('studentId', '==', studentId));
+    const unsubClasses = onSnapshot(classesQuery, (snap) => {
+      const classesData = snap.docs.map(doc => {
         const data = doc.data() as ClassSession;
         return {
           ...data,
@@ -88,32 +95,30 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       // Sort descending by date
       classesData.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
       setClasses(classesData);
+    }, (err) => {
+      console.error("Error watching classes:", err);
+    });
 
-      // Fetch pending payment notification
-      try {
-        const notificationsRef = collection(db, `users/${tutorId}/notifications`);
-        const nq = query(notificationsRef, where('studentId', '==', studentId), where('status', '==', 'pending'));
-        const nSnap = await getDocs(nq);
-        if (!nSnap.empty) {
-          const matched = nSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))[0];
-          setPendingNotification(matched);
-        } else {
-          setPendingNotification(null);
-        }
-      } catch (err) {
-        console.error("Error fetching notifications for student:", err);
+    // 4. Listen to pending payment notification
+    const notificationsRef = collection(db, `users/${tutorId}/notifications`);
+    const pendingQuery = query(notificationsRef, where('studentId', '==', studentId), where('status', '==', 'pending'));
+    const unsubPending = onSnapshot(pendingQuery, (snap) => {
+      if (!snap.empty) {
+        const matched = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))[0];
+        setPendingNotification(matched);
+      } else {
+        setPendingNotification(null);
       }
+    }, (err) => {
+      console.error("Error watching pending notification:", err);
+    });
 
-    } catch (err: any) {
-      console.error("Error fetching portal data:", err);
-      setError('Đã xảy ra lỗi khi tải dữ liệu. Chi tiết: ' + (err?.message || 'Unknown error'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchPortalData();
+    return () => {
+      unsubStudent();
+      unsubPayment();
+      unsubClasses();
+      unsubPending();
+    };
   }, [tutorId, studentId]);
 
   if (loading) {
@@ -400,6 +405,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       {/* Cover / Header section */}
       <div className="bg-gradient-to-r from-sky-600 to-indigo-600 text-white pt-12 pb-24 px-4 sm:px-6 relative overflow-hidden">
         <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 mix-blend-overlay"></div>
+        
+        {/* Floating Bell Icon on Top Right */}
+        <div className="absolute top-4 right-4 z-30">
+          <StudentNotificationBell tutorId={tutorId} studentId={studentId} />
+        </div>
+
         <div className="max-w-4xl mx-auto relative z-10 text-center">
           <motion.div 
             initial={{ opacity: 0, y: -20 }}
@@ -1254,6 +1265,177 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       <div className="mt-12 text-center text-slate-400 text-sm pb-8">
         Được gửi từ <span className="font-semibold text-slate-500">TutorFlow</span>
       </div>
+    </div>
+  );
+}
+
+function StudentNotificationBell({ tutorId, studentId }: { tutorId: string, studentId: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (!tutorId || !studentId) return;
+    const q = query(
+      collection(db, `users/${tutorId}/students/${studentId}/notifications`),
+      orderBy('timestamp', 'desc')
+    );
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setNotifications(data);
+    }, (error) => {
+      console.error("Error watching student notifications:", error);
+    });
+    return () => unsubscribe();
+  }, [tutorId, studentId]);
+
+  const unreadCount = notifications.filter(n => !n.read).length;
+
+  const handleMarkAsRead = async (id: string) => {
+    try {
+      const ref = doc(db, `users/${tutorId}/students/${studentId}/notifications`, id);
+      await updateDoc(ref, { read: true });
+    } catch (e) {
+      console.error("Error marking student notification read:", e);
+    }
+  };
+
+  const handleMarkAllAsRead = async () => {
+    try {
+      const batch = writeBatch(db);
+      notifications.forEach(n => {
+        if (!n.read) {
+          const ref = doc(db, `users/${tutorId}/students/${studentId}/notifications`, n.id);
+          batch.update(ref, { read: true });
+        }
+      });
+      await batch.commit();
+      toast.success('Đã đánh dấu tất cả thông báo là đã đọc');
+    } catch (e) {
+      console.error("Error marking all read:", e);
+    }
+  };
+
+  const handleDeleteNotification = async (id: string) => {
+    try {
+      const ref = doc(db, `users/${tutorId}/students/${studentId}/notifications`, id);
+      await deleteDoc(ref);
+      toast.success('Đã xóa thông báo');
+    } catch (e) {
+      console.error("Error deleting student notification:", e);
+    }
+  };
+
+  return (
+    <div className="relative" ref={menuRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/20 text-white font-bold flex items-center justify-center transition-all focus:outline-none focus:ring-2 focus:ring-white/50 focus:ring-offset-2 relative cursor-pointer outline-none"
+      >
+        <Bell className="w-5 h-5" />
+        {unreadCount > 0 && (
+          <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white rounded-full text-[10px] font-extrabold flex items-center justify-center border border-white animate-bounce">
+            {unreadCount}
+          </span>
+        )}
+      </button>
+
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 10, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.95 }}
+            transition={{ duration: 0.15 }}
+            className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-sky-100 overflow-hidden z-50 flex flex-col origin-top-right transform text-left"
+          >
+            <div className="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
+              <span className="font-bold text-xs text-sky-900 uppercase tracking-wider">Thông báo của bạn</span>
+              <div className="flex items-center gap-2">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllAsRead}
+                    className="text-[10px] font-bold text-sky-600 hover:text-sky-800 bg-white hover:bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-100 transition-all cursor-pointer outline-none"
+                  >
+                    Đọc tất cả
+                  </button>
+                )}
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-white px-2 py-1 rounded-full border border-sky-100/50 shrink-0">
+                  {notifications.length} tổng số
+                </span>
+              </div>
+            </div>
+
+            <div className="max-h-96 overflow-y-auto divide-y divide-slate-50">
+              {notifications.length === 0 ? (
+                <div className="p-8 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
+                  <BellOff className="w-8 h-8 text-slate-300 animate-pulse" />
+                  <p className="text-xs font-medium">Chưa có thông báo nào!</p>
+                </div>
+              ) : (
+                notifications.map((n) => {
+                  const dateStr = n.timestamp ? new Date(n.timestamp).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) + ' ' + new Date(n.timestamp).toLocaleDateString('vi-VN') : '';
+                  return (
+                    <div key={n.id} className={`p-4 transition-colors hover:bg-slate-50/60 flex flex-col gap-1.5 relative group ${!n.read ? 'bg-sky-50/10' : ''}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2">
+                          <span className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${!n.read ? 'bg-sky-500 animate-pulse' : 'bg-slate-300'}`} />
+                          <div>
+                            <p className="text-xs font-extrabold text-slate-800">
+                              {n.title}
+                            </p>
+                            <p className="text-[10px] text-slate-400 font-medium mt-0.5">{dateStr}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          {!n.read && (
+                            <button
+                              type="button"
+                              title="Đánh dấu đã đọc"
+                              onClick={() => handleMarkAsRead(n.id)}
+                              className="p-1 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            title="Xóa thông báo"
+                            onClick={() => handleDeleteNotification(n.id)}
+                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="text-[11px] text-slate-600 font-medium leading-relaxed pl-4">
+                        {n.message}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
