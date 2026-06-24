@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Student, ClassSession, parseDateSafe } from '../types';
-import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip } from 'lucide-react';
+import { Student, ClassSession, parseDateSafe, QuizQuestion } from '../types';
+import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -81,6 +81,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   });
 
   const [homeworkFile, setHomeworkFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
+  const [homeworkType, setHomeworkType] = useState<'file' | 'quiz'>('file');
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState('');
 
@@ -152,10 +154,12 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           remedies: formData.remedies,
           nextLessonPrep: formData.nextLessonPrep,
         };
-        if (homeworkFile) {
-          payload.homeworkFile = homeworkFile;
+        if (homeworkType === 'file') {
+          payload.homeworkFile = homeworkFile || null;
+          payload.homeworkQuiz = null;
         } else {
           payload.homeworkFile = null;
+          payload.homeworkQuiz = quizQuestions;
         }
         await updateClass(payload);
       } else {
@@ -173,8 +177,10 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           remedies: formData.remedies,
           nextLessonPrep: formData.nextLessonPrep,
         };
-        if (homeworkFile) {
-          payload.homeworkFile = homeworkFile;
+        if (homeworkType === 'file') {
+          if (homeworkFile) payload.homeworkFile = homeworkFile;
+        } else {
+          if (quizQuestions.length > 0) payload.homeworkQuiz = quizQuestions;
         }
         await addClass(payload);
       }
@@ -201,6 +207,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       nextLessonPrep: cls.nextLessonPrep || ''
     });
     setHomeworkFile(cls.homeworkFile || null);
+    setHomeworkType(cls.homeworkQuiz && cls.homeworkQuiz.length > 0 ? 'quiz' : 'file');
+    setQuizQuestions(cls.homeworkQuiz || []);
     setEditingId(cls.id);
     setIsFormOpen(true);
   };
@@ -239,6 +247,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       nextLessonPrep: ''
     });
     setHomeworkFile(null);
+    setHomeworkType('file');
+    setQuizQuestions([]);
   };
 
   const getStudentName = (id: string) => {
@@ -447,93 +457,241 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                         />
                       </div>
                       
-                      <div className="sm:col-span-2 space-y-2 mt-2">
-                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide flex items-center gap-1.5">
-                          <Paperclip className="w-4 h-4 text-sky-600" />
-                          Homework Assignment (Word, PDF, Images... Max 500KB)
+                      <div className="sm:col-span-2 space-y-3 mt-2">
+                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
+                          Hình thức Bài tập về nhà
                         </label>
-                        
-                        {!homeworkFile ? (
-                          <div 
-                            className="border-2 border-dashed border-sky-200/80 hover:border-sky-400/80 rounded-2xl p-6 bg-sky-50/20 hover:bg-sky-50/50 transition-all duration-300 text-center relative group cursor-pointer"
-                            onDragOver={(e) => e.preventDefault()}
-                            onDrop={(e) => {
-                              e.preventDefault();
-                              const file = e.dataTransfer.files?.[0];
-                              if (file) handleFileChange(file);
-                            }}
-                            onClick={() => fileInputRef.current?.click()}
+                        <div className="flex gap-4 p-1 bg-sky-50/50 rounded-xl border border-sky-100 max-w-fit">
+                          <button
+                            type="button"
+                            onClick={() => setHomeworkType('file')}
+                            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                              homeworkType === 'file'
+                                ? 'bg-white text-sky-700 shadow-sm'
+                                : 'text-slate-500 hover:text-slate-700'
+                            }`}
                           >
-                            <input 
-                              type="file" 
-                              ref={fileInputRef}
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
+                            Tải file bài tập (.docx, .pdf, ảnh...)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setHomeworkType('quiz')}
+                            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                              homeworkType === 'quiz'
+                                ? 'bg-white text-sky-700 shadow-sm'
+                                : 'text-slate-500 hover:text-slate-700'
+                            }`}
+                          >
+                            Tạo bộ trắc nghiệm trực tuyến
+                          </button>
+                        </div>
+                      </div>
+
+                      {homeworkType === 'file' ? (
+                        <div className="sm:col-span-2 space-y-2">
+                          <label className="block text-sm font-bold text-sky-900/90 tracking-wide flex items-center gap-1.5">
+                            <Paperclip className="w-4 h-4 text-sky-600" />
+                            Đính kèm File Bài tập (Max 500KB)
+                          </label>
+                          
+                          {!homeworkFile ? (
+                            <div 
+                              className="border-2 border-dashed border-sky-200/80 hover:border-sky-400/80 rounded-2xl p-6 bg-sky-50/20 hover:bg-sky-50/50 transition-all duration-300 text-center relative group cursor-pointer"
+                              onDragOver={(e) => e.preventDefault()}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                const file = e.dataTransfer.files?.[0];
                                 if (file) handleFileChange(file);
                               }}
-                              className="hidden"
-                              accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.txt,.xls,.xlsx"
-                            />
-                            <div className="flex flex-col items-center justify-center gap-2">
-                              <div className="p-3 bg-sky-100/60 text-sky-600 rounded-full group-hover:scale-110 transition-transform duration-300 shadow-sm border border-white">
-                                <Upload className="w-5 h-5" />
-                              </div>
-                              <div>
-                                <p className="text-sm font-bold text-sky-950">
-                                  Drag & drop or <span className="text-sky-600 underline">choose file</span> to upload
-                                </p>
-                                <p className="text-xs font-semibold text-slate-400/90 mt-1">
-                                  Supports Word (.doc, .docx), PDF, Excel, txt, or Images
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="bg-sky-50/40 backdrop-blur-sm border border-sky-100 rounded-2xl p-4 flex items-center justify-between shadow-[0_2px_12px_rgba(14,165,233,0.03)]">
-                            <div className="flex items-center gap-3">
-                              <div className="p-2.5 bg-sky-100/60 text-sky-600 rounded-xl border border-white">
-                                <FileText className="w-5 h-5" />
-                              </div>
-                              <div className="min-w-0">
-                                <p className="text-sm font-bold text-sky-950 truncate max-w-[200px] sm:max-w-md">{homeworkFile.name}</p>
-                                <p className="text-[11px] font-semibold text-slate-400/90 uppercase tracking-wider mt-0.5">
-                                  {(homeworkFile.size / 1024).toFixed(1)} KB • {homeworkFile.name.split('.').pop()?.toUpperCase()}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const link = document.createElement('a');
-                                  link.href = homeworkFile.data;
-                                  link.download = homeworkFile.name;
-                                  link.click();
+                              onClick={() => fileInputRef.current?.click()}
+                            >
+                              <input 
+                                type="file" 
+                                ref={fileInputRef}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) handleFileChange(file);
                                 }}
-                                className="px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-white border border-sky-100 rounded-xl hover:bg-sky-50 shadow-sm transition-all flex items-center gap-1"
-                              >
-                                Tải xuống
-                              </button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => setHomeworkFile(null)}
-                                className="w-8 h-8 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-100"
-                              >
-                                <X className="w-4 h-4" />
-                              </Button>
+                                className="hidden"
+                                accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.txt,.xls,.xlsx"
+                              />
+                              <div className="flex flex-col items-center justify-center gap-2">
+                                <div className="p-3 bg-sky-100/60 text-sky-600 rounded-full group-hover:scale-110 transition-transform duration-300 shadow-sm border border-white">
+                                  <Upload className="w-5 h-5" />
+                                </div>
+                                <div>
+                                  <p className="text-sm font-bold text-sky-950">
+                                    Kéo thả file hoặc <span className="text-sky-600 underline">chọn từ máy</span>
+                                  </p>
+                                  <p className="text-xs font-semibold text-slate-400/90 mt-1">
+                                    Hỗ trợ Word, PDF, Excel, txt hoặc Ảnh
+                                  </p>
+                                </div>
+                              </div>
                             </div>
+                          ) : (
+                            <div className="bg-sky-50/40 backdrop-blur-sm border border-sky-100 rounded-2xl p-4 flex items-center justify-between shadow-[0_2px_12px_rgba(14,165,233,0.03)]">
+                              <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-sky-100/60 text-sky-600 rounded-xl border border-white">
+                                  <FileText className="w-5 h-5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-sm font-bold text-sky-950 truncate max-w-[200px] sm:max-w-md">{homeworkFile.name}</p>
+                                  <p className="text-[11px] font-semibold text-slate-400/90 uppercase tracking-wider mt-0.5">
+                                    {(homeworkFile.size / 1024).toFixed(1)} KB • {homeworkFile.name.split('.').pop()?.toUpperCase()}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const link = document.createElement('a');
+                                    link.href = homeworkFile.data;
+                                    link.download = homeworkFile.name;
+                                    link.click();
+                                  }}
+                                  className="px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-white border border-sky-100 rounded-xl hover:bg-sky-50 shadow-sm transition-all flex items-center gap-1"
+                                >
+                                  Tải xuống
+                                </button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => setHomeworkFile(null)}
+                                  className="w-8 h-8 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-100"
+                                >
+                                  <X className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                          
+                          {fileError && (
+                            <p className="text-xs font-semibold text-rose-500 mt-1 flex items-center gap-1">
+                              <AlertTriangle className="w-3.5 h-3.5" /> {fileError}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="sm:col-span-2 space-y-4">
+                          <div className="flex justify-between items-center bg-sky-50/30 p-2.5 rounded-2xl border border-sky-100/50">
+                            <label className="block text-sm font-bold text-sky-950 tracking-wide flex items-center gap-1.5">
+                              <List className="w-4 h-4 text-sky-600 animate-pulse" />
+                              Câu hỏi Trắc nghiệm ({quizQuestions.length})
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuizQuestions(prev => [
+                                  ...prev,
+                                  {
+                                    id: crypto.randomUUID(),
+                                    questionText: '',
+                                    options: ['', '', '', ''],
+                                    correctOptionIndex: 0
+                                  }
+                                ]);
+                              }}
+                              className="px-3 py-1.5 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm"
+                            >
+                              <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
+                            </button>
                           </div>
-                        )}
-                        
-                        {/* Error message for file selection */}
-                        {fileError && (
-                          <p className="text-xs font-semibold text-rose-500 mt-1 flex items-center gap-1">
-                            <AlertTriangle className="w-3.5 h-3.5" /> {fileError}
-                          </p>
-                        )}
-                      </div>
+
+                          {quizQuestions.length === 0 ? (
+                            <div className="border border-dashed border-sky-100 bg-slate-50/25 rounded-2xl p-8 text-center text-slate-400">
+                              <HelpCircle className="w-8 h-8 text-sky-300 mx-auto mb-2" />
+                              <p className="text-sm font-bold text-sky-900/80">Chưa tạo câu hỏi trắc nghiệm</p>
+                              <p className="text-xs font-semibold text-slate-400 mt-1">Bấm nút "Thêm câu hỏi" để thiết lập đề bài.</p>
+                            </div>
+                          ) : (
+                            <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1">
+                              {quizQuestions.map((q, qIndex) => (
+                                <div key={q.id} className="bg-white border border-slate-100 rounded-2xl p-4 relative space-y-3 shadow-sm hover:shadow-md transition-shadow">
+                                  <div className="flex justify-between items-center border-b border-slate-50 pb-2">
+                                    <span className="text-xs font-black text-sky-700 uppercase tracking-wider">
+                                      Câu hỏi {qIndex + 1}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setQuizQuestions(prev => prev.filter((_, idx) => idx !== qIndex));
+                                      }}
+                                      className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                    >
+                                      <X className="w-4.5 h-4.5" />
+                                    </button>
+                                  </div>
+
+                                  <div className="space-y-1.5">
+                                    <label className="text-[11px] font-bold text-slate-400">Nội dung câu hỏi</label>
+                                    <input
+                                      type="text"
+                                      placeholder="Ví dụ: Tính 2 + 2 = ?"
+                                      value={q.questionText}
+                                      onChange={(e) => {
+                                        const text = e.target.value;
+                                        setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
+                                      }}
+                                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-slate-50/30"
+                                    />
+                                  </div>
+
+                                  <div className="space-y-1.5">
+                                    <label className="text-[11px] font-bold text-slate-400">Các đáp án lựa chọn & Chọn đáp án ĐÚNG</label>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                      {q.options.map((opt, oIndex) => {
+                                        const label = String.fromCharCode(65 + oIndex); // A, B, C, D
+                                        const isCorrect = q.correctOptionIndex === oIndex;
+                                        return (
+                                          <div key={oIndex} className="flex items-center gap-2">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, correctOptionIndex: oIndex } : item));
+                                              }}
+                                              className={`w-8 h-8 shrink-0 text-xs font-black rounded-lg border transition-all flex items-center justify-center cursor-pointer ${
+                                                isCorrect 
+                                                  ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm' 
+                                                  : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
+                                              }`}
+                                            >
+                                              {label}
+                                            </button>
+                                            <input
+                                              type="text"
+                                              placeholder={`Nhập đáp án ${label}...`}
+                                              value={opt}
+                                              onChange={(e) => {
+                                                const text = e.target.value;
+                                                setQuizQuestions(prev => prev.map((item, idx) => {
+                                                  if (idx === qIndex) {
+                                                    const newOpts = [...item.options];
+                                                    newOpts[oIndex] = text;
+                                                    return { ...item, options: newOpts };
+                                                  }
+                                                  return item;
+                                                }));
+                                              }}
+                                              className={`w-full px-3 py-1.5 rounded-xl border text-xs font-semibold focus:outline-none transition-all ${
+                                                isCorrect 
+                                                  ? 'border-emerald-200 bg-emerald-50/10 focus:border-emerald-400 text-emerald-950 font-bold' 
+                                                  : 'border-slate-200 bg-white focus:border-sky-400'
+                                              }`}
+                                            />
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -636,8 +794,22 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                           {getStudentName(cls.studentId)}
                         </span>
                       </td>
-                      <td className="px-8 py-5 text-sm text-sky-800 font-semibold max-w-xs truncate">
-                        {cls.topic}
+                      <td className="px-8 py-5 text-sm text-sky-800 font-semibold max-w-xs">
+                        <div className="flex flex-col gap-1.5">
+                          <span className="truncate block max-w-[200px]">{cls.topic}</span>
+                          <div className="flex flex-wrap gap-1">
+                            {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && (
+                              <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-purple-50 text-purple-600 border border-purple-100 shadow-sm">
+                                📝 Trắc nghiệm ({cls.homeworkQuiz.length} câu)
+                              </span>
+                            )}
+                            {cls.homeworkFile && (
+                              <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-blue-50 text-blue-600 border border-blue-100 shadow-sm">
+                                📎 File bài tập
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </td>
                       <td className="px-8 py-5 whitespace-nowrap text-sm text-sky-600 font-semibold">
                         {cls.duration} <span className="text-sky-500/80 font-medium">sessions</span>

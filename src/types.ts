@@ -41,6 +41,12 @@ export interface ClassSession {
   };
   homeworkDownloaded?: boolean;
   homeworkDownloadedAt?: string;
+  homeworkQuiz?: QuizQuestion[];
+  studentQuizSubmission?: {
+    answers: { [questionId: string]: number };
+    submittedAt: string;
+    score: string;
+  };
   studentSubmission?: {
     text?: string;
     file?: {
@@ -56,6 +62,13 @@ export interface ClassSession {
     grade?: string;
     feedbackAt?: string;
   };
+}
+
+export interface QuizQuestion {
+  id: string;
+  questionText: string;
+  options: string[];
+  correctOptionIndex: number; // 0, 1, 2, 3
 }
 
 export const formatVND = (amount: number | string | undefined | null) => {
@@ -141,4 +154,14 @@ export interface Goal {
   targetAmount: number;
   currentAmount: number;
   deadline?: string;
+}
+
+export interface PaymentSettings {
+  bankId: string;
+  bankName: string;
+  accountNo: string;
+  accountName: string;
+  qrTemplate: 'qr_only' | 'compact' | 'compact2';
+  transferNoteTemplate?: string;
+  enabled?: boolean;
 }

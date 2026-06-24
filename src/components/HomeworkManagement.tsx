@@ -27,7 +27,7 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
   const editFileInputRef = useRef<HTMLInputElement>(null);
 
   // Find class sessions with assigned homework
-  const homeworkSessions = classes.filter(cls => !!cls.homeworkFile);
+  const homeworkSessions = classes.filter(cls => !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0));
 
   const getStudentName = (id: string) => {
     const student = students.find(s => s.id === id);
@@ -152,6 +152,11 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
   };
 
   const getSubmissionStatus = (cls: ClassSession) => {
+    const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
+    if (isQuiz) {
+      if (!cls.studentQuizSubmission) return 'no_submission';
+      return 'reviewed';
+    }
     if (!cls.studentSubmission) return 'no_submission';
     if (cls.teacherFeedback?.comment || cls.teacherFeedback?.grade) return 'reviewed';
     return 'pending';
@@ -311,10 +316,10 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
                         </div>
                       </div>
 
-                      {cls.homeworkFile && (
+                      {(cls.homeworkFile || (cls.homeworkQuiz && cls.homeworkQuiz.length > 0)) && (
                         <div className="flex items-center justify-between border-t border-dashed border-slate-100 pt-2 w-full">
                           <span className="text-[10px] font-semibold text-slate-400 flex items-center gap-1">
-                            📎 {cls.homeworkFile.name}
+                            {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu)` : `📎 ${cls.homeworkFile?.name}`}
                           </span>
                         </div>
                       )}
@@ -344,18 +349,20 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const link = document.createElement('a');
-                      link.href = selectedClass.homeworkFile!.data;
-                      link.download = selectedClass.homeworkFile!.name;
-                      link.click();
-                    }}
-                    className="px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" /> Đề bài gốc
-                  </button>
+                  {selectedClass.homeworkFile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const link = document.createElement('a');
+                        link.href = selectedClass.homeworkFile!.data;
+                        link.download = selectedClass.homeworkFile!.name;
+                        link.click();
+                      }}
+                      className="px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Đề bài gốc
+                    </button>
+                  )}
 
                   {!isEditing && (
                     <>
@@ -508,70 +515,166 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div>
-                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">Đề bài đã giao:</h4>
-                    <div className="bg-slate-50/50 rounded-2xl p-4 border border-slate-100 flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <div className="p-2 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm">
-                          <FileText className="w-4 h-4" />
+                  {/* If it is file homework */}
+                  {selectedClass.homeworkFile && (
+                    <div>
+                      <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">Đề bài đã giao:</h4>
+                      <div className="bg-slate-50/50 rounded-2xl p-4 border border-slate-100 flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <div className="p-2 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm">
+                            <FileText className="w-4 h-4" />
+                          </div>
+                          <span className="text-sm font-bold text-slate-700">{selectedClass.homeworkFile.name}</span>
                         </div>
-                        <span className="text-sm font-bold text-slate-700">{selectedClass.homeworkFile?.name}</span>
                       </div>
                     </div>
-                  </div>
+                  )}
+
+                  {/* If it is multiple-choice quiz */}
+                  {selectedClass.homeworkQuiz && selectedClass.homeworkQuiz.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">Đề bài trắc nghiệm ({selectedClass.homeworkQuiz.length} câu):</h4>
+                      <div className="space-y-3 max-h-[220px] overflow-y-auto pr-1">
+                        {selectedClass.homeworkQuiz.map((q, qIndex) => (
+                          <div key={q.id} className="bg-slate-50/50 rounded-xl p-3 border border-slate-100 space-y-1">
+                            <p className="text-xs font-bold text-slate-700">Câu {qIndex + 1}: {q.questionText}</p>
+                            <div className="grid grid-cols-2 gap-2 mt-1">
+                              {q.options.map((opt, oIndex) => (
+                                <div key={oIndex} className={`text-[10px] px-2 py-1 rounded border ${q.correctOptionIndex === oIndex ? 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold' : 'bg-white text-slate-500 border-slate-100'}`}>
+                                  {String.fromCharCode(65 + oIndex)}. {opt} {q.correctOptionIndex === oIndex && '✓'}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Student answer/submission section */}
                   <div>
                     <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">Bài nộp của học sinh:</h4>
-                    {selectedClass.studentSubmission ? (
-                      <div className="space-y-3.5">
-                        {selectedClass.studentSubmission.text && (
-                          <div className="bg-slate-50/50 rounded-2xl p-4 border border-slate-100 space-y-1">
-                            <p className="text-xs font-bold text-slate-400">Câu trả lời / Trình bày bài làm:</p>
-                            <div className="text-sm font-medium text-slate-700 whitespace-pre-wrap leading-relaxed">
-                              {selectedClass.studentSubmission.text}
-                            </div>
-                          </div>
-                        )}
-
-                        {selectedClass.studentSubmission.file && (
-                          <div className="bg-emerald-50/30 rounded-2xl p-4 border border-emerald-100/60 flex items-center justify-between">
-                            <div className="flex items-center gap-2.5">
-                              <div className="p-2 bg-white text-emerald-600 rounded-xl border border-emerald-100 shadow-sm">
-                                <Paperclip className="w-4 h-4" />
-                              </div>
-                              <div>
-                                <p className="text-sm font-bold text-slate-800">{selectedClass.studentSubmission.file.name}</p>
-                                <p className="text-[10px] font-semibold text-slate-400/90 mt-0.5">
-                                  {(selectedClass.studentSubmission.file.size / 1024).toFixed(1)} KB
-                                </p>
+                    
+                    {/* Display standard file submission */}
+                    {selectedClass.homeworkFile && (
+                      selectedClass.studentSubmission ? (
+                        <div className="space-y-3.5">
+                          {selectedClass.studentSubmission.text && (
+                            <div className="bg-slate-50/50 rounded-2xl p-4 border border-slate-100 space-y-1">
+                              <p className="text-xs font-bold text-slate-400">Câu trả lời / Trình bày bài làm:</p>
+                              <div className="text-sm font-medium text-slate-700 whitespace-pre-wrap leading-relaxed">
+                                {selectedClass.studentSubmission.text}
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const link = document.createElement('a');
-                                link.href = selectedClass.studentSubmission!.file!.data;
-                                link.download = selectedClass.studentSubmission!.file!.name;
-                                link.click();
-                              }}
-                              className="px-3.5 py-1.5 text-xs font-bold text-emerald-700 bg-white border border-emerald-100 hover:bg-emerald-50/50 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Download className="w-3.5 h-3.5" /> Tải bài nộp
-                            </button>
-                          </div>
-                        )}
+                          )}
 
-                        <div className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
-                          <Check className="w-3.5 h-3.5" />
-                          Đã nộp lúc {new Date(selectedClass.studentSubmission.submittedAt || '').toLocaleString('vi-VN')}
+                          {selectedClass.studentSubmission.file && (
+                            <div className="bg-emerald-50/30 rounded-2xl p-4 border border-emerald-100/60 flex items-center justify-between">
+                              <div className="flex items-center gap-2.5">
+                                <div className="p-2 bg-white text-emerald-600 rounded-xl border border-emerald-100 shadow-sm">
+                                  <Paperclip className="w-4 h-4" />
+                                </div>
+                                <div>
+                                  <p className="text-sm font-bold text-slate-800">{selectedClass.studentSubmission.file.name}</p>
+                                  <p className="text-[10px] font-semibold text-slate-400/90 mt-0.5">
+                                    {(selectedClass.studentSubmission.file.size / 1024).toFixed(1)} KB
+                                  </p>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const link = document.createElement('a');
+                                  link.href = selectedClass.studentSubmission!.file!.data;
+                                  link.download = selectedClass.studentSubmission!.file!.name;
+                                  link.click();
+                                }}
+                                className="px-3.5 py-1.5 text-xs font-bold text-emerald-700 bg-white border border-emerald-100 hover:bg-emerald-50/50 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Download className="w-3.5 h-3.5" /> Tải bài nộp
+                              </button>
+                            </div>
+                          )}
+
+                          <div className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+                            <Check className="w-3.5 h-3.5" />
+                            Đã nộp lúc {new Date(selectedClass.studentSubmission.submittedAt || '').toLocaleString('vi-VN')}
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="bg-slate-50/30 border border-slate-100 rounded-2xl p-8 text-center text-slate-400">
-                        <HelpCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                        <p className="text-sm font-semibold">Học sinh chưa gửi bài làm cho bài tập này.</p>
-                      </div>
+                      ) : (
+                        <div className="bg-slate-50/30 border border-slate-100 rounded-2xl p-8 text-center text-slate-400">
+                          <HelpCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                          <p className="text-sm font-semibold">Học sinh chưa gửi bài làm cho bài tập này.</p>
+                        </div>
+                      )
+                    )}
+
+                    {/* Display multiple-choice submission feedback */}
+                    {selectedClass.homeworkQuiz && selectedClass.homeworkQuiz.length > 0 && (
+                      selectedClass.studentQuizSubmission ? (
+                        <div className="space-y-4">
+                          <div className="bg-emerald-50/20 border border-emerald-100 rounded-2xl p-4 flex items-center justify-between">
+                            <div>
+                              <p className="text-sm font-black text-emerald-800 flex items-center gap-1">
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                Bài làm trắc nghiệm đã hoàn thành!
+                              </p>
+                              <p className="text-xs font-semibold text-emerald-600/80 mt-1">
+                                Điểm số tự động: <span className="font-extrabold text-base">{selectedClass.studentQuizSubmission.score}</span> / {selectedClass.homeworkQuiz.length} câu đúng
+                              </p>
+                            </div>
+                            <span className="text-[10px] font-bold text-slate-400">
+                              Nộp lúc: {new Date(selectedClass.studentQuizSubmission.submittedAt).toLocaleString('vi-VN')}
+                            </span>
+                          </div>
+
+                          <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+                            {selectedClass.homeworkQuiz.map((q, qIndex) => {
+                              const studentAnswer = selectedClass.studentQuizSubmission?.answers?.[q.id];
+                              const isCorrect = studentAnswer === q.correctOptionIndex;
+                              return (
+                                <div key={q.id} className={`p-3 rounded-xl border text-xs ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
+                                  <p className="font-bold text-slate-800">
+                                    Câu {qIndex + 1}: {q.questionText}
+                                  </p>
+                                  <div className="grid grid-cols-2 gap-2 mt-2">
+                                    {q.options.map((opt, oIndex) => {
+                                      const label = String.fromCharCode(65 + oIndex);
+                                      const isSelected = studentAnswer === oIndex;
+                                      const isCorrectOpt = q.correctOptionIndex === oIndex;
+                                      
+                                      let optStyle = 'border-slate-100 bg-white text-slate-700';
+                                      if (isSelected) {
+                                        optStyle = isCorrect ? 'border-emerald-500 bg-emerald-50 text-emerald-950 font-bold' : 'border-rose-500 bg-rose-50 text-rose-950 font-bold';
+                                      } else if (isCorrectOpt) {
+                                        optStyle = 'border-emerald-400 bg-emerald-50/50 text-emerald-800 font-semibold';
+                                      }
+
+                                      return (
+                                        <div key={oIndex} className={`px-2 py-1 rounded border ${optStyle} flex items-center gap-1.5`}>
+                                          <span className={`w-4 h-4 flex items-center justify-center text-[9px] font-black rounded ${
+                                            isSelected
+                                              ? (isCorrect ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white')
+                                              : (isCorrectOpt ? 'bg-emerald-500/80 text-white' : 'bg-slate-200 text-slate-500')
+                                          }`}>
+                                            {label}
+                                          </span>
+                                          <span className="truncate">{opt}</span>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="bg-slate-50/30 border border-slate-100 rounded-2xl p-8 text-center text-slate-400">
+                          <HelpCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                          <p className="text-sm font-semibold">Học sinh chưa nộp bài trắc nghiệm này.</p>
+                        </div>
+                      )
                     )}
                   </div>
 

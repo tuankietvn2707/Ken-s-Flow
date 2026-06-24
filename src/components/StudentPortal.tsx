@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { db } from '../firebase';
 import { doc, getDoc, collection, getDocs, query, where, updateDoc } from 'firebase/firestore';
-import { Student, ClassSession } from '../types';
+import { Student, ClassSession, PaymentSettings } from '../types';
 import { 
   BookOpen, Calendar, CheckCircle2, XCircle, AlertCircle, TrendingUp, 
   Wallet, ChevronLeft, ChevronRight, Paperclip, FileText, Upload, 
-  X, Send, Star, MessageSquare, Clock, AlertTriangle, Download, Check
+  X, Send, Star, MessageSquare, Clock, AlertTriangle, Download, Check,
+  QrCode, CreditCard, Copy, ExternalLink, ShieldCheck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
+import { toast } from 'sonner';
 
 interface Props {
   tutorId: string;
@@ -18,6 +20,10 @@ interface Props {
 export default function StudentPortal({ tutorId, studentId }: Props) {
   const [student, setStudent] = useState<Student | null>(null);
   const [classes, setClasses] = useState<ClassSession[]>([]);
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(null);
+  const [paymentError, setPaymentError] = useState<string>('');
+  const [showPaymentDetails, setShowPaymentDetails] = useState(false);
+  const [showDebug, setShowDebug] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -27,6 +33,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [selectedHomeworkId, setSelectedHomeworkId] = useState<string | null>(null);
   const [answerText, setAnswerText] = useState('');
   const [answerFile, setAnswerFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
+  const [quizAnswers, setQuizAnswers] = useState<{ [questionId: string]: number }>({});
   const [fileError, setFileError] = useState('');
   const [submittingAnswer, setSubmittingAnswer] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -49,6 +56,20 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       }
 
       setStudent(studentSnap.data() as Student);
+
+      // Fetch payment settings
+      try {
+        const paymentRef = doc(db, `users/${tutorId}/settings/payment`);
+        const paymentSnap = await getDoc(paymentRef);
+        if (paymentSnap.exists()) {
+          setPaymentSettings(paymentSnap.data() as PaymentSettings);
+        } else {
+          setPaymentError('Payment settings document does not exist.');
+        }
+      } catch (err: any) {
+        console.error("Error fetching payment settings:", err);
+        setPaymentError(err?.message || String(err));
+      }
 
       const classesRef = collection(db, `users/${tutorId}/classes`);
       const q = query(classesRef, where('studentId', '==', studentId));
@@ -107,8 +128,20 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const unpaidClassesCount = classes.filter(c => !c.isPaid).length;
   const unpaidTotal = unpaidClassesCount * (student.fee || 0);
 
+  const getTransferNote = () => {
+    if (!paymentSettings || !student) return '';
+    const template = paymentSettings.transferNoteTemplate || 'TTHocphi [Tên học sinh]';
+    return template.replace(/\[Tên học sinh\]/g, student.name)
+                   .normalize("NFD")
+                   .replace(/[\u0300-\u036f]/g, "")
+                   .replace(/đ/g, 'd')
+                   .replace(/Đ/g, 'D')
+                   .replace(/[^a-zA-Z0-9 ]/g, '')
+                   .toUpperCase();
+  };
+
   // Homework list
-  const homeworkSessions = classes.filter(cls => !!cls.homeworkFile);
+  const homeworkSessions = classes.filter(cls => !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0));
 
   const totalPages = activePortalTab === 'history' 
     ? Math.ceil(sortedClasses.length / CLASSES_PER_PAGE)
@@ -119,10 +152,11 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
   // Download tracking
   const handleDownloadHomework = async (cls: ClassSession) => {
+    if (!cls.homeworkFile) return;
     // Trigger download
     const link = document.createElement('a');
-    link.href = cls.homeworkFile!.data;
-    link.download = cls.homeworkFile!.name;
+    link.href = cls.homeworkFile.data;
+    link.download = cls.homeworkFile.name;
     link.click();
   };
 
@@ -158,8 +192,16 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
   const handleSelectHomeworkForSubmission = (cls: ClassSession) => {
     setSelectedHomeworkId(cls.id);
-    setAnswerText(cls.studentSubmission?.text || '');
-    setAnswerFile(cls.studentSubmission?.file || null);
+    if (cls.homeworkQuiz) {
+      const initial: { [key: string]: number } = {};
+      cls.homeworkQuiz.forEach(q => {
+        initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? -1;
+      });
+      setQuizAnswers(initial);
+    } else {
+      setAnswerText(cls.studentSubmission?.text || '');
+      setAnswerFile(cls.studentSubmission?.file || null);
+    }
     setFileError('');
   };
 
@@ -207,7 +249,67 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     }
   };
 
+  const handleSubmitQuiz = async (cls: ClassSession) => {
+    if (!cls.homeworkQuiz) return;
+    
+    // Check if all questions are answered
+    const unanswered = cls.homeworkQuiz.filter(q => quizAnswers[q.id] === undefined || quizAnswers[q.id] === -1);
+    if (unanswered.length > 0) {
+      setFileError('Vui lòng hoàn thành tất cả câu hỏi trước khi nộp bài.');
+      return;
+    }
+
+    setSubmittingAnswer(true);
+    setFileError('');
+    try {
+      const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
+      
+      let correctCount = 0;
+      cls.homeworkQuiz.forEach(q => {
+        if (quizAnswers[q.id] === q.correctOptionIndex) {
+          correctCount++;
+        }
+      });
+      const totalCount = cls.homeworkQuiz.length;
+      const scoreStr = `${correctCount}/${totalCount}`;
+
+      const quizSubmission = {
+        answers: quizAnswers,
+        submittedAt: new Date().toISOString(),
+        score: scoreStr
+      };
+
+      const autoFeedback = {
+        comment: `Hệ thống tự động chấm: Đúng ${correctCount}/${totalCount} câu.`,
+        grade: scoreStr,
+        feedbackAt: new Date().toISOString()
+      };
+
+      await updateDoc(classRef, {
+        studentQuizSubmission: quizSubmission,
+        teacherFeedback: autoFeedback
+      });
+
+      // Update local state
+      setClasses(prev => prev.map(c => c.id === cls.id ? {
+        ...c,
+        studentQuizSubmission: quizSubmission,
+        teacherFeedback: autoFeedback
+      } : c));
+
+      setSelectedHomeworkId(null);
+    } catch (err: any) {
+      console.error('Error submitting quiz answers:', err);
+      setFileError('Có lỗi xảy ra khi nộp bài trắc nghiệm. Vui lòng thử lại.');
+    } finally {
+      setSubmittingAnswer(false);
+    }
+  };
+
   const getHomeworkStatusText = (cls: ClassSession) => {
+    if (cls.studentQuizSubmission) {
+      return { text: `Đã hoàn thành: ${cls.studentQuizSubmission.score}`, color: 'text-emerald-700 bg-emerald-50 border border-emerald-100' };
+    }
     if (cls.teacherFeedback?.comment || cls.teacherFeedback?.grade) {
       return { text: 'Đã chấm điểm', color: 'text-emerald-700 bg-emerald-50 border border-emerald-100' };
     }
@@ -255,21 +357,171 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="bg-white rounded-3xl p-6 shadow-lg shadow-sky-900/5 border border-sky-50 flex flex-col md:flex-row items-center gap-6"
+          className="bg-white rounded-3xl p-6 shadow-lg shadow-sky-900/5 border border-sky-50 flex flex-col gap-6"
         >
-          <div className="flex-1 text-center md:text-left">
-            <h2 className="text-slate-500 font-medium uppercase tracking-wider text-sm mb-1">Học phí chưa thanh toán</h2>
-            <div className="text-4xl font-extrabold text-slate-800">
-              {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}
+          <div className="flex flex-col md:flex-row items-center gap-6 w-full">
+            <div className="flex-1 text-center md:text-left">
+              <h2 className="text-slate-500 font-semibold uppercase tracking-wider text-xs mb-1">Học phí chưa thanh toán</h2>
+              <div className="text-4xl font-extrabold text-slate-800">
+                {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}
+              </div>
+            </div>
+            <div className="h-16 w-px bg-slate-100 hidden md:block"></div>
+            <div className="flex flex-col sm:flex-row gap-4 items-center justify-center w-full sm:w-auto text-center">
+              <div className="bg-sky-50 rounded-2xl p-4 min-w-[120px] w-full sm:w-auto">
+                <div className="text-sky-800 font-bold text-2xl">{unpaidClassesCount}</div>
+                <div className="text-sky-600/80 text-[10px] uppercase font-bold mt-0.5">Buổi chưa đóng</div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowPaymentDetails(!showPaymentDetails)}
+                className="flex items-center justify-center gap-2 px-5 py-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl font-bold text-sm shadow-md shadow-emerald-500/20 transition-all hover:scale-[1.02] cursor-pointer w-full sm:w-auto"
+              >
+                <QrCode className="w-5 h-5" />
+                {showPaymentDetails ? 'Ẩn thông tin thanh toán' : 'Thanh toán ngay'}
+              </button>
             </div>
           </div>
-          <div className="h-16 w-px bg-slate-100 hidden md:block"></div>
-          <div className="flex gap-4 md:flex-col lg:flex-row text-center">
-            <div className="bg-sky-50 rounded-2xl p-4 min-w-[120px]">
-              <div className="text-sky-800 font-bold text-2xl">{unpaidClassesCount}</div>
-              <div className="text-sky-600/80 text-xs uppercase font-semibold mt-1">Buổi chưa đóng</div>
-            </div>
-          </div>
+
+          <AnimatePresence>
+            {showPaymentDetails && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.3, ease: 'easeInOut' }}
+                className="bg-slate-50/70 rounded-2xl p-6 border border-slate-100 overflow-hidden text-left"
+              >
+                {paymentSettings && paymentSettings.bankId && paymentSettings.accountNo && paymentSettings.accountName && paymentSettings.enabled !== false ? (
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                    {/* Text and fields */}
+                    <div className="md:col-span-7 space-y-4">
+                      <div className="flex items-center gap-2 text-emerald-700">
+                        <ShieldCheck className="w-5 h-5 text-emerald-500" />
+                        <span className="font-bold text-xs uppercase tracking-wider">Cổng chuyển khoản / VietQR An Toàn</span>
+                      </div>
+                      <p className="text-xs text-slate-500 leading-relaxed font-medium">Học viên quét mã QR bên phải bằng bất kỳ ứng dụng ngân hàng nào để tự động điền STK, Số tiền và Nội dung chuyển khoản. Hoặc chuyển khoản thủ công theo thông tin dưới đây:</p>
+                      
+                      <div className="space-y-2.5 pt-1">
+                        {/* Bank Name */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white rounded-xl border border-slate-100/80 text-xs font-bold text-slate-700">
+                          <span className="text-slate-400">Ngân hàng</span>
+                          <span className="text-slate-800 uppercase sm:text-right mt-1 sm:mt-0 font-extrabold">{paymentSettings.bankName}</span>
+                        </div>
+
+                        {/* Account Number */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white rounded-xl border border-slate-100/80 text-xs font-bold text-slate-700">
+                          <span className="text-slate-400">Số tài khoản</span>
+                          <div className="flex items-center gap-2 mt-1 sm:mt-0">
+                            <span className="text-slate-800 font-mono text-sm tracking-wider font-extrabold">{paymentSettings.accountNo}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(paymentSettings.accountNo || '');
+                                toast.success('Đã sao chép số tài khoản!');
+                              }}
+                              className="p-1 text-sky-600 hover:bg-sky-50 rounded-lg transition-colors border-none outline-none cursor-pointer"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Account Name */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white rounded-xl border border-slate-100/80 text-xs font-bold text-slate-700">
+                          <span className="text-slate-400">Chủ tài khoản</span>
+                          <span className="text-slate-800 uppercase sm:text-right mt-1 sm:mt-0 font-extrabold">{paymentSettings.accountName}</span>
+                        </div>
+
+                        {/* Amount */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white rounded-xl border border-slate-100/80 text-xs font-bold text-slate-700">
+                          <span className="text-slate-400">Số tiền cần chuyển</span>
+                          {unpaidTotal > 0 ? (
+                            <span className="text-emerald-600 sm:text-right mt-1 sm:mt-0 font-extrabold text-sm">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}</span>
+                          ) : (
+                            <span className="text-slate-500 sm:text-right mt-1 sm:mt-0 font-extrabold text-xs">Học viên tự nhập khi chuyển khoản</span>
+                          )}
+                        </div>
+
+                        {/* Note */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white rounded-xl border border-slate-100/80 text-xs font-bold text-slate-700">
+                          <span className="text-slate-400">Nội dung chuyển khoản</span>
+                          <div className="flex items-center gap-2 mt-1 sm:mt-0">
+                            <span className="text-slate-800 font-mono tracking-wide bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100 font-extrabold text-xs">{getTransferNote()}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(getTransferNote());
+                                toast.success('Đã sao chép nội dung chuyển khoản!');
+                              }}
+                              className="p-1 text-sky-600 hover:bg-sky-50 rounded-lg transition-colors border-none outline-none cursor-pointer"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* QR Code column */}
+                    <div className="md:col-span-5 flex flex-col items-center justify-center p-2">
+                      <div className="bg-white p-3.5 rounded-2xl border border-slate-200/60 shadow-md text-center flex flex-col items-center max-w-[220px]">
+                        <img
+                          src={`https://img.vietqr.io/image/${paymentSettings.bankId}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
+                          alt="VietQR Payment Code"
+                          className="w-40 h-40 object-contain rounded-lg"
+                        />
+                        <div className="mt-2.5 flex items-center gap-1 text-[10px] font-bold text-emerald-600 uppercase tracking-wider">
+                          <QrCode className="w-3.5 h-3.5 animate-pulse" /> Quét mã để trả học phí
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-center p-8 bg-amber-50/60 rounded-2xl border border-dashed border-amber-200">
+                    <AlertTriangle className="w-12 h-12 text-amber-500 mb-3 animate-bounce" />
+                    <h3 className="text-sm font-extrabold text-amber-800 uppercase tracking-wider mb-2">Chưa thể thanh toán qua VietQR tự động</h3>
+                    <p className="text-xs text-amber-700/90 max-w-lg leading-relaxed font-semibold">
+                      Giáo viên của bạn chưa hoàn tất cấu hình hoặc chưa kích hoạt thông tin nhận học phí (Ngân hàng, STK, Tên chủ thẻ) trên hệ thống.
+                    </p>
+                    <p className="text-xs text-slate-500 max-w-lg leading-relaxed font-medium mt-2">
+                      Quý phụ huynh/học viên vui lòng báo với giáo viên của mình mở tab <strong className="text-sky-600">"Tài chính"</strong> trong ứng dụng quản lý lớp học và điền thông tin vào mục <strong className="text-sky-600">"Thông tin tài khoản nhận học phí"</strong>, sau đó nhấn Lưu. Mã QR thanh toán sẽ lập tức tự động hiển thị tại đây!
+                    </p>
+                    
+                    <button
+                      type="button"
+                      onClick={() => setShowDebug(!showDebug)}
+                      className="mt-4 px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer border-none outline-none"
+                    >
+                      {showDebug ? 'Ẩn thông tin kỹ thuật' : 'Xem thông tin gỡ lỗi kỹ thuật'}
+                    </button>
+
+                    {showDebug && (
+                      <div className="mt-3 p-4 bg-white border border-amber-200/60 rounded-xl text-left max-w-md w-full shadow-sm">
+                        <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">Thông tin liên kết & dữ liệu cấu hình:</p>
+                        <div className="space-y-1.5 text-[10px] font-mono text-slate-600">
+                          <div><strong>Tutor ID (Giáo viên):</strong> <span className="text-slate-800 select-all font-bold">{tutorId}</span></div>
+                          <div><strong>Student ID (Học viên):</strong> <span className="text-slate-800 select-all font-bold">{studentId}</span></div>
+                          <div><strong>Cấu hình loaded:</strong> {paymentSettings ? <span className="text-emerald-600 font-bold">Thành công</span> : <span className="text-rose-500 font-bold">Chưa tìm thấy</span>}</div>
+                          {paymentError && <div className="text-red-500 font-bold bg-red-50 p-1.5 rounded border border-red-100 break-all"><strong>Lỗi tải:</strong> {paymentError}</div>}
+                          {paymentSettings && (
+                            <>
+                              <div><strong>Ngân hàng ID:</strong> "{paymentSettings.bankId || 'Trống'}"</div>
+                              <div><strong>Tên ngân hàng:</strong> "{paymentSettings.bankName || 'Trống'}"</div>
+                              <div><strong>Số tài khoản:</strong> "{paymentSettings.accountNo || 'Trống'}"</div>
+                              <div><strong>Chủ tài khoản:</strong> "{paymentSettings.accountName || 'Trống'}"</div>
+                              <div><strong>Trạng thái (enabled):</strong> {paymentSettings.enabled !== false ? <span className="text-emerald-600 font-bold">Kích hoạt (True)</span> : <span className="text-rose-500 font-bold">Tắt (False)</span>}</div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.div>
 
         {/* Tab Selection */}
@@ -416,6 +668,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               paginatedHomework.map(cls => {
                 const isSelectedForSubmit = selectedHomeworkId === cls.id;
                 const status = getHomeworkStatusText(cls);
+                const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
                 
                 return (
                   <div key={cls.id} className="bg-white rounded-3xl border border-sky-50 shadow-lg shadow-sky-900/5 overflow-hidden">
@@ -425,7 +678,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         <span className={`px-2.5 py-1 rounded-xl text-[11px] font-black uppercase tracking-wider ${status.color}`}>
                           {status.text}
                         </span>
-                        <h4 className="font-extrabold text-lg text-slate-800 mt-2">{cls.topic}</h4>
+                        <h4 className="font-extrabold text-lg text-slate-800 mt-2 flex items-center gap-2">
+                          {isQuiz ? '📝' : '📎'} {cls.topic}
+                        </h4>
                         <p className="text-xs font-bold text-slate-400 flex items-center gap-1 mt-1">
                           <Calendar className="w-3.5 h-3.5" />
                           Học ngày: {new Date(cls.date).toLocaleDateString('vi-VN')} {cls.time ? `• ${cls.time}` : ''}
@@ -433,22 +688,24 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadHomework(cls)}
-                          className="px-4 py-2 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Download className="w-4 h-4" /> Tải đề bài
-                        </button>
+                        {cls.homeworkFile && (
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadHomework(cls)}
+                            className="px-4 py-2 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Download className="w-4 h-4" /> Tải đề bài
+                          </button>
+                        )}
 
-                        {!cls.teacherFeedback && (
+                        {!cls.studentQuizSubmission && !cls.studentSubmission && !isSelectedForSubmit && (
                           <button
                             type="button"
                             onClick={() => handleSelectHomeworkForSubmission(cls)}
                             className="px-4 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
                           >
                             <Send className="w-4 h-4" />
-                            {cls.studentSubmission ? 'Nộp lại bài' : 'Nộp bài làm'}
+                            {isQuiz ? 'Làm bài trắc nghiệm' : 'Nộp bài làm'}
                           </button>
                         )}
                       </div>
@@ -456,8 +713,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
                     {/* Content / Submission Detail / Feedback */}
                     <div className="p-6 bg-slate-50/20 space-y-4">
-                      {/* Teacher Feedback if graded */}
-                      {cls.teacherFeedback && (
+                      {/* Teacher Feedback if graded & not a quiz (quiz has auto score) */}
+                      {cls.teacherFeedback && !isQuiz && (
                         <div className="bg-emerald-50/40 border border-emerald-100/50 rounded-2xl p-4 space-y-3">
                           <div className="flex items-center justify-between">
                             <h5 className="text-xs font-black text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
@@ -483,7 +740,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         </div>
                       )}
 
-                      {/* Your Submited answer */}
+                      {/* Your Submitted answers for standard homework */}
                       {cls.studentSubmission && !isSelectedForSubmit && (
                         <div className="border border-slate-100 rounded-2xl bg-white p-4 space-y-3 shadow-sm">
                           <h5 className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -517,6 +774,63 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         </div>
                       )}
 
+                      {/* Display Completed Quiz & Score Details */}
+                      {isQuiz && cls.studentQuizSubmission && (
+                        <div className="border border-slate-100 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
+                          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h5 className="text-xs font-black text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
+                              <Check className="w-4 h-4 text-emerald-600" />
+                              Kết quả bài làm trắc nghiệm ({cls.studentQuizSubmission.score})
+                            </h5>
+                            <span className="text-[10px] font-bold text-slate-400">
+                              Nộp lúc {new Date(cls.studentQuizSubmission.submittedAt || '').toLocaleString('vi-VN')}
+                            </span>
+                          </div>
+
+                          <div className="space-y-4">
+                            {cls.homeworkQuiz!.map((q, qIndex) => {
+                              const studentAnswer = cls.studentQuizSubmission?.answers?.[q.id];
+                              const isCorrect = studentAnswer === q.correctOptionIndex;
+                              return (
+                                <div key={q.id} className={`p-4 rounded-xl border ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
+                                  <p className="text-sm font-bold text-slate-800 flex gap-1.5">
+                                    <span className="text-slate-400 font-extrabold">Câu {qIndex + 1}:</span>
+                                    <span>{q.questionText}</span>
+                                  </p>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
+                                    {q.options.map((opt, oIndex) => {
+                                      const label = String.fromCharCode(65 + oIndex);
+                                      const isSelected = studentAnswer === oIndex;
+                                      const isCorrectOpt = q.correctOptionIndex === oIndex;
+                                      
+                                      let optStyle = 'border-slate-100 bg-slate-50/50 text-slate-700';
+                                      if (isSelected) {
+                                        optStyle = isCorrect ? 'border-emerald-500 bg-emerald-500/10 text-emerald-950 font-semibold' : 'border-rose-500 bg-rose-500/10 text-rose-950 font-semibold';
+                                      } else if (isCorrectOpt) {
+                                        optStyle = 'border-emerald-400 bg-emerald-50/30 text-emerald-800 font-semibold';
+                                      }
+
+                                      return (
+                                        <div key={oIndex} className={`px-3 py-2 rounded-xl border text-xs flex items-center gap-2 ${optStyle}`}>
+                                          <span className={`w-5 h-5 flex items-center justify-center text-[10px] font-black rounded-md shrink-0 ${
+                                            isSelected
+                                              ? (isCorrect ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white')
+                                              : (isCorrectOpt ? 'bg-emerald-500/80 text-white' : 'bg-slate-200 text-slate-600')
+                                          }`}>
+                                            {label}
+                                          </span>
+                                          <span className="truncate">{opt}</span>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
                       {/* Interactive submission form */}
                       {isSelectedForSubmit && (
                         <motion.div 
@@ -527,93 +841,157 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                           <div className="flex items-center justify-between">
                             <h5 className="text-sm font-black text-slate-800 flex items-center gap-1.5">
                               <Send className="w-4 h-4 text-sky-600" />
-                              Trình bày bài làm của bạn
+                              {isQuiz ? 'Làm bài thi Trắc nghiệm' : 'Trình bày bài làm của bạn'}
                             </h5>
                             <button
                               type="button"
                               onClick={() => setSelectedHomeworkId(null)}
-                              className="w-7 h-7 bg-slate-50 border border-slate-100 text-slate-400 hover:text-slate-600 rounded-lg flex items-center justify-center transition-all"
+                              className="w-7 h-7 bg-slate-50 border border-slate-100 text-slate-400 hover:text-slate-600 rounded-lg flex items-center justify-center transition-all cursor-pointer"
                             >
                               <X className="w-4 h-4" />
                             </button>
                           </div>
 
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-slate-500">Lời giải / Câu trả lời</label>
-                            <textarea
-                              rows={4}
-                              placeholder="Nhập nội dung bài làm hoặc ghi chú lời giải của bạn vào đây..."
-                              value={answerText}
-                              onChange={e => setAnswerText(e.target.value)}
-                              className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all resize-none"
-                            />
-                          </div>
+                          {isQuiz ? (
+                            /* Multiple-choice quiz answering form */
+                            <div className="space-y-4">
+                              {cls.homeworkQuiz!.map((q, qIndex) => {
+                                const selectedOpt = quizAnswers[q.id];
+                                return (
+                                  <div key={q.id} className="border border-slate-100 bg-slate-50/20 p-4 rounded-xl space-y-3">
+                                    <p className="text-sm font-bold text-slate-800 flex gap-1.5">
+                                      <span className="text-sky-600 font-extrabold">Câu {qIndex + 1}:</span>
+                                      <span>{q.questionText}</span>
+                                    </p>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                      {q.options.map((opt, oIndex) => {
+                                        const label = String.fromCharCode(65 + oIndex);
+                                        const isActive = selectedOpt === oIndex;
+                                        return (
+                                          <button
+                                            key={oIndex}
+                                            type="button"
+                                            onClick={() => {
+                                              setQuizAnswers(prev => ({ ...prev, [q.id]: oIndex }));
+                                            }}
+                                            className={`px-3 py-2 rounded-xl border text-xs flex items-center gap-2 transition-all cursor-pointer text-left ${
+                                              isActive
+                                                ? 'border-sky-500 bg-sky-50 text-sky-950 font-bold shadow-sm'
+                                                : 'border-slate-100 bg-white text-slate-700 hover:border-slate-200 hover:bg-slate-50/50'
+                                            }`}
+                                          >
+                                            <span className={`w-5 h-5 flex items-center justify-center text-[10px] font-black rounded-md shrink-0 ${
+                                              isActive ? 'bg-sky-500 text-white' : 'bg-slate-100 text-slate-500'
+                                            }`}>
+                                              {label}
+                                            </span>
+                                            <span className="truncate">{opt}</span>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                );
+                              })}
 
-                          {/* Upload Section */}
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-slate-500 flex items-center gap-1">
-                              <Paperclip className="w-3.5 h-3.5" />
-                              Đính kèm file lời giải (Word, PDF, ảnh... Max 500KB)
-                            </label>
+                              {fileError && (
+                                <p className="text-xs font-bold text-rose-500 flex items-center gap-1">
+                                  <AlertTriangle className="w-3.5 h-3.5" /> {fileError}
+                                </p>
+                              )}
 
-                            {!answerFile ? (
-                              <div
-                                onClick={() => fileInputRef.current?.click()}
-                                className="border-2 border-dashed border-sky-100 hover:border-sky-300 rounded-xl p-4 bg-sky-50/10 hover:bg-sky-50/30 transition-all text-center cursor-pointer group"
-                              >
-                                <input
-                                  type="file"
-                                  ref={fileInputRef}
-                                  onChange={e => {
-                                    const file = e.target.files?.[0];
-                                    if (file) handleFileChange(file);
-                                  }}
-                                  className="hidden"
-                                  accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.txt"
+                              <div className="flex justify-end pt-2">
+                                <Button
+                                  onClick={() => handleSubmitQuiz(cls)}
+                                  disabled={submittingAnswer}
+                                  className="rounded-xl px-5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                  {submittingAnswer ? 'Đang chấm điểm...' : 'Nộp bài trắc nghiệm'}
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            /* Traditional file & textarea homework submission */
+                            <div className="space-y-4">
+                              <div className="space-y-1.5">
+                                <label className="text-xs font-bold text-slate-500">Lời giải / Câu trả lời</label>
+                                <textarea
+                                  rows={4}
+                                  placeholder="Nhập nội dung bài làm hoặc ghi chú lời giải của bạn vào đây..."
+                                  value={answerText}
+                                  onChange={e => setAnswerText(e.target.value)}
+                                  className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all resize-none"
                                 />
-                                <div className="flex flex-col items-center justify-center gap-1">
-                                  <Upload className="w-5 h-5 text-sky-500 group-hover:scale-110 transition-transform" />
-                                  <p className="text-xs font-bold text-slate-600">Chọn file hoặc kéo thả vào đây</p>
-                                </div>
                               </div>
-                            ) : (
-                              <div className="bg-sky-50/35 border border-sky-100 rounded-xl p-3 flex items-center justify-between">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <FileText className="w-4 h-4 text-sky-600 shrink-0" />
-                                  <span className="text-xs font-bold text-slate-700 truncate max-w-[200px]">{answerFile.name}</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-[10px] font-semibold text-slate-400">
-                                    {(answerFile.size / 1024).toFixed(1)} KB
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => setAnswerFile(null)}
-                                    className="text-rose-500 hover:bg-rose-50 p-1 rounded-lg transition-all"
+
+                              {/* Upload Section */}
+                              <div className="space-y-1.5">
+                                <label className="text-xs font-bold text-slate-500 flex items-center gap-1">
+                                  <Paperclip className="w-3.5 h-3.5" />
+                                  Đính kèm file lời giải (Word, PDF, ảnh... Max 500KB)
+                                </label>
+
+                                {!answerFile ? (
+                                  <div
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="border-2 border-dashed border-sky-100 hover:border-sky-300 rounded-xl p-4 bg-sky-50/10 hover:bg-sky-50/30 transition-all text-center cursor-pointer group"
                                   >
-                                    <X className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
+                                    <input
+                                      type="file"
+                                      ref={fileInputRef}
+                                      onChange={e => {
+                                        const file = e.target.files?.[0];
+                                        if (file) handleFileChange(file);
+                                      }}
+                                      className="hidden"
+                                      accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.txt"
+                                    />
+                                    <div className="flex flex-col items-center justify-center gap-1">
+                                      <Upload className="w-5 h-5 text-sky-500 group-hover:scale-110 transition-transform" />
+                                      <p className="text-xs font-bold text-slate-600">Chọn file hoặc kéo thả vào đây</p>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="bg-sky-50/35 border border-sky-100 rounded-xl p-3 flex items-center justify-between">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <FileText className="w-4 h-4 text-sky-600 shrink-0" />
+                                      <span className="text-xs font-bold text-slate-700 truncate max-w-[200px]">{answerFile.name}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[10px] font-semibold text-slate-400">
+                                        {(answerFile.size / 1024).toFixed(1)} KB
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => setAnswerFile(null)}
+                                        className="text-rose-500 hover:bg-rose-50 p-1 rounded-lg transition-all cursor-pointer"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {fileError && (
+                                  <p className="text-xs font-bold text-rose-500 flex items-center gap-1">
+                                    <AlertTriangle className="w-3.5 h-3.5" /> {fileError}
+                                  </p>
+                                )}
                               </div>
-                            )}
 
-                            {fileError && (
-                              <p className="text-xs font-bold text-rose-500 flex items-center gap-1">
-                                <AlertTriangle className="w-3.5 h-3.5" /> {fileError}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="flex justify-end pt-2">
-                            <Button
-                              onClick={() => handleSubmitAnswer(cls)}
-                              disabled={submittingAnswer}
-                              className="rounded-xl px-5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm"
-                            >
-                              <Send className="w-3.5 h-3.5" />
-                              {submittingAnswer ? 'Đang nộp...' : 'Gửi bài làm'}
-                            </Button>
-                          </div>
+                              <div className="flex justify-end pt-2">
+                                <Button
+                                  onClick={() => handleSubmitAnswer(cls)}
+                                  disabled={submittingAnswer}
+                                  className="rounded-xl px-5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                  {submittingAnswer ? 'Đang nộp...' : 'Gửi bài làm'}
+                                </Button>
+                              </div>
+                            </div>
+                          )}
                         </motion.div>
                       )}
                     </div>

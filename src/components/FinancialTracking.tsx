@@ -1,10 +1,31 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Student, ClassSession, formatVND, parseDateSafe } from '../types';
-import { CheckCircle, RotateCcw } from 'lucide-react';
+import { CheckCircle, RotateCcw, CreditCard, QrCode, Save, Sparkles, AlertCircle, Check, ToggleLeft, Copy } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Button } from './ui/Button';
 import ReceiptModal from './ReceiptModal';
 import SuccessAnimation from './SuccessAnimation';
+import { db, auth } from '../firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { toast } from 'sonner';
+
+const POPULAR_BANKS = [
+  { id: 'mbbank', name: 'MB Bank (Ngân hàng Quân Đội)' },
+  { id: 'tcb', name: 'Techcombank (Kỹ Thương)' },
+  { id: 'vcb', name: 'Vietcombank (Ngoại Thương)' },
+  { id: 'bidv', name: 'BIDV (Đầu tư và Phát triển)' },
+  { id: 'vtb', name: 'VietinBank (Công Thương)' },
+  { id: 'acb', name: 'ACB (Á Châu)' },
+  { id: 'tpb', name: 'TPBank (Tiên Phong)' },
+  { id: 'vpb', name: 'VPBank (Việt Nam Thịnh Vượng)' },
+  { id: 'shb', name: 'SHB (Sài Gòn - Hà Nội)' },
+  { id: 'stb', name: 'Sacombank (Sài Gòn Thương Tín)' },
+  { id: 'vba', name: 'Agribank (Nông nghiệp & PTNT)' },
+  { id: 'vib', name: 'VIB (Quốc tế)' },
+  { id: 'hdb', name: 'HDBank (Phát triển TP.HCM)' },
+  { id: 'msb', name: 'MSB (Hàng Hải)' },
+  { id: 'ocb', name: 'OCB (Phương Đông)' },
+];
 
 interface Props {
   students: Student[];
@@ -24,6 +45,66 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
     unpaidClasses: ClassSession[];
   } | null>(null);
   const [showSuccessAnim, setShowSuccessAnim] = useState(false);
+
+  // Payment configuration states
+  const [bankId, setBankId] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [accountNo, setAccountNo] = useState('');
+  const [accountName, setAccountName] = useState('');
+  const [qrTemplate, setQrTemplate] = useState<'qr_only' | 'compact' | 'compact2'>('compact2');
+  const [transferNoteTemplate, setTransferNoteTemplate] = useState('TTHocphi [Tên học sinh]');
+  const [enabled, setEnabled] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const tutorId = auth.currentUser?.uid;
+
+  useEffect(() => {
+    if (!tutorId) return;
+    const loadPaymentSettings = async () => {
+      try {
+        const settingsRef = doc(db, `users/${tutorId}/settings/payment`);
+        const snap = await getDoc(settingsRef);
+        if (snap.exists()) {
+          const data = snap.data();
+          setBankId(data.bankId || '');
+          setBankName(data.bankName || '');
+          setAccountNo(data.accountNo || '');
+          setAccountName(data.accountName || '');
+          setQrTemplate(data.qrTemplate || 'compact2');
+          setTransferNoteTemplate(data.transferNoteTemplate || 'TTHocphi [Tên học sinh]');
+          setEnabled(data.enabled !== undefined ? data.enabled : true);
+        }
+      } catch (err) {
+        console.error('Error loading payment settings:', err);
+      }
+    };
+    loadPaymentSettings();
+  }, [tutorId]);
+
+  const handleSavePaymentSettings = async () => {
+    if (!tutorId) return;
+    setIsSaving(true);
+    try {
+      const settingsRef = doc(db, `users/${tutorId}/settings/payment`);
+      const selectedBank = POPULAR_BANKS.find(b => b.id === bankId);
+      const finalBankName = selectedBank ? selectedBank.name : bankName;
+      await setDoc(settingsRef, {
+        bankId,
+        bankName: finalBankName,
+        accountNo,
+        accountName: accountName.toUpperCase(),
+        qrTemplate,
+        transferNoteTemplate,
+        enabled,
+      });
+      toast.success('Cấu hình thông tin thanh toán thành công!');
+    } catch (err: any) {
+      console.error('Error saving payment settings:', err);
+      toast.error('Lỗi khi lưu cấu hình: ' + (err?.message || 'Unknown error'));
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const getPronoun = (birthYear: number | '', gender?: string) => {
     if (!birthYear) return 'bạn';
@@ -251,6 +332,175 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
               )}
             </tbody>
           </table>
+        </div>
+      </motion.div>
+
+      {/* Tuition Payment Settings Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.3 }}
+        className="bg-white rounded-[32px] p-8 shadow-[0_8px_32px_rgba(0,0,0,0.04)] border border-sky-100"
+      >
+        <div className="flex items-center gap-3 mb-6">
+          <div className="p-3 bg-sky-50 text-sky-600 rounded-2xl border border-sky-100">
+            <CreditCard className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-xl font-bold text-slate-800">Thông tin tài khoản nhận học phí</h3>
+            <p className="text-slate-500 text-xs mt-0.5">Cấu hình tài khoản ngân hàng để học sinh thanh toán và tự động sinh mã VietQR quét nhanh.</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          {/* Inputs */}
+          <div className="lg:col-span-7 space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Ngân hàng</label>
+                <select
+                  value={bankId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setBankId(id);
+                    const name = POPULAR_BANKS.find(b => b.id === id)?.name || '';
+                    setBankName(name);
+                  }}
+                  className="w-full px-4 py-3 bg-slate-50 rounded-2xl border border-slate-100 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all cursor-pointer"
+                >
+                  <option value="">-- Chọn ngân hàng --</option>
+                  {POPULAR_BANKS.map(b => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Số tài khoản</label>
+                <input
+                  type="text"
+                  placeholder="Nhập số tài khoản..."
+                  value={accountNo}
+                  onChange={(e) => setAccountNo(e.target.value.replace(/\s+/g, ''))}
+                  className="w-full px-4 py-3 bg-slate-50 rounded-2xl border border-slate-100 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tên chủ tài khoản (Viết hoa không dấu)</label>
+                <input
+                  type="text"
+                  placeholder="VD: NGUYEN VAN A"
+                  value={accountName}
+                  onChange={(e) => setAccountName(e.target.value.toUpperCase())}
+                  className="w-full px-4 py-3 bg-slate-50 rounded-2xl border border-slate-100 text-sm font-semibold text-slate-800 uppercase focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Cú pháp chuyển khoản mẫu</label>
+                <input
+                  type="text"
+                  placeholder="VD: TTHocphi [Tên học sinh]"
+                  value={transferNoteTemplate}
+                  onChange={(e) => setTransferNoteTemplate(e.target.value)}
+                  className="w-full px-4 py-3 bg-slate-50 rounded-2xl border border-slate-100 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                />
+                <p className="text-[10px] text-slate-400 mt-1 font-medium">Hệ thống tự động đổi <code className="font-mono bg-slate-100 px-1 py-0.5 rounded text-sky-600">[Tên học sinh]</code> thành tên thật của học viên khi thanh toán.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Giao diện VietQR</label>
+                <div className="flex gap-2">
+                  {(['qr_only', 'compact', 'compact2'] as const).map(t => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setQrTemplate(t)}
+                      className={`flex-1 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${qrTemplate === t ? 'bg-sky-50 border-sky-200 text-sky-700 shadow-sm' : 'bg-white border-slate-100 text-slate-500 hover:bg-slate-50'}`}
+                    >
+                      {t === 'qr_only' ? 'Chỉ QR' : t === 'compact' ? 'Thu gọn' : 'Đầy đủ'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between bg-slate-50 rounded-2xl p-4 border border-slate-100/80">
+                <div>
+                  <p className="text-xs font-bold text-slate-700">Kích hoạt thanh toán</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5 font-medium">Hiển thị thông tin & QR ở cổng học viên</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEnabled(!enabled)}
+                  className={`w-12 h-6 rounded-full p-1 transition-all cursor-pointer ${enabled ? 'bg-emerald-500' : 'bg-slate-300'}`}
+                >
+                  <div className={`w-4 h-4 bg-white rounded-full shadow transition-all ${enabled ? 'translate-x-6' : 'translate-x-0'}`} />
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-4 flex justify-end">
+              <Button
+                type="button"
+                onClick={handleSavePaymentSettings}
+                disabled={isSaving || !bankId || !accountNo || !accountName}
+                className="px-6 rounded-[14px] bg-sky-600 hover:bg-sky-700 text-white shadow-lg shadow-sky-600/20 font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+              >
+                {isSaving ? (
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4" />
+                )}
+                Lưu cấu hình nhận tiền
+              </Button>
+            </div>
+          </div>
+
+          {/* Preview QR card */}
+          <div className="lg:col-span-5 flex flex-col items-center justify-center border-t lg:border-t-0 lg:border-l border-slate-100 pt-6 lg:pt-0 lg:pl-8">
+            <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-sky-500 animate-pulse" /> Live Preview (Mẫu quét thử 100k)
+            </h4>
+            
+            {bankId && accountNo && accountName ? (
+              <div className="bg-slate-50/50 p-6 rounded-3xl border border-slate-100 flex flex-col items-center max-w-[280px] w-full text-center shadow-inner relative group">
+                <button 
+                  type="button"
+                  className="absolute top-2 right-2 p-1.5 bg-sky-100/60 text-sky-700 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer border-none outline-none" 
+                  title="Copy Demo Link" 
+                  onClick={() => {
+                    navigator.clipboard.writeText(`https://img.vietqr.io/image/${bankId}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi&accountName=${encodeURIComponent(accountName)}`);
+                    toast.success('Đã sao chép link QR mẫu!');
+                  }}
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+                
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-md">
+                  <img
+                    src={`https://img.vietqr.io/image/${bankId}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi&accountName=${encodeURIComponent(accountName)}`}
+                    alt="VietQR Demo Preview"
+                    className="w-44 h-44 object-contain rounded-xl"
+                  />
+                </div>
+                <div className="mt-4">
+                  <p className="text-xs font-black text-slate-800 tracking-tight uppercase">{accountName}</p>
+                  <p className="text-[10px] font-bold text-sky-600 mt-1 uppercase">{POPULAR_BANKS.find(b => b.id === bankId)?.name.split('(')[0].trim()}</p>
+                  <p className="text-[11px] font-mono font-medium text-slate-500 mt-0.5">{accountNo}</p>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-slate-50/50 p-8 rounded-3xl border border-dashed border-slate-200/80 flex flex-col items-center justify-center text-slate-400 max-w-[280px] w-full aspect-square text-center">
+                <QrCode className="w-12 h-12 text-slate-300 stroke-[1.5] mb-3" />
+                <p className="text-xs font-semibold leading-relaxed px-4">Vui lòng nhập đầy đủ Ngân hàng, STK và Tên để xem trước QR VietQR.</p>
+              </div>
+            )}
+          </div>
         </div>
       </motion.div>
 
