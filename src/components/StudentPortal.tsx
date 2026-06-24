@@ -34,6 +34,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   
   // Homework submission states
   const [selectedHomeworkId, setSelectedHomeworkId] = useState<string | null>(null);
+  const [activeHomeworkFormType, setActiveHomeworkFormType] = useState<'file' | 'quiz' | null>(null);
   const [answerText, setAnswerText] = useState('');
   const [answerFile, setAnswerFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<{ [questionId: string]: number }>({});
@@ -271,9 +272,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     reader.readAsDataURL(file);
   };
 
-  const handleSelectHomeworkForSubmission = (cls: ClassSession) => {
+  const handleSelectHomeworkForSubmission = (cls: ClassSession, type: 'file' | 'quiz') => {
     setSelectedHomeworkId(cls.id);
-    if (cls.homeworkQuiz) {
+    setActiveHomeworkFormType(type);
+    if (type === 'quiz' && cls.homeworkQuiz) {
       const initial: { [key: string]: number } = {};
       cls.homeworkQuiz.forEach(q => {
         initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? -1;
@@ -316,6 +318,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       } : c));
 
       setSelectedHomeworkId(null);
+      setActiveHomeworkFormType(null);
       setAnswerText('');
       setAnswerFile(null);
     } catch (err: any) {
@@ -379,6 +382,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       } : c));
 
       setSelectedHomeworkId(null);
+      setActiveHomeworkFormType(null);
     } catch (err: any) {
       console.error('Error submitting quiz answers:', err);
       setFileError('Có lỗi xảy ra khi nộp bài trắc nghiệm. Vui lòng thử lại.');
@@ -388,16 +392,43 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   };
 
   const getHomeworkStatusText = (cls: ClassSession) => {
-    if (cls.studentQuizSubmission) {
-      return { text: `Đã hoàn thành: ${cls.studentQuizSubmission.score}`, color: 'text-emerald-700 bg-emerald-50 border border-emerald-100' };
+    const hasQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
+    const hasFile = !!cls.homeworkFile;
+
+    const quizSubmitted = !!cls.studentQuizSubmission;
+    const fileSubmitted = !!cls.studentSubmission;
+
+    if (hasQuiz && hasFile) {
+      if (quizSubmitted && fileSubmitted) {
+        return { text: 'Đã hoàn thành tất cả', color: 'text-emerald-700 bg-emerald-50 border border-emerald-100' };
+      }
+      if (quizSubmitted) {
+        return { text: 'Đã làm trắc nghiệm (Chưa nộp file)', color: 'text-amber-700 bg-amber-50 border border-amber-100' };
+      }
+      if (fileSubmitted) {
+        return { text: 'Đã nộp file (Chưa làm trắc nghiệm)', color: 'text-amber-700 bg-amber-50 border border-amber-100' };
+      }
+      return { text: 'Chưa làm bài', color: 'text-rose-700 bg-rose-50 border border-rose-100' };
     }
-    if (cls.teacherFeedback?.comment || cls.teacherFeedback?.grade) {
-      return { text: 'Đã chấm điểm', color: 'text-emerald-700 bg-emerald-50 border border-emerald-100' };
+
+    if (hasQuiz) {
+      if (quizSubmitted) {
+        return { text: `Đã hoàn thành: ${cls.studentQuizSubmission!.score}`, color: 'text-emerald-700 bg-emerald-50 border border-emerald-100' };
+      }
+      return { text: 'Chưa làm trắc nghiệm', color: 'text-rose-700 bg-rose-50 border border-rose-100' };
     }
-    if (cls.studentSubmission) {
-      return { text: 'Đã nộp bài làm', color: 'text-sky-700 bg-sky-50 border border-sky-100' };
+
+    if (hasFile) {
+      if (cls.teacherFeedback?.comment || cls.teacherFeedback?.grade) {
+        return { text: 'Đã chấm điểm', color: 'text-emerald-700 bg-emerald-50 border border-emerald-100' };
+      }
+      if (fileSubmitted) {
+        return { text: 'Đã nộp bài làm', color: 'text-sky-700 bg-sky-50 border border-sky-100' };
+      }
+      return { text: 'Chưa nộp bài', color: 'text-rose-700 bg-rose-50 border border-rose-100' };
     }
-    return { text: 'Chưa nộp bài', color: 'text-amber-700 bg-amber-50 border border-amber-100' };
+
+    return { text: 'Không có bài tập', color: 'text-slate-500 bg-slate-50 border border-slate-100' };
   };
 
   return (
@@ -828,7 +859,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               paginatedHomework.map(cls => {
                 const isSelectedForSubmit = selectedHomeworkId === cls.id;
                 const status = getHomeworkStatusText(cls);
-                const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
+                const hasQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
+                const hasFile = !!cls.homeworkFile;
                 
                 return (
                   <div key={cls.id} className="bg-white rounded-3xl border border-sky-50 shadow-lg shadow-sky-900/5 overflow-hidden">
@@ -839,7 +871,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                           {status.text}
                         </span>
                         <h4 className="font-extrabold text-lg text-slate-800 mt-2 flex items-center gap-2">
-                          {isQuiz ? '📝' : '📎'} {cls.topic}
+                          {hasQuiz && hasFile ? '📝📎' : hasQuiz ? '📝' : '📎'} {cls.topic}
                         </h4>
                         <p className="text-xs font-bold text-slate-400 flex items-center gap-1 mt-1">
                           <Calendar className="w-3.5 h-3.5" />
@@ -847,7 +879,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {cls.homeworkFile && (
                           <button
                             type="button"
@@ -858,14 +890,25 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                           </button>
                         )}
 
-                        {!cls.studentQuizSubmission && !cls.studentSubmission && !isSelectedForSubmit && (
+                        {hasQuiz && !cls.studentQuizSubmission && (!isSelectedForSubmit || activeHomeworkFormType !== 'quiz') && (
                           <button
                             type="button"
-                            onClick={() => handleSelectHomeworkForSubmission(cls)}
+                            onClick={() => handleSelectHomeworkForSubmission(cls, 'quiz')}
+                            className="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                          >
+                            <Send className="w-4 h-4" />
+                            Làm bài trắc nghiệm
+                          </button>
+                        )}
+
+                        {hasFile && !cls.studentSubmission && (!isSelectedForSubmit || activeHomeworkFormType !== 'file') && (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectHomeworkForSubmission(cls, 'file')}
                             className="px-4 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
                           >
                             <Send className="w-4 h-4" />
-                            {isQuiz ? 'Làm bài trắc nghiệm' : 'Nộp bài làm'}
+                            Nộp bài tự luận/file
                           </button>
                         )}
                       </div>
@@ -873,8 +916,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
                     {/* Content / Submission Detail / Feedback */}
                     <div className="p-6 bg-slate-50/20 space-y-4">
-                      {/* Teacher Feedback if graded & not a quiz (quiz has auto score) */}
-                      {cls.teacherFeedback && !isQuiz && (
+                      {/* Teacher Feedback if graded */}
+                      {cls.teacherFeedback && (
                         <div className="bg-emerald-50/40 border border-emerald-100/50 rounded-2xl p-4 space-y-3">
                           <div className="flex items-center justify-between">
                             <h5 className="text-xs font-black text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
@@ -935,7 +978,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       )}
 
                       {/* Display Completed Quiz & Score Details */}
-                      {isQuiz && cls.studentQuizSubmission && (
+                      {hasQuiz && cls.studentQuizSubmission && (
                         <div className="border border-slate-100 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
                           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <h5 className="text-xs font-black text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
@@ -1001,18 +1044,21 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                           <div className="flex items-center justify-between">
                             <h5 className="text-sm font-black text-slate-800 flex items-center gap-1.5">
                               <Send className="w-4 h-4 text-sky-600" />
-                              {isQuiz ? 'Làm bài thi Trắc nghiệm' : 'Trình bày bài làm của bạn'}
+                              {activeHomeworkFormType === 'quiz' ? 'Làm bài thi Trắc nghiệm' : 'Trình bày bài làm của bạn'}
                             </h5>
                             <button
                               type="button"
-                              onClick={() => setSelectedHomeworkId(null)}
+                              onClick={() => {
+                                setSelectedHomeworkId(null);
+                                setActiveHomeworkFormType(null);
+                              }}
                               className="w-7 h-7 bg-slate-50 border border-slate-100 text-slate-400 hover:text-slate-600 rounded-lg flex items-center justify-center transition-all cursor-pointer"
                             >
                               <X className="w-4 h-4" />
                             </button>
                           </div>
 
-                          {isQuiz ? (
+                          {activeHomeworkFormType === 'quiz' ? (
                             /* Multiple-choice quiz answering form */
                             <div className="space-y-4">
                               {cls.homeworkQuiz!.map((q, qIndex) => {
@@ -1089,7 +1135,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                               <div className="space-y-1.5">
                                 <label className="text-xs font-bold text-slate-500 flex items-center gap-1">
                                   <Paperclip className="w-3.5 h-3.5" />
-                                  Đính kèm file lời giải (Word, PDF, ảnh... Max 500KB)
+                                  Đính kèm file lời giải (Word, PDF, ảnh... Max 2MB)
                                 </label>
 
                                 {!answerFile ? (

@@ -319,7 +319,11 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
                       {(cls.homeworkFile || (cls.homeworkQuiz && cls.homeworkQuiz.length > 0)) && (
                         <div className="flex items-center justify-between border-t border-dashed border-slate-100 pt-2 w-full">
                           <span className="text-[10px] font-semibold text-slate-400 flex items-center gap-1">
-                            {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu)` : `📎 ${cls.homeworkFile?.name}`}
+                            {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && cls.homeworkFile 
+                              ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu) & 📎 ${cls.homeworkFile.name}` 
+                              : cls.homeworkQuiz && cls.homeworkQuiz.length > 0 
+                                ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu)` 
+                                : `📎 ${cls.homeworkFile?.name}`}
                           </span>
                         </div>
                       )}

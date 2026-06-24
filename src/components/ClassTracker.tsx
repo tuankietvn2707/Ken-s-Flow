@@ -81,7 +81,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   });
 
   const [homeworkFile, setHomeworkFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
-  const [homeworkType, setHomeworkType] = useState<'file' | 'quiz'>('file');
+  const [hasHomeworkFile, setHasHomeworkFile] = useState(false);
+  const [hasHomeworkQuiz, setHasHomeworkQuiz] = useState(false);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState('');
@@ -153,14 +154,9 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           mistakes: formData.mistakes,
           remedies: formData.remedies,
           nextLessonPrep: formData.nextLessonPrep,
+          homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
+          homeworkQuiz: hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null,
         };
-        if (homeworkType === 'file') {
-          payload.homeworkFile = homeworkFile || null;
-          payload.homeworkQuiz = null;
-        } else {
-          payload.homeworkFile = null;
-          payload.homeworkQuiz = quizQuestions;
-        }
         await updateClass(payload);
       } else {
         const payload: any = {
@@ -176,12 +172,9 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           mistakes: formData.mistakes,
           remedies: formData.remedies,
           nextLessonPrep: formData.nextLessonPrep,
+          homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
+          homeworkQuiz: hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null,
         };
-        if (homeworkType === 'file') {
-          if (homeworkFile) payload.homeworkFile = homeworkFile;
-        } else {
-          if (quizQuestions.length > 0) payload.homeworkQuiz = quizQuestions;
-        }
         await addClass(payload);
       }
       closeForm();
@@ -207,8 +200,9 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       nextLessonPrep: cls.nextLessonPrep || ''
     });
     setHomeworkFile(cls.homeworkFile || null);
-    setHomeworkType(cls.homeworkQuiz && cls.homeworkQuiz.length > 0 ? 'quiz' : 'file');
     setQuizQuestions(cls.homeworkQuiz || []);
+    setHasHomeworkFile(!!cls.homeworkFile);
+    setHasHomeworkQuiz(cls.homeworkQuiz && cls.homeworkQuiz.length > 0 ? true : false);
     setEditingId(cls.id);
     setIsFormOpen(true);
   };
@@ -247,7 +241,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       nextLessonPrep: ''
     });
     setHomeworkFile(null);
-    setHomeworkType('file');
+    setHasHomeworkFile(false);
+    setHasHomeworkQuiz(false);
     setQuizQuestions([]);
   };
 
@@ -459,44 +454,55 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                       
                       <div className="sm:col-span-2 space-y-3 mt-2">
                         <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
-                          Hình thức Bài tập về nhà
+                          Hình thức Bài tập về nhà (Có thể chọn cả hai)
                         </label>
-                        <div className="flex gap-4 p-1 bg-sky-50/50 rounded-xl border border-sky-100 max-w-fit">
-                          <button
-                            type="button"
-                            onClick={() => setHomeworkType('file')}
-                            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              homeworkType === 'file'
-                                ? 'bg-white text-sky-700 shadow-sm'
-                                : 'text-slate-500 hover:text-slate-700'
-                            }`}
-                          >
-                            Tải file bài tập (.docx, .pdf, ảnh...)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setHomeworkType('quiz')}
-                            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              homeworkType === 'quiz'
-                                ? 'bg-white text-sky-700 shadow-sm'
-                                : 'text-slate-500 hover:text-slate-700'
-                            }`}
-                          >
-                            Tạo bộ trắc nghiệm trực tuyến
-                          </button>
+                        <div className="flex flex-wrap gap-4">
+                          <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
+                            hasHomeworkFile 
+                              ? 'bg-sky-50/50 border-sky-200 text-sky-900 shadow-sm' 
+                              : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
+                          }`}>
+                            <input
+                              type="checkbox"
+                              checked={hasHomeworkFile}
+                              onChange={(e) => setHasHomeworkFile(e.target.checked)}
+                              className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                            />
+                            <div className="text-left">
+                              <p className="text-xs font-bold">Giao bài tập tự luận / đính kèm file</p>
+                              <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Tải lên file đề bài (.docx, .pdf, ảnh...)</p>
+                            </div>
+                          </label>
+
+                          <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
+                            hasHomeworkQuiz 
+                              ? 'bg-sky-50/50 border-sky-200 text-sky-900 shadow-sm' 
+                              : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
+                          }`}>
+                            <input
+                              type="checkbox"
+                              checked={hasHomeworkQuiz}
+                              onChange={(e) => setHasHomeworkQuiz(e.target.checked)}
+                              className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                            />
+                            <div className="text-left">
+                              <p className="text-xs font-bold">Tạo bộ trắc nghiệm trực tuyến</p>
+                              <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Soạn bộ câu hỏi trắc nghiệm tự động chấm</p>
+                            </div>
+                          </label>
                         </div>
                       </div>
 
-                      {homeworkType === 'file' ? (
-                        <div className="sm:col-span-2 space-y-2">
+                      {hasHomeworkFile && (
+                        <div className="sm:col-span-2 space-y-2 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10">
                           <label className="block text-sm font-bold text-sky-900/90 tracking-wide flex items-center gap-1.5">
                             <Paperclip className="w-4 h-4 text-sky-600" />
-                            Đính kèm File Bài tập (Max 500KB)
+                            Đính kèm File Bài tập (Max 2MB)
                           </label>
                           
                           {!homeworkFile ? (
                             <div 
-                              className="border-2 border-dashed border-sky-200/80 hover:border-sky-400/80 rounded-2xl p-6 bg-sky-50/20 hover:bg-sky-50/50 transition-all duration-300 text-center relative group cursor-pointer"
+                              className="border-2 border-dashed border-sky-200/80 hover:border-sky-400/80 rounded-2xl p-6 bg-white hover:bg-sky-50/20 transition-all duration-300 text-center relative group cursor-pointer"
                               onDragOver={(e) => e.preventDefault()}
                               onDrop={(e) => {
                                 e.preventDefault();
@@ -530,7 +536,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                               </div>
                             </div>
                           ) : (
-                            <div className="bg-sky-50/40 backdrop-blur-sm border border-sky-100 rounded-2xl p-4 flex items-center justify-between shadow-[0_2px_12px_rgba(14,165,233,0.03)]">
+                            <div className="bg-white border border-sky-100 rounded-2xl p-4 flex items-center justify-between shadow-[0_2px_12px_rgba(14,165,233,0.03)]">
                               <div className="flex items-center gap-3">
                                 <div className="p-2.5 bg-sky-100/60 text-sky-600 rounded-xl border border-white">
                                   <FileText className="w-5 h-5" />
@@ -574,9 +580,11 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                             </p>
                           )}
                         </div>
-                      ) : (
-                        <div className="sm:col-span-2 space-y-4">
-                          <div className="flex justify-between items-center bg-sky-50/30 p-2.5 rounded-2xl border border-sky-100/50">
+                      )}
+
+                      {hasHomeworkQuiz && (
+                        <div className="sm:col-span-2 space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10">
+                          <div className="flex justify-between items-center bg-white p-2.5 rounded-2xl border border-sky-100/50">
                             <label className="block text-sm font-bold text-sky-950 tracking-wide flex items-center gap-1.5">
                               <List className="w-4 h-4 text-sky-600 animate-pulse" />
                               Câu hỏi Trắc nghiệm ({quizQuestions.length})
@@ -601,7 +609,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                           </div>
 
                           {quizQuestions.length === 0 ? (
-                            <div className="border border-dashed border-sky-100 bg-slate-50/25 rounded-2xl p-8 text-center text-slate-400">
+                            <div className="border border-dashed border-sky-100 bg-white rounded-2xl p-8 text-center text-slate-400">
                               <HelpCircle className="w-8 h-8 text-sky-300 mx-auto mb-2" />
                               <p className="text-sm font-bold text-sky-900/80">Chưa tạo câu hỏi trắc nghiệm</p>
                               <p className="text-xs font-semibold text-slate-400 mt-1">Bấm nút "Thêm câu hỏi" để thiết lập đề bài.</p>
