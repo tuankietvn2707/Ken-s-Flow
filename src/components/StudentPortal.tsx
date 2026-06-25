@@ -509,26 +509,22 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
   return (
     <div className="min-h-screen bg-[#f0f4f9] pb-16 font-sans selection:bg-sky-200 text-slate-800">
-      {/* 1. DTHU INSPIRED HEADER */}
-      <header className="bg-white border-b border-slate-200/80 sticky top-0 z-40 shadow-xs px-4 py-3">
+      {/* 1. TUTORFLOW MODERN HEADER */}
+      <header className="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-40 shadow-xs px-4 py-3">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
           
-          {/* Logo & University Name */}
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-sky-600 rounded-full flex items-center justify-center shrink-0 shadow-sm border border-sky-100 relative overflow-hidden">
-              {/* Styled Circular SVG matching the DTHU logo concept */}
-              <svg viewBox="0 0 100 100" className="w-8 h-8 text-white" fill="none" stroke="currentColor" strokeWidth="6">
-                <circle cx="50" cy="50" r="40" stroke="white" strokeWidth="5" />
-                <path d="M30,50 Q50,20 70,50 Q50,80 30,50 Z" fill="white" fillOpacity="0.2" />
-                <line x1="50" y1="10" x2="50" y2="90" stroke="white" strokeWidth="4" />
-                <line x1="10" y1="50" x2="90" y2="50" stroke="white" strokeWidth="4" />
-                <circle cx="50" cy="50" r="10" fill="white" />
-              </svg>
+          {/* Logo & Platform Name */}
+          <div className="flex items-center gap-2.5">
+            <div className="bg-sky-500 text-white p-2 rounded-xl shadow-md shadow-sky-500/20">
+              <GraduationCap className="w-6 h-6" />
             </div>
-            <div>
-              <p className="text-[9px] font-extrabold text-[#154398] uppercase tracking-wider leading-none m-0">Bộ Giáo dục và Đào tạo</p>
-              <h1 className="text-sm md:text-base font-black text-[#e31b23] uppercase tracking-tight leading-tight m-0">Trường Đại học Đồng Tháp</h1>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mt-0.5">Cổng Thông Tin Học Viên</p>
+            <div className="text-left">
+              <span className="font-extrabold text-xl tracking-tight text-slate-900 bg-gradient-to-r from-slate-900 to-sky-600 bg-clip-text text-transparent">
+                TutorFlow
+              </span>
+              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block leading-none mt-0.5">
+                Cổng thông tin học sinh
+              </span>
             </div>
           </div>
 
@@ -589,7 +585,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 {student.gender === 'Nữ' ? '👧' : '👦'}
               </div>
               <div className="text-left hidden sm:block">
-                <p className="text-[10px] font-semibold text-slate-400 leading-none">Học viên</p>
+                <p className="text-[10px] font-semibold text-slate-400 leading-none">Học sinh</p>
                 <p className="text-xs font-extrabold text-slate-800 leading-tight mt-0.5">{student.name}</p>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -607,8 +603,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           {/* LEFT COLUMN: Student Profile Detail Card */}
           <div className="lg:col-span-8 bg-white rounded-2xl p-6 shadow-xs border border-slate-200/80 text-left">
             <h2 className="text-slate-800 font-black text-base uppercase tracking-tight border-b border-slate-100 pb-3 mb-5 flex items-center gap-2">
-              <span className="w-1.5 h-5 bg-[#154398] rounded-full"></span>
-              Thông tin sinh viên
+              <span className="w-1.5 h-5 bg-sky-500 rounded-full"></span>
+              Thông tin học sinh
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
@@ -625,34 +621,22 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 <button
                   type="button"
                   onClick={() => setShowStudentDetailsModal(true)}
-                  className="mt-3 text-xs font-black text-[#154398] hover:text-sky-700 flex items-center gap-1 cursor-pointer transition-colors bg-transparent border-none"
+                  className="mt-3 text-xs font-black text-sky-600 hover:text-sky-700 flex items-center gap-1 cursor-pointer transition-colors bg-transparent border-none"
                 >
-                  <Eye className="w-4 h-4" /> Xem chi tiết
+                  <Eye className="w-4 h-4" /> Xem chi tiết hồ sơ
                 </button>
               </div>
 
               {/* Data table block */}
               <div className="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-xs font-medium text-slate-600">
                 <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">MSSV / Mã học viên</p>
-                  <p className="text-slate-800 font-bold font-mono tracking-wide text-sm">002241{studentId.slice(0, 4).toUpperCase()}</p>
-                </div>
-
-                <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Lớp học</p>
-                  <p className="text-slate-800 font-bold">{student.classCode || '002241220201B'}</p>
-                </div>
-
-                <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Họ tên</p>
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Họ tên học sinh</p>
                   <p className="text-slate-900 font-extrabold text-sm">{student.name}</p>
                 </div>
 
                 <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Khóa học</p>
-                  <p className="text-slate-800 font-bold">
-                    {student.courseBatch || `Khóa ${student.birthYear ? (Number(student.birthYear) + 18) : 2022}`}
-                  </p>
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Nghề nghiệp / Lớp học</p>
+                  <p className="text-slate-800 font-bold">{student.occupation || '—'}</p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -661,24 +645,31 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                     <p className="text-slate-800 font-bold">{student.gender || 'Nam'}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Ngày sinh</p>
-                    <p className="text-slate-800 font-bold">27/07/{student.birthYear || '2004'}</p>
+                    <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Năm sinh</p>
+                    <p className="text-slate-800 font-bold">{student.birthYear || '—'}</p>
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Bậc đào tạo</p>
-                  <p className="text-slate-800 font-bold">{student.educationLevel || 'Đại học'}</p>
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Trình độ hiện tại</p>
+                  <p className="text-amber-800 font-extrabold bg-amber-50 px-2.5 py-0.5 rounded border border-amber-100/60 inline-block w-fit">
+                    {student.currentLevel || '—'}
+                  </p>
                 </div>
 
                 <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Nơi sinh</p>
-                  <p className="text-slate-800 font-bold">{student.birthPlace || 'Đồng Tháp'}</p>
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Mục tiêu đầu ra</p>
+                  <p className="text-indigo-800 font-extrabold bg-indigo-50 px-2.5 py-0.5 rounded border border-indigo-100/60 inline-block w-fit">
+                    {student.goal || '—'}
+                  </p>
                 </div>
 
-                <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Ngành học</p>
-                  <p className="text-sky-800 font-extrabold">{student.major || 'Ngôn ngữ Anh'}</p>
+                <div className="space-y-1 sm:col-span-2">
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Lịch học cố định</p>
+                  <p className="text-slate-800 font-bold text-xs flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-sky-500" />
+                    {student.schedule || '—'}
+                  </p>
                 </div>
               </div>
 
@@ -1521,7 +1512,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           </motion.div>
         )}
 
-        {/* 4. UNIVERSITY STYLE STUDENT PROFILE MODAL */}
+        {/* 4. TUTORFLOW STUDENT PROFILE MODAL */}
         {showStudentDetailsModal && (
           <motion.div
             initial={{ opacity: 0 }}
@@ -1538,14 +1529,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="bg-[#154398] text-white p-5 flex items-center justify-between relative">
+              <div className="bg-gradient-to-r from-slate-900 via-sky-800 to-sky-600 text-white p-5 flex items-center justify-between relative">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-white/10 rounded-lg flex items-center justify-center border border-white/20">
-                    <Award className="w-6 h-6 text-yellow-300" />
+                  <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center border border-white/20">
+                    <GraduationCap className="w-6 h-6 text-sky-300" />
                   </div>
                   <div>
-                    <h3 className="font-extrabold text-base tracking-tight uppercase">Hồ sơ học viên chi tiết</h3>
-                    <p className="text-[10px] text-sky-200 uppercase font-bold tracking-wider">Cổng thông tin đào tạo Đại học Đồng Tháp</p>
+                    <h3 className="font-extrabold text-base tracking-tight uppercase">Hồ sơ học sinh chi tiết</h3>
+                    <p className="text-[10px] text-sky-200 uppercase font-bold tracking-wider">Cổng thông tin học tập TutorFlow</p>
                   </div>
                 </div>
                 <button
@@ -1563,22 +1554,18 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 {/* Top overview row */}
                 <div className="flex flex-col sm:flex-row items-center gap-5 pb-5 border-b border-slate-100">
                   <div className="w-24 h-32 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden flex items-center justify-center text-5xl shrink-0 shadow-xs relative">
-                    <div className="absolute inset-0 bg-[#154398]/5"></div>
+                    <div className="absolute inset-0 bg-sky-600/5"></div>
                     {student.gender === 'Nữ' ? '👩‍🎓' : '👨‍🎓'}
                   </div>
                   
                   <div className="text-center sm:text-left space-y-1.5 flex-1">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <span className="px-2 py-0.5 bg-[#154398]/10 text-[#154398] text-[9px] font-black uppercase rounded-md tracking-wider">
+                      <span className="px-2.5 py-1 bg-sky-100 text-sky-800 text-[9px] font-black uppercase rounded-md tracking-wider">
                         Đang theo học
-                      </span>
-                      <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase rounded-md tracking-wider">
-                        Hệ chính quy
                       </span>
                     </div>
                     <h4 className="text-xl font-black text-slate-800 leading-tight">{student.name}</h4>
-                    <p className="text-xs text-slate-500 font-bold font-mono">MSSV: 002241{studentId.slice(0, 4).toUpperCase()}</p>
-                    <p className="text-xs text-slate-400 font-medium">Khóa học: {student.courseBatch || 'K48 (Khóa 2022 - 2026)'}</p>
+                    <p className="text-xs text-slate-500 font-bold">{student.occupation || '—'}</p>
                   </div>
                 </div>
 
@@ -1587,9 +1574,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   
                   {/* Left Column: Academic block */}
                   <div className="space-y-4">
-                    <h5 className="font-extrabold text-xs text-[#154398] uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
-                      <span className="w-1 h-3.5 bg-[#154398] rounded-full"></span>
-                      Thông tin đào tạo
+                    <h5 className="font-extrabold text-xs text-sky-600 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                      <span className="w-1 h-3.5 bg-sky-500 rounded-full"></span>
+                      Lộ trình đào tạo
                     </h5>
 
                     <div className="space-y-3 font-medium">
@@ -1598,29 +1585,21 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         <span className="text-emerald-700 font-bold">Đang học chính thức</span>
                       </div>
                       <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Bậc đào tạo</span>
-                        <span className="text-slate-800 font-bold">{student.educationLevel || 'Đại học'}</span>
+                        <span className="text-slate-400 font-semibold">Vai trò</span>
+                        <span className="text-slate-800 font-bold">Học sinh</span>
                       </div>
                       <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Ngành học</span>
-                        <span className="text-slate-900 font-bold">{student.major || 'Ngôn ngữ Anh'}</span>
-                      </div>
-                      <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Chuyên ngành</span>
-                        <span className="text-slate-800 font-bold">{student.occupation || 'Tiếng Anh Giao Tiếp'}</span>
-                      </div>
-                      <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Lớp sinh hoạt</span>
-                        <span className="text-slate-800 font-bold">{student.classCode || 'D22.NNA01'}</span>
+                        <span className="text-slate-400 font-semibold">Lớp học / Nghề nghiệp</span>
+                        <span className="text-slate-900 font-bold">{student.occupation || '—'}</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Right Column: Personal & Goals block */}
                   <div className="space-y-4">
-                    <h5 className="font-extrabold text-xs text-[#154398] uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
-                      <span className="w-1 h-3.5 bg-[#154398] rounded-full"></span>
-                      Lý lịch cá nhân & Mục tiêu
+                    <h5 className="font-extrabold text-xs text-sky-600 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                      <span className="w-1 h-3.5 bg-sky-500 rounded-full"></span>
+                      Thông tin cá nhân & Mục tiêu
                     </h5>
 
                     <div className="space-y-3 font-medium">
@@ -1629,23 +1608,19 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         <span className="text-slate-800 font-bold">{student.gender || 'Nam'}</span>
                       </div>
                       <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Ngày sinh</span>
-                        <span className="text-slate-800 font-bold">27/07/{student.birthYear || '2004'}</span>
-                      </div>
-                      <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Nơi sinh</span>
-                        <span className="text-slate-800 font-bold">{student.birthPlace || 'Đồng Tháp'}</span>
+                        <span className="text-slate-400 font-semibold">Năm sinh</span>
+                        <span className="text-slate-800 font-bold">{student.birthYear || '—'}</span>
                       </div>
                       <div className="flex justify-between py-1.5 border-b border-slate-50">
                         <span className="text-slate-400 font-semibold">Trình độ hiện tại</span>
                         <span className="text-amber-800 font-extrabold bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
-                          {student.currentLevel || 'Intermediate'}
+                          {student.currentLevel || '—'}
                         </span>
                       </div>
                       <div className="flex justify-between py-1.5 border-b border-slate-50">
                         <span className="text-slate-400 font-semibold">Mục tiêu đầu ra</span>
                         <span className="text-indigo-800 font-extrabold bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-                          {student.goal || 'IELTS 6.5'}
+                          {student.goal || '—'}
                         </span>
                       </div>
                     </div>
@@ -1657,8 +1632,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2.5 text-slate-600">
                   <h6 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Lịch học & Phân bổ thời gian</h6>
                   <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4 text-[#154398]" />
-                    Lịch học cố định: <span className="font-black text-[#154398]">{student.schedule || 'Thứ 2, Thứ 4 (18:00 - 19:30)'}</span>
+                    <Calendar className="w-4 h-4 text-sky-600" />
+                    Lịch học cố định: <span className="font-black text-sky-600">{student.schedule || 'Thứ 2, Thứ 4 (18:00 - 19:30)'}</span>
                   </p>
                   {student.notes && (
                     <div className="pt-2 border-t border-slate-200/60 text-xs text-slate-500 font-medium">
@@ -1701,7 +1676,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="bg-[#154398] text-white p-5 flex items-center justify-between">
+              <div className="bg-gradient-to-r from-slate-900 to-sky-600 text-white p-5 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-white/10 rounded-lg flex items-center justify-center border border-white/20">
                     <Calendar className="w-5 h-5 text-yellow-300" />
@@ -1733,7 +1708,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       <p className="text-slate-400 font-bold uppercase tracking-wider text-[9px] mb-1">Hình thức giảng dạy</p>
                       <p className="text-slate-800 font-extrabold text-sm">Học trực tiếp (1 kèm 1)</p>
                     </div>
-                    <span className="px-3 py-1 bg-sky-100 text-[#154398] font-bold rounded-lg border border-sky-200">
+                    <span className="px-3 py-1 bg-sky-100 text-sky-800 font-bold rounded-lg border border-sky-200">
                       Active
                     </span>
                   </div>
