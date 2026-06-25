@@ -58,6 +58,27 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
 
   const tutorId = auth.currentUser?.uid;
 
+  const getVietQrBankId = (id: string): string => {
+    const mapping: { [key: string]: string } = {
+      mbbank: 'MB',
+      tcb: 'TCB',
+      vcb: 'VCB',
+      bidv: 'BIDV',
+      vtb: 'ICB', // VietinBank is ICB in VietQR
+      acb: 'ACB',
+      tpb: 'TPB',
+      vpb: 'VPB',
+      shb: 'SHB',
+      stb: 'STB',
+      vba: 'VBA', // Agribank is VBA in VietQR
+      vib: 'VIB',
+      hdb: 'HDB',
+      msb: 'MSB',
+      ocb: 'OCB',
+    };
+    return mapping[id.toLowerCase()] || id.toUpperCase();
+  };
+
   useEffect(() => {
     if (!tutorId) return;
     const loadPaymentSettings = async () => {
@@ -474,7 +495,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                   className="absolute top-2 right-2 p-1.5 bg-sky-100/60 text-sky-700 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer border-none outline-none" 
                   title="Copy Demo Link" 
                   onClick={() => {
-                    navigator.clipboard.writeText(`https://img.vietqr.io/image/${bankId}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi&accountName=${encodeURIComponent(accountName)}`);
+                    navigator.clipboard.writeText(`https://img.vietqr.io/image/${getVietQrBankId(bankId)}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi&accountName=${encodeURIComponent(accountName)}`);
                     toast.success('Đã sao chép link QR mẫu!');
                   }}
                 >
@@ -483,7 +504,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                 
                 <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-md">
                   <img
-                    src={`https://img.vietqr.io/image/${bankId}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi&accountName=${encodeURIComponent(accountName)}`}
+                    src={`https://img.vietqr.io/image/${getVietQrBankId(bankId)}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi&accountName=${encodeURIComponent(accountName)}`}
                     alt="VietQR Demo Preview"
                     className="w-44 h-44 object-contain rounded-xl"
                   />

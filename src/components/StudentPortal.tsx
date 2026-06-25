@@ -152,6 +152,27 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const unpaidClassesCount = classes.filter(c => !c.isPaid).length;
   const unpaidTotal = unpaidClassesCount * (student.fee || 0);
 
+  const getVietQrBankId = (id: string): string => {
+    const mapping: { [key: string]: string } = {
+      mbbank: 'MB',
+      tcb: 'TCB',
+      vcb: 'VCB',
+      bidv: 'BIDV',
+      vtb: 'ICB', // VietinBank is ICB in VietQR
+      acb: 'ACB',
+      tpb: 'TPB',
+      vpb: 'VPB',
+      shb: 'SHB',
+      stb: 'STB',
+      vba: 'VBA', // Agribank is VBA in VietQR
+      vib: 'VIB',
+      hdb: 'HDB',
+      msb: 'MSB',
+      ocb: 'OCB',
+    };
+    return mapping[id.toLowerCase()] || id.toUpperCase();
+  };
+
   const getTransferNote = () => {
     if (!paymentSettings || !student) return '';
     const template = paymentSettings.transferNoteTemplate || 'TTHocphi [Tên học sinh]';
@@ -166,7 +187,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
   const downloadQrCode = async () => {
     if (!paymentSettings) return;
-    const qrUrl = `https://img.vietqr.io/image/${paymentSettings.bankId}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`;
+    const qrUrl = `https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`;
     try {
       const response = await fetch(qrUrl);
       const blob = await response.blob();
@@ -591,7 +612,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                           onClick={() => setZoomedQr(true)}
                         >
                           <img
-                            src={`https://img.vietqr.io/image/${paymentSettings.bankId}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
+                            src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
                             alt="VietQR Payment Code"
                             className="w-40 h-40 object-contain transition-transform group-hover:scale-105 duration-200"
                           />
@@ -1278,7 +1299,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               <h3 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider mb-4 mt-2">Mã QR Thanh Toán</h3>
               
               <img
-                src={`https://img.vietqr.io/image/${paymentSettings.bankId}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
+                src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
                 alt="VietQR Payment Code Large"
                 className="w-72 h-72 object-contain rounded-xl border border-slate-100 shadow-inner"
               />
