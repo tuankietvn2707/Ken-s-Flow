@@ -15,6 +15,11 @@ export interface Student {
   notes: string;
   targetColor?: string;
   status?: 'active' | 'inactive';
+  classCode?: string;
+  courseBatch?: string;
+  educationLevel?: string;
+  birthPlace?: string;
+  major?: string;
   // Legacy fields for backward compatibility
   background?: string;
 }
