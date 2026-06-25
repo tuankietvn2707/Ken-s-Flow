@@ -6,7 +6,7 @@ import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { motion } from 'motion/react';
 
-export default function Login() {
+export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -200,7 +200,7 @@ export default function Login() {
               </div>
             </div>
 
-            <div className="mt-6 text-center">
+            <div className="mt-6 text-center flex flex-col gap-2">
               <Button
                 variant="link"
                 onClick={() => { setIsLogin(!isLogin); setError(''); }}
@@ -208,6 +208,16 @@ export default function Login() {
               >
                 {isLogin ? 'Chưa có tài khoản? Đăng ký ngay' : 'Đã có tài khoản? Đăng nhập'}
               </Button>
+
+              {onBackToHome && (
+                <button
+                  type="button"
+                  onClick={onBackToHome}
+                  className="text-xs text-slate-400 hover:text-slate-600 transition-colors font-bold mt-2 cursor-pointer border-none bg-transparent outline-none"
+                >
+                  ← Quay lại Trang chủ
+                </button>
+              )}
             </div>
           </div>
         </div>

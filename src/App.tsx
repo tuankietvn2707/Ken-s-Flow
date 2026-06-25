@@ -18,6 +18,7 @@ const PersonalFinance = lazy(() => import('./components/PersonalFinance'));
 const GlobalChatbot = lazy(() => import('./components/GlobalChatbot'));
 
 import Login from './components/Login';
+import LandingPage from './components/LandingPage';
 
 import { Button } from './components/ui/Button';
 import { Input } from './components/ui/Input';
@@ -65,6 +66,7 @@ const createStudentNotification = async (tutorId: string, studentId: string, tit
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [displayName, setDisplayName] = useState<string>('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [showSplash, setShowSplash] = useState(true);
@@ -819,7 +821,10 @@ export default function App() {
   }
 
   if (!user) {
-    return <Login />;
+    if (isLoggingIn) {
+      return <Login onBackToHome={() => setIsLoggingIn(false)} />;
+    }
+    return <LandingPage onStartLogin={() => setIsLoggingIn(true)} />;
   }
 
   if (showOnboarding) {
