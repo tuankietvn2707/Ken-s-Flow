@@ -6,7 +6,8 @@ import {
   BookOpen, Calendar, CheckCircle2, XCircle, AlertCircle, TrendingUp, 
   Wallet, ChevronLeft, ChevronRight, Paperclip, FileText, Upload, 
   X, Send, Star, MessageSquare, Clock, AlertTriangle, Download, Check,
-  QrCode, CreditCard, Copy, ExternalLink, ShieldCheck, Maximize2, Bell, BellOff
+  QrCode, CreditCard, Copy, ExternalLink, ShieldCheck, Maximize2, Bell, BellOff,
+  Eye, EyeOff
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
@@ -23,6 +24,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(null);
   const [paymentError, setPaymentError] = useState<string>('');
   const [showPaymentDetails, setShowPaymentDetails] = useState(false);
+  const [showFee, setShowFee] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [zoomedQr, setZoomedQr] = useState(false);
   const [pendingNotification, setPendingNotification] = useState<any>(null);
@@ -501,9 +503,33 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         >
           <div className="flex flex-col md:flex-row items-center gap-6 w-full">
             <div className="flex-1 text-center md:text-left">
-              <h2 className="text-slate-500 font-semibold uppercase tracking-wider text-xs mb-1">Học phí chưa thanh toán</h2>
-              <div className="text-4xl font-extrabold text-slate-800">
-                {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}
+              <h2 className="text-slate-400 font-bold uppercase tracking-wider text-[11px] mb-1.5 flex items-center justify-center md:justify-start gap-1.5">
+                <BookOpen className="w-4 h-4 text-sky-500" /> Tình trạng học tập & học phí
+              </h2>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 justify-center md:justify-start mt-1">
+                <div className="text-2xl md:text-3xl font-extrabold text-slate-800">
+                  {unpaidClassesCount > 0 ? `${unpaidClassesCount} buổi học tích lũy` : 'Đã hoàn tất học phí'}
+                </div>
+                {unpaidClassesCount > 0 && (
+                  <div className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-150/80 rounded-2xl px-3 py-1.5 text-slate-500 text-xs font-semibold mx-auto sm:mx-0">
+                    <span>Học phí:</span>
+                    <span className="font-extrabold text-slate-800 font-mono tracking-tight">
+                      {showFee ? (
+                        new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)
+                      ) : (
+                        '••••••'
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowFee(!showFee)}
+                      className="p-1 text-slate-400 hover:text-sky-600 hover:bg-slate-200/60 rounded-lg transition-colors border-none outline-none focus:outline-none flex items-center justify-center cursor-pointer ml-1"
+                      title={showFee ? 'Ẩn số tiền' : 'Hiện số tiền'}
+                    >
+                      {showFee ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
             <div className="h-16 w-px bg-slate-100 hidden md:block"></div>
@@ -519,7 +545,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 className="flex items-center justify-center gap-2 px-5 py-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl font-bold text-sm shadow-md shadow-emerald-500/20 transition-all hover:scale-[1.02] cursor-pointer w-full sm:w-auto"
               >
                 <QrCode className="w-5 h-5" />
-                {showPaymentDetails ? 'Ẩn thông tin thanh toán' : 'Thanh toán ngay'}
+                {showPaymentDetails ? 'Ẩn thông tin' : 'Thanh toán ngay'}
               </button>
             </div>
           </div>
@@ -803,32 +829,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
                         <div className="flex-1">
                           <h4 className="font-bold text-lg text-slate-800 mb-2">{cls.topic}</h4>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                             {cls.strengths && (
-                               <div className="bg-emerald-50/50 p-3 rounded-xl border border-emerald-100">
-                                 <p className="font-semibold text-emerald-800 mb-1">Điểm mạnh:</p>
-                                 <p className="text-slate-700">{cls.strengths}</p>
-                               </div>
-                             )}
-                             {cls.weaknesses && (
-                               <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-100">
-                                 <p className="font-semibold text-amber-800 mb-1">Cần cải thiện:</p>
-                                 <p className="text-slate-700">{cls.weaknesses}</p>
-                               </div>
-                             )}
-                             {cls.mistakes && (
-                               <div className="bg-red-50/50 p-3 rounded-xl border border-red-100">
-                                 <p className="font-semibold text-red-800 mb-1">Lỗi sai:</p>
-                                 <p className="text-slate-700">{cls.mistakes}</p>
-                               </div>
-                             )}
-                             {cls.remedies && (
-                               <div className="bg-sky-50/50 p-3 rounded-xl border border-sky-100">
-                                 <p className="font-semibold text-sky-800 mb-1">Cách khắc phục:</p>
-                                 <p className="text-slate-700">{cls.remedies}</p>
-                               </div>
-                             )}
-                          </div>
 
                           {cls.homeworkFile && (
                             <div className="mt-4 bg-sky-50/80 border border-sky-100 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

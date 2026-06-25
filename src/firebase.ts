@@ -2,7 +2,6 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, User } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getAnalytics } from 'firebase/analytics';
-
 // Cấu hình Firebase của bạn
 export const firebaseConfig = {
   apiKey: "AIzaSyCrvihJ12N8HqznCRL0-JJzHfl04qyNBjw",

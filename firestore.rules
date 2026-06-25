@@ -1,50 +1,46 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Cấu trúc phân quyền lồng nhau cực kỳ tường minh và bảo mật
+    
+    // Global safety net (default deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
     match /users/{userId} {
+      // Allow tutor full read/write on their user document
       allow read, write: if request.auth != null && request.auth.uid == userId;
       
-      // Các subcollection riêng tư, chỉ giáo viên chủ tài khoản mới được truy cập
-      match /transactions/{document=**} {
+      // Allow tutor full read/write on all nested subcollections
+      match /{document=**} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
-      match /financeHistory/{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-      match /goals/{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-      match /salarySlips/{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-      
-      // Subcollection students: Giáo viên có toàn quyền, học viên được đọc thông tin cá nhân qua Link chia sẻ
+
+      // Public and student portal specific permissions:
       match /students/{studentId} {
-        allow write: if request.auth != null && request.auth.uid == userId;
         allow read: if true;
-        
-        match /notifications/{notificationId} {
-          allow read, write: if true;
-        }
       }
       
-      // Subcollection classes: Giáo viên có toàn quyền, học viên được đọc và cập nhật kết quả/bài tập
+      match /students/{studentId}/notifications/{document=**} {
+        allow read, write: if true;
+      }
+
       match /classes/{classId} {
-        allow write: if request.auth != null && request.auth.uid == userId;
         allow read, update: if true;
       }
       
-      // Subcollection settings: Giáo viên có toàn quyền, học viên được đọc công khai (để xem thông tin thanh toán VietQR)
+      match /classes/{classId}/{document=**} {
+        allow read, update: if true;
+      }
+
       match /settings/{document=**} {
         allow read: if true;
-        allow write: if request.auth != null && request.auth.uid == userId;
       }
-      
-      // Subcollection notifications: Học viên có thể tạo và đọc trạng thái, giáo viên toàn quyền
-      match /notifications/{notificationId} {
+
+      match /notifications/{document=**} {
         allow read, write: if true;
       }
     }
   }
 }
+
