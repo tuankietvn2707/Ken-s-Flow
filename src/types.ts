@@ -20,6 +20,7 @@ export interface Student {
   educationLevel?: string;
   birthPlace?: string;
   major?: string;
+  avatar?: string;
   // Legacy fields for backward compatibility
   background?: string;
 }
