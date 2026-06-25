@@ -74,12 +74,13 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     const unsubPayment = onSnapshot(paymentRef, (snap) => {
       if (snap.exists()) {
         setPaymentSettings(snap.data() as PaymentSettings);
+        setPaymentError('');
       } else {
         setPaymentError('Payment settings document does not exist.');
       }
     }, (err) => {
       console.error("Error watching payment settings:", err);
-      setPaymentError('Lỗi tải cấu hình thanh toán.');
+      setPaymentError(`Lỗi tải cấu hình thanh toán. Chi tiết: ${err.message}`);
     });
 
     // 3. Listen to Classes
