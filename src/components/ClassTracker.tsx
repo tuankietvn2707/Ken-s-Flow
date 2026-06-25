@@ -10,6 +10,7 @@ import { Textarea } from './ui/Textarea';
 import { Card, CardHeader, CardTitle, CardContent } from './ui/Card';
 import { Modal } from './ui/Modal';
 import { Badge } from './ui/Badge';
+import mammoth from 'mammoth';
 
 interface Props {
   students: Student[];
@@ -89,14 +90,56 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState('');
 
-  const generateQuizFromFile = async () => {
-    if (!homeworkFile) return;
+  const [quizGenFile, setQuizGenFile] = useState<{ name: string, data: string, type: string } | null>(null);
+  const quizGenFileInputRef = useRef<HTMLInputElement>(null);
+  const [quizGenCount, setQuizGenCount] = useState<number>(5);
+
+  const handleQuizGenFileChange = (file: File) => {
+    setFileError('');
+    const MAX_SIZE = 5 * 1024 * 1024; // 5MB limit
+    if (file.size > MAX_SIZE) {
+      setFileError('File trắc nghiệm vượt quá 5MB.');
+      return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setQuizGenFile({
+          name: file.name,
+          type: file.type,
+          data: reader.result
+        });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const generateQuizFromDedicatedFile = async () => {
+    if (!quizGenFile) return;
     setIsGeneratingQuiz(true);
     setFileError('');
     try {
-      const mimeTypeMatch = homeworkFile.data.match(/data:([^;]+);base64,/);
+      const mimeTypeMatch = quizGenFile.data.match(/data:([^;]+);base64,/);
       const mimeType = mimeTypeMatch ? mimeTypeMatch[1] : 'application/pdf';
-      const base64Data = homeworkFile.data.split(',')[1];
+      const base64Data = quizGenFile.data.split(',')[1];
+      
+      let promptParts: any[] = [
+        { text: `Hãy đọc nội dung file này. Trích xuất hoặc tự động tạo đúng ${quizGenCount} câu hỏi trắc nghiệm có trong nội dung file hoặc liên quan trực tiếp đến file. Trả về dưới dạng CHỈ MỘT MẢNG JSON, không có code block markdown hay bất kỳ text nào khác. Mỗi object trong mảng có cấu trúc: {"questionText": "nội dung câu hỏi", "options": ["A", "B", "C", "D"], "correctOptionIndex": 0} (correctOptionIndex là index của đáp án đúng từ 0 đến 3). Đảm bảo mảng chứa đúng ${quizGenCount} phần tử.` }
+      ];
+
+      if (mimeType.includes('wordprocessingml.document') || mimeType.includes('msword')) {
+        const binaryString = atob(base64Data);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        const result = await mammoth.extractRawText({ arrayBuffer: bytes.buffer });
+        promptParts.push({ text: `\n\nNội dung file:\n${result.value}` });
+      } else {
+        promptParts.push({ inlineData: { mimeType, data: base64Data } });
+      }
       
       const response = await fetch('/api/chat', {
         method: 'POST',
@@ -105,16 +148,16 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           messages: [
             {
               role: 'user',
-              parts: [
-                { text: 'Hãy đọc file này và tự động tạo 5 câu hỏi trắc nghiệm liên quan đến nội dung trong file. Trả về dưới dạng CHỈ MỘT MẢNG JSON, không có code block markdown hay bất kỳ text nào khác. Mỗi object trong mảng có cấu trúc: {"questionText": "nội dung câu hỏi", "options": ["A", "B", "C", "D"], "correctOptionIndex": 0} (correctOptionIndex là index của đáp án đúng từ 0 đến 3).' },
-                { inlineData: { mimeType, data: base64Data } }
-              ]
+              parts: promptParts
             }
           ]
         })
       });
 
-      if (!response.ok) throw new Error('Lỗi khi gọi API tạo trắc nghiệm');
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.error || 'Lỗi khi gọi API tạo trắc nghiệm');
+      }
       const resData = await response.json();
       
       let reply = resData.reply;
@@ -129,15 +172,15 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           correctOptionIndex: q.correctOptionIndex
         }));
         setQuizQuestions(prev => [...prev, ...newQuestions]);
-        setHasHomeworkQuiz(true);
-        toast.success(`Đã tự động tạo ${newQuestions.length} câu hỏi trắc nghiệm!`);
+        toast.success(`Đã thêm ${newQuestions.length} câu hỏi từ file!`);
+        // We can optionally clear the file here, but keeping it allows generating more.
       } else {
         throw new Error('Định dạng JSON không hợp lệ');
       }
     } catch (error: any) {
       console.error(error);
-      setFileError('Lỗi tạo trắc nghiệm tự động: ' + error.message);
-      toast.error('Lỗi tạo trắc nghiệm tự động!');
+      setFileError('Lỗi tạo trắc nghiệm: ' + error.message);
+      toast.error('Lỗi tạo trắc nghiệm từ file!');
     } finally {
       setIsGeneratingQuiz(false);
     }
@@ -629,25 +672,6 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                                   </Button>
                                 </div>
                               </div>
-                              
-                              <button
-                                type="button"
-                                onClick={generateQuizFromFile}
-                                disabled={isGeneratingQuiz}
-                                className="w-full py-2 bg-purple-500 hover:bg-purple-600 text-white font-bold rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 border-none"
-                              >
-                                {isGeneratingQuiz ? (
-                                  <>
-                                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white"></div>
-                                    Đang phân tích và tạo...
-                                  </>
-                                ) : (
-                                  <>
-                                    <Sparkles className="w-4 h-4" />
-                                    Tự động tạo trắc nghiệm từ File bằng AI
-                                  </>
-                                )}
-                              </button>
                             </div>
                           )}
                           
@@ -683,6 +707,71 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                             >
                               <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
                             </button>
+                          </div>
+
+                          <div className="p-4 bg-purple-50/80 rounded-2xl border border-purple-100/60 shadow-sm">
+                            <div className="flex items-center gap-2 mb-3">
+                              <Sparkles className="w-4 h-4 text-purple-600" />
+                              <span className="text-sm font-bold text-purple-900">Tạo trắc nghiệm từ File bằng AI</span>
+                            </div>
+                            {quizGenFile ? (
+                              <div className="flex flex-col sm:flex-row gap-3 items-end">
+                                <div className="flex-1 w-full min-w-0">
+                                  <label className="text-[11px] font-bold text-purple-700/70 mb-1 block">File đã chọn</label>
+                                  <div className="bg-white border border-purple-200/60 rounded-xl px-3 py-2 text-sm text-purple-900 truncate font-medium">
+                                    {quizGenFile.name}
+                                  </div>
+                                </div>
+                                <div className="w-full sm:w-auto">
+                                  <label className="text-[11px] font-bold text-purple-700/70 mb-1 block text-center">Số câu</label>
+                                  <input 
+                                    type="number" 
+                                    value={quizGenCount} 
+                                    onChange={e => setQuizGenCount(Number(e.target.value))}
+                                    className="w-full sm:w-20 px-3 py-2 bg-white border border-purple-200/60 rounded-xl text-sm font-bold text-center outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100 transition-all"
+                                    min="1" max="50"
+                                  />
+                                </div>
+                                <div className="flex gap-2 w-full sm:w-auto">
+                                  <button
+                                    type="button"
+                                    onClick={generateQuizFromDedicatedFile}
+                                    disabled={isGeneratingQuiz}
+                                    className="flex-1 sm:flex-none px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer border-none"
+                                  >
+                                    {isGeneratingQuiz ? 'Đang tạo...' : 'Tạo ngay'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setQuizGenFile(null)}
+                                    className="p-2 bg-white border border-purple-200 text-rose-500 rounded-xl hover:bg-rose-50 hover:border-rose-200 transition-colors cursor-pointer"
+                                  >
+                                    <X className="w-5 h-5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex gap-3">
+                                <input 
+                                  type="file" 
+                                  ref={quizGenFileInputRef} 
+                                  onChange={e => {
+                                    const file = e.target.files?.[0];
+                                    if (file) handleQuizGenFileChange(file);
+                                  }}
+                                  className="hidden" 
+                                  accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" 
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => quizGenFileInputRef.current?.click()}
+                                  className="w-full py-2.5 border border-dashed border-purple-300 hover:border-purple-500 hover:bg-purple-100/50 rounded-xl text-sm font-bold text-purple-700 transition-colors flex items-center justify-center gap-2 bg-white cursor-pointer"
+                                >
+                                  <Upload className="w-4 h-4" />
+                                  Tải lên file tài liệu (PDF, Word, Ảnh)
+                                </button>
+                              </div>
+                            )}
                           </div>
 
                           {quizQuestions.length === 0 ? (

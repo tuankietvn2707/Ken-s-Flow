@@ -28,7 +28,7 @@ async function startServer() {
         geminiContents = messages;
         openaiMessages.push(...messages.map((m: any) => ({
           role: m.role === 'user' ? 'user' : 'assistant',
-          content: m.parts[0].text
+          content: m.parts.map((p: any) => p.text || '').join('\n')
         })));
       } else if (prompt) {
         geminiContents = prompt;
