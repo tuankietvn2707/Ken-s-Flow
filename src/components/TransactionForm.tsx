@@ -73,9 +73,9 @@ export default function TransactionForm({ addTransaction }: Props) {
   return (
     <motion.div 
       initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
-      className="lg:col-span-1 bg-white/60 backdrop-blur-md border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px] overflow-hidden"
+      className="lg:col-span-1 bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px] overflow-hidden"
     >
-      <div className="px-8 py-6 border-b border-white/40 bg-white/40">
+      <div className="px-8 py-6 border-b border-white/40 bg-white">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-sm">
             <ReceiptText className="w-5 h-5" />
@@ -110,11 +110,11 @@ export default function TransactionForm({ addTransaction }: Props) {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <label className={`cursor-pointer py-3 px-4 rounded-[16px] border flex flex-col items-center justify-center gap-1.5 transition-all text-center ${source === 'cash' ? 'bg-sky-50 border-sky-200 text-sky-800 shadow-[0_2px_10px_rgba(14,165,233,0.06)]' : 'border-sky-100 bg-white/50 text-sky-900/50 hover:border-sky-300/50 hover:bg-white'} group`}>
+            <label className={`cursor-pointer py-3 px-4 rounded-[16px] border flex flex-col items-center justify-center gap-1.5 transition-all text-center ${source === 'cash' ? 'bg-sky-50 border-sky-200 text-sky-800 shadow-[0_2px_10px_rgba(14,165,233,0.06)]' : 'border-sky-100 bg-white text-sky-900/50 hover:border-sky-300/50 hover:bg-white'} group`}>
               <input type="radio" value="cash" checked={source === 'cash'} onChange={() => setSource('cash')} className="sr-only" />
               <span className={`text-[13px] font-extrabold tracking-wide uppercase transition-colors ${source === 'cash' ? 'text-sky-700' : 'group-hover:text-sky-900/70'}`}>Cash</span>
             </label>
-            <label className={`cursor-pointer py-3 px-4 rounded-[16px] border flex flex-col items-center justify-center gap-1.5 transition-all text-center ${source === 'banking' ? 'bg-blue-50 border-blue-200 text-blue-800 shadow-[0_2px_10px_rgba(59,130,246,0.06)]' : 'border-sky-100 bg-white/50 text-sky-900/50 hover:border-sky-300/50 hover:bg-white'} group`}>
+            <label className={`cursor-pointer py-3 px-4 rounded-[16px] border flex flex-col items-center justify-center gap-1.5 transition-all text-center ${source === 'banking' ? 'bg-blue-50 border-blue-200 text-blue-800 shadow-[0_2px_10px_rgba(59,130,246,0.06)]' : 'border-sky-100 bg-white text-sky-900/50 hover:border-sky-300/50 hover:bg-white'} group`}>
               <input type="radio" value="banking" checked={source === 'banking'} onChange={() => setSource('banking')} className="sr-only" />
               <span className={`text-[13px] font-extrabold tracking-wide uppercase transition-colors ${source === 'banking' ? 'text-blue-700' : 'group-hover:text-blue-900/70'}`}>Banking</span>
             </label>
@@ -146,7 +146,7 @@ export default function TransactionForm({ addTransaction }: Props) {
               onChange={(e) => setDescription(e.target.value)}
               onBlur={handleDescriptionBlur}
               placeholder="e.g.: Morning coffee"
-              className="bg-white/80 border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20 py-2.5 rounded-[12px]"
+              className="bg-white/80 backdrop-blur-xl border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20 py-2.5 rounded-[12px]"
               required
             />
           </div>
@@ -165,7 +165,7 @@ export default function TransactionForm({ addTransaction }: Props) {
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               placeholder="e.g.: Food"
-              className={`bg-white/80 border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20 py-2.5 rounded-[12px] transition-all ${isCategorizing ? 'opacity-50' : 'opacity-100'}`}
+              className={`bg-white border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20 py-2.5 rounded-[12px] transition-all ${isCategorizing ? 'opacity-50' : 'opacity-100'}`}
               required
             />
           </div>
@@ -176,7 +176,7 @@ export default function TransactionForm({ addTransaction }: Props) {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="bg-white/80 border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20 py-2.5 rounded-[12px] text-sky-900 font-medium"
+              className="bg-white border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20 py-2.5 rounded-[12px] text-sky-900 font-medium"
               required
             />
           </div>

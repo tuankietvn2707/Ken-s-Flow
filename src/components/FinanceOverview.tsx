@@ -12,12 +12,12 @@ const COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#60a5fa'
 
 export function DashboardCard({ title, amount, mainColor, accentColor, icon: Icon, glowColor, trend, trendValue }: { title: string, amount: number, mainColor: string, accentColor: string, icon: any, glowColor: string, trend?: 'up'|'down', trendValue?: string }) {
   return (
-    <div className="bg-white/60 backdrop-blur-md border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] p-8 rounded-[32px] flex flex-col justify-center items-start group hover:-translate-y-1.5 hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] transition-all duration-500 relative overflow-hidden">
+    <div className="bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] p-8 rounded-[32px] flex flex-col justify-center items-start group hover:-translate-y-1.5 hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] transition-all duration-500 relative overflow-hidden">
       {/* Subtle glow effect */}
-      <div className={`absolute -right-12 -top-12 w-40 h-40 rounded-full blur-[50px] opacity-20 bg-current ${glowColor} transition-opacity duration-500 group-hover:opacity-30`} />
+      <div className={`absolute -right-12 -top-12 w-40 h-40 rounded-full  opacity-20 bg-current ${glowColor} transition-opacity duration-500 group-hover:opacity-30`} />
       
       <div className="flex justify-between items-start w-full mb-6">
-        <div className={`p-3 rounded-2xl ${accentColor} border shadow-sm backdrop-blur-md`}>
+        <div className={`p-3 rounded-2xl ${accentColor} border shadow-sm `}>
           <Icon className={`w-6 h-6 ${mainColor}`} />
         </div>
         {trend && (
@@ -127,7 +127,7 @@ export default function FinanceOverview({
         <div className="flex flex-col items-start md:items-end w-full md:w-auto">
           <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-3 border-b border-sky-200/50 pb-1.5 w-full md:w-auto text-left md:text-right">Initial Balance</p>
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
-            <div className="flex items-center gap-2 bg-white/60 backdrop-blur-md px-5 py-2.5 rounded-[20px] border border-white shadow-[0_4px_16px_rgba(14,165,233,0.04)] focus-within:ring-2 focus-within:ring-sky-200 focus-within:shadow-[0_8px_24px_rgba(14,165,233,0.08)] transition-all duration-300 w-full sm:w-auto">
+            <div className="flex items-center gap-2 bg-white/80 backdrop-blur-xl  px-5 py-2.5 rounded-[20px] border border-white shadow-[0_4px_16px_rgba(14,165,233,0.04)] focus-within:ring-2 focus-within:ring-sky-200 focus-within:shadow-[0_8px_24px_rgba(14,165,233,0.08)] transition-all duration-300 w-full sm:w-auto">
               <div className="p-1.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
                 <Banknote className="w-4 h-4" />
               </div>
@@ -156,7 +156,7 @@ export default function FinanceOverview({
               <span className="text-sm font-bold text-sky-950/60">đ</span>
             </div>
             
-            <div className="flex items-center gap-2 bg-white/60 backdrop-blur-md px-5 py-2.5 rounded-[20px] border border-white shadow-[0_4px_16px_rgba(14,165,233,0.04)] focus-within:ring-2 focus-within:ring-sky-200 focus-within:shadow-[0_8px_24px_rgba(14,165,233,0.08)] transition-all duration-300 w-full sm:w-auto">
+            <div className="flex items-center gap-2 bg-white/80 backdrop-blur-xl  px-5 py-2.5 rounded-[20px] border border-white shadow-[0_4px_16px_rgba(14,165,233,0.04)] focus-within:ring-2 focus-within:ring-sky-200 focus-within:shadow-[0_8px_24px_rgba(14,165,233,0.08)] transition-all duration-300 w-full sm:w-auto">
               <div className="p-1.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
                 <Briefcase className="w-4 h-4" />
               </div>
@@ -223,7 +223,7 @@ export default function FinanceOverview({
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.45 }}
           className="mt-8"
         >
-          <div className="bg-gradient-to-r from-sky-50 to-indigo-50/50 backdrop-blur-md border border-sky-100 shadow-[0_8px_32px_rgba(14,165,233,0.06)] p-6 sm:p-8 rounded-[32px] flex flex-col relative overflow-hidden">
+          <div className="bg-gradient-to-r from-sky-50 to-indigo-50/50  border border-sky-100 shadow-[0_8px_32px_rgba(14,165,233,0.06)] p-6 sm:p-8 rounded-[32px] flex flex-col relative overflow-hidden">
             <div className="flex items-start justify-between gap-4 mb-4 relative z-10">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-2xl bg-indigo-100/80 text-indigo-600 shadow-sm">
@@ -247,7 +247,7 @@ export default function FinanceOverview({
             </div>
             
             {isGenerating && (
-              <div className="flex items-center justify-center p-8 border border-white/40 bg-white/40 rounded-[24px] shadow-inner text-indigo-600/70 relative z-10">
+              <div className="flex items-center justify-center p-8 border border-white/40 bg-white rounded-[24px] shadow-inner text-indigo-600/70 relative z-10">
                  <Sparkles className="w-5 h-5 animate-pulse mr-2" />
                  <span className="font-medium text-sm animate-pulse">Analyzing financial data...</span>
               </div>
@@ -257,7 +257,7 @@ export default function FinanceOverview({
               <motion.div 
                 initial={{ opacity: 0, scale: 0.98 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="p-6 sm:p-8 border border-white/60 bg-white/60 rounded-[24px] shadow-[0_2px_12px_rgba(99,102,241,0.03)] backdrop-blur-sm relative z-10"
+                className="p-6 sm:p-8 border border-white/60 bg-white/80 backdrop-blur-xl rounded-[24px] shadow-[0_2px_12px_rgba(99,102,241,0.03)]  relative z-10"
               >
                   <p className="text-indigo-950/90 text-[15px] sm:text-base leading-relaxed font-medium whitespace-pre-wrap">{aiInsights}</p>
                   <div className="mt-5 pt-4 border-t border-indigo-100/50 flex justify-between items-center">
@@ -275,7 +275,7 @@ export default function FinanceOverview({
         initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.5 }}
         className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8"
       >
-        <div className="bg-white/60 backdrop-blur-md border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] p-8 rounded-[32px] h-[400px] flex flex-col group hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] transition-all duration-500">
+        <div className="bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] p-8 rounded-[32px] h-[400px] flex flex-col group hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] transition-all duration-500">
           <div className="flex items-center gap-3 mb-8">
             <div className="p-2 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 shadow-sm">
               <LayoutList className="w-5 h-5" />
@@ -323,7 +323,7 @@ export default function FinanceOverview({
           </div>
         </div>
 
-        <div className="bg-white/60 backdrop-blur-md border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] p-8 rounded-[32px] h-[400px] flex flex-col group hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] transition-all duration-500">
+        <div className="bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] p-8 rounded-[32px] h-[400px] flex flex-col group hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] transition-all duration-500">
           <div className="flex items-center gap-3 mb-8">
             <div className="p-2 rounded-xl bg-purple-50 text-purple-600 border border-purple-100 shadow-sm">
               <Activity className="w-5 h-5" />

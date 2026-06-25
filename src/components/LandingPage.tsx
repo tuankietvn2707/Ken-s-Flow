@@ -9,7 +9,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans flex flex-col justify-between">
       {/* Navigation Header */}
-      <header className="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-slate-100 px-6 py-4">
+      <header className="bg-white  sticky top-0 z-50 border-b border-slate-100 px-6 py-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="bg-sky-500 text-white p-2 rounded-xl shadow-md shadow-sky-500/20">
@@ -84,8 +84,8 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
 
           {/* Visual Showcase Block */}
           <div className="lg:col-span-5 relative">
-            <div className="absolute inset-0 bg-gradient-to-tr from-sky-400 to-purple-400 rounded-3xl opacity-10 filter blur-[40px] transform rotate-6 scale-95"></div>
-            <div className="relative bg-white border border-slate-100 rounded-3xl p-6 shadow-2xl shadow-slate-200 space-y-6">
+            <div className="absolute inset-0 bg-gradient-to-tr from-sky-400 to-purple-400 rounded-3xl opacity-10  transform rotate-6 scale-95"></div>
+            <div className="relative bg-white/80 backdrop-blur-xl border border-slate-100 rounded-3xl p-6 shadow-2xl shadow-slate-200 space-y-6">
               
               {/* Fake dashboard widget 1 */}
               <div className="flex items-center justify-between border-b border-slate-50 pb-4">

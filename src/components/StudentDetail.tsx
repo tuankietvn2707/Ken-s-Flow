@@ -97,7 +97,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
       transition={{ delay: 0.1 + (idx * 0.05), duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
       key={cls.id}
     >
-      <Card className="overflow-hidden border border-sky-100 shadow-[0_4px_16px_rgba(14,165,233,0.03)] bg-white/70 backdrop-blur-sm">
+      <Card className="overflow-hidden border border-sky-100 shadow-[0_4px_16px_rgba(14,165,233,0.03)] bg-white/80 backdrop-blur-xl ">
           <div className={`${isPaid ? 'bg-emerald-50/50 border-emerald-100/50' : 'bg-blue-50/50 border-blue-100/50'} px-6 py-4 border-b flex justify-between items-center`}>
           <div className={`font-bold ${isPaid ? 'text-emerald-900' : 'text-blue-900'} flex items-center flex-wrap gap-2`}>
             <span>Session {idx + 1}</span>
@@ -110,7 +110,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
               </span>
             )}
           </div>
-          <div className={`text-sm font-bold px-3 py-1 rounded-full border hidden sm:block ${isPaid ? 'text-emerald-700 bg-emerald-100/50 border-emerald-200' : 'text-blue-700 bg-blue-100/50 border-blue-200'} shadow-sm backdrop-blur-md`}>
+          <div className={`text-sm font-bold px-3 py-1 rounded-full border hidden sm:block ${isPaid ? 'text-emerald-700 bg-emerald-100/50 border-emerald-200' : 'text-blue-700 bg-blue-100/50 border-blue-200'} shadow-sm `}>
             {cls.duration} sessions
           </div>
         </div>
@@ -185,7 +185,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
       maxWidth="3xl"
     >
       <div className="space-y-8 flex-1">
-            <div className="flex justify-between items-center bg-white/60 backdrop-blur-md px-6 py-4 rounded-3xl border border-white shadow-[0_4px_16px_rgba(14,165,233,0.04)] mb-8">
+            <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl  px-6 py-4 rounded-3xl border border-white shadow-[0_4px_16px_rgba(14,165,233,0.04)] mb-8">
            <div className="flex items-center gap-3">
              <div className="flex flex-col">
                <span className="text-sm font-semibold text-sky-800">Actions</span>
@@ -227,7 +227,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
                   Học viên có thể xem lịch học và học phí bằng liên kết này.
                 </div>
                 
-                <div className="p-4 bg-white rounded-2xl shadow-sm border border-slate-100">
+                <div className="p-4 bg-white/80 backdrop-blur-xl rounded-2xl shadow-sm border border-slate-100">
                   <QRCodeSVG 
                     value={`${window.location.origin}/shared/${auth.currentUser?.uid}/${student.id}`} 
                     size={200}
@@ -259,9 +259,9 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
           )}
         </AnimatePresence>
 
-        <Card className="p-8 bg-white/60 backdrop-blur-sm border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px]">
+        <Card className="p-8 bg-white/80 backdrop-blur-xl  border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px]">
           <div className="flex flex-col md:flex-row items-start md:items-center gap-8">
-            <div className={`h-24 w-24 rounded-[24px] flex items-center justify-center font-bold text-4xl shrink-0 shadow-[0_8px_24px_rgba(0,0,0,0.06)] border border-white/60 backdrop-blur-md transition-transform hover:scale-105 duration-300 ${getAvatarColor(student.id)}`}>
+            <div className={`h-24 w-24 rounded-[24px] flex items-center justify-center font-bold text-4xl shrink-0 shadow-[0_8px_24px_rgba(0,0,0,0.06)] border border-white/60  transition-transform hover:scale-105 duration-300 ${getAvatarColor(student.id)}`}>
               {student.firstName ? student.firstName.charAt(0).toUpperCase() : student.name.charAt(0).toUpperCase()}
             </div>
             <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-6 w-full">
@@ -328,7 +328,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
             </div>
             
             {isGeneratingSummary && (
-              <div className="flex items-center justify-center p-8 border border-white/40 bg-white/40 rounded-[20px] shadow-inner text-indigo-600/70">
+              <div className="flex items-center justify-center p-8 border border-white/40 bg-white rounded-[20px] shadow-inner text-indigo-600/70">
                  <Sparkles className="w-5 h-5 animate-pulse mr-2" />
                  <span className="font-medium text-sm animate-pulse">Analyzing class history...</span>
               </div>
@@ -338,9 +338,9 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
               <motion.div 
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="p-6 border border-white/60 bg-white/60 rounded-[20px] shadow-[0_2px_12px_rgba(99,102,241,0.03)] backdrop-blur-sm relative overflow-hidden"
+                className="p-6 border border-white/60 bg-white/80 backdrop-blur-xl rounded-[20px] shadow-[0_2px_12px_rgba(99,102,241,0.03)]  relative overflow-hidden"
               >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-200/20 blur-[30px] rounded-full pointer-events-none -mr-10 -mt-10" />
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-200/20  rounded-full pointer-events-none -mr-10 -mt-10" />
                   <p className="text-indigo-950/90 text-[15px] leading-relaxed font-medium relative z-10 whitespace-pre-wrap">{aiSummary}</p>
                   <div className="mt-4 pt-3 border-t border-indigo-100/50 flex justify-between items-center relative z-10">
                      <span className="text-[10px] uppercase font-bold tracking-widest text-indigo-400">Generated by Gemini AI</span>
@@ -365,7 +365,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
               
               if (unpaidClasses.length === 0) {
                 return (
-                  <div className="text-center py-12 bg-sky-50/50 rounded-[32px] border border-sky-200/60 border-dashed backdrop-blur-sm">
+                  <div className="text-center py-12 bg-sky-50/50 rounded-[32px] border border-sky-200/60 border-dashed ">
                     <p className="text-sky-700/80 font-medium text-[15px]">No unpaid classes in this period.</p>
                   </div>
                 );
@@ -387,7 +387,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
               const paidClasses = classes.filter(c => c.studentId === student.id && c.isPaid);
               if (paidClasses.length === 0) {
                 return (
-                  <div className="text-center py-12 bg-sky-50/50 rounded-[32px] border border-sky-200/60 border-dashed backdrop-blur-sm">
+                  <div className="text-center py-12 bg-sky-50/50 rounded-[32px] border border-sky-200/60 border-dashed ">
                     <p className="text-sky-700/80 font-medium text-[15px]">No history available.</p>
                   </div>
                 );
@@ -409,7 +409,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
               });
 
               return Object.entries(groupedClasses).map(([monthYear, monthClasses]) => (
-                <Card key={monthYear} className="overflow-hidden rounded-[24px] border-sky-100 shadow-[0_4px_16px_rgba(14,165,233,0.03)] bg-white/70">
+                <Card key={monthYear} className="overflow-hidden rounded-[24px] border-sky-100 shadow-[0_4px_16px_rgba(14,165,233,0.03)] bg-white/80 backdrop-blur-xl">
                   <button
                     onClick={() => toggleMonth(monthYear)}
                     className="w-full px-8 py-5 flex justify-between items-center bg-transparent hover:bg-sky-50/50 transition-colors"
@@ -417,7 +417,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
                     <div className="font-extrabold text-sky-950 text-lg">
                       {monthYear} <span className="opacity-60 font-medium ml-2 text-[15px]">({monthClasses.length} sessions)</span>
                     </div>
-                    <div className="bg-white/80 p-2 rounded-xl shadow-sm border border-sky-50">
+                    <div className="bg-white/80 backdrop-blur-xl p-2 rounded-xl shadow-sm border border-sky-50">
                       {expandedMonths[monthYear] ? (
                         <ChevronUp className="w-5 h-5 text-sky-600" />
                       ) : (
@@ -441,7 +441,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
             <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">Financial Summary</p>
             <div className="flex items-baseline gap-3">
               <p className="text-3xl font-extrabold text-sky-950 tracking-tight">{formatVND(getUnpaidAmount())}</p>
-              <p className="text-[15px] font-medium text-sky-700/80 bg-white/60 px-3 py-1 rounded-full border border-sky-100/50 backdrop-blur-sm">
+              <p className="text-[15px] font-medium text-sky-700/80 bg-white px-3 py-1 rounded-full border border-sky-100/50 ">
                 ({classes.filter(c => c.studentId === student.id && !c.isPaid).reduce((sum, c) => sum + c.duration, 0)} sessions unpaid)
               </p>
             </div>

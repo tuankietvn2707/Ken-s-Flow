@@ -35,7 +35,7 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
     <>
       <motion.div 
         initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1], delay: 0.5 }}
-        className="bg-white/50 backdrop-blur-3xl border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[40px] overflow-hidden"
+        className="bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[40px] overflow-hidden"
       >
         <div className="px-10 py-8 border-b border-white/50 bg-white/30 flex items-center gap-4">
           <div className="p-3 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-sm relative overflow-hidden">
@@ -57,7 +57,7 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
               >
                 <div className="flex items-center gap-3 mb-5">
                   <h3 className="text-[13px] font-black uppercase tracking-widest text-sky-950/40">{month.replace('-', '/')}</h3>
-                  <div className="h-px bg-white/60 flex-1 rounded-full"></div>
+                  <div className="h-px bg-white/80 backdrop-blur-xl flex-1 rounded-full"></div>
                 </div>
                 
                 <div className="space-y-4">
@@ -67,9 +67,9 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
                       <div 
                         key={record.id} 
                         onClick={() => setSelectedHistoryRecord(record)}
-                        className="p-5 bg-white/70 backdrop-blur-md rounded-[24px] border border-white shadow-[0_4px_16px_rgba(0,0,0,0.02)] hover:shadow-[0_12px_28px_rgba(0,0,0,0.06)] hover:-translate-y-1 cursor-pointer transition-all duration-300 group flex flex-col gap-4 relative overflow-hidden"
+                        className="p-5 bg-white/80 backdrop-blur-xl  rounded-[24px] border border-white shadow-[0_4px_16px_rgba(0,0,0,0.02)] hover:shadow-[0_12px_28px_rgba(0,0,0,0.06)] hover:-translate-y-1 cursor-pointer transition-all duration-300 group flex flex-col gap-4 relative overflow-hidden"
                       >
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:bg-sky-200/50 transition-colors"></div>
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/50 rounded-full  -translate-y-1/2 translate-x-1/2 group-hover:bg-sky-200/50 transition-colors"></div>
                         
                         <div className="flex items-start justify-between relative z-10 w-full">
                           <div>

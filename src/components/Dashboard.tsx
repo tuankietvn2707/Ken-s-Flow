@@ -67,7 +67,7 @@ const CustomBarTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     const dayName = label;
     return (
-      <div className="bg-white/90 backdrop-blur-2xl p-4 border border-white/60 shadow-[0_8px_32px_rgba(14,165,233,0.15)] rounded-2xl min-w-[160px]">
+      <div className="bg-white/90  p-4 border border-white/60 shadow-[0_8px_32px_rgba(14,165,233,0.15)] rounded-2xl min-w-[160px]">
         <p className="font-bold text-slate-800 mb-2 text-sm tracking-tight">{dayName}</p>
         <div className="space-y-1.5">
           <p className="text-sm flex items-center gap-2">
@@ -94,7 +94,7 @@ const CustomAreaTooltip = ({ active, payload, label }: any) => {
     const remaining = potential - actual;
 
     return (
-      <div className="bg-white/90 backdrop-blur-2xl p-5 border border-white/60 shadow-[0_12px_40px_rgba(14,165,233,0.18)] rounded-2xl min-w-[220px]">
+      <div className="bg-white/90  p-5 border border-white/60 shadow-[0_12px_40px_rgba(14,165,233,0.18)] rounded-2xl min-w-[220px]">
         <p className="font-extrabold text-slate-800 mb-4 tracking-tight">{label}</p>
         <div className="space-y-3">
           <div className="flex justify-between items-center gap-6">
@@ -276,7 +276,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
 
   return (
     <div className="space-y-8 pb-10 relative">
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-indigo-100/40 to-transparent blur-[100px] rounded-full pointer-events-none -z-10"></div>
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-indigo-100/40 to-transparent  rounded-full pointer-events-none -z-10"></div>
       
       <div className="flex flex-col md:flex-row justify-between md:items-end items-start gap-4 mb-2">
         <div className="flex flex-col gap-1 items-start">
@@ -311,7 +311,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
             <ChevronDown className={`w-5 h-5 ml-2 transition-transform duration-300 ${isMonthPickerOpen ? 'rotate-180 text-white/70' : 'text-slate-400'}`} />
           </motion.button>
           {isMonthPickerOpen && (
-            <div className="absolute right-0 top-[calc(100%+0.5rem)] w-[300px] bg-white/95 backdrop-blur-2xl rounded-3xl shadow-[0_24px_80px_-12px_rgba(0,0,0,0.2)] border border-slate-100/80 p-5 origin-top-right animate-in fade-in zoom-in-95 duration-200">
+            <div className="absolute right-0 top-[calc(100%+0.5rem)] w-[300px] bg-white/95  rounded-3xl shadow-[0_24px_80px_-12px_rgba(0,0,0,0.2)] border border-slate-100/80 p-5 origin-top-right animate-in fade-in zoom-in-95 duration-200">
               <div className="flex items-center justify-between mb-5 bg-slate-50 rounded-2xl p-2 border border-slate-100">
                 <button onClick={() => setPickerYear(y => y - 1)} className="p-2 hover:bg-white rounded-xl text-slate-500 transition-all hover:shadow-sm">
                    <ChevronDown className="w-5 h-5 rotate-90" />
@@ -366,9 +366,9 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           onClick={() => setActiveTab && setActiveTab('students')}
-          className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(56,189,248,0.12)] group relative"
+          className="bg-white/90  border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(56,189,248,0.12)] group relative"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/60 rounded-full blur-[40px] -mr-10 -mt-10 transition-colors group-hover:bg-sky-200/60 pointer-events-none"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/60 rounded-full  -mr-10 -mt-10 transition-colors group-hover:bg-sky-200/60 pointer-events-none"></div>
           <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
              <ArrowUpRight className="w-4 h-4 text-sky-500" />
           </div>
@@ -392,9 +392,9 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           onClick={() => setActiveTab && setActiveTab('classes')}
-          className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(16,185,129,0.12)] group relative"
+          className="bg-white/90  border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(16,185,129,0.12)] group relative"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100/60 rounded-full blur-[40px] -mr-10 -mt-10 transition-colors group-hover:bg-emerald-200/60 pointer-events-none"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100/60 rounded-full  -mr-10 -mt-10 transition-colors group-hover:bg-emerald-200/60 pointer-events-none"></div>
           <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
              <ArrowUpRight className="w-4 h-4 text-emerald-500" />
           </div>
@@ -417,9 +417,9 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           onClick={() => setActiveTab && setActiveTab('finances')}
-          className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(245,158,11,0.12)] group relative"
+          className="bg-white/90  border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(245,158,11,0.12)] group relative"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-amber-100/60 rounded-full blur-[40px] -mr-10 -mt-10 transition-colors group-hover:bg-amber-200/60 pointer-events-none"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-amber-100/60 rounded-full  -mr-10 -mt-10 transition-colors group-hover:bg-amber-200/60 pointer-events-none"></div>
           <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
              <ArrowUpRight className="w-4 h-4 text-amber-500" />
           </div>
@@ -442,9 +442,9 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
          <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           onClick={() => setActiveTab && setActiveTab('salary')}
-          className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(14,165,233,0.12)] group relative"
+          className="bg-white/90  border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(14,165,233,0.12)] group relative"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-100/60 rounded-full blur-[40px] -mr-10 -mt-10 transition-colors group-hover:bg-indigo-200/60 pointer-events-none"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-100/60 rounded-full  -mr-10 -mt-10 transition-colors group-hover:bg-indigo-200/60 pointer-events-none"></div>
           <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
              <ArrowUpRight className="w-4 h-4 text-indigo-500" />
           </div>
@@ -466,9 +466,9 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
 
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
-          className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] relative group hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(236,72,153,0.12)] transition-all duration-300"
+          className="bg-white/90  border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] relative group hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(236,72,153,0.12)] transition-all duration-300"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-pink-100/60 rounded-full blur-[40px] -mr-10 -mt-10 transition-colors group-hover:bg-pink-200/60 pointer-events-none"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-pink-100/60 rounded-full  -mr-10 -mt-10 transition-colors group-hover:bg-pink-200/60 pointer-events-none"></div>
           <div className="p-4 relative z-10 flex flex-col h-full justify-between">
             <div className="flex justify-between items-center mb-2">
               <div className="flex items-center gap-2">
@@ -509,7 +509,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
         className="grid grid-cols-1 lg:grid-cols-2 gap-8"
       >
         {/* Revenue Trend Chart (50%) */}
-        <div className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-sm rounded-[24px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:shadow-lg transition-all duration-300 relative overflow-hidden">
+        <div className="bg-white/90  border border-white/60 shadow-sm rounded-[24px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:shadow-lg transition-all duration-300 relative overflow-hidden">
           <div className="bg-noise rounded-[24px]"></div>
           <div className="p-8 flex flex-col h-full min-h-[500px] relative z-10">
             <h3 className="text-xl font-bold text-slate-800 tracking-tight mb-8">Revenue Trend</h3>
@@ -552,7 +552,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
         </div>
 
         {/* Tuition Recovery Donut Chart (50%) */}
-        <div className="bg-white/90 backdrop-blur-2xl border border-white/60 shadow-sm rounded-[24px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:shadow-lg transition-all duration-300 relative overflow-hidden">
+        <div className="bg-white/90  border border-white/60 shadow-sm rounded-[24px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:shadow-lg transition-all duration-300 relative overflow-hidden">
           <div className="bg-noise rounded-[24px]"></div>
           <div className="p-8 flex-1 min-h-[500px] flex flex-col relative z-10">
             <div className="flex justify-between items-center mb-8 gap-4">
@@ -606,7 +606,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
               </motion.div>
             </div>
             
-            <div className="mt-8 bg-white/60 backdrop-blur-md rounded-[24px] p-6 ring-1 ring-white/60 shadow-sm border border-slate-100/50">
+            <div className="mt-8 bg-white/80 backdrop-blur-xl  rounded-[24px] p-6 ring-1 ring-white/60 shadow-sm border border-slate-100/50">
               <div className="flex justify-between items-center pb-5 border-b border-slate-100/60 mb-5">
                 <span className="text-[0.8rem] font-bold text-slate-600 uppercase tracking-widest">Expected Revenue</span>
                 <span className="font-extrabold text-xl text-slate-800 tracking-tight">{formatVND(tongTienCoTheThu)}</span>
@@ -636,7 +636,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
               </div>
             </div>
 
-            <div className="mt-4 bg-gradient-to-br from-emerald-50/50 to-emerald-100/50 backdrop-blur-md rounded-[24px] p-6 ring-1 ring-emerald-200/50 shadow-sm border border-emerald-100 border-t-white relative overflow-hidden group/income">
+            <div className="mt-4 bg-gradient-to-br from-emerald-50/50 to-emerald-100/50  rounded-[24px] p-6 ring-1 ring-emerald-200/50 shadow-sm border border-emerald-100 border-t-white relative overflow-hidden group/income">
               <div className="absolute -right-6 -top-6 text-emerald-200/50 w-24 h-24 transform rotate-12 transition-transform group-hover/income:scale-110 duration-700 pointer-events-none">
                 <TrendingUp className="w-full h-full" />
               </div>

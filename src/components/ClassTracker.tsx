@@ -318,7 +318,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.15 }}
           className="mb-8 relative"
         >
-          <div className="bg-white/60 backdrop-blur-md border border-white shadow-[0_8px_32px_rgba(0,0,0,0.06)] rounded-[32px] overflow-hidden p-8 relative">
+          <div className="bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.06)] rounded-[32px] overflow-hidden p-8 relative">
             <Button 
               variant="ghost"
               size="icon"
@@ -336,7 +336,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
             
             <div>
               {formError && (
-                <div className="mb-6 p-4 bg-rose-50/80 backdrop-blur-sm text-rose-700 text-sm rounded-2xl border border-rose-200/60 shadow-sm animate-pulse-once">
+                <div className="mb-6 p-4 bg-rose-50/80  text-rose-700 text-sm rounded-2xl border border-rose-200/60 shadow-sm animate-pulse-once">
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4" />
                     <span className="font-semibold">{formError}</span>
@@ -350,7 +350,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                     <Select
                       value={formData.studentId}
                       onChange={e => setFormData({...formData, studentId: e.target.value})}
-                      className="rounded-[16px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
+                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     >
                       <option value="">Select Student...</option>
                       {students.filter(s => s.status !== 'inactive').map(s => (
@@ -364,7 +364,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                       type="date"
                       value={formData.date}
                       onChange={e => setFormData({...formData, date: e.target.value})}
-                      className="rounded-[16px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
+                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -373,7 +373,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                       type="time"
                       value={formData.time}
                       onChange={e => setFormData({...formData, time: e.target.value})}
-                      className="rounded-[16px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
+                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     />
                   </div>
                   <div className="sm:col-span-2 space-y-1.5">
@@ -383,7 +383,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                       placeholder="E.g., Present Perfect, Speaking..."
                       value={formData.topic}
                       onChange={e => setFormData({...formData, topic: e.target.value})}
-                      className="rounded-[16px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
+                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -394,7 +394,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                       step="0.5"
                       value={formData.duration}
                       onChange={e => setFormData({...formData, duration: e.target.value})}
-                      className="rounded-[16px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
+                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     />
                   </div>
                   
@@ -408,7 +408,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                           placeholder="What the student did well..."
                           value={formData.strengths}
                           onChange={e => setFormData({...formData, strengths: e.target.value})}
-                          className="rounded-[20px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
+                          className="rounded-[20px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -418,7 +418,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                           placeholder="Areas of improvement..."
                           value={formData.weaknesses}
                           onChange={e => setFormData({...formData, weaknesses: e.target.value})}
-                          className="rounded-[20px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
+                          className="rounded-[20px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -428,7 +428,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                           placeholder="Common mistakes..."
                           value={formData.mistakes}
                           onChange={e => setFormData({...formData, mistakes: e.target.value})}
-                          className="rounded-[20px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
+                          className="rounded-[20px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -438,7 +438,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                           placeholder="Solutions or exercises to fix mistakes..."
                           value={formData.remedies}
                           onChange={e => setFormData({...formData, remedies: e.target.value})}
-                          className="rounded-[20px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
+                          className="rounded-[20px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
                         />
                       </div>
                       <div className="sm:col-span-2 space-y-1.5">
@@ -448,7 +448,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                           placeholder="To prepare for the next lesson..."
                           value={formData.nextLessonPrep}
                           onChange={e => setFormData({...formData, nextLessonPrep: e.target.value})}
-                          className="rounded-[20px] bg-white/70 border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
+                          className="rounded-[20px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
                         />
                       </div>
                       
@@ -536,7 +536,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                               </div>
                             </div>
                           ) : (
-                            <div className="bg-white border border-sky-100 rounded-2xl p-4 flex items-center justify-between shadow-[0_2px_12px_rgba(14,165,233,0.03)]">
+                            <div className="bg-white/80 backdrop-blur-xl border border-sky-100 rounded-2xl p-4 flex items-center justify-between shadow-[0_2px_12px_rgba(14,165,233,0.03)]">
                               <div className="flex items-center gap-3">
                                 <div className="p-2.5 bg-sky-100/60 text-sky-600 rounded-xl border border-white">
                                   <FileText className="w-5 h-5" />
@@ -584,7 +584,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
 
                       {hasHomeworkQuiz && (
                         <div className="sm:col-span-2 space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10">
-                          <div className="flex justify-between items-center bg-white p-2.5 rounded-2xl border border-sky-100/50">
+                          <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl p-2.5 rounded-2xl border border-sky-100/50">
                             <label className="block text-sm font-bold text-sky-950 tracking-wide flex items-center gap-1.5">
                               <List className="w-4 h-4 text-sky-600 animate-pulse" />
                               Câu hỏi Trắc nghiệm ({quizQuestions.length})
@@ -617,7 +617,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                           ) : (
                             <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1">
                               {quizQuestions.map((q, qIndex) => (
-                                <div key={q.id} className="bg-white border border-slate-100 rounded-2xl p-4 relative space-y-3 shadow-sm hover:shadow-md transition-shadow">
+                                <div key={q.id} className="bg-white/80 backdrop-blur-xl border border-slate-100 rounded-2xl p-4 relative space-y-3 shadow-sm hover:shadow-md transition-shadow">
                                   <div className="flex justify-between items-center border-b border-slate-50 pb-2">
                                     <span className="text-xs font-black text-sky-700 uppercase tracking-wider">
                                       Câu hỏi {qIndex + 1}
@@ -734,13 +734,13 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
 
       <motion.div 
         initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.2 }}
-        className="bg-white/60 backdrop-blur-md border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px] overflow-hidden relative"
+        className="bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px] overflow-hidden relative"
       >
         <div className="bg-noise rounded-[32px]"></div>
         <div className="flex flex-col relative z-10">
           <div className="px-8 py-6 border-b border-sky-100/60 bg-gradient-to-b from-white/40 to-transparent flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <h3 className="text-xl font-extrabold text-sky-950 tracking-tight">Recent Classes</h3>
-            <div className="flex items-center gap-3 bg-white/50 backdrop-blur-md rounded-[20px] p-1.5 border border-white shadow-[0_4px_16px_rgba(14,165,233,0.03)] focus-within:ring-2 focus-within:ring-sky-200 focus-within:shadow-[0_8px_24px_rgba(14,165,233,0.08)] transition-all duration-300">
+            <div className="flex items-center gap-3 bg-white/80 backdrop-blur-xl  rounded-[20px] p-1.5 border border-white shadow-[0_4px_16px_rgba(14,165,233,0.03)] focus-within:ring-2 focus-within:ring-sky-200 focus-within:shadow-[0_8px_24px_rgba(14,165,233,0.08)] transition-all duration-300">
               <div className="flex items-center pl-3">
                 <Calendar className="w-4 h-4 text-sky-500" />
               </div>
@@ -771,7 +771,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full border-collapse">
-              <thead className="bg-white/40 border-b border-sky-100/50 backdrop-blur-md sticky top-0 z-10">
+              <thead className="bg-white border-b border-sky-100/50  sticky top-0 z-10">
                 <tr>
                   <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Date/Time</th>
                   <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Student</th>
@@ -790,7 +790,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                   </tr>
                 ) : (
                   paginatedClasses.map((cls) => (
-                    <tr key={cls.id} className="group hover:bg-white/80 hover:shadow-[0_4px_24px_rgba(14,165,233,0.06)] transition-all duration-300 relative z-0 hover:z-10 bg-transparent">
+                    <tr key={cls.id} className="group hover:bg-white hover:shadow-[0_4px_24px_rgba(14,165,233,0.06)] transition-all duration-300 relative z-0 hover:z-10 bg-transparent">
                       <td className="px-8 py-5 whitespace-nowrap text-sm text-sky-950 font-bold tracking-tight">
                         {!isNaN(parseDateSafe(cls.date).getTime()) 
                           ? parseDateSafe(cls.date).toLocaleDateString('vi-VN') 
@@ -798,7 +798,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                         {cls.time && <span className="text-sky-600 ml-3 text-[11px] font-semibold bg-sky-50 border border-sky-100/60 px-2.5 py-1 rounded-full drop-shadow-sm whitespace-nowrap">{calculateTimeRange(cls.time, cls.duration)}</span>}
                       </td>
                       <td className="px-8 py-5 whitespace-nowrap">
-                        <span className={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold backdrop-blur-md border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-transform group-hover:scale-105 duration-300 ${getStudentColor(cls.studentId)}`}>
+                        <span className={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold  border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-transform group-hover:scale-105 duration-300 ${getStudentColor(cls.studentId)}`}>
                           {getStudentName(cls.studentId)}
                         </span>
                       </td>
@@ -824,12 +824,12 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                       </td>
                       <td className="px-8 py-5 whitespace-nowrap">
                         {cls.isPaid ? (
-                          <span className="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-50/90 text-emerald-600 border border-emerald-100 shadow-sm backdrop-blur-sm gap-1.5 tracking-wide">
+                          <span className="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-50/90 text-emerald-600 border border-emerald-100 shadow-sm  gap-1.5 tracking-wide">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Paid
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-bold bg-orange-50/90 text-orange-600 border border-orange-100 shadow-sm backdrop-blur-sm gap-1.5 tracking-wide">
+                          <span className="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-bold bg-orange-50/90 text-orange-600 border border-orange-100 shadow-sm  gap-1.5 tracking-wide">
                             <AlertCircle className="w-3.5 h-3.5" />
                             Unpaid
                           </span>
@@ -841,7 +841,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                             variant="ghost"
                             size="icon"
                             onClick={() => editClass(cls)} 
-                            className="h-9 w-9 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white/50 backdrop-blur-sm border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
+                            className="h-9 w-9 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white  border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
                             title="Edit"
                           >
                             <Edit2 className="w-4 h-4" />
@@ -850,7 +850,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                             variant="ghost"
                             size="icon"
                             onClick={() => handleDelete(cls.id)} 
-                            className="h-9 w-9 text-rose-500 hover:text-rose-600 hover:bg-rose-50 bg-white/50 backdrop-blur-sm border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
+                            className="h-9 w-9 text-rose-500 hover:text-rose-600 hover:bg-rose-50 bg-white  border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
                             title="Delete"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -865,7 +865,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           </div>
           
           {totalPages > 1 && (
-            <div className="px-8 py-4 border-t border-sky-50 flex items-center justify-between bg-white/50 backdrop-blur-sm rounded-b-3xl">
+            <div className="px-8 py-4 border-t border-sky-50 flex items-center justify-between bg-white/80 backdrop-blur-xl  rounded-b-3xl">
               <span className="text-sm font-medium text-sky-900/60">
                 Showing {((currentPage - 1) * itemsPerPage) + 1} - {Math.min(currentPage * itemsPerPage, sortedClasses.length)} of {sortedClasses.length}
               </span>

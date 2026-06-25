@@ -298,9 +298,9 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
         animate={{ opacity: 1, y: 0 }}
         className="mt-8 flex flex-col gap-4"
       >
-        <div className="bg-gradient-to-br from-indigo-50/70 to-purple-50/70 backdrop-blur-md rounded-[24px] p-6 lg:p-8 border border-white shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="bg-gradient-to-br from-indigo-50/70 to-purple-50/70  rounded-[24px] p-6 lg:p-8 border border-white shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="bg-white p-3 rounded-2xl shadow-sm">
+            <div className="bg-white/80 backdrop-blur-xl p-3 rounded-2xl shadow-sm">
               <CalendarIcon className="w-6 h-6 text-indigo-500" />
             </div>
             <div>
@@ -335,7 +335,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     <motion.div 
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mt-8 bg-white/80 backdrop-blur-xl border border-indigo-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[24px] overflow-hidden"
+      className="mt-8 bg-white/80 backdrop-blur-xl  border border-indigo-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[24px] overflow-hidden"
     >
       <div className="p-6 border-b border-indigo-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/50 to-transparent">
         <div className="flex items-center gap-3">
@@ -455,7 +455,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                             onClick={() => addClass && matchedStudent ? openRecordModal(event, matchedStudent, dateObj) : null}
                             className={`group block ${bgColor} border border-slate-100 ${borderHover} shadow-sm hover:shadow-md rounded-[16px] p-3 transition-all duration-300 relative overflow-hidden ${addClass && matchedStudent ? 'cursor-pointer' : ''}`}
                           >
-                            <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-br ${gradientFrom} ${gradientTo} rounded-full blur-[20px] -mr-8 -mt-8 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none`}></div>
+                            <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-br ${gradientFrom} ${gradientTo} rounded-full  -mr-8 -mt-8 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none`}></div>
                             <div className="relative z-10 w-full pr-6">
                               <h4 className={`font-bold ${textColor} text-sm line-clamp-2 ${hoverTextColor} transition-colors leading-tight`}>
                                 {event.summary || '(No Title)'}

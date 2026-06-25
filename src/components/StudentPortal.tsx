@@ -525,7 +525,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   return (
     <div className="min-h-screen bg-[#f0f4f9] pb-16 font-sans selection:bg-sky-200 text-slate-800">
       {/* 1. TUTORFLOW MODERN HEADER */}
-      <header className="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-40 shadow-xs px-4 py-3">
+      <header className="bg-white/90  border-b border-slate-200/80 sticky top-0 z-40 shadow-xs px-4 py-3">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
           
           {/* Logo & Platform Name */}
@@ -719,7 +719,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           <div className="lg:col-span-4 flex flex-col gap-4 text-left">
             
             {/* Card 1: Reminders */}
-            <div className="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 flex items-center justify-between hover:border-sky-200 transition-colors group">
+            <div className="bg-white/80 backdrop-blur-xl rounded-2xl p-4 shadow-xs border border-slate-200/80 flex items-center justify-between hover:border-sky-200 transition-colors group">
               <div className="space-y-1 text-left">
                 <p className="text-slate-400 font-bold uppercase tracking-wider text-[9px] leading-tight">Nhắc nhở mới, chưa xem</p>
                 <p className="text-3xl font-black text-slate-800 leading-none">
@@ -751,7 +751,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   Xem chi tiết →
                 </button>
               </div>
-              <div className="w-12 h-12 bg-white/80 rounded-full flex items-center justify-center shadow-xs shrink-0">
+              <div className="w-12 h-12 bg-white/80 backdrop-blur-xl rounded-full flex items-center justify-center shadow-xs shrink-0">
                 <Calendar className="w-5 h-5 text-sky-600" />
               </div>
             </div>
@@ -771,7 +771,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   Xem chi tiết →
                 </button>
               </div>
-              <div className="w-12 h-12 bg-white/80 rounded-full flex items-center justify-center shadow-xs shrink-0">
+              <div className="w-12 h-12 bg-white/80 backdrop-blur-xl rounded-full flex items-center justify-center shadow-xs shrink-0">
                 <Award className="w-5 h-5 text-amber-600" />
               </div>
             </div>
@@ -781,7 +781,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         </div>
 
         {/* 3. CENTER BANNER: Thanh toán trực tuyến Option */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
           <button
             type="button"
             onClick={() => {
@@ -836,7 +836,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         Quét mã QR bằng ứng dụng ngân hàng di động bất kỳ để tự động hóa điền STK, Số tiền học phí ({new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}) và Nội dung chuyển khoản. Hoặc chuyển tay:
                       </p>
 
-                      <div className="space-y-2 bg-white p-4 rounded-xl border border-slate-200 shadow-inner">
+                      <div className="space-y-2 bg-white/80 backdrop-blur-xl p-4 rounded-xl border border-slate-200 shadow-inner">
                         <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-50">
                           <span className="text-slate-400">Ngân hàng</span>
                           <span className="text-slate-800 uppercase font-black">{paymentSettings.bankName}</span>
@@ -887,7 +887,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
                     {/* QR Code column */}
                     <div className="md:col-span-5 flex flex-col items-center justify-center text-center">
-                      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-md flex flex-col items-center max-w-[220px] w-full">
+                      <div className="bg-white/80 backdrop-blur-xl p-4 rounded-2xl border border-slate-200 shadow-md flex flex-col items-center max-w-[220px] w-full">
                         <div 
                           className="relative group cursor-zoom-in overflow-hidden rounded-lg w-full flex justify-center bg-slate-50"
                           onClick={() => setZoomedQr(true)}
@@ -986,7 +986,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         </div>
 
         {/* Tab Selection */}
-        <div className="flex bg-white/80 p-1.5 rounded-2xl border border-slate-100 shadow-sm max-w-md">
+        <div className="flex bg-white/80 backdrop-blur-xl p-1.5 rounded-2xl border border-slate-100 shadow-sm max-w-md">
           <button
             onClick={() => setActivePortalTab('history')}
             className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${
@@ -1017,7 +1017,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-3xl shadow-lg shadow-sky-900/5 border border-sky-50 overflow-hidden"
+            className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-lg shadow-sky-900/5 border border-sky-50 overflow-hidden"
           >
              <div className="p-6 border-b border-slate-100">
                <h3 className="font-bold text-xl text-slate-800">Lịch sử học tập</h3>
@@ -1107,7 +1107,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 const hasFile = !!cls.homeworkFile;
                 
                 return (
-                  <div key={cls.id} className="bg-white rounded-3xl border border-sky-50 shadow-lg shadow-sky-900/5 overflow-hidden">
+                  <div key={cls.id} className="bg-white/80 backdrop-blur-xl rounded-3xl border border-sky-50 shadow-lg shadow-sky-900/5 overflow-hidden">
                     {/* Header of homework card */}
                     <div className="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>
@@ -1189,7 +1189,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
                       {/* Your Submitted answers for standard homework */}
                       {cls.studentSubmission && !isSelectedForSubmit && (
-                        <div className="border border-slate-100 rounded-2xl bg-white p-4 space-y-3 shadow-sm">
+                        <div className="border border-slate-100 rounded-2xl bg-white/80 backdrop-blur-xl p-4 space-y-3 shadow-sm">
                           <h5 className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                             <Check className="w-4 h-4 text-sky-600" />
                             Bài làm của bạn đã nộp
@@ -1223,7 +1223,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
                       {/* Display Completed Quiz & Score Details */}
                       {hasQuiz && cls.studentQuizSubmission && (
-                        <div className="border border-slate-100 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
+                        <div className="border border-slate-100 rounded-2xl bg-white/80 backdrop-blur-xl p-5 space-y-4 shadow-sm">
                           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <h5 className="text-xs font-black text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
                               <Check className="w-4 h-4 text-emerald-600" />
@@ -1283,7 +1283,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         <motion.div 
                           initial={{ opacity: 0, height: 0 }}
                           animate={{ opacity: 1, height: 'auto' }}
-                          className="bg-white border border-sky-100 rounded-2xl p-5 space-y-4 shadow-sm"
+                          className="bg-white/80 backdrop-blur-xl border border-sky-100 rounded-2xl p-5 space-y-4 shadow-sm"
                         >
                           <div className="flex items-center justify-between">
                             <h5 className="text-sm font-black text-slate-800 flex items-center gap-1.5">
@@ -1454,7 +1454,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
         {/* Pagination Section */}
         {totalPages > 1 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-white rounded-3xl border border-sky-50 shadow-sm">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-white/80 backdrop-blur-xl rounded-3xl border border-sky-50 shadow-sm">
             <div className="text-xs sm:text-sm text-slate-500">
               Hiển thị <span className="font-semibold text-slate-700">{((currentPage - 1) * CLASSES_PER_PAGE) + 1}</span> - <span className="font-semibold text-slate-700">{Math.min(currentPage * CLASSES_PER_PAGE, activePortalTab === 'history' ? sortedClasses.length : homeworkSessions.length)}</span> trong tổng số <span className="font-semibold text-slate-700">{activePortalTab === 'history' ? sortedClasses.length : homeworkSessions.length}</span> mục
             </div>
@@ -1502,14 +1502,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[9999] flex items-center justify-center p-4"
+            className="fixed inset-0 bg-black/80  z-[9999] flex items-center justify-center p-4"
             onClick={() => setZoomedQr(false)}
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-white p-6 rounded-3xl max-w-sm w-full relative shadow-2xl flex flex-col items-center"
+              className="bg-white/80 backdrop-blur-xl p-6 rounded-3xl max-w-sm w-full relative shadow-2xl flex flex-col items-center"
               onClick={(e) => e.stopPropagation()}
             >
               <button
@@ -1557,7 +1557,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[9999] flex items-center justify-center p-4 overflow-y-auto"
+            className="fixed inset-0 bg-black/60  z-[9999] flex items-center justify-center p-4 overflow-y-auto"
             onClick={() => setShowStudentDetailsModal(false)}
           >
             <motion.div
@@ -1716,7 +1716,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/65 backdrop-blur-md z-[9999] flex items-center justify-center p-4"
+            className="fixed inset-0 bg-black/65  z-[9999] flex items-center justify-center p-4"
             onClick={() => setShowAvatarPicker(false)}
           >
             <motion.div
@@ -1932,7 +1932,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[9999] flex items-center justify-center p-4 overflow-y-auto"
+            className="fixed inset-0 bg-black/60  z-[9999] flex items-center justify-center p-4 overflow-y-auto"
             onClick={() => setShowWeeklyScheduleModal(false)}
           >
             <motion.div
@@ -1981,7 +1981,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   </div>
 
                   {/* Day breakdown */}
-                  <div className="divide-y divide-slate-100 border border-slate-200/60 rounded-xl overflow-hidden bg-white">
+                  <div className="divide-y divide-slate-100 border border-slate-200/60 rounded-xl overflow-hidden bg-white/80 backdrop-blur-xl">
                     <div className="p-3.5 flex items-center justify-between hover:bg-slate-50 text-xs">
                       <div className="flex items-center gap-2.5">
                         <span className="w-8 h-8 rounded-full bg-[#154398]/10 text-[#154398] flex items-center justify-center font-black">2</span>
@@ -2104,7 +2104,7 @@ function StudentNotificationBell({ tutorId, studentId }: { tutorId: string, stud
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/20 text-white font-bold flex items-center justify-center transition-all focus:outline-none focus:ring-2 focus:ring-white/50 focus:ring-offset-2 relative cursor-pointer outline-none"
+        className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30  border border-white/20 text-white font-bold flex items-center justify-center transition-all focus:outline-none focus:ring-2 focus:ring-white/50 focus:ring-offset-2 relative cursor-pointer outline-none"
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (

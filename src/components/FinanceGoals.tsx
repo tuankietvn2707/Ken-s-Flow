@@ -85,10 +85,10 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
   return (
     <motion.div 
       initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
-      className="bg-white/60 backdrop-blur-md border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px] overflow-hidden"
+      className="bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px] overflow-hidden"
     >
       <div className="flex flex-col">
-        <div className="px-8 py-6 border-b border-white/40 flex justify-between items-center bg-white/40">
+        <div className="px-8 py-6 border-b border-white/40 flex justify-between items-center bg-white">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 shadow-sm">
               <Target className="w-5 h-5" />
@@ -122,7 +122,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                     placeholder="e.g.: Buy new Macbook..." 
                     value={goalName} 
                     onChange={e => setGoalName(e.target.value)}
-                    className="bg-white/80 border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20"
+                    className="bg-white border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20"
                     required
                   />
                 </div>
@@ -136,7 +136,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                       const val = e.target.value.replace(/[^0-9]/g, '');
                       setGoalTargetStr(val ? formatNumber(parseInt(val, 10)) : '');
                     }}
-                    className="bg-white/80 border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20 font-semibold"
+                    className="bg-white border-sky-200/60 focus:border-sky-400 focus:ring-sky-400/20 font-semibold"
                     required
                   />
                 </div>
@@ -165,7 +165,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                 <motion.div 
                   initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.1, duration: 0.3 }}
                   key={goal.id} 
-                  className="p-5 bg-white/70 backdrop-blur-md rounded-[20px] border border-white shadow-[0_4px_16px_rgba(0,0,0,0.03)] group relative overflow-hidden transition-all hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:-translate-y-0.5"
+                  className="p-5 bg-white/80 backdrop-blur-xl  rounded-[20px] border border-white shadow-[0_4px_16px_rgba(0,0,0,0.03)] group relative overflow-hidden transition-all hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:-translate-y-0.5"
                 >
                   <div className="flex justify-between items-start mb-3">
                     <div className="flex items-center gap-2">
@@ -208,7 +208,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                             const val = e.target.value.replace(/[^0-9]/g, '');
                             setDepositAmountStr(val ? formatNumber(parseInt(val, 10)) : '');
                           }}
-                          className="h-9 text-sm bg-white/80 border-transparent focus:border-sky-300 font-semibold"
+                          className="h-9 text-sm bg-white border-transparent focus:border-sky-300 font-semibold"
                         />
                       </div>
                       <Button 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip } from './types';
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check } from 'lucide-react';
 import { auth, db, setCachedAccessToken } from './firebase';
@@ -7,15 +7,15 @@ import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, g
 import { Toaster, toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 
-// Lazy loaded components
-const Dashboard = lazy(() => import('./components/Dashboard'));
-const StudentManagement = lazy(() => import('./components/StudentManagement'));
-const ClassTracker = lazy(() => import('./components/ClassTracker'));
-const HomeworkManagement = lazy(() => import('./components/HomeworkManagement'));
-const FinancialTracking = lazy(() => import('./components/FinancialTracking'));
-const SalaryTracker = lazy(() => import('./components/SalaryTracker'));
-const PersonalFinance = lazy(() => import('./components/PersonalFinance'));
-const GlobalChatbot = lazy(() => import('./components/GlobalChatbot'));
+// Eagerly loaded components for better performance
+import Dashboard from './components/Dashboard';
+import StudentManagement from './components/StudentManagement';
+import ClassTracker from './components/ClassTracker';
+import HomeworkManagement from './components/HomeworkManagement';
+import FinancialTracking from './components/FinancialTracking';
+import SalaryTracker from './components/SalaryTracker';
+import PersonalFinance from './components/PersonalFinance';
+import GlobalChatbot from './components/GlobalChatbot';
 
 import Login from './components/Login';
 import LandingPage from './components/LandingPage';
@@ -862,7 +862,7 @@ export default function App() {
                 >
                   <Wallet className="w-12 h-12" />
                 </motion.div>
-                <div className="absolute inset-0 bg-sky-400 blur-xl opacity-50 -z-10 rounded-full"></div>
+                <div className="absolute inset-0 bg-sky-400  opacity-50 -z-10 rounded-full"></div>
               </div>
               
               <div className="h-28 flex items-center justify-center mb-0 overflow-visible relative">
@@ -922,7 +922,7 @@ export default function App() {
 
       <div className="min-h-screen text-slate-900 font-sans relative bg-slate-50">
       <Toaster position="top-center" richColors theme="light" />
-      <nav className="bg-white/85 backdrop-blur-md border-b border-slate-200/50 fixed w-full top-0 z-50 shadow-xs transition-all">
+      <nav className="bg-white/85  border-b border-slate-200/50 fixed w-full top-0 z-50 shadow-xs transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center h-16 relative w-full">
             <div className="flex-1 flex items-center justify-start">
@@ -950,7 +950,7 @@ export default function App() {
               <motion.div 
                 layout
                 transition={{ type: "spring", stiffness: 130, damping: 20, mass: 1 }}
-                className={`flex items-center bg-white/85 backdrop-blur-md border border-sky-200/40 rounded-2xl shadow-sm ${isNavExpanded ? 'gap-2 p-1.5' : 'p-1'}`}
+                className={`flex items-center bg-white/85  border border-sky-200/40 rounded-2xl shadow-sm ${isNavExpanded ? 'gap-2 p-1.5' : 'p-1'}`}
               >
                 <AnimatePresence mode="popLayout">
                   {(() => {
@@ -1098,37 +1098,25 @@ export default function App() {
           </div>
         ) : (
           <div className="relative">
-            <Suspense fallback={
-              <div className="py-10">
-                <div className="max-w-4xl mx-auto space-y-6">
-                  <div className="skeleton h-10 w-1/3"></div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
-                    <div className="skeleton-card h-40"></div>
-                    <div className="skeleton-card h-40" style={{ animationDelay: '0.15s' }}></div>
-                    <div className="skeleton-card h-40" style={{ animationDelay: '0.3s' }}></div>
-                  </div>
-                </div>
-              </div>
-            }>
-              <div className={activeTab === 'dashboard' ? 'block animate-fade-in' : 'hidden'}>
+              <div className={activeTab === 'dashboard' ? 'block' : 'hidden'}>
                 <Dashboard students={students} classes={classes} salarySlips={salarySlips} setActiveTab={setActiveTab} displayName={displayName} addClass={addClass} />
               </div>
-              <div className={activeTab === 'students' ? 'block animate-fade-in' : 'hidden'}>
+              <div className={activeTab === 'students' ? 'block' : 'hidden'}>
                 <StudentManagement students={students} addStudent={addStudent} updateStudent={updateStudent} deleteStudent={deleteStudent} classes={classes} markClassesAsPaid={markClassesAsPaid} />
               </div>
-              <div className={activeTab === 'classes' ? 'block animate-fade-in' : 'hidden'}>
+              <div className={activeTab === 'classes' ? 'block' : 'hidden'}>
                 <ClassTracker students={students} classes={classes} addClass={addClass} updateClass={updateClass} deleteClass={deleteClass} />
               </div>
-              <div className={activeTab === 'homework' ? 'block animate-fade-in' : 'hidden'}>
+              <div className={activeTab === 'homework' ? 'block' : 'hidden'}>
                 <HomeworkManagement students={students} classes={classes} updateClass={updateClass} />
               </div>
-              <div className={activeTab === 'finances' ? 'block animate-fade-in' : 'hidden'}>
+              <div className={activeTab === 'finances' ? 'block' : 'hidden'}>
                 <FinancialTracking students={students} classes={classes} markClassesAsPaid={markClassesAsPaid} undoLastPayment={undoLastPayment} />
               </div>
-              <div className={activeTab === 'salary' ? 'block animate-fade-in' : 'hidden'}>
+              <div className={activeTab === 'salary' ? 'block' : 'hidden'}>
                 <SalaryTracker salarySlips={salarySlips} addSalarySlip={addSalarySlip} updateSalarySlip={updateSalarySlip} deleteSalarySlip={deleteSalarySlip} />
               </div>
-              <div className={activeTab === 'personal_finance' ? 'block animate-fade-in' : 'hidden'}>
+              <div className={activeTab === 'personal_finance' ? 'block' : 'hidden'}>
                 <PersonalFinance 
                   transactions={transactions}
                   financeHistory={financeHistory}
@@ -1144,7 +1132,6 @@ export default function App() {
                   deleteFinanceHistory={deleteFinanceHistory}
                 />
               </div>
-            </Suspense>
           </div>
         )}
       </main>
@@ -1192,8 +1179,8 @@ export default function App() {
 
       {/* Global Loading Overlay */}
       {isProcessing && (
-        <div id="loading-overlay" className="fixed inset-0 z-[120] flex items-center justify-center bg-sky-900/20 backdrop-blur-md">
-          <div className="flex flex-col items-center bg-white/80 p-8 rounded-3xl shadow-2xl border border-white/60 backdrop-blur-xl">
+        <div id="loading-overlay" className="fixed inset-0 z-[120] flex items-center justify-center bg-sky-900/20 ">
+          <div className="flex flex-col items-center bg-white/80 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/60 ">
             <div className="animate-spin rounded-full h-12 w-12 border-4 border-sky-200 border-b-sky-600 mb-4"></div>
             <span className="text-sky-950 font-bold tracking-tight">Processing...</span>
           </div>
@@ -1302,7 +1289,7 @@ function Onboarding({ onSave }: { onSave: (name: string) => void }) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Enter your name..."
-              className="bg-white/70"
+              className="bg-white"
             />
           </div>
           <Button
@@ -1373,7 +1360,7 @@ function NotificationMenu({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-sky-100 overflow-hidden z-50 flex flex-col origin-top-right transform"
+            className="absolute right-0 mt-2 w-80 sm:w-96 bg-white/80 backdrop-blur-xl rounded-2xl shadow-xl border border-sky-100 overflow-hidden z-50 flex flex-col origin-top-right transform"
           >
             <div className="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
               <span className="font-bold text-xs text-sky-900 uppercase tracking-wider">Thông báo học phí</span>
@@ -1521,7 +1508,7 @@ function UserMenu({ user, handleLogout, onViewHistory }: { user: User, handleLog
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-sky-100 overflow-hidden z-50 flex flex-col origin-top-right transform"
+            className="absolute right-0 mt-2 w-64 bg-white/80 backdrop-blur-xl rounded-2xl shadow-xl border border-sky-100 overflow-hidden z-50 flex flex-col origin-top-right transform"
           >
             <div className="px-4 py-4 border-b border-sky-100 bg-sky-50/50 text-center">
               <div className="w-14 h-14 rounded-full bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-2xl mx-auto mb-3 shadow-inner overflow-hidden">

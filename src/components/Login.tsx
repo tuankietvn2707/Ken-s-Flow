@@ -57,9 +57,9 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
   return (
     <div className="min-h-screen flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans relative overflow-hidden bg-slate-50">
       {/* Animated Mesh Gradients */}
-      <div className="absolute top-0 -left-4 w-72 h-72 bg-sky-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob pointer-events-none"></div>
-      <div className="absolute top-0 -right-4 w-72 h-72 bg-purple-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob animation-delay-2000 pointer-events-none"></div>
-      <div className="absolute -bottom-8 left-20 w-72 h-72 bg-emerald-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob animation-delay-4000 pointer-events-none"></div>
+      <div className="absolute top-0 -left-4 w-72 h-72 bg-sky-300 rounded-full mix-blend-multiply  opacity-30 animate-blob pointer-events-none"></div>
+      <div className="absolute top-0 -right-4 w-72 h-72 bg-purple-300 rounded-full mix-blend-multiply  opacity-30 animate-blob animation-delay-2000 pointer-events-none"></div>
+      <div className="absolute -bottom-8 left-20 w-72 h-72 bg-emerald-300 rounded-full mix-blend-multiply  opacity-30 animate-blob animation-delay-4000 pointer-events-none"></div>
 
       {/* Floating Decorative Elements */}
       <div className="absolute top-[20%] left-[8%] animate-float-slow opacity-50 pointer-events-none">
@@ -123,7 +123,7 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
         transition={{ duration: 0.6, delay: 0.15, ease: [0.25, 0.46, 0.45, 0.94] }}
         className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10"
       >
-        <div className="bg-white/70 backdrop-blur-2xl border border-white/60 shadow-[0_8px_40px_rgba(14,165,233,0.08)] rounded-[28px] py-8 px-6 sm:px-10 relative overflow-hidden">
+        <div className="bg-white/80 backdrop-blur-xl  border border-white/60 shadow-[0_8px_40px_rgba(14,165,233,0.08)] rounded-[28px] py-8 px-6 sm:px-10 relative overflow-hidden">
           <div className="bg-noise rounded-[28px]"></div>
           <div className="relative z-10">
             <form className="space-y-5" onSubmit={handleSubmit}>
@@ -143,7 +143,7 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="bg-white/80 border-slate-200/80 focus:border-sky-400 focus:ring-sky-200"
+                  className="bg-white border-slate-200/80 focus:border-sky-400 focus:ring-sky-200"
                   placeholder="you@example.com"
                 />
               </div>
@@ -155,7 +155,7 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="bg-white/80 border-slate-200/80 focus:border-sky-400 focus:ring-sky-200"
+                  className="bg-white border-slate-200/80 focus:border-sky-400 focus:ring-sky-200"
                   placeholder="••••••••"
                 />
               </div>
@@ -178,7 +178,7 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
                   <div className="w-full border-t border-slate-200/80" />
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="px-3 bg-white/70 text-slate-500 font-medium rounded-full">Hoặc tiếp tục với</span>
+                  <span className="px-3 bg-white text-slate-500 font-medium rounded-full">Hoặc tiếp tục với</span>
                 </div>
               </div>
 
@@ -187,7 +187,7 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
                   variant="outline"
                   onClick={handleGoogleLogin}
                   disabled={loading}
-                  className="w-full flex items-center justify-center border-slate-200/80 bg-white/60 hover:bg-white hover:shadow-md transition-all duration-300 rounded-[16px] py-5 group btn-magnetic"
+                  className="w-full flex items-center justify-center border-slate-200/80 bg-white/80 backdrop-blur-xl hover:bg-white hover:shadow-md transition-all duration-300 rounded-[16px] py-5 group btn-magnetic"
                 >
                   <svg className="w-5 h-5 mr-2.5" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />

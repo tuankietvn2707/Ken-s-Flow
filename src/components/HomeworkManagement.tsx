@@ -192,7 +192,7 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
 
       {/* Stats Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4">
+        <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4">
           <div className="p-3 bg-sky-50 text-sky-600 rounded-2xl">
             <Paperclip className="w-6 h-6" />
           </div>
@@ -202,7 +202,7 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4">
+        <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4">
           <div className="p-3 bg-amber-50 text-amber-600 rounded-2xl">
             <AlertCircle className="w-6 h-6" />
           </div>
@@ -214,7 +214,7 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4">
+        <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4">
           <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl">
             <CheckCircle2 className="w-6 h-6" />
           </div>
@@ -230,7 +230,7 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left column: List of assignments */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-4 space-y-4">
+          <div className="bg-white/80 backdrop-blur-xl rounded-3xl border border-slate-100 shadow-sm p-4 space-y-4">
             {/* Search and Filters */}
             <div className="space-y-3">
               <input
@@ -340,7 +340,7 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
           {selectedClass ? (
             <motion.div
               layoutId={`detail-${selectedClass.id}`}
-              className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 space-y-6"
+              className="bg-white/80 backdrop-blur-xl rounded-3xl border border-slate-100 shadow-sm p-6 space-y-6"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
                 <div>

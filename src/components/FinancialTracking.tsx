@@ -244,12 +244,12 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
 
       <motion.div 
         initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.2 }}
-        className="bg-white/40 backdrop-blur-md rounded-[32px] shadow-[0_8px_32px_rgba(0,0,0,0.06)] border border-white/60 overflow-hidden relative"
+        className="bg-white/80 backdrop-blur-xl  rounded-[32px] shadow-[0_8px_32px_rgba(0,0,0,0.06)] border border-white/60 overflow-hidden relative"
       >
         <div className="bg-noise rounded-[32px]"></div>
         <div className="overflow-x-auto relative z-10">
           <table className="min-w-full border-collapse">
-            <thead className="bg-white/40 border-b border-sky-100/50 backdrop-blur-md sticky top-0 z-10">
+            <thead className="bg-white border-b border-sky-100/50  sticky top-0 z-10">
               <tr>
                 <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Student</th>
                 <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Fee/Session</th>
@@ -268,7 +268,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                 </tr>
               ) : (
                 allFinancials.map(({ student, totalUnpaidSessions, totalOwed, potentialRevenue, unpaidClassIds, unpaidClasses, hasPaidClasses }) => (
-                  <tr key={student.id} className="group hover:bg-white/80 hover:shadow-[0_4px_24px_rgba(14,165,233,0.06)] transition-all duration-300 relative z-0 hover:z-10 bg-transparent">
+                  <tr key={student.id} className="group hover:bg-white hover:shadow-[0_4px_24px_rgba(14,165,233,0.06)] transition-all duration-300 relative z-0 hover:z-10 bg-transparent">
                     <td className="px-6 py-5 whitespace-nowrap border-b border-sky-50/50">
                       <div className="text-[15px] font-extrabold text-sky-950 tracking-tight">{student.name}</div>
                     </td>
@@ -278,7 +278,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                     <td className="px-6 py-5 whitespace-nowrap border-b border-sky-50/50">
                       <div className="flex flex-col gap-2">
                         <span 
-                          className="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold border shadow-sm backdrop-blur-sm transition-all duration-300 w-fit"
+                          className="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold border shadow-sm  transition-all duration-300 w-fit"
                           style={getDynamicSessionStyle(totalUnpaidSessions, student.feeCycle || 8)}
                         >
                           {totalUnpaidSessions} / {student.feeCycle || 8} sessions
@@ -325,7 +325,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                           }}
                           disabled={!hasPaidClasses}
                           title="Undo last payment"
-                          className="h-9 w-9 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white/50 backdrop-blur-sm border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
+                          className="h-9 w-9 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white  border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
                         >
                           <RotateCcw className="w-4 h-4" />
                         </Button>
@@ -341,7 +341,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                             handleMarkAsPaid(student, unpaidClassIds, totalUnpaidSessions, potentialRevenue, totalOwed, unpaidClasses);
                           }}
                           disabled={unpaidClasses.length === 0}
-                          className={`rounded-[14px] shadow-[0_4px_16px_rgba(14,165,233,0.3)] hover:shadow-[0_8px_24px_rgba(14,165,233,0.4)] ${unpaidClasses.length > 0 ? 'bg-sky-500 hover:bg-sky-600 text-white' : 'bg-white/50 text-sky-800'}`}
+                          className={`rounded-[14px] shadow-[0_4px_16px_rgba(14,165,233,0.3)] hover:shadow-[0_8px_24px_rgba(14,165,233,0.4)] ${unpaidClasses.length > 0 ? 'bg-sky-500 hover:bg-sky-600 text-white' : 'bg-white text-sky-800'}`}
                         >
                           <CheckCircle className="w-4 h-4 mr-1.5" />
                           Mark as Paid
@@ -361,7 +361,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.3 }}
-        className="bg-white rounded-[32px] p-8 shadow-[0_8px_32px_rgba(0,0,0,0.04)] border border-sky-100"
+        className="bg-white/80 backdrop-blur-xl rounded-[32px] p-8 shadow-[0_8px_32px_rgba(0,0,0,0.04)] border border-sky-100"
       >
         <div className="flex items-center gap-3 mb-6">
           <div className="p-3 bg-sky-50 text-sky-600 rounded-2xl border border-sky-100">
@@ -502,7 +502,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                   <Copy className="w-3.5 h-3.5" />
                 </button>
                 
-                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-md">
+                <div className="bg-white/80 backdrop-blur-xl p-3 rounded-2xl border border-slate-100 shadow-md">
                   <img
                     src={`https://img.vietqr.io/image/${getVietQrBankId(bankId)}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi&accountName=${encodeURIComponent(accountName)}`}
                     alt="VietQR Demo Preview"

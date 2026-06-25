@@ -4,7 +4,7 @@ import { FileText, ArrowLeft, Scale, ShieldAlert, CheckCircle } from 'lucide-rea
 export default function TermsOfService() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto bg-white rounded-3xl shadow-xl shadow-slate-100 border border-slate-100 p-8 sm:p-12">
+      <div className="max-w-3xl mx-auto bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl shadow-slate-100 border border-slate-100 p-8 sm:p-12">
         
         {/* Header */}
         <div className="flex flex-col items-center text-center pb-8 border-b border-slate-100">

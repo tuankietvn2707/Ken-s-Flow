@@ -88,7 +88,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-sky-950/40 backdrop-blur-md print:hidden"
+            className="absolute inset-0 bg-sky-950/40  print:hidden"
           />
 
           {/* Modal Content */}
@@ -97,7 +97,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            className="relative w-full max-w-[720px] bg-white/70 backdrop-blur-md rounded-[32px] shadow-[0_24px_80px_-12px_rgba(14,165,233,0.2)] border border-white max-h-[90vh] flex flex-col print:shadow-none print:max-h-none print:h-auto print:border-none print:bg-white"
+            className="relative w-full max-w-[720px] bg-white/80 backdrop-blur-xl  rounded-[32px] shadow-[0_24px_80px_-12px_rgba(14,165,233,0.2)] border border-white max-h-[90vh] flex flex-col print:shadow-none print:max-h-none print:h-auto print:border-none print:bg-white"
           >
             {/* Close Button */}
             <div className="absolute -top-4 -right-4 z-10 print:hidden">
@@ -111,7 +111,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-8 custom-scrollbar print:overflow-visible print:p-0">
               {/* === RECEIPT CARD === */}
-              <div ref={receiptRef} className="bg-white rounded-[24px] shadow-sm border border-sky-50 overflow-hidden relative print:shadow-none print:border-none" style={{ fontFamily: 'Inter, sans-serif', fontFeatureSettings: '"kern" 0', letterSpacing: 'normal' }}>
+              <div ref={receiptRef} className="bg-white/80 backdrop-blur-xl rounded-[24px] shadow-sm border border-sky-50 overflow-hidden relative print:shadow-none print:border-none" style={{ fontFamily: 'Inter, sans-serif', fontFeatureSettings: '"kern" 0', letterSpacing: 'normal' }}>
                 {/* Header Gradient Line */}
                 <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-blue-500 via-sky-400 to-indigo-500"></div>
                 
@@ -156,8 +156,8 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
 
                   {/* Total Amount Focus */}
                   <div className="relative overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-600 rounded-[20px] p-6 text-white shadow-lg shadow-emerald-500/20 mb-8">
-                    <div className="absolute -right-10 -top-10 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
-                    <div className="absolute -left-10 -bottom-10 w-32 h-32 bg-teal-400/20 rounded-full blur-xl"></div>
+                    <div className="absolute -right-10 -top-10 w-40 h-40 bg-white/10 rounded-full "></div>
+                    <div className="absolute -left-10 -bottom-10 w-32 h-32 bg-teal-400/20 rounded-full "></div>
                     
                     <div className="relative z-10 flex items-center gap-2 opacity-90 mb-1">
                       <Wallet className="w-4 h-4" />
@@ -253,7 +253,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
             </div>
 
             {/* Sticky Action Footer */}
-            <div className="bg-white/80 backdrop-blur-xl border-t border-sky-100 p-4 sm:px-8 sm:py-5 flex flex-col sm:flex-row gap-3 justify-end rounded-b-[32px] print:hidden">
+            <div className="bg-white/80 backdrop-blur-xl  border-t border-sky-100 p-4 sm:px-8 sm:py-5 flex flex-col sm:flex-row gap-3 justify-end rounded-b-[32px] print:hidden">
               <button
                 onClick={handlePrint}
                 className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-sky-200 text-sky-700 font-bold hover:bg-sky-50 transition-colors shadow-sm"

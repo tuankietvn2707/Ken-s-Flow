@@ -40,7 +40,7 @@ export default function SuccessAnimation({ isVisible, onComplete }: Props) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-white/20 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-white/20 "
           />
 
           <div className="relative">

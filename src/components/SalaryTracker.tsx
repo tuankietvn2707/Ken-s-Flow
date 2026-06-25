@@ -221,8 +221,8 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:shadow-[0_8px_40px_rgba(14,165,233,0.12)] transition-all duration-300 p-8 rounded-[24px] flex flex-col gap-2 relative overflow-hidden group hover:-translate-y-1 mt-1">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/50 rounded-full blur-[40px] -mr-10 -mt-10 opacity-60 group-hover:bg-sky-200/60 transition-colors pointer-events-none"></div>
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="bg-white/90  border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:shadow-[0_8px_40px_rgba(14,165,233,0.12)] transition-all duration-300 p-8 rounded-[24px] flex flex-col gap-2 relative overflow-hidden group hover:-translate-y-1 mt-1">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/50 rounded-full  -mr-10 -mt-10 opacity-60 group-hover:bg-sky-200/60 transition-colors pointer-events-none"></div>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
               <div className="p-3 bg-gradient-to-br from-sky-100 to-sky-50 text-sky-600 rounded-2xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
@@ -239,8 +239,8 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
           </div>
         </motion.div>
 
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.32, 0.72, 0, 1] }} className="bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:shadow-[0_8px_40px_rgba(16,185,129,0.12)] transition-all duration-300 p-8 rounded-[24px] flex flex-col gap-2 relative overflow-hidden group hover:-translate-y-1 mt-1">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100/50 rounded-full blur-[40px] -mr-10 -mt-10 opacity-60 group-hover:bg-emerald-200/60 transition-colors pointer-events-none"></div>
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.32, 0.72, 0, 1] }} className="bg-white/90  border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:shadow-[0_8px_40px_rgba(16,185,129,0.12)] transition-all duration-300 p-8 rounded-[24px] flex flex-col gap-2 relative overflow-hidden group hover:-translate-y-1 mt-1">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100/50 rounded-full  -mr-10 -mt-10 opacity-60 group-hover:bg-emerald-200/60 transition-colors pointer-events-none"></div>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
               <div className="p-3 bg-gradient-to-br from-emerald-100 to-emerald-50 text-emerald-600 rounded-2xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
@@ -255,8 +255,8 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
           </div>
         </motion.div>
         
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.8, ease: [0.32, 0.72, 0, 1] }} className="bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:shadow-[0_8px_40px_rgba(244,63,94,0.12)] transition-all duration-300 p-8 rounded-[24px] flex flex-col gap-2 relative overflow-hidden group hover:-translate-y-1 mt-1">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-rose-100/50 rounded-full blur-[40px] -mr-10 -mt-10 opacity-60 group-hover:bg-rose-200/60 transition-colors pointer-events-none"></div>
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.8, ease: [0.32, 0.72, 0, 1] }} className="bg-white/90  border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:shadow-[0_8px_40px_rgba(244,63,94,0.12)] transition-all duration-300 p-8 rounded-[24px] flex flex-col gap-2 relative overflow-hidden group hover:-translate-y-1 mt-1">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-rose-100/50 rounded-full  -mr-10 -mt-10 opacity-60 group-hover:bg-rose-200/60 transition-colors pointer-events-none"></div>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
               <div className="p-3 bg-gradient-to-br from-rose-100 to-rose-50 text-rose-600 rounded-2xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
@@ -273,7 +273,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
       </div>
 
       {chartData.length > 0 && (
-        <div className="bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-6 md:p-8 rounded-[24px]">
+        <div className="bg-white/90  border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-6 md:p-8 rounded-[24px]">
           <h2 className="text-xl font-extrabold text-sky-950 mb-6 tracking-tight">Net Income Trend (12 Months)</h2>
           <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -302,7 +302,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
       <div className="space-y-6">
         <h2 className="text-2xl font-extrabold text-sky-950 tracking-tight">Salary History</h2>
         {sortedSlips.length === 0 ? (
-          <div className="bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-12 rounded-[24px] text-center flex flex-col items-center">
+          <div className="bg-white/90  border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-12 rounded-[24px] text-center flex flex-col items-center">
             <div className="p-5 bg-sky-50 rounded-full mb-4 group-hover:scale-110 transition-transform">
               <Banknote className="w-12 h-12 text-sky-300" />
             </div>
@@ -318,9 +318,9 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                 const net = gross - deducts;
                 
                 return (
-                  <motion.div key={slip.id} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} className="bg-white/90 backdrop-blur-xl p-6 md:p-8 rounded-[24px] border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_8px_40px_rgb(14,165,233,0.08)] transition-all duration-300 flex flex-col relative group overflow-hidden">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/50 rounded-full blur-[40px] -mr-10 -mt-10 opacity-50 group-hover:bg-sky-200/50 transition-colors pointer-events-none"></div>
-                    <div className="absolute bottom-0 left-0 w-32 h-32 bg-indigo-100/50 rounded-full blur-[40px] -ml-10 -mb-10 opacity-50 group-hover:bg-indigo-200/50 transition-colors pointer-events-none"></div>
+                  <motion.div key={slip.id} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} className="bg-white/90  p-6 md:p-8 rounded-[24px] border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_8px_40px_rgb(14,165,233,0.08)] transition-all duration-300 flex flex-col relative group overflow-hidden">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/50 rounded-full  -mr-10 -mt-10 opacity-50 group-hover:bg-sky-200/50 transition-colors pointer-events-none"></div>
+                    <div className="absolute bottom-0 left-0 w-32 h-32 bg-indigo-100/50 rounded-full  -ml-10 -mb-10 opacity-50 group-hover:bg-indigo-200/50 transition-colors pointer-events-none"></div>
                     
                     <div className="flex justify-between items-start mb-6 relative z-10 border-b border-slate-100 pb-5">
                       <div>
@@ -367,7 +367,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                         <p className="font-bold text-emerald-700 border-b border-emerald-100/60 pb-2 mb-3 tracking-tight uppercase text-xs flex items-center gap-1.5">
                            <Plus className="w-3.5 h-3.5" /> Incomes
                         </p>
-                        <div className="flex justify-between items-center bg-white/50 px-3 py-2 rounded-lg"><span>Base Salary:</span> <span className="font-bold text-emerald-800">{formatVND(slip.baseSalary)}</span></div>
+                        <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl px-3 py-2 rounded-lg"><span>Base Salary:</span> <span className="font-bold text-emerald-800">{formatVND(slip.baseSalary)}</span></div>
                         {slip.allowances?.map((a, i) => (
                            <div key={i} className="flex justify-between items-center px-3 py-1"><span>{a.label}:</span> <span className="font-semibold text-emerald-800">{formatVND(a.amount)}</span></div>
                         ))}
@@ -385,7 +385,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                         {slip.bhxh > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Social Ins (8%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhxh)}</span></div>}
                         {slip.bhyt > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Health Ins (1.5%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhyt)}</span></div>}
                         {slip.bhtn > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Unemployment (1%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhtn)}</span></div>}
-                        {slip.incomeTax > 0 && <div className="flex justify-between items-center bg-white/50 px-3 py-2 rounded-lg mt-1"><span>Income Tax:</span> <span className="font-bold text-rose-800">-{formatVND(slip.incomeTax)}</span></div>}
+                        {slip.incomeTax > 0 && <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl px-3 py-2 rounded-lg mt-1"><span>Income Tax:</span> <span className="font-bold text-rose-800">-{formatVND(slip.incomeTax)}</span></div>}
                         {slip.otherDeductions?.map((d, i) => (
                            <div key={i} className="flex justify-between items-center px-3 py-1"><span className="truncate max-w-[100px]">{d.label}:</span> <span className="font-semibold text-rose-800">-{formatVND(d.amount)}</span></div>
                         ))}
@@ -411,7 +411,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                 <Calendar className="w-5 h-5 text-indigo-500 bg-indigo-50 p-1 rounded-lg" /> BASIC INFO
              </div>
              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 bg-slate-50/80 p-5 rounded-2xl border border-slate-200/60 shadow-sm relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-100/40 rounded-full blur-[40px] -mr-10 -mt-10 pointer-events-none"></div>
+                <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-100/40 rounded-full  -mr-10 -mt-10 pointer-events-none"></div>
                 
                 <div className="relative z-10">
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-slate-400" /> Salary Month</label>
@@ -455,7 +455,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
               </div>
               
               <div className="bg-emerald-50/40 p-5 rounded-2xl border border-emerald-100/60 shadow-sm space-y-5 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-200/20 rounded-full blur-[40px] -mr-10 -mt-10 pointer-events-none"></div>
+                <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-200/20 rounded-full  -mr-10 -mt-10 pointer-events-none"></div>
                 <div className="relative z-10">
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">Base Salary (Gross)</label>
                   <div className="relative">
@@ -495,7 +495,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
               </div>
 
              <div className="bg-rose-50/40 p-5 rounded-2xl border border-rose-100/60 shadow-sm space-y-5 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-rose-200/20 rounded-full blur-[40px] -mr-10 -mt-10 pointer-events-none"></div>
+                <div className="absolute top-0 right-0 w-32 h-32 bg-rose-200/20 rounded-full  -mr-10 -mt-10 pointer-events-none"></div>
                 <div className="grid grid-cols-3 gap-3 relative z-10">
                   <div>
                      <label className="block text-xs font-semibold text-slate-600 mb-1.5">Social Ins (8%)</label>
@@ -538,8 +538,8 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
           
           <div className="relative overflow-hidden rounded-2xl shadow-lg border border-sky-500/20">
              <div className="absolute inset-0 bg-gradient-to-r from-sky-600 via-indigo-600 to-purple-600"></div>
-             <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-[80px] pointer-events-none"></div>
-             <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/10 rounded-full blur-[80px] pointer-events-none"></div>
+             <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full  pointer-events-none"></div>
+             <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/10 rounded-full  pointer-events-none"></div>
              
              <div className="relative z-10 p-6 md:p-8 flex flex-col md:flex-row justify-between items-center gap-6">
                <div>

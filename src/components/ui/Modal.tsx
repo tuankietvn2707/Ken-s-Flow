@@ -45,7 +45,7 @@ export function Modal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
-            className="absolute inset-0 bg-slate-950/50 backdrop-blur-[6px]"
+            className="absolute inset-0 bg-slate-950/50 "
             onClick={onClose}
           />
           <motion.div
@@ -87,7 +87,7 @@ export function Modal({
             </div>
 
             {footer && (
-              <div className="px-8 py-5 border-t border-sky-100/50 flex justify-end gap-3 rounded-b-[32px] bg-white/40 backdrop-blur-md">
+              <div className="px-8 py-5 border-t border-sky-100/50 flex justify-end gap-3 rounded-b-[32px] bg-white/80 backdrop-blur-xl ">
                 {footer}
               </div>
             )}

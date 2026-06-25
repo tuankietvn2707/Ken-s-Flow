@@ -76,7 +76,7 @@ const ChatInput = ({ onSend, isLoading }: { onSend: (text: string) => void, isLo
         type="text"
         ref={inputRef}
         placeholder="Nhắn TutorFlow AI..."
-        className="w-full bg-white/80 border border-sky-100/60 shadow-sm rounded-[20px] py-3 pl-5 pr-14 text-sky-950 font-medium placeholder-sky-900/30 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-300 transition-all text-sm"
+        className="w-full bg-white border border-sky-100/60 shadow-sm rounded-[20px] py-3 pl-5 pr-14 text-sky-950 font-medium placeholder-sky-900/30 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-300 transition-all text-sm"
       />
       <button 
         type="submit" 
@@ -432,14 +432,14 @@ Hãy trả lời văn bản bình thường như một người trợ lý đắc
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            className="absolute bottom-20 right-0 w-[340px] sm:w-[400px] bg-white/70 backdrop-blur-3xl rounded-[32px] shadow-[0_12px_40px_rgba(14,165,233,0.15)] border border-white overflow-hidden flex flex-col"
+            className="absolute bottom-20 right-0 w-[340px] sm:w-[400px] bg-white/80 backdrop-blur-xl  rounded-[32px] shadow-[0_12px_40px_rgba(14,165,233,0.15)] border border-white overflow-hidden flex flex-col"
             style={{ height: '560px', maxHeight: '85vh' }}
           >
             {/* Header */}
-            <div className="bg-sky-500/80 backdrop-blur-md p-5 flex justify-between items-center text-white relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-sky-400 rounded-full blur-[40px] -mr-16 -mt-16 pointer-events-none"></div>
+            <div className="bg-sky-500/80  p-5 flex justify-between items-center text-white relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-sky-400 rounded-full  -mr-16 -mt-16 pointer-events-none"></div>
               <div className="flex items-center gap-3 relative z-10">
-                <div className="w-11 h-11 bg-gradient-to-tr from-sky-300 to-white rounded-[16px] shadow-sm flex items-center justify-center backdrop-blur-md border border-white/50">
+                <div className="w-11 h-11 bg-gradient-to-tr from-sky-300 to-white rounded-[16px] shadow-sm flex items-center justify-center  border border-white/50">
                   <Sparkles className="w-6 h-6 text-sky-600 drop-shadow-sm" />
                 </div>
                 <div>
@@ -456,7 +456,7 @@ Hãy trả lời văn bản bình thường như một người trợ lý đắc
             </div>
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-sky-50/20 backdrop-blur-md custom-scrollbar relative">
+            <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-sky-50/20  custom-scrollbar relative">
               {messages.map(msg => (
                 <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
                   {msg.sender === 'ai' && (
@@ -467,7 +467,7 @@ Hãy trả lời văn bản bình thường như một người trợ lý đắc
                   <div className={`max-w-[75%] lg:max-w-[85%] p-3.5 rounded-[20px] text-[15px] leading-relaxed relative whitespace-pre-wrap ${
                     msg.sender === 'user' 
                       ? 'bg-gradient-to-tr from-sky-500 to-sky-400 text-white rounded-br-sm shadow-md' 
-                      : 'bg-white/80 backdrop-blur-md text-sky-950 border border-white rounded-bl-sm shadow-[0_4px_12px_rgba(14,165,233,0.04)]'
+                      : 'bg-white  text-sky-950 border border-white rounded-bl-sm shadow-[0_4px_12px_rgba(14,165,233,0.04)]'
                   }`}>
                     {msg.sender === 'ai' ? (
                       msg.isTyping ? (
@@ -492,7 +492,7 @@ Hãy trả lời văn bản bình thường như một người trợ lý đắc
                    <div className="w-8 h-8 rounded-[12px] bg-gradient-to-tr from-sky-200 to-white shadow-sm border border-white flex items-center justify-center mr-2 flex-shrink-0">
                        <Sparkles className="w-4 h-4 text-sky-600" />
                     </div>
-                  <div className="bg-white/80 backdrop-blur-md border border-white p-4 rounded-[20px] rounded-bl-sm shadow-sm flex items-center gap-1.5 h-10">
+                  <div className="bg-white/80 backdrop-blur-xl  border border-white p-4 rounded-[20px] rounded-bl-sm shadow-sm flex items-center gap-1.5 h-10">
                     <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></span>
                     <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></span>
                     <span className="w-1.5 h-1.5 bg-sky-400 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></span>
@@ -503,7 +503,7 @@ Hãy trả lời văn bản bình thường như một người trợ lý đắc
             </div>
 
             {/* Quick Actions */}
-            <div className="px-5 py-3 bg-white/40 backdrop-blur-md border-t border-sky-100/50 flex gap-2 overflow-x-auto custom-scrollbar shadow-[0_-4px_12px_rgba(0,0,0,0.02)] relative z-10">
+            <div className="px-5 py-3 bg-white/80 backdrop-blur-xl  border-t border-sky-100/50 flex gap-2 overflow-x-auto custom-scrollbar shadow-[0_-4px_12px_rgba(0,0,0,0.02)] relative z-10">
               <button 
                 onClick={() => handleQuickAction('Báo cáo tuần')} 
                 className="whitespace-nowrap rounded-full text-xs h-8 px-4 font-bold bg-white text-sky-700 hover:bg-sky-50 border border-sky-100 shadow-sm flex items-center transition-all hover:scale-105 active:scale-95"
@@ -519,7 +519,7 @@ Hãy trả lời văn bản bình thường như một người trợ lý đắc
             </div>
 
             {/* Input */}
-            <div className="p-4 bg-white/60 backdrop-blur-xl rounded-b-[32px]">
+            <div className="p-4 bg-white/80 backdrop-blur-xl  rounded-b-[32px]">
               <ChatInput onSend={handleSend} isLoading={isLoading} />
             </div>
           </motion.div>

@@ -181,7 +181,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className={`bg-white/80 backdrop-blur-xl border border-white shadow-[0_4px_16px_rgba(14,165,233,0.06)] rounded-2xl p-5 hover:shadow-[0_12px_32px_rgba(14,165,233,0.12)] hover:-translate-y-1 transition-all duration-300 cursor-pointer group relative overflow-hidden ${student.status === 'inactive' ? 'opacity-70' : ''}`}
+        className={`bg-white  border border-white shadow-[0_4px_16px_rgba(14,165,233,0.06)] rounded-2xl p-5 hover:shadow-[0_12px_32px_rgba(14,165,233,0.12)] hover:-translate-y-1 transition-all duration-300 cursor-pointer group relative overflow-hidden ${student.status === 'inactive' ? 'opacity-70' : ''}`}
         onClick={() => onSelect(student)}
       >
         {/* Left Ribbon */}
@@ -189,7 +189,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         
         <div className="flex justify-between items-start mb-4 relative z-10 pl-2">
           <div className="relative">
-            <div className={`absolute -inset-1 rounded-2xl bg-gradient-to-br from-${themeColor}-300 to-${themeColor}-100 opacity-0 group-hover:opacity-100 blur-sm transition-opacity duration-300`}></div>
+            <div className={`absolute -inset-1 rounded-2xl bg-gradient-to-br from-${themeColor}-300 to-${themeColor}-100 opacity-0 group-hover:opacity-100  transition-opacity duration-300`}></div>
             <div className={`relative w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl shadow-sm border border-white/60 ${avatarColorStr} transition-transform duration-300 group-hover:scale-105`}>
               {student.firstName ? student.firstName.charAt(0).toUpperCase() : student.name.charAt(0).toUpperCase()}
             </div>
@@ -222,7 +222,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               variant="secondary"
               size="sm"
               onClick={(e) => { e.stopPropagation(); onEdit(student); }}
-              className="bg-white/80 hover:bg-white shadow-sm border-slate-200 text-slate-600 font-semibold rounded-xl"
+              className="bg-white hover:bg-white shadow-sm border-slate-200 text-slate-600 font-semibold rounded-xl"
             >
               Edit
             </Button>
@@ -242,7 +242,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
 
   const renderListItem = (student: Student, index: number, provided?: any, snapshot?: any) => {
     const isInactive = student.status === 'inactive';
-    const rowClass = `group hover:bg-white/80 hover:shadow-[0_4px_24px_rgba(14,165,233,0.06)] transition-all duration-300 relative z-0 hover:z-10 bg-transparent
+    const rowClass = `group hover:bg-white hover:shadow-[0_4px_24px_rgba(14,165,233,0.06)] transition-all duration-300 relative z-0 hover:z-10 bg-transparent
       ${snapshot && snapshot.isDragging ? 'shadow-lg ring-1 ring-sky-300 bg-white/90' : ''}
       ${isInactive ? 'opacity-70 bg-gray-50/30' : ''}
     `;
@@ -265,7 +265,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         </td>
         <td className="px-6 py-5 whitespace-nowrap border-b border-sky-50/50">
           <div className="flex items-center gap-4">
-            <div className={`w-11 h-11 rounded-[16px] flex items-center justify-center font-bold text-sm shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-white/60 backdrop-blur-sm transition-transform group-hover:scale-105 duration-300 ${getAvatarColor(student.id)}`}>
+            <div className={`w-11 h-11 rounded-[16px] flex items-center justify-center font-bold text-sm shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-white/60  transition-transform group-hover:scale-105 duration-300 ${getAvatarColor(student.id)}`}>
               {student.firstName ? student.firstName.charAt(0).toUpperCase() : student.name.charAt(0).toUpperCase()}
             </div>
             <div>
@@ -285,7 +285,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         </td>
         <td className="px-6 py-5 whitespace-nowrap border-b border-sky-50/50">
           <span 
-            className="px-3 py-1.5 inline-flex text-[11px] leading-5 font-bold rounded-full text-sky-900 border border-white shadow-sm backdrop-blur-sm"
+            className="px-3 py-1.5 inline-flex text-[11px] leading-5 font-bold rounded-full text-sky-900 border border-white shadow-sm "
             style={{ backgroundColor: student.targetColor || '#f1f5f9' }}
           >
             {student.goal || 'No Goal Set'}
@@ -300,7 +300,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               variant="ghost"
               size="icon"
               onClick={(e) => { e.stopPropagation(); onEdit(student); }} 
-              className="h-9 w-9 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white/50 backdrop-blur-sm border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
+              className="h-9 w-9 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white  border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
               title="Edit"
             >
               <Edit2 className="w-4 h-4" />
@@ -309,7 +309,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               variant="ghost"
               size="icon" 
               onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(student.id); }} 
-              className="h-9 w-9 text-rose-500 hover:text-rose-600 hover:bg-rose-50 bg-white/50 backdrop-blur-sm border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
+              className="h-9 w-9 text-rose-500 hover:text-rose-600 hover:bg-rose-50 bg-white  border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
               title="Delete"
             >
               <Trash2 className="w-4 h-4" />
@@ -428,12 +428,12 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
             <motion.div 
               key="list"
               initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-              className="bg-white/40 backdrop-blur-md rounded-[32px] shadow-[0_8px_32px_rgba(0,0,0,0.06)] border border-white/60 overflow-hidden relative"
+              className="bg-white/80 backdrop-blur-xl  rounded-[32px] shadow-[0_8px_32px_rgba(0,0,0,0.06)] border border-white/60 overflow-hidden relative"
             >
               <div className="bg-noise rounded-[32px]"></div>
               <div className="overflow-x-auto relative z-10">
                 <table className="min-w-full border-collapse">
-                  <thead className="bg-white/40 border-b border-sky-100/50 backdrop-blur-md sticky top-0 z-10">
+                  <thead className="bg-white border-b border-sky-100/50  sticky top-0 z-10">
                     <tr>
                       <th scope="col" className="w-10 px-6 py-5"></th>
                       <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Student</th>
@@ -479,7 +479,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
 
       {/* Pagination Controls */}
       {totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white/60 backdrop-blur-md border border-white p-4 rounded-2xl shadow-sm mt-4">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white/80 backdrop-blur-xl  border border-white p-4 rounded-2xl shadow-sm mt-4">
           <p className="text-sm font-medium text-sky-900/60">
             Showing <span className="font-semibold text-sky-900">{paginatedStudents.length}</span> / <span className="font-semibold text-sky-900">{filteredAndSortedStudents.length}</span> students
           </p>
