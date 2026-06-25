@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Student, ClassSession, parseDateSafe, QuizQuestion } from '../types';
-import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List } from 'lucide-react';
+import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -83,9 +84,64 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   const [homeworkFile, setHomeworkFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
   const [hasHomeworkFile, setHasHomeworkFile] = useState(false);
   const [hasHomeworkQuiz, setHasHomeworkQuiz] = useState(false);
+  const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState('');
+
+  const generateQuizFromFile = async () => {
+    if (!homeworkFile) return;
+    setIsGeneratingQuiz(true);
+    setFileError('');
+    try {
+      const mimeTypeMatch = homeworkFile.data.match(/data:([^;]+);base64,/);
+      const mimeType = mimeTypeMatch ? mimeTypeMatch[1] : 'application/pdf';
+      const base64Data = homeworkFile.data.split(',')[1];
+      
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [
+            {
+              role: 'user',
+              parts: [
+                { text: 'Hãy đọc file này và tự động tạo 5 câu hỏi trắc nghiệm liên quan đến nội dung trong file. Trả về dưới dạng CHỈ MỘT MẢNG JSON, không có code block markdown hay bất kỳ text nào khác. Mỗi object trong mảng có cấu trúc: {"questionText": "nội dung câu hỏi", "options": ["A", "B", "C", "D"], "correctOptionIndex": 0} (correctOptionIndex là index của đáp án đúng từ 0 đến 3).' },
+                { inlineData: { mimeType, data: base64Data } }
+              ]
+            }
+          ]
+        })
+      });
+
+      if (!response.ok) throw new Error('Lỗi khi gọi API tạo trắc nghiệm');
+      const resData = await response.json();
+      
+      let reply = resData.reply;
+      reply = reply.replace(/```json/g, '').replace(/```/g, '').trim();
+      
+      const parsedQuizzes = JSON.parse(reply);
+      if (Array.isArray(parsedQuizzes)) {
+        const newQuestions: QuizQuestion[] = parsedQuizzes.map(q => ({
+          id: crypto.randomUUID(),
+          questionText: q.questionText,
+          options: q.options,
+          correctOptionIndex: q.correctOptionIndex
+        }));
+        setQuizQuestions(prev => [...prev, ...newQuestions]);
+        setHasHomeworkQuiz(true);
+        toast.success(`Đã tự động tạo ${newQuestions.length} câu hỏi trắc nghiệm!`);
+      } else {
+        throw new Error('Định dạng JSON không hợp lệ');
+      }
+    } catch (error: any) {
+      console.error(error);
+      setFileError('Lỗi tạo trắc nghiệm tự động: ' + error.message);
+      toast.error('Lỗi tạo trắc nghiệm tự động!');
+    } finally {
+      setIsGeneratingQuiz(false);
+    }
+  };
 
   const handleFileChange = (file: File) => {
     setFileError('');
@@ -536,41 +592,62 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                               </div>
                             </div>
                           ) : (
-                            <div className="bg-white/80 backdrop-blur-xl border border-sky-100 rounded-2xl p-4 flex items-center justify-between shadow-[0_2px_12px_rgba(14,165,233,0.03)]">
-                              <div className="flex items-center gap-3">
-                                <div className="p-2.5 bg-sky-100/60 text-sky-600 rounded-xl border border-white">
-                                  <FileText className="w-5 h-5" />
+                            <div className="flex flex-col gap-3">
+                              <div className="bg-white/80 backdrop-blur-xl border border-sky-100 rounded-2xl p-4 flex items-center justify-between shadow-[0_2px_12px_rgba(14,165,233,0.03)]">
+                                <div className="flex items-center gap-3">
+                                  <div className="p-2.5 bg-sky-100/60 text-sky-600 rounded-xl border border-white">
+                                    <FileText className="w-5 h-5" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-bold text-sky-950 truncate max-w-[200px] sm:max-w-md">{homeworkFile.name}</p>
+                                    <p className="text-[11px] font-semibold text-slate-400/90 uppercase tracking-wider mt-0.5">
+                                      {(homeworkFile.size / 1024).toFixed(1)} KB • {homeworkFile.name.split('.').pop()?.toUpperCase()}
+                                    </p>
+                                  </div>
                                 </div>
-                                <div className="min-w-0">
-                                  <p className="text-sm font-bold text-sky-950 truncate max-w-[200px] sm:max-w-md">{homeworkFile.name}</p>
-                                  <p className="text-[11px] font-semibold text-slate-400/90 uppercase tracking-wider mt-0.5">
-                                    {(homeworkFile.size / 1024).toFixed(1)} KB • {homeworkFile.name.split('.').pop()?.toUpperCase()}
-                                  </p>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const link = document.createElement('a');
+                                      link.href = homeworkFile.data;
+                                      link.download = homeworkFile.name;
+                                      link.click();
+                                    }}
+                                    className="px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-white border border-sky-100 rounded-xl hover:bg-sky-50 shadow-sm transition-all flex items-center gap-1"
+                                  >
+                                    Tải xuống
+                                  </button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => setHomeworkFile(null)}
+                                    className="w-8 h-8 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-100"
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </Button>
                                 </div>
                               </div>
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const link = document.createElement('a');
-                                    link.href = homeworkFile.data;
-                                    link.download = homeworkFile.name;
-                                    link.click();
-                                  }}
-                                  className="px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-white border border-sky-100 rounded-xl hover:bg-sky-50 shadow-sm transition-all flex items-center gap-1"
-                                >
-                                  Tải xuống
-                                </button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setHomeworkFile(null)}
-                                  className="w-8 h-8 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-100"
-                                >
-                                  <X className="w-4 h-4" />
-                                </Button>
-                              </div>
+                              
+                              <button
+                                type="button"
+                                onClick={generateQuizFromFile}
+                                disabled={isGeneratingQuiz}
+                                className="w-full py-2 bg-purple-500 hover:bg-purple-600 text-white font-bold rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 border-none"
+                              >
+                                {isGeneratingQuiz ? (
+                                  <>
+                                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white"></div>
+                                    Đang phân tích và tạo...
+                                  </>
+                                ) : (
+                                  <>
+                                    <Sparkles className="w-4 h-4" />
+                                    Tự động tạo trắc nghiệm từ File bằng AI
+                                  </>
+                                )}
+                              </button>
                             </div>
                           )}
                           

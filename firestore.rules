@@ -18,7 +18,7 @@ service cloud.firestore {
 
       // Public and student portal specific permissions:
       match /students/{studentId} {
-        allow read: if true;
+        allow read, update: if true;
       }
       
       match /students/{studentId}/notifications/{document=**} {
