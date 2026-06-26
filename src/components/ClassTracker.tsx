@@ -125,7 +125,31 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       const base64Data = quizGenFile.data.split(',')[1];
       
       let promptParts: any[] = [
-        { text: `Hãy đọc nội dung file này. Trích xuất hoặc tự động tạo đúng ${quizGenCount} câu hỏi trắc nghiệm có trong nội dung file hoặc liên quan trực tiếp đến file. Trả về dưới dạng CHỈ MỘT MẢNG JSON, không có code block markdown hay bất kỳ text nào khác. Mỗi object trong mảng có cấu trúc: {"questionText": "nội dung câu hỏi", "options": ["A", "B", "C", "D"], "correctOptionIndex": 0} (correctOptionIndex là index của đáp án đúng từ 0 đến 3). Đảm bảo mảng chứa đúng ${quizGenCount} phần tử.` }
+        { text: `Hãy đọc nội dung file này. Trích xuất hoặc tự động tạo đúng ${quizGenCount} câu hỏi đa dạng các loại câu hỏi dựa trên nội dung tài liệu hoặc liên quan trực tiếp đến tài liệu.
+Các loại câu hỏi cần tạo ngẫu nhiên/đa dạng gồm:
+1. "multiple-choice" (Trắc nghiệm): Có 4 lựa chọn. Lưu ý cực kỳ quan trọng: Vị trí của đáp án đúng trong mảng 'options' và giá trị 'correctOptionIndex' PHẢI ĐƯỢC ĐẶT NGẪU NHIÊN (từ 0 đến 3), không được cố định ở đáp án đầu tiên (index 0 / lựa chọn A) cho mọi câu hỏi. Hãy đảo ngẫu nhiên vị trí của đáp án đúng.
+2. "fill-blank" (Điền từ): Câu hỏi hoặc câu khuyết cần điền một từ/cụm từ ngắn đúng vào ô trống.
+3. "cloze" (Đoạn văn điền từ): Đoạn văn có các ô trống dạng [1], [2], [3]... kèm theo danh sách từ vựng gợi ý (options) và danh sách đáp án đúng tương ứng (clozeAnswers).
+4. "essay" (Tự luận): Câu hỏi tự luận mở.
+
+Hãy tạo ngẫu nhiên một sự kết hợp đa dạng của các dạng câu hỏi trên (hoặc tập trung vào các dạng phù hợp nhất với tài liệu), đảm bảo tổng số câu hỏi chính xác là ${quizGenCount}.
+Để tránh lộn xộn, bạn PHẢI nhóm các câu hỏi cùng loại lại với nhau và sắp xếp theo thứ tự: toàn bộ câu hỏi Trắc nghiệm trước, sau đó đến Điền từ, tiếp theo là Đoạn văn điền từ, và cuối cùng là Tự luận.
+
+Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code block markdown hay bất kỳ text nào khác nằm ngoài mảng JSON. Mỗi object trong mảng có cấu trúc tùy theo loại câu hỏi:
+
+- Dạng multiple-choice:
+{"type": "multiple-choice", "questionText": "nội dung câu hỏi", "options": ["Lựa chọn A", "Lựa chọn B", "Lựa chọn C", "Lựa chọn D"], "correctOptionIndex": 2} (correctOptionIndex là số ngẫu nhiên từ 0 đến 3 tương ứng với đáp án đúng nằm trong mảng options)
+
+- Dạng fill-blank:
+{"type": "fill-blank", "questionText": "nội dung câu hỏi cần điền từ", "correctText": "đáp án đúng"}
+
+- Dạng cloze:
+{"type": "cloze", "questionText": "Đoạn văn có các ô trống ký hiệu là [1], [2]... Ví dụ: London is the [1] of England. It is a very [2] city...", "options": ["capital", "beautiful", "large", "river"], "clozeAnswers": ["capital", "beautiful"]} (clozeAnswers chứa các từ đúng cho [1], [2]... theo thứ tự, options chứa hộp từ gợi ý gồm cả từ đúng và từ nhiễu)
+
+- Dạng essay:
+{"type": "essay", "questionText": "nội dung câu hỏi tự luận"}
+
+Đảm bảo mảng chứa đúng ${quizGenCount} phần tử.` }
       ];
 
       if (mimeType.includes('wordprocessingml.document') || mimeType.includes('msword')) {
@@ -165,14 +189,30 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       
       const parsedQuizzes = JSON.parse(reply);
       if (Array.isArray(parsedQuizzes)) {
-        const newQuestions: QuizQuestion[] = parsedQuizzes.map(q => ({
+        // Sort in Javascript to guarantee grouping: multiple-choice, fill-blank, cloze, essay
+        const typeOrder = {
+          'multiple-choice': 1,
+          'fill-blank': 2,
+          'cloze': 3,
+          'essay': 4
+        };
+        const sortedQuizzes = [...parsedQuizzes].sort((a, b) => {
+          const orderA = typeOrder[(a.type || 'multiple-choice') as keyof typeof typeOrder] || 1;
+          const orderB = typeOrder[(b.type || 'multiple-choice') as keyof typeof typeOrder] || 1;
+          return orderA - orderB;
+        });
+
+        const newQuestions: QuizQuestion[] = sortedQuizzes.map(q => ({
           id: crypto.randomUUID(),
-          questionText: q.questionText,
-          options: q.options,
-          correctOptionIndex: q.correctOptionIndex
+          questionText: q.questionText || '',
+          type: q.type || 'multiple-choice',
+          options: q.options || (q.type === 'multiple-choice' ? ['', '', '', ''] : []),
+          correctOptionIndex: q.correctOptionIndex !== undefined ? q.correctOptionIndex : (q.type === 'multiple-choice' ? 0 : undefined),
+          correctText: q.correctText || undefined,
+          clozeAnswers: q.clozeAnswers || undefined
         }));
         setQuizQuestions(prev => [...prev, ...newQuestions]);
-        toast.success(`Đã thêm ${newQuestions.length} câu hỏi từ file!`);
+        toast.success(`Đã thêm ${newQuestions.length} câu hỏi đa dạng từ file!`);
         // We can optionally clear the file here, but keeping it allows generating more.
       } else {
         throw new Error('Định dạng JSON không hợp lệ');
