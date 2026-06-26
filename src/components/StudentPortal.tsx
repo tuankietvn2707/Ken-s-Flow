@@ -633,20 +633,20 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   return (
     <div className="min-h-screen bg-[#f0f4f9] pb-16 font-sans selection:bg-sky-200 text-slate-800">
       {/* 1. TUTORFLOW MODERN HEADER */}
-      <header className="bg-white/90  border-b border-slate-200/80 sticky top-0 z-40 shadow-xs px-4 py-3">
+      <header className="bg-white border-b border-slate-200/80 sticky top-0 z-40 px-4 py-3">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
           
           {/* Logo & Platform Name */}
           <div className="flex items-center gap-2.5">
-            <div className="bg-sky-500 text-white p-2 rounded-xl shadow-md shadow-sky-500/20">
-              <GraduationCap className="w-6 h-6" />
+            <div className="bg-sky-500 text-white p-1.5 rounded-lg shadow-sm">
+              <Wallet className="w-5 h-5" />
             </div>
-            <div className="text-left">
-              <span className="font-extrabold text-xl tracking-tight text-slate-900 bg-gradient-to-r from-slate-900 to-sky-600 bg-clip-text text-transparent">
+            <div className="text-left flex items-center gap-2">
+              <span className="font-extrabold text-[22px] tracking-tight text-slate-900 bg-gradient-to-r from-sky-600 to-indigo-600 bg-clip-text text-transparent">
                 TutorFlow
               </span>
-              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block leading-none mt-0.5">
-                Cổng thông tin học sinh
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none bg-slate-100 px-2 py-1 rounded-md hidden sm:inline-block">
+                Học viên
               </span>
             </div>
           </div>
@@ -664,7 +664,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1); // reset to first page
               }}
-              className="w-full pl-10 pr-4 py-2 bg-[#f1f5f9] border border-transparent rounded-full text-xs font-medium focus:outline-none focus:bg-white focus:border-sky-500 transition-all text-slate-700 placeholder-slate-400 shadow-inner"
+              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:bg-white focus:border-sky-500 transition-all text-slate-700 placeholder-slate-400 shadow-sm"
             />
             {searchQuery && (
               <button 
@@ -677,46 +677,70 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           </div>
 
           {/* Navigation Utilities & Profile */}
-          <div className="flex items-center justify-between md:justify-end gap-4 shrink-0 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100">
-            {/* Trang chủ link */}
-            <button 
-              onClick={() => {
-                setSearchQuery('');
-                setActivePortalTab('history');
-                setCurrentPage(1);
-                toast.success('Đã làm mới về trang chủ');
-              }}
-              className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-sky-600 transition-colors cursor-pointer bg-transparent border-none"
-            >
-              <Home className="w-4 h-4 text-slate-400" />
-              <span>Trang chủ</span>
-            </button>
-
+          <div className="flex items-center justify-between md:justify-end gap-5 shrink-0 pt-2 md:pt-0">
             {/* News Bell count matching unread notifications */}
             <div className="flex items-center gap-1">
-              <span className="text-xs font-bold text-slate-600 hidden sm:inline">Tin tức</span>
               <StudentNotificationBell tutorId={tutorId} studentId={studentId} />
             </div>
 
             {/* Student Dropdown / Profile */}
             <div 
               onClick={() => setShowStudentDetailsModal(true)}
-              className="flex items-center gap-2 pl-2 border-l border-slate-200 cursor-pointer hover:opacity-80 transition-opacity"
+              className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
               title="Click để xem thông tin chi tiết học sinh"
             >
-              <div className="w-8 h-8 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center overflow-hidden font-bold text-sky-700 text-sm shadow-xs select-none">
+              <div className="w-9 h-9 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center overflow-hidden shadow-sm select-none">
                 <DefaultAvatar gender={student.gender} />
               </div>
-              <div className="text-left hidden sm:block">
-                <p className="text-[10px] font-semibold text-slate-400 leading-none">Học sinh</p>
-                <p className="text-xs font-extrabold text-slate-800 leading-tight mt-0.5">{student.name}</p>
-              </div>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             </div>
           </div>
 
         </div>
       </header>
+
+      {/* TABS OVERVIEW (To match screenshot pills) */}
+      <div className="bg-white border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="flex overflow-x-auto hide-scrollbar gap-2 py-3">
+            <button
+              onClick={() => setActivePortalTab('history')}
+              className={`px-5 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap outline-none border-none cursor-pointer ${
+                activePortalTab === 'history'
+                  ? 'bg-sky-50 text-sky-600 shadow-sm'
+                  : 'bg-transparent text-slate-500 hover:bg-slate-50'
+              }`}
+            >
+              Lịch sử học tập
+            </button>
+            <button
+              onClick={() => setActivePortalTab('homework')}
+              className={`px-5 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap outline-none border-none cursor-pointer flex items-center gap-1.5 ${
+                activePortalTab === 'homework'
+                  ? 'bg-sky-50 text-sky-600 shadow-sm'
+                  : 'bg-transparent text-slate-500 hover:bg-slate-50'
+              }`}
+            >
+              Bài tập về nhà
+              {homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length > 0 && (
+                <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+              )}
+            </button>
+            <button
+              onClick={() => {
+                setShowPaymentDetails(!showPaymentDetails);
+                if (!showPaymentDetails) setShowFee(true);
+              }}
+              className={`px-5 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap outline-none border-none cursor-pointer ${
+                showPaymentDetails
+                  ? 'bg-sky-50 text-sky-600 shadow-sm'
+                  : 'bg-transparent text-slate-500 hover:bg-slate-50'
+              }`}
+            >
+              Thanh toán
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* 2. MAIN BODY WRAPPER */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6 mt-6">
@@ -724,9 +748,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
           {/* LEFT COLUMN: Student Profile Detail Card */}
-          <div className="lg:col-span-8 bg-white rounded-2xl p-6 shadow-xs border border-slate-200/80 text-left">
-            <h2 className="text-slate-800 font-black text-base uppercase tracking-tight border-b border-slate-100 pb-3 mb-5 flex items-center gap-2">
-              <span className="w-1.5 h-5 bg-sky-500 rounded-full"></span>
+          <div className="lg:col-span-8 bg-white rounded-[24px] p-6 sm:p-8 shadow-sm border border-slate-100 text-left">
+            <h2 className="text-slate-800 font-black text-lg uppercase tracking-tight border-b border-slate-100 pb-4 mb-6 flex items-center gap-2">
+              <span className="w-2 h-6 bg-sky-500 rounded-full"></span>
               Thông tin học sinh
             </h2>
 
@@ -806,61 +830,63 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           <div className="lg:col-span-4 flex flex-col gap-4 text-left">
             
             {/* Card 1: Reminders */}
-            <div className="bg-white/80 backdrop-blur-xl rounded-2xl p-4 shadow-xs border border-slate-200/80 flex items-center justify-between hover:border-sky-200 transition-colors group">
-              <div className="space-y-1 text-left">
-                <p className="text-slate-400 font-bold uppercase tracking-wider text-[9px] leading-tight">Nhắc nhở mới, chưa xem</p>
-                <p className="text-3xl font-black text-slate-800 leading-none">
+            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 flex items-center gap-4">
+              <div className="w-12 h-12 bg-sky-50 rounded-2xl flex items-center justify-center shrink-0">
+                <Bell className="w-5 h-5 text-sky-500" />
+              </div>
+              <div>
+                <p className="text-2xl font-black text-slate-800 leading-none mb-1">
                   {notifications.filter(n => !n.read).length}
                 </p>
-                <button
-                  onClick={() => {
-                    toast.info('Xem chi tiết các nhắc nhở tại chuông thông báo góc trên bên phải!');
-                  }}
-                  className="text-[10px] font-bold text-sky-600 hover:text-sky-800 text-left cursor-pointer transition-colors flex items-center gap-0.5 mt-2 bg-transparent border-none"
-                >
-                  Xem chi tiết →
-                </button>
-              </div>
-              <div className="w-12 h-12 bg-[#f1f5f9] group-hover:bg-sky-50 rounded-full flex items-center justify-center shadow-xs transition-colors shrink-0">
-                <Bell className="w-5 h-5 text-slate-500 group-hover:text-sky-600 transition-colors" />
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  NHẮC NHỞ CHƯA XEM
+                </p>
               </div>
             </div>
 
             {/* Card 2: Schedule this week */}
-            <div className="bg-[#e0f2fe]/60 rounded-2xl p-4 shadow-xs border border-sky-100/80 flex items-center justify-between hover:bg-[#e0f2fe]/90 transition-colors group">
-              <div className="space-y-1 text-left">
-                <p className="text-sky-700 font-bold uppercase tracking-wider text-[9px] leading-tight">Lịch học trong tuần</p>
-                <p className="text-3xl font-black text-sky-900 leading-none">{classesThisWeekCount}</p>
-                <button
-                  onClick={() => setShowWeeklyScheduleModal(true)}
-                  className="text-[10px] font-bold text-sky-700 hover:text-sky-900 text-left cursor-pointer transition-colors flex items-center gap-0.5 mt-2 bg-transparent border-none"
-                >
-                  Xem chi tiết →
-                </button>
+            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 flex items-center gap-4">
+              <div className="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center shrink-0">
+                <Calendar className="w-5 h-5 text-indigo-500" />
               </div>
-              <div className="w-12 h-12 bg-white/80 backdrop-blur-xl rounded-full flex items-center justify-center shadow-xs shrink-0">
-                <Calendar className="w-5 h-5 text-sky-600" />
+              <div className="flex-1">
+                <p className="text-2xl font-black text-slate-800 leading-none mb-1">
+                  {classesThisWeekCount}
+                </p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  LỊCH HỌC TRONG TUẦN
+                </p>
               </div>
+              <button
+                onClick={() => setShowWeeklyScheduleModal(true)}
+                className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
 
             {/* Card 3: Test schedule */}
-            <div className="bg-[#fef3c7]/60 rounded-2xl p-4 shadow-xs border border-amber-100/80 flex items-center justify-between hover:bg-[#fef3c7]/90 transition-colors group">
-              <div className="space-y-1 text-left">
-                <p className="text-amber-800 font-bold uppercase tracking-wider text-[9px] leading-tight">Bài tập / Lịch thi chưa làm</p>
-                <p className="text-3xl font-black text-amber-900 leading-none">{pendingExamsCount}</p>
-                <button
-                  onClick={() => {
-                    setActivePortalTab('homework');
-                    toast.success('Đã chuyển sang tab Bài tập về nhà!');
-                  }}
-                  className="text-[10px] font-bold text-amber-800 hover:text-amber-950 text-left cursor-pointer transition-colors flex items-center gap-0.5 mt-2 bg-transparent border-none"
-                >
-                  Xem chi tiết →
-                </button>
+            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 flex items-center gap-4">
+              <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center shrink-0">
+                <Award className="w-5 h-5 text-amber-500" />
               </div>
-              <div className="w-12 h-12 bg-white/80 backdrop-blur-xl rounded-full flex items-center justify-center shadow-xs shrink-0">
-                <Award className="w-5 h-5 text-amber-600" />
+              <div className="flex-1">
+                <p className="text-2xl font-black text-slate-800 leading-none mb-1">
+                  {pendingExamsCount}
+                </p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  BÀI TẬP CHƯA LÀM
+                </p>
               </div>
+              <button
+                onClick={() => {
+                  setActivePortalTab('homework');
+                  toast.success('Đã chuyển sang tab Bài tập về nhà!');
+                }}
+                className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
 
           </div>
@@ -868,7 +894,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         </div>
 
         {/* 3. CENTER BANNER: Thanh toán trực tuyến Option */}
-        <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm overflow-hidden">
           <button
             type="button"
             onClick={() => {
@@ -1072,39 +1098,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           </AnimatePresence>
         </div>
 
-        {/* Tab Selection */}
-        <div className="flex bg-white/80 backdrop-blur-xl p-1.5 rounded-2xl border border-slate-100 shadow-sm max-w-md">
-          <button
-            onClick={() => setActivePortalTab('history')}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${
-              activePortalTab === 'history'
-                ? 'bg-sky-600 text-white shadow-sm'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            Lịch sử học tập
-          </button>
-          <button
-            onClick={() => setActivePortalTab('homework')}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
-              activePortalTab === 'homework'
-                ? 'bg-sky-600 text-white shadow-sm'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            Bài tập về nhà
-            {homeworkSessions.filter(c => !c.studentSubmission).length > 0 && (
-              <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-            )}
-          </button>
-        </div>
+        {/* Tab Content Area */}
 
         {/* History Tab */}
         {activePortalTab === 'history' ? (
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-lg shadow-sky-900/5 border border-sky-50 overflow-hidden"
+            className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden"
           >
              <div className="p-6 border-b border-slate-100">
                <h3 className="font-bold text-xl text-slate-800">Lịch sử học tập</h3>
@@ -1194,7 +1195,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 const hasFile = !!cls.homeworkFile;
                 
                 return (
-                  <div key={cls.id} className="bg-white/80 backdrop-blur-xl rounded-3xl border border-sky-50 shadow-lg shadow-sky-900/5 overflow-hidden">
+                  <div key={cls.id} className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition-shadow">
                     {/* Header of homework card */}
                     <div className="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>

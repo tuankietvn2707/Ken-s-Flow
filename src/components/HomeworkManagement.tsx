@@ -154,14 +154,14 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
   const getSubmissionStatus = (cls: ClassSession) => {
     const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
     if (isQuiz) {
-      if (!cls.studentQuizSubmission) return 'no_submission';
+      if (!cls.studentQuizSubmission || cls.studentQuizSubmission.isDraft) return 'no_submission';
       const hasEssay = cls.homeworkQuiz.some(q => q.type === 'essay');
       if (hasEssay && cls.teacherFeedback?.isAutoGraded) {
         return 'pending';
       }
       return 'reviewed';
     }
-    if (!cls.studentSubmission) return 'no_submission';
+    if (!cls.studentSubmission || cls.studentSubmission.isDraft) return 'no_submission';
     if (cls.teacherFeedback && !cls.teacherFeedback.isAutoGraded && (cls.teacherFeedback.comment || cls.teacherFeedback.grade)) return 'reviewed';
     return 'pending';
   };
