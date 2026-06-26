@@ -47,7 +47,7 @@ const DongSign = ({ className }: { className?: string }) => (
   </svg>
 );
 
-const createStudentNotification = async (tutorId: string, studentId: string, title: string, message: string, type: 'payment' | 'homework' | 'grade') => {
+const createStudentNotification = async (tutorId: string, studentId: string, title: string, message: string, type: 'payment' | 'homework' | 'grade', classId?: string) => {
   try {
     const notificationsRef = collection(db, `users/${tutorId}/students/${studentId}/notifications`);
     await addDoc(notificationsRef, {
@@ -55,7 +55,8 @@ const createStudentNotification = async (tutorId: string, studentId: string, tit
       message,
       type,
       timestamp: new Date().toISOString(),
-      read: false
+      read: false,
+      ...(classId ? { classId } : {})
     });
   } catch (err) {
     console.error("Error creating student notification:", err);
@@ -536,7 +537,8 @@ export default function App() {
             cls.studentId,
             'Bài tập mới được giao 📝',
             `Giáo viên vừa giao bài tập mới cho buổi học ngày ${new Date(cls.date).toLocaleDateString('vi-VN')}.`,
-            'homework'
+            'homework',
+            cls.id
           );
         }
 
@@ -546,7 +548,8 @@ export default function App() {
             cls.studentId,
             'Bài tập đã được chấm điểm ⭐',
             `Bài tập buổi học ngày ${new Date(cls.date).toLocaleDateString('vi-VN')} đã được chấm điểm. Điểm số: ${cls.teacherFeedback?.grade || 'Đã đánh giá'}. Nhận xét: ${cls.teacherFeedback?.comment || 'Không có'}`,
-            'grade'
+            'grade',
+            cls.id
           );
         }
       }

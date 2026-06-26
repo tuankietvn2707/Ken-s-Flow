@@ -630,6 +630,30 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     return { text: 'Không có bài tập', color: 'text-slate-500 bg-slate-50 border border-slate-100' };
   };
 
+  const handleNavigateToHomework = (classId: string) => {
+    // 1. Change tab to homework
+    setActivePortalTab('homework');
+    // 2. Find index of classId in homeworkSessions
+    const targetIndex = homeworkSessions.findIndex(s => s.id === classId);
+    if (targetIndex !== -1) {
+      // 3. Set page to the correct one
+      const targetPage = Math.floor(targetIndex / CLASSES_PER_PAGE) + 1;
+      setCurrentPage(targetPage);
+      // 4. Scroll to card
+      setTimeout(() => {
+        const element = document.getElementById(`homework-card-${classId}`);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          // Highlight it briefly with a sky ring
+          element.classList.add('ring-4', 'ring-sky-500/50', 'transition-all', 'duration-500');
+          setTimeout(() => {
+            element.classList.remove('ring-4', 'ring-sky-500/50');
+          }, 3000);
+        }
+      }, 300);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#f0f4f9] pb-16 font-sans selection:bg-sky-200 text-slate-800">
       {/* 1. TUTORFLOW MODERN HEADER */}
@@ -680,7 +704,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           <div className="flex items-center justify-between md:justify-end gap-5 shrink-0 pt-2 md:pt-0">
             {/* News Bell count matching unread notifications */}
             <div className="flex items-center gap-1">
-              <StudentNotificationBell tutorId={tutorId} studentId={studentId} />
+              <StudentNotificationBell tutorId={tutorId} studentId={studentId} onNavigateToHomework={handleNavigateToHomework} />
             </div>
 
             {/* Student Dropdown / Profile */}
@@ -1195,7 +1219,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 const hasFile = !!cls.homeworkFile;
                 
                 return (
-                  <div key={cls.id} className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition-shadow">
+                  <div key={cls.id} id={`homework-card-${cls.id}`} className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition-shadow">
                     {/* Header of homework card */}
                     <div className="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>
@@ -1476,19 +1500,57 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                 );
                               } else {
                                 // Essay
+                                const gradeInfo = cls.studentQuizSubmission?.essayGrades?.[q.id];
+                                const hasStatus = gradeInfo !== undefined;
+                                const isCorrect = gradeInfo?.isCorrect;
+                                const essayComment = gradeInfo?.comment || '';
+
                                 return (
-                                  <div key={q.id} className="p-4 rounded-xl border border-sky-100 bg-sky-50/5">
-                                    <p className="text-sm font-bold text-slate-800 flex gap-1.5 mb-2">
-                                      <span className="text-slate-400 font-extrabold">Câu {qIndex + 1} (Tự luận):</span>
-                                      <span>{q.questionText}</span>
-                                    </p>
+                                  <div key={q.id} className={`p-4 rounded-xl border transition-all duration-300 ${
+                                    hasStatus 
+                                      ? (isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100')
+                                      : 'bg-sky-50/5 border-sky-100'
+                                  } space-y-2`}>
+                                    <div className="flex items-center justify-between gap-2">
+                                      <p className="text-sm font-bold text-slate-800 flex gap-1.5">
+                                        <span className="text-slate-400 font-extrabold">Câu {qIndex + 1} (Tự luận):</span>
+                                        <span>{q.questionText}</span>
+                                      </p>
+                                      {hasStatus ? (
+                                        isCorrect ? (
+                                          <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase tracking-wider">
+                                            Đúng ✓
+                                          </span>
+                                        ) : (
+                                          <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[9px] font-black uppercase tracking-wider">
+                                            Sai ✗
+                                          </span>
+                                        )
+                                      ) : (
+                                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-bold uppercase tracking-wider">
+                                          Chờ chấm
+                                        </span>
+                                      )}
+                                    </div>
                                     <div className="p-3 bg-white rounded-lg border border-slate-100 text-xs font-medium text-slate-700 whitespace-pre-wrap leading-relaxed">
                                       {String(studentAnswer || 'Chưa có câu trả lời')}
                                     </div>
-                                    <div className="mt-2 text-[10px] font-bold text-sky-600 flex items-center gap-1">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
-                                      Giáo viên chấm điểm và nhận xét riêng cho phần tự luận này
-                                    </div>
+                                    
+                                    {hasStatus ? (
+                                      <div className={`mt-2 p-2.5 rounded-lg text-xs leading-relaxed ${
+                                        isCorrect 
+                                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-100' 
+                                          : 'bg-rose-50 text-rose-800 border border-rose-100'
+                                      }`}>
+                                        <span className="font-bold block mb-0.5">Nhận xét của giáo viên:</span>
+                                        <span className="italic">{essayComment || (isCorrect ? 'Tuyệt vời! Câu trả lời hoàn toàn chính xác.' : 'Chưa chính xác. Cần chú ý sửa lại bài.')}</span>
+                                      </div>
+                                    ) : (
+                                      <div className="mt-2 text-[10px] font-bold text-sky-600 flex items-center gap-1 bg-sky-50 px-2 py-1 rounded-md w-fit">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>
+                                        Đang chờ giáo viên chấm điểm trực tiếp và nhận xét
+                                      </div>
+                                    )}
                                   </div>
                                 );
                               }
@@ -2189,7 +2251,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   );
 }
 
-function StudentNotificationBell({ tutorId, studentId }: { tutorId: string, studentId: string }) {
+function StudentNotificationBell({ tutorId, studentId, onNavigateToHomework }: { tutorId: string, studentId: string, onNavigateToHomework?: (classId: string) => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -2310,8 +2372,26 @@ function StudentNotificationBell({ tutorId, studentId }: { tutorId: string, stud
               ) : (
                 notifications.map((n) => {
                   const dateStr = n.timestamp ? new Date(n.timestamp).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) + ' ' + new Date(n.timestamp).toLocaleDateString('vi-VN') : '';
+                  const hasClassId = !!n.classId;
+
+                  const handleNotificationClick = () => {
+                    if (hasClassId && onNavigateToHomework) {
+                      if (!n.read) {
+                        handleMarkAsRead(n.id);
+                      }
+                      onNavigateToHomework(n.classId);
+                      setIsOpen(false);
+                    }
+                  };
+
                   return (
-                    <div key={n.id} className={`p-4 transition-colors hover:bg-slate-50/60 flex flex-col gap-1.5 relative group ${!n.read ? 'bg-sky-50/10' : ''}`}>
+                    <div 
+                      key={n.id} 
+                      onClick={handleNotificationClick}
+                      className={`p-4 transition-all duration-200 flex flex-col gap-1.5 relative group ${
+                        !n.read ? 'bg-sky-50/10' : ''
+                      } ${hasClassId ? 'cursor-pointer hover:bg-sky-50/30' : 'hover:bg-slate-50/60'}`}
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-start gap-2">
                           <span className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${!n.read ? 'bg-sky-500 animate-pulse shadow-sm shadow-sky-500/50' : 'bg-slate-300'}`} />
@@ -2328,7 +2408,10 @@ function StudentNotificationBell({ tutorId, studentId }: { tutorId: string, stud
                             <button
                               type="button"
                               title="Đánh dấu đã đọc"
-                              onClick={() => handleMarkAsRead(n.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleMarkAsRead(n.id);
+                              }}
                               className="p-1 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
                             >
                               <Check className="w-3.5 h-3.5" />
@@ -2337,7 +2420,10 @@ function StudentNotificationBell({ tutorId, studentId }: { tutorId: string, stud
                           <button
                             type="button"
                             title="Xóa thông báo"
-                            onClick={() => handleDeleteNotification(n.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteNotification(n.id);
+                            }}
                             className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -2348,6 +2434,12 @@ function StudentNotificationBell({ tutorId, studentId }: { tutorId: string, stud
                       <div className="text-[11px] text-slate-600 font-medium leading-relaxed pl-4">
                         {n.message}
                       </div>
+
+                      {hasClassId && (
+                        <div className="pl-4 text-[10px] font-bold text-sky-600 flex items-center gap-0.5 group-hover:text-sky-700 transition-colors mt-0.5">
+                          Xem bài tập này <span className="translate-x-0 group-hover:translate-x-0.5 transition-transform">→</span>
+                        </div>
+                      )}
                     </div>
                   );
                 })
