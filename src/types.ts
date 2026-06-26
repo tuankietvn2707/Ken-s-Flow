@@ -49,7 +49,7 @@ export interface ClassSession {
   homeworkDownloadedAt?: string;
   homeworkQuiz?: QuizQuestion[];
   studentQuizSubmission?: {
-    answers: { [questionId: string]: number };
+    answers: { [questionId: string]: number | string };
     submittedAt: string;
     score: string;
   };
@@ -67,14 +67,18 @@ export interface ClassSession {
     comment?: string;
     grade?: string;
     feedbackAt?: string;
+    isAutoGraded?: boolean;
   };
 }
 
 export interface QuizQuestion {
   id: string;
   questionText: string;
-  options: string[];
-  correctOptionIndex: number; // 0, 1, 2, 3
+  type?: 'multiple-choice' | 'fill-blank' | 'essay' | 'cloze';
+  options?: string[];
+  correctOptionIndex?: number; // 0, 1, 2, 3
+  correctText?: string;
+  clozeAnswers?: string[]; // Answers for cloze paragraph blanks in order
 }
 
 export const formatVND = (amount: number | string | undefined | null) => {

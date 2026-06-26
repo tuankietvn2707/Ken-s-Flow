@@ -553,26 +553,9 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                       
                       <div className="sm:col-span-2 space-y-3 mt-2">
                         <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
-                          Hình thức Bài tập về nhà (Có thể chọn cả hai)
+                          Hình thức Bài tập về nhà
                         </label>
                         <div className="flex flex-wrap gap-4">
-                          <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
-                            hasHomeworkFile 
-                              ? 'bg-sky-50/50 border-sky-200 text-sky-900 shadow-sm' 
-                              : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
-                          }`}>
-                            <input
-                              type="checkbox"
-                              checked={hasHomeworkFile}
-                              onChange={(e) => setHasHomeworkFile(e.target.checked)}
-                              className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
-                            />
-                            <div className="text-left">
-                              <p className="text-xs font-bold">Giao bài tập tự luận / đính kèm file</p>
-                              <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Tải lên file đề bài (.docx, .pdf, ảnh...)</p>
-                            </div>
-                          </label>
-
                           <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
                             hasHomeworkQuiz 
                               ? 'bg-sky-50/50 border-sky-200 text-sky-900 shadow-sm' 
@@ -585,103 +568,14 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                               className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
                             />
                             <div className="text-left">
-                              <p className="text-xs font-bold">Tạo bộ trắc nghiệm trực tuyến</p>
-                              <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Soạn bộ câu hỏi trắc nghiệm tự động chấm</p>
+                              <p className="text-xs font-bold">Giao bài tập trực tuyến</p>
+                              <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Soạn bộ câu hỏi trắc nghiệm, điền khuyết & tự luận</p>
                             </div>
                           </label>
                         </div>
                       </div>
 
-                      {hasHomeworkFile && (
-                        <div className="sm:col-span-2 space-y-2 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10">
-                          <label className="block text-sm font-bold text-sky-900/90 tracking-wide flex items-center gap-1.5">
-                            <Paperclip className="w-4 h-4 text-sky-600" />
-                            Đính kèm File Bài tập (Max 2MB)
-                          </label>
-                          
-                          {!homeworkFile ? (
-                            <div 
-                              className="border-2 border-dashed border-sky-200/80 hover:border-sky-400/80 rounded-2xl p-6 bg-white hover:bg-sky-50/20 transition-all duration-300 text-center relative group cursor-pointer"
-                              onDragOver={(e) => e.preventDefault()}
-                              onDrop={(e) => {
-                                e.preventDefault();
-                                const file = e.dataTransfer.files?.[0];
-                                if (file) handleFileChange(file);
-                              }}
-                              onClick={() => fileInputRef.current?.click()}
-                            >
-                              <input 
-                                type="file" 
-                                ref={fileInputRef}
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  if (file) handleFileChange(file);
-                                }}
-                                className="hidden"
-                                accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.txt,.xls,.xlsx"
-                              />
-                              <div className="flex flex-col items-center justify-center gap-2">
-                                <div className="p-3 bg-sky-100/60 text-sky-600 rounded-full group-hover:scale-110 transition-transform duration-300 shadow-sm border border-white">
-                                  <Upload className="w-5 h-5" />
-                                </div>
-                                <div>
-                                  <p className="text-sm font-bold text-sky-950">
-                                    Kéo thả file hoặc <span className="text-sky-600 underline">chọn từ máy</span>
-                                  </p>
-                                  <p className="text-xs font-semibold text-slate-400/90 mt-1">
-                                    Hỗ trợ Word, PDF, Excel, txt hoặc Ảnh
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="flex flex-col gap-3">
-                              <div className="bg-white/80 backdrop-blur-xl border border-sky-100 rounded-2xl p-4 flex items-center justify-between shadow-[0_2px_12px_rgba(14,165,233,0.03)]">
-                                <div className="flex items-center gap-3">
-                                  <div className="p-2.5 bg-sky-100/60 text-sky-600 rounded-xl border border-white">
-                                    <FileText className="w-5 h-5" />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="text-sm font-bold text-sky-950 truncate max-w-[200px] sm:max-w-md">{homeworkFile.name}</p>
-                                    <p className="text-[11px] font-semibold text-slate-400/90 uppercase tracking-wider mt-0.5">
-                                      {(homeworkFile.size / 1024).toFixed(1)} KB • {homeworkFile.name.split('.').pop()?.toUpperCase()}
-                                    </p>
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const link = document.createElement('a');
-                                      link.href = homeworkFile.data;
-                                      link.download = homeworkFile.name;
-                                      link.click();
-                                    }}
-                                    className="px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-white border border-sky-100 rounded-xl hover:bg-sky-50 shadow-sm transition-all flex items-center gap-1"
-                                  >
-                                    Tải xuống
-                                  </button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => setHomeworkFile(null)}
-                                    className="w-8 h-8 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-100"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </Button>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                          
-                          {fileError && (
-                            <p className="text-xs font-semibold text-rose-500 mt-1 flex items-center gap-1">
-                              <AlertTriangle className="w-3.5 h-3.5" /> {fileError}
-                            </p>
-                          )}
-                        </div>
-                      )}
+
 
                       {hasHomeworkQuiz && (
                         <div className="sm:col-span-2 space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10">
@@ -782,86 +676,300 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                             </div>
                           ) : (
                             <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1">
-                              {quizQuestions.map((q, qIndex) => (
-                                <div key={q.id} className="bg-white/80 backdrop-blur-xl border border-slate-100 rounded-2xl p-4 relative space-y-3 shadow-sm hover:shadow-md transition-shadow">
-                                  <div className="flex justify-between items-center border-b border-slate-50 pb-2">
-                                    <span className="text-xs font-black text-sky-700 uppercase tracking-wider">
-                                      Câu hỏi {qIndex + 1}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setQuizQuestions(prev => prev.filter((_, idx) => idx !== qIndex));
-                                      }}
-                                      className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                    >
-                                      <X className="w-4.5 h-4.5" />
-                                    </button>
-                                  </div>
+                              {quizQuestions.map((q, qIndex) => {
+                                const currentType = q.type || 'multiple-choice';
+                                return (
+                                  <div key={q.id} className="bg-white/80 backdrop-blur-xl border border-slate-100 rounded-2xl p-4 relative space-y-3 shadow-sm hover:shadow-md transition-shadow">
+                                    <div className="flex justify-between items-center border-b border-slate-50 pb-2">
+                                      <span className="text-xs font-black text-sky-700 uppercase tracking-wider">
+                                        Câu hỏi {qIndex + 1}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setQuizQuestions(prev => prev.filter((_, idx) => idx !== qIndex));
+                                        }}
+                                        className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                      >
+                                        <X className="w-4.5 h-4.5" />
+                                      </button>
+                                    </div>
 
-                                  <div className="space-y-1.5">
-                                    <label className="text-[11px] font-bold text-slate-400">Nội dung câu hỏi</label>
-                                    <input
-                                      type="text"
-                                      placeholder="Ví dụ: Tính 2 + 2 = ?"
-                                      value={q.questionText}
-                                      onChange={(e) => {
-                                        const text = e.target.value;
-                                        setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
-                                      }}
-                                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-slate-50/30"
-                                    />
-                                  </div>
-
-                                  <div className="space-y-1.5">
-                                    <label className="text-[11px] font-bold text-slate-400">Các đáp án lựa chọn & Chọn đáp án ĐÚNG</label>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                      {q.options.map((opt, oIndex) => {
-                                        const label = String.fromCharCode(65 + oIndex); // A, B, C, D
-                                        const isCorrect = q.correctOptionIndex === oIndex;
-                                        return (
-                                          <div key={oIndex} className="flex items-center gap-2">
+                                    <div className="space-y-1.5">
+                                      <label className="text-[11px] font-bold text-slate-400">Loại câu hỏi</label>
+                                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                        {[
+                                          { id: 'multiple-choice', label: 'Trắc nghiệm' },
+                                          { id: 'fill-blank', label: 'Điền từ' },
+                                          { id: 'cloze', label: 'Đoạn văn điền từ' },
+                                          { id: 'essay', label: 'Tự luận' }
+                                        ].map(type => {
+                                          const isSelected = currentType === type.id;
+                                          return (
                                             <button
+                                              key={type.id}
                                               type="button"
                                               onClick={() => {
-                                                setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, correctOptionIndex: oIndex } : item));
-                                              }}
-                                              className={`w-8 h-8 shrink-0 text-xs font-black rounded-lg border transition-all flex items-center justify-center cursor-pointer ${
-                                                isCorrect 
-                                                  ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm' 
-                                                  : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
-                                              }`}
-                                            >
-                                              {label}
-                                            </button>
-                                            <input
-                                              type="text"
-                                              placeholder={`Nhập đáp án ${label}...`}
-                                              value={opt}
-                                              onChange={(e) => {
-                                                const text = e.target.value;
                                                 setQuizQuestions(prev => prev.map((item, idx) => {
                                                   if (idx === qIndex) {
-                                                    const newOpts = [...item.options];
-                                                    newOpts[oIndex] = text;
-                                                    return { ...item, options: newOpts };
+                                                    return {
+                                                      ...item,
+                                                      type: type.id as any,
+                                                      options: type.id === 'multiple-choice' 
+                                                        ? (item.options || ['', '', '', '']) 
+                                                        : type.id === 'cloze' 
+                                                          ? (item.options || []) 
+                                                          : [],
+                                                      correctOptionIndex: type.id === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
+                                                      correctText: type.id === 'fill-blank' ? (item.correctText ?? '') : undefined,
+                                                      clozeAnswers: type.id === 'cloze' ? (item.clozeAnswers || ['']) : undefined
+                                                    };
                                                   }
                                                   return item;
                                                 }));
                                               }}
-                                              className={`w-full px-3 py-1.5 rounded-xl border text-xs font-semibold focus:outline-none transition-all ${
-                                                isCorrect 
-                                                  ? 'border-emerald-200 bg-emerald-50/10 focus:border-emerald-400 text-emerald-950 font-bold' 
-                                                  : 'border-slate-200 bg-white focus:border-sky-400'
+                                              className={`py-1.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center ${
+                                                isSelected 
+                                                  ? 'bg-sky-500 text-white border-sky-500 shadow-sm font-extrabold'
+                                                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
                                               }`}
-                                            />
-                                          </div>
-                                        );
-                                      })}
+                                            >
+                                              {type.label}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
                                     </div>
+
+                                    <div className="space-y-1.5">
+                                      <label className="text-[11px] font-bold text-slate-400">
+                                        {currentType === 'cloze' ? 'Đoạn văn đề bài (Dùng ký hiệu [1], [2], [3]... để làm ô trống)' : 'Nội dung câu hỏi'}
+                                      </label>
+                                      {currentType === 'cloze' ? (
+                                        <textarea
+                                          placeholder="Ví dụ: London is the [1] of England. It is a very [2] and interesting city..."
+                                          value={q.questionText}
+                                          onChange={(e) => {
+                                            const text = e.target.value;
+                                            setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
+                                          }}
+                                          rows={4}
+                                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-slate-50/30 resize-y"
+                                        />
+                                      ) : (
+                                        <input
+                                          type="text"
+                                          placeholder="Ví dụ: Tính 2 + 2 = ?"
+                                          value={q.questionText}
+                                          onChange={(e) => {
+                                            const text = e.target.value;
+                                            setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
+                                          }}
+                                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-slate-50/30"
+                                        />
+                                      )}
+                                    </div>
+
+                                    {currentType === 'multiple-choice' && (
+                                      <div className="space-y-1.5">
+                                        <label className="text-[11px] font-bold text-slate-400">Các đáp án lựa chọn & Chọn đáp án ĐÚNG</label>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                          {(q.options || ['', '', '', '']).map((opt, oIndex) => {
+                                            const label = String.fromCharCode(65 + oIndex); // A, B, C, D
+                                            const isCorrect = q.correctOptionIndex === oIndex;
+                                            return (
+                                              <div key={oIndex} className="flex items-center gap-2">
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, correctOptionIndex: oIndex } : item));
+                                                  }}
+                                                  className={`w-8 h-8 shrink-0 text-xs font-black rounded-lg border transition-all flex items-center justify-center cursor-pointer ${
+                                                    isCorrect 
+                                                      ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm' 
+                                                      : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
+                                                  }`}
+                                                >
+                                                  {label}
+                                                </button>
+                                                <input
+                                                  type="text"
+                                                  placeholder={`Nhập đáp án ${label}...`}
+                                                  value={opt}
+                                                  onChange={(e) => {
+                                                    const text = e.target.value;
+                                                    setQuizQuestions(prev => prev.map((item, idx) => {
+                                                      if (idx === qIndex) {
+                                                        const newOpts = [...(item.options || ['', '', '', ''])];
+                                                        newOpts[oIndex] = text;
+                                                        return { ...item, options: newOpts };
+                                                      }
+                                                      return item;
+                                                    }));
+                                                  }}
+                                                  className={`w-full px-3 py-1.5 rounded-xl border text-xs font-semibold focus:outline-none transition-all ${
+                                                    isCorrect 
+                                                      ? 'border-emerald-200 bg-emerald-50/10 focus:border-emerald-400 text-emerald-950 font-bold' 
+                                                      : 'border-slate-200 bg-white focus:border-sky-400'
+                                                  }`}
+                                                />
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {currentType === 'fill-blank' && (
+                                      <div className="space-y-1.5">
+                                        <label className="text-[11px] font-bold text-emerald-600">Đáp án chính xác (Học sinh điền vào để hệ thống tự động chấm)</label>
+                                        <input
+                                          type="text"
+                                          placeholder="Nhập đáp án đúng (ví dụ: Newton, 10, photosynthesis...)"
+                                          value={q.correctText || ''}
+                                          onChange={(e) => {
+                                            const text = e.target.value;
+                                            setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, correctText: text } : item));
+                                          }}
+                                          className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-400 transition-all bg-emerald-50/5 text-emerald-950"
+                                        />
+                                      </div>
+                                    )}
+
+                                    {currentType === 'cloze' && (
+                                      <div className="space-y-4 border border-sky-100 bg-sky-50/10 rounded-2xl p-4">
+                                        <div className="bg-sky-50 border border-sky-100 p-3 rounded-xl">
+                                          <p className="text-xs font-bold text-sky-850 flex items-center gap-1">
+                                            <HelpCircle className="w-4 h-4 text-sky-600 shrink-0" />
+                                            Hướng dẫn làm Đoạn văn điền khuyết
+                                          </p>
+                                          <p className="text-[10.5px] text-sky-700/90 font-medium mt-1 leading-relaxed">
+                                            Trong đoạn văn đề bài ở trên, hãy nhập các ký hiệu <span className="font-extrabold text-sky-900 bg-sky-100 px-1 rounded">[1]</span>, <span className="font-extrabold text-sky-900 bg-sky-100 px-1 rounded">[2]</span>, <span className="font-extrabold text-sky-900 bg-sky-100 px-1 rounded">[3]</span>... tại các vị trí bạn muốn tạo ô trống. Sau đó khai báo đáp án đúng cho từng ô trống đó ở bên dưới.
+                                          </p>
+                                        </div>
+
+                                        <div className="space-y-2.5">
+                                          <div className="flex items-center justify-between">
+                                            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Danh sách Đáp án đúng</label>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setQuizQuestions(prev => prev.map((item, idx) => {
+                                                  if (idx === qIndex) {
+                                                    return {
+                                                      ...item,
+                                                      clozeAnswers: [...(item.clozeAnswers || ['']), '']
+                                                    };
+                                                  }
+                                                  return item;
+                                                }));
+                                              }}
+                                              className="text-[11px] font-bold text-sky-600 hover:text-sky-700 hover:underline flex items-center gap-1"
+                                            >
+                                              <Plus className="w-3.5 h-3.5" /> Thêm ô trống
+                                            </button>
+                                          </div>
+
+                                          <div className="space-y-2">
+                                            {(q.clozeAnswers || ['']).map((ans, ansIndex) => (
+                                              <div key={ansIndex} className="flex items-center gap-2">
+                                                <span className="text-xs font-black text-sky-700 bg-sky-50 border border-sky-100 rounded-lg w-20 h-9 flex items-center justify-center shrink-0">
+                                                  Ô trống [{ansIndex + 1}]
+                                                </span>
+                                                <input
+                                                  type="text"
+                                                  value={ans}
+                                                  onChange={(e) => {
+                                                    const text = e.target.value;
+                                                    setQuizQuestions(prev => prev.map((item, idx) => {
+                                                      if (idx === qIndex) {
+                                                        const newAns = [...(item.clozeAnswers || [''])];
+                                                        newAns[ansIndex] = text;
+                                                        return { ...item, clozeAnswers: newAns };
+                                                      }
+                                                      return item;
+                                                    }));
+                                                  }}
+                                                  placeholder="Nhập từ hoặc cụm từ đúng..."
+                                                  className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:outline-none focus:border-sky-400 bg-white"
+                                                />
+                                                {(q.clozeAnswers || ['']).length > 1 && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                      setQuizQuestions(prev => prev.map((item, idx) => {
+                                                        if (idx === qIndex) {
+                                                          const newAns = [...(item.clozeAnswers || [''])];
+                                                          newAns.splice(ansIndex, 1);
+                                                          return { ...item, clozeAnswers: newAns };
+                                                        }
+                                                        return item;
+                                                      }));
+                                                    }}
+                                                    className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors"
+                                                  >
+                                                    <X className="w-4 h-4" />
+                                                  </button>
+                                                )}
+                                              </div>
+                                            ))}
+                                          </div>
+                                        </div>
+
+                                        <div className="space-y-1.5 border-t border-slate-100 pt-3">
+                                          <div className="flex items-center justify-between">
+                                            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Hộp từ vựng gợi ý (Word Bank)</label>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const correctWords = q.clozeAnswers || [];
+                                                setQuizQuestions(prev => prev.map((item, idx) => {
+                                                  if (idx === qIndex) {
+                                                    const existing = item.options || [];
+                                                    const merged = Array.from(new Set([...existing, ...correctWords])).filter(w => w.trim() !== '');
+                                                    return { ...item, options: merged };
+                                                  }
+                                                  return item;
+                                                }));
+                                              }}
+                                              className="px-2.5 py-1 text-[10px] font-black text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg border border-sky-100 transition-colors cursor-pointer"
+                                            >
+                                              Đồng bộ từ đáp án đúng
+                                            </button>
+                                          </div>
+                                          <p className="text-[10px] text-slate-400 font-medium">
+                                            Nhập các từ hiển thị trong hộp gợi ý, ngăn cách bằng dấu phẩy.
+                                          </p>
+                                          <textarea
+                                            value={(q.options || []).join(', ')}
+                                            onChange={(e) => {
+                                              const words = e.target.value.split(',').map(w => w.trim()).filter(w => w !== '');
+                                              setQuizQuestions(prev => prev.map((item, idx) => {
+                                                if (idx === qIndex) {
+                                                  return { ...item, options: words };
+                                                }
+                                                return item;
+                                              }));
+                                            }}
+                                            placeholder="Ví dụ: capital, beautiful, large, small, river"
+                                            rows={2}
+                                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:outline-none focus:border-sky-400 bg-white resize-y"
+                                          />
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {currentType === 'essay' && (
+                                      <div className="bg-slate-50 border border-slate-100 p-3 rounded-xl text-center">
+                                        <p className="text-xs font-bold text-slate-600">Dạng câu hỏi Tự luận</p>
+                                        <p className="text-[10px] text-slate-400 font-semibold mt-0.5">
+                                          Học sinh sẽ viết câu trả lời trực tiếp trong ô nhập văn bản. Giáo viên xem bài làm và tự cho điểm/nhận xét sau.
+                                        </p>
+                                      </div>
+                                    )}
                                   </div>
-                                </div>
-                              ))}
+                                );
+                              })}
                             </div>
                           )}
                         </div>

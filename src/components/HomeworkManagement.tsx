@@ -155,10 +155,14 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
     const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
     if (isQuiz) {
       if (!cls.studentQuizSubmission) return 'no_submission';
+      const hasEssay = cls.homeworkQuiz.some(q => q.type === 'essay');
+      if (hasEssay && cls.teacherFeedback?.isAutoGraded) {
+        return 'pending';
+      }
       return 'reviewed';
     }
     if (!cls.studentSubmission) return 'no_submission';
-    if (cls.teacherFeedback?.comment || cls.teacherFeedback?.grade) return 'reviewed';
+    if (cls.teacherFeedback && !cls.teacherFeedback.isAutoGraded && (cls.teacherFeedback.comment || cls.teacherFeedback.grade)) return 'reviewed';
     return 'pending';
   };
 
@@ -617,59 +621,148 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
                     {selectedClass.homeworkQuiz && selectedClass.homeworkQuiz.length > 0 && (
                       selectedClass.studentQuizSubmission ? (
                         <div className="space-y-4">
-                          <div className="bg-emerald-50/20 border border-emerald-100 rounded-2xl p-4 flex items-center justify-between">
+                          <div className="bg-emerald-50/20 border border-emerald-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div>
                               <p className="text-sm font-black text-emerald-800 flex items-center gap-1">
                                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                                Bài làm trắc nghiệm đã hoàn thành!
+                                Đã hoàn thành bài làm trực tuyến!
                               </p>
-                              <p className="text-xs font-semibold text-emerald-600/80 mt-1">
-                                Điểm số tự động: <span className="font-extrabold text-base">{selectedClass.studentQuizSubmission.score}</span> / {selectedClass.homeworkQuiz.length} câu đúng
-                              </p>
+                              <div className="space-y-1 mt-1">
+                                <p className="text-xs font-semibold text-emerald-600/80">
+                                  Kết quả tự động (Trắc nghiệm & Điền từ): <span className="font-extrabold text-base text-emerald-700 bg-emerald-100/50 px-1.5 py-0.5 rounded">{selectedClass.studentQuizSubmission.score}</span>
+                                </p>
+                                {selectedClass.homeworkQuiz.some(q => q.type === 'essay') && (
+                                  <p className="text-[11px] font-bold text-sky-700 flex items-center gap-1 bg-sky-50 border border-sky-100 px-2 py-1 rounded-lg w-fit mt-1.5 shadow-sm">
+                                    <AlertCircle className="w-3.5 h-3.5 text-sky-500" />
+                                    Có câu hỏi tự luận cần bạn chấm điểm trực tiếp ở phía dưới.
+                                  </p>
+                                )}
+                              </div>
                             </div>
-                            <span className="text-[10px] font-bold text-slate-400">
+                            <span className="text-[10px] font-bold text-slate-400 self-end sm:self-center">
                               Nộp lúc: {new Date(selectedClass.studentQuizSubmission.submittedAt).toLocaleString('vi-VN')}
                             </span>
                           </div>
 
                           <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
                             {selectedClass.homeworkQuiz.map((q, qIndex) => {
+                              const qType = q.type || 'multiple-choice';
                               const studentAnswer = selectedClass.studentQuizSubmission?.answers?.[q.id];
-                              const isCorrect = studentAnswer === q.correctOptionIndex;
-                              return (
-                                <div key={q.id} className={`p-3 rounded-xl border text-xs ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
-                                  <p className="font-bold text-slate-800">
-                                    Câu {qIndex + 1}: {q.questionText}
-                                  </p>
-                                  <div className="grid grid-cols-2 gap-2 mt-2">
-                                    {q.options.map((opt, oIndex) => {
-                                      const label = String.fromCharCode(65 + oIndex);
-                                      const isSelected = studentAnswer === oIndex;
-                                      const isCorrectOpt = q.correctOptionIndex === oIndex;
-                                      
-                                      let optStyle = 'border-slate-100 bg-white text-slate-700';
-                                      if (isSelected) {
-                                        optStyle = isCorrect ? 'border-emerald-500 bg-emerald-50 text-emerald-950 font-bold' : 'border-rose-500 bg-rose-50 text-rose-950 font-bold';
-                                      } else if (isCorrectOpt) {
-                                        optStyle = 'border-emerald-400 bg-emerald-50/50 text-emerald-800 font-semibold';
-                                      }
 
-                                      return (
-                                        <div key={oIndex} className={`px-2 py-1 rounded border ${optStyle} flex items-center gap-1.5`}>
-                                          <span className={`w-4 h-4 flex items-center justify-center text-[9px] font-black rounded ${
-                                            isSelected
-                                              ? (isCorrect ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white')
-                                              : (isCorrectOpt ? 'bg-emerald-500/80 text-white' : 'bg-slate-200 text-slate-500')
-                                          }`}>
-                                            {label}
-                                          </span>
-                                          <span className="truncate">{opt}</span>
-                                        </div>
-                                      );
-                                    })}
+                              if (qType === 'multiple-choice') {
+                                const isCorrect = studentAnswer === q.correctOptionIndex;
+                                return (
+                                  <div key={q.id} className={`p-3 rounded-xl border text-xs ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
+                                    <p className="font-bold text-slate-800">
+                                      Câu {qIndex + 1}: {q.questionText}
+                                    </p>
+                                    <div className="grid grid-cols-2 gap-2 mt-2">
+                                      {(q.options || []).map((opt, oIndex) => {
+                                        const label = String.fromCharCode(65 + oIndex);
+                                        const isSelected = studentAnswer === oIndex;
+                                        const isCorrectOpt = q.correctOptionIndex === oIndex;
+                                        
+                                        let optStyle = 'border-slate-100 bg-white text-slate-700';
+                                        if (isSelected) {
+                                          optStyle = isCorrect ? 'border-emerald-500 bg-emerald-50 text-emerald-950 font-bold' : 'border-rose-500 bg-rose-50 text-rose-950 font-bold';
+                                        } else if (isCorrectOpt) {
+                                          optStyle = 'border-emerald-400 bg-emerald-50/50 text-emerald-800 font-semibold';
+                                        }
+
+                                        return (
+                                          <div key={oIndex} className={`px-2 py-1 rounded border ${optStyle} flex items-center gap-1.5`}>
+                                            <span className={`w-4 h-4 flex items-center justify-center text-[9px] font-black rounded ${
+                                              isSelected
+                                                ? (isCorrect ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white')
+                                                : (isCorrectOpt ? 'bg-emerald-500/80 text-white' : 'bg-slate-200 text-slate-500')
+                                            }`}>
+                                              {label}
+                                            </span>
+                                            <span className="truncate">{opt}</span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
                                   </div>
-                                </div>
-                              );
+                                );
+                              } else if (qType === 'fill-blank') {
+                                const isCorrect = String(studentAnswer || '').trim().toLowerCase() === String(q.correctText || '').trim().toLowerCase();
+                                return (
+                                  <div key={q.id} className={`p-3 rounded-xl border text-xs ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
+                                    <p className="font-bold text-slate-800 mb-1.5">
+                                      Câu {qIndex + 1} (Điền từ): {q.questionText}
+                                    </p>
+                                    <div className="space-y-1 text-[11px]">
+                                      <div className={`p-2 rounded-lg border ${isCorrect ? 'bg-emerald-500/5 border-emerald-100 text-emerald-950 font-bold' : 'bg-rose-500/5 border-rose-100 text-rose-950 font-bold'}`}>
+                                        Học sinh trả lời: "{studentAnswer || ''}" {isCorrect ? '✓' : '✗'}
+                                      </div>
+                                      {!isCorrect && (
+                                        <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-800 font-semibold">
+                                          Đáp án đúng: "{q.correctText || ''}"
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              } else if (qType === 'cloze') {
+                                let answersObj: { [key: string]: string } = {};
+                                try {
+                                  answersObj = JSON.parse(String(studentAnswer || '{}'));
+                                } catch (e) {}
+
+                                const text = q.questionText || '';
+                                const parts = text.split(/(\[\d+\])/g);
+                                const correctAnswers = q.clozeAnswers || [];
+
+                                return (
+                                  <div key={q.id} className="p-3 rounded-xl border border-slate-100 bg-slate-50/10 text-xs space-y-2">
+                                    <p className="font-bold text-slate-800">
+                                      Câu {qIndex + 1} (Điền khuyết):
+                                    </p>
+                                    <div className="text-xs font-semibold text-slate-700 leading-loose whitespace-pre-wrap bg-white border border-slate-100 p-3 rounded-xl">
+                                      {parts.map((part, partIdx) => {
+                                        const match = part.match(/^\[(\d+)\]$/);
+                                        if (match) {
+                                          const blankNum = parseInt(match[1]);
+                                          const blankIdx = blankNum - 1;
+                                          const studentWord = answersObj[blankIdx] || '';
+                                          const correctWord = correctAnswers[blankIdx] || '';
+                                          const isCorrect = studentWord.trim().toLowerCase() === correctWord.trim().toLowerCase();
+
+                                          return (
+                                            <span key={partIdx} className={`inline-block mx-1 my-0.5 px-2 py-0.5 rounded border transition-all align-middle font-bold ${
+                                              isCorrect
+                                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                                : 'bg-rose-50 text-rose-800 border-rose-200'
+                                            }`}>
+                                              <span className="text-[9px] text-slate-400 mr-1">[{blankNum}]</span>
+                                              {studentWord || '...'} 
+                                              {isCorrect ? (
+                                                <span className="ml-1 text-emerald-600">✓</span>
+                                              ) : (
+                                                <span className="ml-1 text-rose-600">✗ (Đúng: {correctWord})</span>
+                                              )}
+                                            </span>
+                                          );
+                                        }
+                                        return <span key={partIdx}>{part}</span>;
+                                      })}
+                                    </div>
+                                  </div>
+                                );
+                              } else {
+                                // Essay
+                                return (
+                                  <div key={q.id} className="p-3 rounded-xl border border-sky-100 bg-sky-50/5 text-xs">
+                                    <p className="font-bold text-slate-800 mb-1.5">
+                                      Câu {qIndex + 1} (Tự luận): {q.questionText}
+                                    </p>
+                                    <div className="p-2.5 bg-white rounded-lg border border-slate-100 text-slate-700 whitespace-pre-wrap leading-relaxed font-semibold">
+                                      {String(studentAnswer || 'Chưa trả lời')}
+                                    </div>
+                                  </div>
+                                );
+                              }
                             })}
                           </div>
                         </div>
