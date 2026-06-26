@@ -53,6 +53,12 @@ export interface ClassSession {
     submittedAt: string;
     score: string;
     isDraft?: boolean;
+    essayGrades?: {
+      [questionId: string]: {
+        isCorrect: boolean;
+        comment?: string;
+      }
+    };
   };
   studentSubmission?: {
     text?: string;

@@ -17,6 +17,7 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
   const [submitting, setSubmitting] = useState(false);
   const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'reviewed' | 'no_submission'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [essayGrades, setEssayGrades] = useState<{ [qId: string]: { isCorrect: boolean, comment?: string } }>({});
 
   // Editing and Deleting State
   const [isEditing, setIsEditing] = useState(false);
@@ -34,10 +35,77 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
     return student ? student.name : 'Unknown Student';
   };
 
+  const calculateQuizScore = (cls: ClassSession, currentEssayGrades: { [qId: string]: { isCorrect: boolean, comment?: string } }) => {
+    if (!cls.homeworkQuiz || !cls.studentQuizSubmission) return '';
+    
+    let correctCount = 0;
+    let totalPointsCount = 0;
+    
+    cls.homeworkQuiz.forEach(q => {
+      const qType = q.type || 'multiple-choice';
+      if (qType === 'multiple-choice') {
+        totalPointsCount++;
+        const studentAns = cls.studentQuizSubmission?.answers?.[q.id];
+        if (studentAns === q.correctOptionIndex) {
+          correctCount++;
+        }
+      } else if (qType === 'fill-blank') {
+        totalPointsCount++;
+        const studentAns = String(cls.studentQuizSubmission?.answers?.[q.id] || '').trim().toLowerCase();
+        const correctAns = String(q.correctText || '').trim().toLowerCase();
+        if (studentAns === correctAns) {
+          correctCount++;
+        }
+      } else if (qType === 'cloze') {
+        const answersObjStr = cls.studentQuizSubmission?.answers?.[q.id];
+        let answersObj: { [key: string]: string } = {};
+        try {
+          answersObj = JSON.parse(String(answersObjStr || '{}'));
+        } catch (e) {}
+        const correctAnswers = q.clozeAnswers || [];
+        correctAnswers.forEach((correctAns, idx) => {
+          totalPointsCount++;
+          const studentWord = String(answersObj[idx] || '').trim().toLowerCase();
+          const correctWord = String(correctAns || '').trim().toLowerCase();
+          if (studentWord === correctWord) {
+            correctCount++;
+          }
+        });
+      } else if (qType === 'essay') {
+        totalPointsCount++;
+        const gradeInfo = currentEssayGrades[q.id];
+        if (gradeInfo?.isCorrect) {
+          correctCount++;
+        }
+      }
+    });
+
+    return `${correctCount}/${totalPointsCount}`;
+  };
+
+  const handleUpdateEssayGrade = (qId: string, isCorrect: boolean, questionComment?: string) => {
+    const updatedGrades = {
+      ...essayGrades,
+      [qId]: {
+        isCorrect,
+        comment: questionComment !== undefined ? questionComment : (essayGrades[qId]?.comment || '')
+      }
+    };
+    setEssayGrades(updatedGrades);
+    
+    const cls = classes.find(c => c.id === selectedClassId);
+    if (cls) {
+      const newScore = calculateQuizScore(cls, updatedGrades);
+      setGrade(newScore);
+    }
+  };
+
   const handleSelectClass = (cls: ClassSession) => {
     setSelectedClassId(cls.id);
     setComment(cls.teacherFeedback?.comment || '');
     setGrade(cls.teacherFeedback?.grade || '');
+    // Load essayGrades if available from studentQuizSubmission
+    setEssayGrades((cls.studentQuizSubmission as any)?.essayGrades || {});
     setIsEditing(false);
     setShowDeleteConfirm(false);
     setEditTopic('');
@@ -137,6 +205,11 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
     try {
       const updatedClass: ClassSession = {
         ...cls,
+        studentQuizSubmission: cls.studentQuizSubmission ? {
+          ...cls.studentQuizSubmission,
+          essayGrades: essayGrades,
+          score: grade.trim()
+        } : undefined,
         teacherFeedback: {
           comment: comment.trim(),
           grade: grade.trim(),
@@ -182,17 +255,17 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-            <BookOpen className="w-7 h-7 text-sky-600" />
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.1 }}
+        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
+      >
+        <div className="flex flex-col gap-1 items-start">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight drop-shadow-sm pb-1 animate-rainbow-text">
             Quản Lý Bài Tập
           </h1>
-          <p className="text-slate-500 font-medium mt-1">
-            Giao bài và nhận bài làm trực tiếp từ học sinh
-          </p>
+          <p className="text-slate-600 font-medium text-lg">Giao bài và nhận bài làm trực tiếp từ học sinh</p>
         </div>
-      </div>
+      </motion.div>
 
       {/* Stats Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -751,15 +824,99 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
                                   </div>
                                 );
                               } else {
-                                // Essay
+                                // Essay Question
+                                const gradeInfo = essayGrades[q.id];
+                                const hasStatus = gradeInfo !== undefined;
+                                const isCorrect = gradeInfo?.isCorrect;
+                                const essayComment = gradeInfo?.comment || '';
+
                                 return (
-                                  <div key={q.id} className="p-3 rounded-xl border border-sky-100 bg-sky-50/5 text-xs">
-                                    <p className="font-bold text-slate-800 mb-1.5">
-                                      Câu {qIndex + 1} (Tự luận): {q.questionText}
-                                    </p>
-                                    <div className="p-2.5 bg-white rounded-lg border border-slate-100 text-slate-700 whitespace-pre-wrap leading-relaxed font-semibold">
-                                      {String(studentAnswer || 'Chưa trả lời')}
+                                  <div key={q.id} className={`p-4 rounded-2xl border transition-all duration-300 ${
+                                    hasStatus 
+                                      ? (isCorrect ? 'bg-emerald-50/10 border-emerald-200 shadow-xs' : 'bg-rose-50/10 border-rose-200 shadow-xs')
+                                      : 'bg-sky-50/5 border-sky-100'
+                                  } space-y-3`}>
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <p className="font-bold text-slate-800 text-xs sm:text-sm">
+                                        Câu {qIndex + 1} (Tự luận): {q.questionText}
+                                      </p>
+                                      
+                                      {/* Mini status badge */}
+                                      {hasStatus ? (
+                                        isCorrect ? (
+                                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                                            Đúng ✓
+                                          </span>
+                                        ) : (
+                                          <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                                            Sai ✗
+                                          </span>
+                                        )
+                                      ) : (
+                                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                                          Chưa chấm
+                                        </span>
+                                      )}
                                     </div>
+
+                                    <div className="p-3 bg-white rounded-xl border border-slate-100 text-slate-700 text-xs sm:text-sm whitespace-pre-wrap leading-relaxed font-semibold shadow-xs">
+                                      {String(studentAnswer || 'Học sinh chưa điền câu trả lời.')}
+                                    </div>
+
+                                    {/* Interactive Grading Buttons */}
+                                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
+                                      <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest self-center">
+                                        Chấm điểm câu này:
+                                      </span>
+                                      
+                                      <div className="flex items-center gap-2">
+                                        {/* Button Correct */}
+                                        <button
+                                          type="button"
+                                          onClick={() => handleUpdateEssayGrade(q.id, true)}
+                                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 cursor-pointer border-none ${
+                                            hasStatus && isCorrect
+                                              ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
+                                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                                          }`}
+                                        >
+                                          <Check className="w-3.5 h-3.5" /> Đúng
+                                        </button>
+
+                                        {/* Button Incorrect */}
+                                        <button
+                                          type="button"
+                                          onClick={() => handleUpdateEssayGrade(q.id, false)}
+                                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 cursor-pointer border-none ${
+                                            hasStatus && !isCorrect
+                                              ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20'
+                                              : 'bg-rose-50 hover:bg-rose-100 text-rose-700'
+                                          }`}
+                                        >
+                                          <X className="w-3.5 h-3.5" /> Sai & Thêm nhận xét
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    {/* Custom feedback textbox specifically when marked Incorrect */}
+                                    {hasStatus && !isCorrect && (
+                                      <motion.div 
+                                        initial={{ opacity: 0, y: -5 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        className="space-y-1.5 pt-1"
+                                      >
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                                          Nhận xét / Gợi ý sửa lỗi câu này:
+                                        </label>
+                                        <input
+                                          type="text"
+                                          placeholder="Ví dụ: Sai thì, thiếu mạo từ, hoặc câu chưa chuẩn cú pháp..."
+                                          value={essayComment}
+                                          onChange={e => handleUpdateEssayGrade(q.id, false, e.target.value)}
+                                          className="w-full px-3 py-2 bg-white rounded-xl border border-rose-200 text-xs font-semibold text-rose-950 placeholder-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-100 focus:border-rose-400 transition-all shadow-sm"
+                                        />
+                                      </motion.div>
+                                    )}
                                   </div>
                                 );
                               }
