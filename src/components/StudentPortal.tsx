@@ -18,6 +18,19 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { toast } from 'sonner';
 
+const DefaultAvatar = ({ gender }: { gender?: string }) => {
+  const isFemale = gender === 'Nữ';
+  return (
+    <svg viewBox="0 0 100 100" className="w-full h-full bg-[#e9ebee] overflow-hidden" preserveAspectRatio="xMidYMid meet">
+      <path d="M50 55c-15.5 0-28 12.5-28 28v17h56V83c0-15.5-12.5-28-28-28z" fill="#ffffff" />
+      <path d="M50 51c11 0 20-9 20-20S61 11 50 11 30 20 30 31s9 20 20 20z" fill="#ffffff" />
+      {isFemale && (
+        <path d="M50 10C35 10 24 22 24 36c0 10 5 18 12 23-2-5-2-10-2-15 0-10 7-18 16-18s16 8 16 18c0 5 0 10-2 15 7-5 12-13 12-23 0-14-11-26-26-26z" fill="#ffffff" />
+      )}
+    </svg>
+  );
+};
+
 interface Props {
   tutorId: string;
   studentId: string;
@@ -45,20 +58,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [selectedCourseSemester, setSelectedCourseSemester] = useState('HK3 (2025 - 2026)');
   const [showStudentDetailsModal, setShowStudentDetailsModal] = useState(false);
   const [showWeeklyScheduleModal, setShowWeeklyScheduleModal] = useState(false);
-  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
-  const [avatarStyle, setAvatarStyle] = useState('avataaars');
-  const [selectedAvatarUrl, setSelectedAvatarUrl] = useState('');
-  const [seedList, setSeedList] = useState(['Felix', 'Mimi', 'Jasper', 'Zoey', 'Coco', 'Oscar', 'Buster', 'Bella', 'Abby', 'Simba', 'Loki', 'Daisy']);
-
-  const generateNewSeeds = () => {
-    setSeedList(Array.from({length: 12}, () => Math.random().toString(36).substring(2, 8)));
-  };
-
-  useEffect(() => {
-    if (showAvatarPicker && student) {
-      setSelectedAvatarUrl(student.avatar?.startsWith('http') ? student.avatar : `https://api.dicebear.com/9.x/avataaars/svg?seed=${student.name || 'Felix'}`);
-    }
-  }, [showAvatarPicker, student]);
   const [notifications, setNotifications] = useState<any[]>([]);
   
   // Homework submission states
@@ -187,19 +186,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       </div>
     );
   }
-
-  const updateStudentAvatar = async (newAvatar: string) => {
-    try {
-      const studentRef = doc(db, `users/${tutorId}/students/${studentId}`);
-      await updateDoc(studentRef, { avatar: newAvatar });
-      toast.success('Đã cập nhật ảnh đại diện mới!', {
-        description: `Hình nền: ${newAvatar}`,
-      });
-    } catch (err) {
-      console.error("Error updating student avatar:", err);
-      toast.error('Không thể lưu ảnh đại diện mới');
-    }
-  };
 
   const sortedClasses = [...classes].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   const unpaidClassesCount = classes.filter(c => !c.isPaid).length;
@@ -385,6 +371,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         const qType = q.type || 'multiple-choice';
         if (qType === 'cloze') {
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? '{}';
+        } else if (qType === 'fill-blank' || qType === 'essay') {
+          initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? '';
         } else {
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? -1;
         }
@@ -717,11 +705,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               title="Click để xem thông tin chi tiết học sinh"
             >
               <div className="w-8 h-8 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center overflow-hidden font-bold text-sky-700 text-sm shadow-xs select-none">
-                {student.avatar?.startsWith('http') ? (
-                  <img src={student.avatar} alt="Avatar" className="w-full h-full object-cover" />
-                ) : (
-                  student.avatar || (student.gender === 'Nữ' ? '👩‍🎓' : '👨‍🎓')
-                )}
+                <DefaultAvatar gender={student.gender} />
               </div>
               <div className="text-left hidden sm:block">
                 <p className="text-[10px] font-semibold text-slate-400 leading-none">Học sinh</p>
@@ -748,32 +732,15 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
               
-              {/* Photo & Trigger block */}
+              {/* Photo block */}
               <div className="md:col-span-4 flex flex-col items-center text-center">
                 <div 
-                  onClick={() => setShowAvatarPicker(true)}
-                  className="w-32 h-40 rounded-2xl bg-gradient-to-b from-sky-50 to-white border-2 border-slate-200 overflow-hidden relative shadow-md flex flex-col items-center justify-center group cursor-pointer hover:border-sky-400 hover:shadow-lg hover:shadow-sky-500/5 transition-all duration-300"
-                  title="Nhấp để thay đổi ảnh đại diện đáng yêu"
+                  className="w-32 h-40 rounded-2xl bg-gradient-to-b from-sky-50 to-white border-2 border-slate-200 overflow-hidden relative shadow-md flex flex-col items-center justify-center transition-all duration-300"
                 >
-                  <div className="absolute inset-0 bg-sky-600/0 group-hover:bg-sky-600/5 transition-colors duration-300"></div>
-                  
-                  {/* Styled avatar silhouette or avatar */}
-                  <div className="text-6xl select-none filter drop-shadow-md transform group-hover:scale-110 transition-transform duration-300 w-full h-full flex items-center justify-center">
-                    {student.avatar?.startsWith('http') ? (
-                      <img src={student.avatar} alt="Avatar" className="w-full h-full object-cover" />
-                    ) : (
-                      student.avatar || (student.gender === 'Nữ' ? '👩‍🎓' : '👨‍🎓')
-                    )}
+                  {/* Styled avatar silhouette */}
+                  <div className="text-6xl select-none filter drop-shadow-md w-full h-full flex items-center justify-center">
+                    <DefaultAvatar gender={student.gender} />
                   </div>
-                  
-                  {/* Edit overlay */}
-                  <div className="absolute bottom-2 right-2 bg-sky-500 text-white p-1.5 rounded-xl shadow-md transform translate-y-1 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
-                    <Camera className="w-3.5 h-3.5" />
-                  </div>
-
-                  <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[9px] font-bold text-sky-600 bg-sky-50 border border-sky-100 px-1.5 py-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">
-                    Đổi ảnh đại diện
-                  </span>
                 </div>
                 <div className="flex gap-2 mt-3 justify-center items-center">
                   <button
@@ -782,14 +749,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                     className="text-xs font-black text-slate-500 hover:text-sky-600 flex items-center gap-1 cursor-pointer transition-colors bg-transparent border-none"
                   >
                     <Eye className="w-4 h-4" /> Chi tiết
-                  </button>
-                  <span className="text-slate-300">|</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowAvatarPicker(true)}
-                    className="text-xs font-black text-sky-600 hover:text-sky-700 flex items-center gap-1 cursor-pointer transition-colors bg-transparent border-none"
-                  >
-                    <Smile className="w-4 h-4" /> Đổi ảnh
                   </button>
                 </div>
               </div>
@@ -2018,23 +1977,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 {/* Top overview row */}
                 <div className="flex flex-col sm:flex-row items-center gap-5 pb-5 border-b border-slate-100">
                   <div 
-                    onClick={() => {
-                      setShowStudentDetailsModal(false);
-                      setShowAvatarPicker(true);
-                    }}
-                    className="w-24 h-32 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden flex items-center justify-center text-5xl shrink-0 shadow-xs relative cursor-pointer group hover:border-sky-400 transition-colors"
-                    title="Click để đổi ảnh đại diện"
+                    className="w-24 h-32 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden flex items-center justify-center text-5xl shrink-0 shadow-xs relative"
                   >
-                    <div className="absolute inset-0 bg-sky-600/5 group-hover:bg-sky-600/10 transition-colors"></div>
-                    <span className="select-none filter drop-shadow-sm transform group-hover:scale-105 transition-transform w-full h-full flex items-center justify-center">
-                      {student.avatar?.startsWith('http') ? (
-                        <img src={student.avatar} alt="Avatar" className="w-full h-full object-cover" />
-                      ) : (
-                        student.avatar || (student.gender === 'Nữ' ? '👩‍🎓' : '👨‍🎓')
-                      )}
-                    </span>
-                    <span className="absolute bottom-1 right-1 bg-sky-500 text-white p-1 rounded-lg text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Camera className="w-2.5 h-2.5" />
+                    <span className="select-none filter drop-shadow-sm w-full h-full flex items-center justify-center">
+                      <DefaultAvatar gender={student.gender} />
                     </span>
                   </div>
                   
@@ -2135,127 +2081,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   Đóng hồ sơ
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-
-        {/* AVATAR PICKER MODAL */}
-        {showAvatarPicker && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/65  z-[9999] flex items-center justify-center p-4"
-            onClick={() => setShowAvatarPicker(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, y: 15 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 15 }}
-              className="bg-white rounded-3xl max-w-3xl w-full relative shadow-2xl border border-slate-100 overflow-hidden text-left flex flex-col"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Modal Header */}
-              <div className="bg-gradient-to-r from-sky-600 to-sky-500 text-white p-5 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="bg-white/10 p-2 rounded-xl border border-white/20">
-                    <Smile className="w-5 h-5 text-sky-100" />
-                  </div>
-                  <div>
-                    <h3 className="font-extrabold text-base tracking-tight uppercase">Tạo Avatar Của Bạn</h3>
-                    <p className="text-[10px] text-sky-100 uppercase font-bold tracking-wider">Cá nhân hóa hồ sơ học tập</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setShowAvatarPicker(false)}
-                  className="w-8 h-8 rounded-full hover:bg-white/15 text-white flex items-center justify-center transition-colors border-none bg-transparent cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Modal Content */}
-              <div className="flex flex-col md:flex-row h-[500px]">
-                {/* Preview Panel */}
-                <div className="w-full md:w-2/5 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col items-center justify-center p-6">
-                  <div className="w-48 h-48 rounded-full bg-white shadow-md border-4 border-white overflow-hidden mb-6 flex items-center justify-center relative">
-                    {selectedAvatarUrl ? (
-                      <img 
-                        src={selectedAvatarUrl} 
-                        alt="Preview" 
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-4xl text-slate-300">?</span>
-                    )}
-                  </div>
-                  <button
-                    onClick={() => {
-                      if (selectedAvatarUrl) {
-                        updateStudentAvatar(selectedAvatarUrl);
-                        setShowAvatarPicker(false);
-                      }
-                    }}
-                    disabled={!selectedAvatarUrl}
-                    className="w-full py-3 bg-sky-500 hover:bg-sky-600 disabled:bg-sky-300 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-md transition-colors cursor-pointer border-none"
-                  >
-                    Lưu Cập Nhật Avatar
-                  </button>
-                </div>
-
-                {/* Builder Options Panel */}
-                <div className="w-full md:w-3/5 flex flex-col h-full bg-white">
-                  {/* Style Tabs */}
-                  <div className="flex overflow-x-auto border-b border-slate-100 hide-scrollbar shrink-0">
-                    {[
-                      { id: 'avataaars', name: 'Người' },
-                      { id: 'adventurer', name: 'Phiêu lưu' },
-                      { id: 'fun-emoji', name: 'Dễ thương' },
-                      { id: 'bottts', name: 'Robot' },
-                      { id: 'micah', name: 'Nghệ thuật' }
-                    ].map((style) => (
-                      <button
-                        key={style.id}
-                        onClick={() => {
-                          setAvatarStyle(style.id);
-                          generateNewSeeds(); // generate new seeds when style changes to give fresh options
-                        }}
-                        className={`px-4 py-3 text-xs font-bold whitespace-nowrap transition-colors border-b-2 border-none cursor-pointer outline-none flex-1 ${avatarStyle === style.id ? 'border-sky-500 text-sky-600 bg-sky-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}
-                      >
-                        {style.name}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Seed Grid */}
-                  <div className="p-4 overflow-y-auto flex-1 grid grid-cols-3 sm:grid-cols-4 gap-3 content-start">
-                    {seedList.map(seed => {
-                      const url = `https://api.dicebear.com/9.x/${avatarStyle}/svg?seed=${seed}`;
-                      return (
-                        <button
-                          key={seed}
-                          onClick={() => setSelectedAvatarUrl(url)}
-                          className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer bg-transparent outline-none ${selectedAvatarUrl === url ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-200 shadow-sm scale-105' : 'border-slate-200 hover:border-sky-300 hover:bg-slate-50'}`}
-                        >
-                          <img src={url} alt={seed} className="w-12 h-12 object-contain" />
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Randomize Button */}
-                  <div className="p-4 border-t border-slate-100 bg-slate-50 shrink-0">
-                    <button
-                      onClick={generateNewSeeds}
-                      className="w-full py-2.5 bg-white border border-slate-200 hover:border-sky-300 hover:bg-sky-50 text-slate-700 font-bold rounded-xl shadow-sm transition-colors cursor-pointer text-sm flex items-center justify-center gap-2"
-                    >
-                      <Sparkles className="w-4 h-4 text-amber-500" />
-                      Tạo 12 lựa chọn ngẫu nhiên khác
-                    </button>
-                  </div>
-                </div>
-              </div>
-
             </motion.div>
           </motion.div>
         )}
