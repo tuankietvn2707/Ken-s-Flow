@@ -1269,7 +1269,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                             className="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
                           >
                             <Send className="w-4 h-4" />
-                            {cls.studentQuizSubmission?.isDraft ? 'Tiếp tục làm trắc nghiệm' : 'Làm bài trắc nghiệm'}
+                            {cls.studentQuizSubmission?.isDraft ? 'Tiếp tục làm bài' : 'Làm bài Online'}
                           </button>
                         )}
 
@@ -1406,7 +1406,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
                           <div className="space-y-4">
                             {cls.homeworkQuiz!.map((q, qIndex) => {
-                              const qType = q.type || 'multiple-choice';
+                              const rawType = q.type || 'multiple-choice';
+                              const qType = ['multiple-choice', 'fill-blank', 'cloze', 'essay'].includes(rawType) ? rawType : 'multiple-choice';
                               const studentAnswer = cls.studentQuizSubmission?.answers?.[q.id];
                               
                               if (qType === 'multiple-choice') {
@@ -1594,7 +1595,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                             /* Multiple-choice quiz answering form */
                             <div className="space-y-4">
                               {cls.homeworkQuiz!.map((q, qIndex) => {
-                                const currentType = q.type || 'multiple-choice';
+                                const rawType = q.type || 'multiple-choice';
+                                const currentType = ['multiple-choice', 'fill-blank', 'cloze', 'essay'].includes(rawType) ? rawType : 'multiple-choice';
                                 const selectedOpt = quizAnswers[q.id];
                                 const currentTextValue = quizAnswers[q.id] || '';
                                 return (
