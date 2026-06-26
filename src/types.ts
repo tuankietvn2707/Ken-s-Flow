@@ -52,6 +52,7 @@ export interface ClassSession {
     answers: { [questionId: string]: number | string };
     submittedAt: string;
     score: string;
+    isDraft?: boolean;
   };
   studentSubmission?: {
     text?: string;
@@ -62,6 +63,7 @@ export interface ClassSession {
       data: string; // Base64 Data URL
     };
     submittedAt?: string;
+    isDraft?: boolean;
   };
   teacherFeedback?: {
     comment?: string;
@@ -69,6 +71,7 @@ export interface ClassSession {
     feedbackAt?: string;
     isAutoGraded?: boolean;
   };
+  isHomeworkDraft?: boolean;
 }
 
 export interface QuizQuestion {

@@ -440,11 +440,30 @@ export default function App() {
     }
   };
 
+  // Helper to deep clean undefined values from objects/arrays for Firestore
+  const deepClean = useCallback((obj: any): any => {
+    if (obj === undefined) return null;
+    if (obj === null) return null;
+    if (Array.isArray(obj)) {
+      return obj.map(v => deepClean(v));
+    }
+    if (typeof obj === 'object') {
+      const cleaned: any = {};
+      for (const [key, val] of Object.entries(obj)) {
+        if (val !== undefined) {
+          cleaned[key] = deepClean(val);
+        }
+      }
+      return cleaned;
+    }
+    return obj;
+  }, []);
+
   // CRUD for Students
   const addStudent = useCallback(async (student: Student) => {
     if (!user) return;
     try {
-      const cleanStudent = Object.fromEntries(Object.entries(student).filter(([_, v]) => v !== undefined));
+      const cleanStudent = deepClean(student);
       await setDoc(doc(db, `users/${user.uid}/students`, student.id), cleanStudent);
       setStudents(prev => [...prev, student]);
       toast.success('Student added successfully');
@@ -452,12 +471,12 @@ export default function App() {
       console.error("Error adding student:", error);
       toast.error('An error occurred while adding student');
     }
-  }, [user]);
+  }, [user, deepClean]);
 
   const updateStudent = useCallback(async (student: Student) => {
     if (!user) return;
     try {
-      const cleanStudent = Object.fromEntries(Object.entries(student).filter(([_, v]) => v !== undefined));
+      const cleanStudent = deepClean(student);
       await setDoc(doc(db, `users/${user.uid}/students`, student.id), cleanStudent);
       setStudents(prev => prev.map(s => s.id === student.id ? student : s));
       toast.success('Student updated successfully');
@@ -465,7 +484,7 @@ export default function App() {
       console.error("Error updating student:", error);
       toast.error('An error occurred while updating student');
     }
-  }, [user]);
+  }, [user, deepClean]);
 
   const deleteStudent = useCallback(async (id: string) => {
     if (!user) return;
@@ -483,7 +502,7 @@ export default function App() {
   const addClass = useCallback(async (cls: ClassSession) => {
     if (!user) return;
     try {
-      const cleanCls = Object.fromEntries(Object.entries(cls).filter(([_, v]) => v !== undefined));
+      const cleanCls = deepClean(cls);
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
       setClasses(prev => [cls, ...prev]);
       toast.success('Class added successfully');
@@ -492,14 +511,14 @@ export default function App() {
       toast.error('An error occurred while adding class');
       throw error;
     }
-  }, [user]);
+  }, [user, deepClean]);
 
   const updateClass = useCallback(async (cls: ClassSession) => {
     if (!user) return;
     try {
       const prevCls = classes.find(c => c.id === cls.id);
       
-      const cleanCls = Object.fromEntries(Object.entries(cls).filter(([_, v]) => v !== undefined));
+      const cleanCls = deepClean(cls);
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
       setClasses(prev => prev.map(c => c.id === cls.id ? cls : c));
 
