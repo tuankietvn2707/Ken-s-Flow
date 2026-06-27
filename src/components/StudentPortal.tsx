@@ -818,29 +818,29 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
           {/* LEFT COLUMN: Student Profile Detail Card */}
-          <div className="lg:col-span-8 bg-white rounded-[24px] p-6 sm:p-8 shadow-sm border border-slate-100 text-left">
-            <h2 className="text-slate-800 font-black text-lg uppercase tracking-tight border-b border-slate-100 pb-4 mb-6 flex items-center gap-2">
-              <span className="w-2 h-6 bg-sky-500 rounded-full"></span>
+          <div className="lg:col-span-8 bg-white rounded-[32px] p-8 md:p-10 shadow-sm border border-slate-100 text-left">
+            <h2 className="text-slate-800 font-black text-xl uppercase tracking-tight border-b border-slate-100 pb-5 mb-8 flex items-center gap-2">
+              <span className="w-2 h-7 bg-sky-500 rounded-full"></span>
               Thông tin học sinh
             </h2>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
               
               {/* Photo block */}
               <div className="md:col-span-4 flex flex-col items-center text-center">
                 <div 
-                  className="w-32 h-40 rounded-2xl bg-gradient-to-b from-sky-50 to-white border-2 border-slate-200 overflow-hidden relative shadow-md flex flex-col items-center justify-center transition-all duration-300"
+                  className="w-36 h-48 rounded-[24px] bg-gradient-to-b from-sky-50 to-white border-2 border-slate-200 overflow-hidden relative shadow-md flex flex-col items-center justify-center transition-all duration-300"
                 >
                   {/* Styled avatar silhouette */}
-                  <div className="text-6xl select-none filter drop-shadow-md w-full h-full flex items-center justify-center">
+                  <div className="text-7xl select-none filter drop-shadow-md w-full h-full flex items-center justify-center">
                     <DefaultAvatar gender={student.gender} />
                   </div>
                 </div>
-                <div className="flex gap-2 mt-3 justify-center items-center">
+                <div className="flex gap-2 mt-4 justify-center items-center">
                   <button
                     type="button"
                     onClick={() => setShowStudentDetailsModal(true)}
-                    className="text-xs font-black text-slate-500 hover:text-sky-600 flex items-center gap-1 cursor-pointer transition-colors bg-transparent border-none"
+                    className="text-sm font-black text-slate-500 hover:text-sky-600 flex items-center gap-1.5 cursor-pointer transition-colors bg-transparent border-none"
                   >
                     <Eye className="w-4 h-4" /> Chi tiết
                   </button>
@@ -848,46 +848,46 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               </div>
 
               {/* Data table block */}
-              <div className="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 text-sm font-medium text-slate-600">
-                <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Họ tên học sinh</p>
-                  <p className="text-slate-900 font-extrabold text-base md:text-lg">{student.name}</p>
+              <div className="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6 text-sm md:text-base font-medium text-slate-600">
+                <div className="space-y-1.5">
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Họ tên học sinh</p>
+                  <p className="text-slate-900 font-extrabold text-lg md:text-xl">{student.name}</p>
                 </div>
 
-                <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Nghề nghiệp / Lớp học</p>
-                  <p className="text-slate-800 font-bold text-sm">{student.occupation || '—'}</p>
+                <div className="space-y-1.5">
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Nghề nghiệp / Lớp học</p>
+                  <p className="text-slate-800 font-bold">{student.occupation || '—'}</p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Giới tính</p>
-                    <p className="text-slate-800 font-bold text-sm">{student.gender || 'Nam'}</p>
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="space-y-1.5">
+                    <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Giới tính</p>
+                    <p className="text-slate-800 font-bold">{student.gender || 'Nam'}</p>
                   </div>
-                  <div className="space-y-1">
-                    <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Năm sinh</p>
-                    <p className="text-slate-800 font-bold text-sm">{student.birthYear || '—'}</p>
+                  <div className="space-y-1.5">
+                    <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Năm sinh</p>
+                    <p className="text-slate-800 font-bold">{student.birthYear || '—'}</p>
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Trình độ hiện tại</p>
-                  <p className="text-amber-800 font-extrabold text-sm bg-amber-50 px-2.5 py-0.5 rounded border border-amber-100/60 inline-block w-fit">
+                <div className="space-y-1.5">
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Trình độ hiện tại</p>
+                  <p className="text-amber-800 font-extrabold bg-amber-50 px-3 py-1 rounded-lg border border-amber-100/60 inline-block w-fit">
                     {student.currentLevel || '—'}
                   </p>
                 </div>
 
-                <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Mục tiêu đầu ra</p>
-                  <p className="text-indigo-800 font-extrabold text-sm bg-indigo-50 px-2.5 py-0.5 rounded border border-indigo-100/60 inline-block w-fit">
+                <div className="space-y-1.5">
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Mục tiêu đầu ra</p>
+                  <p className="text-indigo-800 font-extrabold bg-indigo-50 px-3 py-1 rounded-lg border border-indigo-100/60 inline-block w-fit">
                     {student.goal || '—'}
                   </p>
                 </div>
 
-                <div className="space-y-1 sm:col-span-2">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Lịch học cố định</p>
-                  <p className="text-slate-800 font-bold text-sm flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4 text-sky-500" />
+                <div className="space-y-1.5 sm:col-span-2">
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Lịch học cố định</p>
+                  <p className="text-slate-800 font-bold flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100 w-fit">
+                    <Calendar className="w-5 h-5 text-sky-500" />
                     {student.schedule || '—'}
                   </p>
                 </div>
@@ -897,54 +897,54 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           </div>
 
           {/* RIGHT COLUMN: 3 Stacked Status Quick Cards */}
-          <div className="lg:col-span-4 flex flex-col gap-4 text-left">
+          <div className="lg:col-span-4 flex flex-col gap-6 text-left">
             
             {/* Card 1: Reminders */}
-            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 flex items-center gap-4">
-              <div className="w-12 h-12 bg-sky-50 rounded-2xl flex items-center justify-center shrink-0">
-                <Bell className="w-5 h-5 text-sky-500" />
+            <div className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100 flex items-center gap-5">
+              <div className="w-14 h-14 bg-sky-50 rounded-2xl flex items-center justify-center shrink-0">
+                <Bell className="w-6 h-6 text-sky-500" />
               </div>
               <div>
-                <p className="text-2xl font-black text-slate-800 leading-none mb-1">
+                <p className="text-3xl font-black text-slate-800 leading-none mb-1">
                   {notifications.filter(n => !n.read).length}
                 </p>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                   NHẮC NHỞ CHƯA XEM
                 </p>
               </div>
             </div>
 
             {/* Card 2: Schedule this week */}
-            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 flex items-center gap-4">
-              <div className="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center shrink-0">
-                <Calendar className="w-5 h-5 text-indigo-500" />
+            <div className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100 flex items-center gap-5">
+              <div className="w-14 h-14 bg-indigo-50 rounded-2xl flex items-center justify-center shrink-0">
+                <Calendar className="w-6 h-6 text-indigo-500" />
               </div>
               <div className="flex-1">
-                <p className="text-2xl font-black text-slate-800 leading-none mb-1">
+                <p className="text-3xl font-black text-slate-800 leading-none mb-1">
                   {classesThisWeekCount}
                 </p>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                   LỊCH HỌC TRONG TUẦN
                 </p>
               </div>
               <button
                 onClick={() => setShowWeeklyScheduleModal(true)}
-                className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none"
+                className="w-10 h-10 rounded-full bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-5 h-5" />
               </button>
             </div>
 
             {/* Card 3: Test schedule */}
-            <div className="bg-white rounded-[24px] p-5 shadow-sm border border-slate-100 flex items-center gap-4">
-              <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center shrink-0">
-                <Award className="w-5 h-5 text-amber-500" />
+            <div className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100 flex items-center gap-5">
+              <div className="w-14 h-14 bg-amber-50 rounded-2xl flex items-center justify-center shrink-0">
+                <Award className="w-6 h-6 text-amber-500" />
               </div>
               <div className="flex-1">
-                <p className="text-2xl font-black text-slate-800 leading-none mb-1">
+                <p className="text-3xl font-black text-slate-800 leading-none mb-1">
                   {pendingExamsCount}
                 </p>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                   BÀI TẬP CHƯA LÀM
                 </p>
               </div>
@@ -953,9 +953,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   setActivePortalTab('homework');
                   toast.success('Đã chuyển sang tab Bài tập về nhà!');
                 }}
-                className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none"
+                className="w-10 h-10 rounded-full bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-5 h-5" />
               </button>
             </div>
 
@@ -965,28 +965,28 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
         {/* 3. CENTER BANNER: Thanh toán trực tuyến Option */}
         {activePortalTab !== 'payment' && (
-          <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm overflow-hidden">
-            <div className="py-4 px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-[#154398]/10 text-[#154398] rounded-xl flex items-center justify-center shadow-xs shrink-0">
-                  <CreditCard className="w-5 h-5" />
+          <div className="bg-white rounded-[32px] border border-slate-100 shadow-sm overflow-hidden mt-2 mb-8">
+            <div className="py-6 px-8 flex flex-col sm:flex-row items-center justify-between gap-6 text-left">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-[#154398]/10 text-[#154398] rounded-xl flex items-center justify-center shadow-xs shrink-0">
+                  <CreditCard className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-base md:text-lg text-slate-800 uppercase tracking-tight">Thanh toán học phí trực tuyến</h3>
-                  <p className="text-slate-500 text-sm mt-0.5">Xem thông báo đóng học phí và lấy mã chuyển khoản QR VietQR tự động nhanh nhất</p>
+                  <h3 className="font-extrabold text-lg text-slate-800 uppercase tracking-tight">Thanh toán học phí trực tuyến</h3>
+                  <p className="text-slate-500 text-sm md:text-base mt-0.5">Xem thông báo đóng học phí và lấy mã chuyển khoản QR VietQR tự động nhanh nhất</p>
                 </div>
               </div>
               
-              <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+              <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
                 <button 
                   type="button"
                   onClick={() => setShowFee(!showFee)}
-                  className="px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-bold rounded-xl border border-emerald-200 whitespace-nowrap cursor-pointer transition-colors shadow-sm flex items-center gap-2"
+                  className="px-5 py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm md:text-base font-bold rounded-xl border border-emerald-200 whitespace-nowrap cursor-pointer transition-colors shadow-sm flex items-center gap-2"
                 >
                   {unpaidClassesCount > 0 ? (
                     <>
                       Học phí chưa nộp: <span className="font-extrabold">{showFee ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal) : '****** ₫'}</span>
-                      {showFee ? <EyeOff className="w-4 h-4 opacity-70 ml-1" /> : <Eye className="w-4 h-4 opacity-70 ml-1" />}
+                      {showFee ? <EyeOff className="w-5 h-5 opacity-70 ml-1" /> : <Eye className="w-5 h-5 opacity-70 ml-1" />}
                     </>
                   ) : 'Đã đóng đủ học phí'}
                 </button>
@@ -995,7 +995,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   onClick={() => {
                     setActivePortalTab('payment');
                   }}
-                  className="px-5 py-2.5 bg-[#154398] hover:bg-blue-800 text-white font-bold text-sm uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shadow-md hover:shadow-lg flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+                  className="px-6 py-3 bg-[#154398] hover:bg-blue-800 text-white font-bold text-sm md:text-base uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shadow-md hover:shadow-lg flex items-center gap-2 shrink-0 whitespace-nowrap"
                 >
                   Thanh toán ngay ➜
                 </button>
@@ -1011,25 +1011,25 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden"
+            className="bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden"
           >
-             <div className="p-6 border-b border-slate-100/80 bg-slate-50/40">
-               <h3 className="font-bold text-xl text-slate-800">Lịch sử học tập</h3>
-               <p className="text-slate-500 text-sm mt-1">Danh sách chi tiết các buổi học và đính kèm bài tập.</p>
+             <div className="p-8 border-b border-slate-100/80 bg-slate-50/40">
+               <h3 className="font-black text-2xl text-slate-800">Lịch sử học tập</h3>
+               <p className="text-slate-500 text-base mt-2">Danh sách chi tiết các buổi học và đính kèm bài tập.</p>
              </div>
              
              {sortedClasses.length === 0 ? (
-               <div className="p-12 text-center">
-                 <BookOpen className="w-12 h-12 text-slate-200 mx-auto mb-3" />
-                 <p className="text-slate-500 font-medium">Chưa có buổi học nào được ghi nhận.</p>
+               <div className="p-16 text-center">
+                 <BookOpen className="w-16 h-16 text-slate-200 mx-auto mb-4" />
+                 <p className="text-slate-500 font-medium text-lg">Chưa có buổi học nào được ghi nhận.</p>
                </div>
              ) : (
-               <div className="p-6 md:p-8">
-                 <div className="relative border-l border-slate-200 ml-4 md:ml-32 my-6 pl-6 space-y-12">
+               <div className="p-8 md:p-12">
+                 <div className="relative border-l-2 border-slate-200 ml-4 md:ml-32 my-6 pl-8 space-y-14">
                    {paginatedClasses.map((cls) => (
                      <div key={cls.id} className="relative group">
-                       <div className="absolute -left-[31px] top-1.5 flex items-center justify-center">
-                        <span className={`w-3.5 h-3.5 rounded-full border-[3px] border-white shadow-sm flex items-center justify-center ${
+                       <div className="absolute -left-[43px] top-1.5 flex items-center justify-center">
+                        <span className={`w-4 h-4 rounded-full border-4 border-white shadow-sm flex items-center justify-center ${
                           cls.isPaid 
                             ? 'bg-emerald-500 ring-4 ring-emerald-50' 
                             : 'bg-amber-500 ring-4 ring-amber-50'
@@ -1037,40 +1037,40 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       </div>
 
                       {/* Side date marker */}
-                      <div className="md:absolute md:-left-36 md:top-1.5 md:w-28 text-left md:text-right font-semibold text-xs text-slate-400">
-                        <span className="block text-slate-700 font-extrabold text-sm md:text-base">
+                      <div className="md:absolute md:-left-40 md:top-1.5 md:w-32 text-left md:text-right font-semibold text-xs text-slate-400">
+                        <span className="block text-slate-700 font-extrabold text-base md:text-lg">
                           {new Date(cls.date).toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' })}
                         </span>
-                        <span className="block text-[10px] uppercase font-black tracking-wider text-slate-400 mt-0.5">
+                        <span className="block text-xs uppercase font-black tracking-wider text-slate-400 mt-1">
                           Năm {new Date(cls.date).getFullYear()}
                         </span>
                       </div>
 
                       {/* Class Info Card */}
-                      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-300 p-6 md:p-8 text-left">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                          <h4 className="font-extrabold text-lg md:text-xl text-slate-800 group-hover:text-sky-600 transition-colors">
+                      <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm hover:shadow-md transition-all duration-300 p-8 text-left">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                          <h4 className="font-extrabold text-xl text-slate-800 group-hover:text-sky-600 transition-colors">
                             {cls.topic}
                           </h4>
                           <div className="flex items-center gap-2 self-start sm:self-auto">
                             {cls.isPaid ? (
-                              <span className="px-3 py-1.5 text-xs font-black bg-emerald-50 text-emerald-600 rounded-lg border border-emerald-100 flex items-center gap-1"><Check className="w-3.5 h-3.5"/> ĐÃ HOÀN THÀNH</span>
+                              <span className="px-3.5 py-1.5 text-xs font-black bg-emerald-50 text-emerald-600 rounded-lg border border-emerald-100 flex items-center gap-1.5"><Check className="w-4 h-4"/> ĐÃ HOÀN THÀNH</span>
                             ) : (
-                              <span className="px-3 py-1.5 text-xs font-black bg-amber-50 text-amber-600 rounded-lg border border-amber-100 flex items-center gap-1"><Clock className="w-3.5 h-3.5"/> CHỜ THANH TOÁN</span>
+                              <span className="px-3.5 py-1.5 text-xs font-black bg-amber-50 text-amber-600 rounded-lg border border-amber-100 flex items-center gap-1.5"><Clock className="w-4 h-4"/> CHỜ THANH TOÁN</span>
                             )}
                           </div>
                         </div>
 
                         {cls.homeworkFile && (
-                          <div className="mt-5 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                            <div className="flex items-center gap-4">
-                              <div className="p-3 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
-                                <FileText className="w-6 h-6" />
+                          <div className="mt-6 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+                            <div className="flex items-center gap-5">
+                              <div className="p-4 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
+                                <FileText className="w-7 h-7" />
                               </div>
                               <div className="min-w-0">
-                                <p className="text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-1">📚 Bài tập về nhà / Homework</p>
-                                <p className="text-base font-extrabold text-sky-950 truncate max-w-[200px] sm:max-w-md">{cls.homeworkFile.name}</p>
-                                <p className="text-xs font-semibold text-slate-400 mt-0.5">
+                                <p className="text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">📚 Bài tập về nhà / Homework</p>
+                                <p className="text-lg font-extrabold text-sky-950 truncate max-w-[200px] sm:max-w-md">{cls.homeworkFile.name}</p>
+                                <p className="text-sm font-semibold text-slate-400 mt-1">
                                   {(cls.homeworkFile.size / 1024).toFixed(1)} KB • {cls.homeworkFile.name.split('.').pop()?.toUpperCase()}
                                 </p>
                               </div>
@@ -1078,7 +1078,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                             <button
                               type="button"
                               onClick={() => handleDownloadHomework(cls)}
-                              className="px-5 py-3 text-sm font-extrabold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-sm hover:shadow-md transition-all flex items-center gap-2 self-stretch sm:self-auto justify-center cursor-pointer shrink-0 border-none"
+                              className="px-6 py-3 text-sm font-extrabold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-sm hover:shadow-md transition-all flex items-center gap-2 self-stretch sm:self-auto justify-center cursor-pointer shrink-0 border-none"
                             >
                               <Paperclip className="w-4 h-4" /> Tải đề bài về
                             </button>
@@ -1118,26 +1118,26 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 return (
                   <div key={cls.id} id={`homework-card-${cls.id}`} className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition-shadow">
                     {/* Header of homework card */}
-                    <div className="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="p-8 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
                       <div>
-                        <span className={`px-2.5 py-1 rounded-xl text-[11px] font-black uppercase tracking-wider ${status.color}`}>
+                        <span className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider ${status.color}`}>
                           {status.text}
                         </span>
-                        <h4 className="font-extrabold text-lg text-slate-800 mt-2 flex items-center gap-2">
+                        <h4 className="font-extrabold text-xl text-slate-800 mt-3 flex items-center gap-2">
                           {hasQuiz && hasFile ? '📝📎' : hasQuiz ? '📝' : '📎'} {cls.topic}
                         </h4>
-                        <p className="text-xs font-bold text-slate-400 flex items-center gap-1 mt-1">
-                          <Calendar className="w-3.5 h-3.5" />
+                        <p className="text-sm font-bold text-slate-400 flex items-center gap-1.5 mt-2">
+                          <Calendar className="w-4 h-4" />
                           Học ngày: {new Date(cls.date).toLocaleDateString('vi-VN')} {cls.time ? `• ${cls.time}` : ''}
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-3">
                         {cls.homeworkFile && (
                           <button
                             type="button"
                             onClick={() => handleDownloadHomework(cls)}
-                            className="px-4 py-2 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                            className="px-5 py-2.5 text-sm font-bold text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100 rounded-xl transition-all flex items-center gap-2 cursor-pointer"
                           >
                             <Download className="w-4 h-4" /> Tải đề bài
                           </button>
@@ -1147,7 +1147,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                           <button
                             type="button"
                             onClick={() => handleSelectHomeworkForSubmission(cls, 'quiz')}
-                            className="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                            className="px-5 py-2.5 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-sm"
                           >
                             <Send className="w-4 h-4" />
                             {cls.studentQuizSubmission?.isDraft ? 'Tiếp tục làm bài' : 'Làm bài Online'}
@@ -1158,7 +1158,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                           <button
                             type="button"
                             onClick={() => handleSelectHomeworkForSubmission(cls, 'file')}
-                            className="px-4 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                            className="px-5 py-2.5 text-sm font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-sm"
                           >
                             <Send className="w-4 h-4" />
                             {cls.studentSubmission?.isDraft ? 'Tiếp tục làm/nộp bài' : 'Nộp bài tự luận/file'}
@@ -1168,29 +1168,29 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                     </div>
 
                     {/* Content / Submission Detail / Feedback */}
-                    <div className="p-6 bg-slate-50/20 space-y-4">
+                    <div className="p-8 bg-slate-50/20 space-y-6">
                       {/* Teacher Feedback if graded */}
                       {cls.teacherFeedback && (
-                        <div className="bg-emerald-50/40 border border-emerald-100/50 rounded-2xl p-4 space-y-3">
+                        <div className="bg-emerald-50/40 border border-emerald-100/50 rounded-2xl p-6 space-y-4">
                           <div className="flex items-center justify-between">
-                            <h5 className="text-xs font-black text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
-                              <Star className="w-4 h-4 text-emerald-600 fill-emerald-500" />
+                            <h5 className="text-sm font-black text-emerald-800 uppercase tracking-wider flex items-center gap-2">
+                              <Star className="w-5 h-5 text-emerald-600 fill-emerald-500" />
                               Đánh giá của giáo viên
                             </h5>
                             {cls.teacherFeedback.grade && (
-                              <span className="px-3 py-1 bg-white border border-emerald-200 text-sm font-black rounded-xl text-emerald-800">
+                              <span className="px-4 py-1.5 bg-white border border-emerald-200 text-base font-black rounded-xl text-emerald-800">
                                 Điểm: {cls.teacherFeedback.grade}
                               </span>
                             )}
                           </div>
                           
                           {cls.teacherFeedback.comment && (
-                            <p className="text-sm font-medium text-slate-700 whitespace-pre-wrap pl-1">
+                            <p className="text-base font-medium text-slate-700 whitespace-pre-wrap pl-2 leading-relaxed">
                               "{cls.teacherFeedback.comment}"
                             </p>
                           )}
                           
-                          <div className="text-[10px] font-bold text-emerald-600/80 pl-1">
+                          <div className="text-xs font-bold text-emerald-600/80 pl-2">
                             Nhận xét lúc {new Date(cls.teacherFeedback.feedbackAt || '').toLocaleString('vi-VN')}
                           </div>
                         </div>
@@ -1800,79 +1800,79 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 space-y-6 text-left"
+            className="bg-white rounded-[32px] border border-slate-100 shadow-sm p-8 space-y-8 text-left"
           >
-            <div className="border-b border-slate-100 pb-4">
-              <h3 className="font-extrabold text-xl text-slate-800">CỔNG THANH TOÁN HỌC PHÍ</h3>
-              <p className="text-slate-500 text-sm mt-1">Thông tin chi tiết học phí và mã chuyển khoản tự động VietQR.</p>
+            <div className="border-b border-slate-100 pb-5">
+              <h3 className="font-extrabold text-2xl text-slate-800">CỔNG THANH TOÁN HỌC PHÍ</h3>
+              <p className="text-slate-500 text-base mt-1.5">Thông tin chi tiết học phí và mã chuyển khoản tự động VietQR.</p>
             </div>
 
             {paymentSettings && paymentSettings.bankId && paymentSettings.accountNo && paymentSettings.accountName && paymentSettings.enabled !== false ? (
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
                 
                 {/* Information form */}
-                <div className="md:col-span-7 space-y-4">
-                  <div className="flex items-center gap-2 text-[#154398]">
-                    <ShieldCheck className="w-6 h-6 text-[#154398]" />
-                    <span className="font-extrabold text-sm uppercase tracking-wider">Cổng VietQR Chuyển Khoản Trực Tuyến An Toàn</span>
+                <div className="md:col-span-7 space-y-5">
+                  <div className="flex items-center gap-3 text-[#154398]">
+                    <ShieldCheck className="w-7 h-7 text-[#154398]" />
+                    <span className="font-extrabold text-base uppercase tracking-wider">Cổng VietQR Chuyển Khoản Trực Tuyến An Toàn</span>
                   </div>
-                  <p className="text-sm text-slate-500 leading-relaxed font-medium">
+                  <p className="text-base text-slate-500 leading-relaxed font-medium">
                     Quét mã QR bằng ứng dụng ngân hàng di động bất kỳ để tự động điền STK, Số tiền học phí {showFee ? `(${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)})` : ''} và Nội dung chuyển khoản. Hoặc chuyển tay:
                   </p>
 
-                  <div className="space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-200 shadow-sm">
-                    <div className="flex items-center justify-between text-sm font-bold py-2 border-b border-slate-200">
+                  <div className="space-y-4 bg-slate-50 p-6 rounded-[24px] border border-slate-200 shadow-sm">
+                    <div className="flex items-center justify-between text-base font-bold py-2 border-b border-slate-200">
                       <span className="text-slate-500">Ngân hàng</span>
-                      <span className="text-slate-800 uppercase font-black text-base">{paymentSettings.bankName}</span>
+                      <span className="text-slate-800 uppercase font-black text-lg">{paymentSettings.bankName}</span>
                     </div>
-                    <div className="flex items-center justify-between text-sm font-bold py-2 border-b border-slate-200">
+                    <div className="flex items-center justify-between text-base font-bold py-2 border-b border-slate-200">
                       <span className="text-slate-500">Số tài khoản</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-slate-800 font-mono tracking-wider font-extrabold text-base">{paymentSettings.accountNo}</span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-slate-800 font-mono tracking-wider font-extrabold text-lg">{paymentSettings.accountNo}</span>
                         <button
                           type="button"
                           onClick={() => {
                             navigator.clipboard.writeText(paymentSettings.accountNo || '');
                             toast.success('Đã sao chép số tài khoản!');
                           }}
-                          className="p-1.5 text-sky-600 hover:bg-sky-100 rounded-lg transition-colors cursor-pointer border-none bg-transparent"
+                          className="p-2 text-sky-600 hover:bg-sky-100 rounded-lg transition-colors cursor-pointer border-none bg-transparent"
                         >
-                          <Copy className="w-4 h-4" />
+                          <Copy className="w-5 h-5" />
                         </button>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between text-sm font-bold py-2 border-b border-slate-200">
+                    <div className="flex items-center justify-between text-base font-bold py-2 border-b border-slate-200">
                       <span className="text-slate-500">Chủ tài khoản</span>
-                      <span className="text-slate-800 uppercase font-black text-base">{paymentSettings.accountName}</span>
+                      <span className="text-slate-800 uppercase font-black text-lg">{paymentSettings.accountName}</span>
                     </div>
-                    <div className="flex items-center justify-between text-sm font-bold py-2 border-b border-slate-200">
+                    <div className="flex items-center justify-between text-base font-bold py-2 border-b border-slate-200">
                       <span className="text-slate-500">Số tiền học phí</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[#154398] font-black text-lg">
+                      <div className="flex items-center gap-3">
+                        <span className="text-[#154398] font-black text-xl">
                           {showFee ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal) : '****** ₫'}
                         </span>
                         <button
                           type="button"
                           onClick={() => setShowFee(!showFee)}
-                          className="p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600 rounded-lg transition-colors cursor-pointer border-none bg-slate-100 shadow-xs"
+                          className="p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-600 rounded-lg transition-colors cursor-pointer border-none bg-slate-100 shadow-xs"
                         >
-                          {showFee ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          {showFee ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                         </button>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between text-sm font-bold py-2">
+                    <div className="flex items-center justify-between text-base font-bold py-2">
                       <span className="text-slate-500">Nội dung CK</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-slate-800 font-mono bg-white px-3 py-1 rounded border border-slate-200 text-sm font-bold shadow-sm">{getTransferNote()}</span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-slate-800 font-mono bg-white px-4 py-1.5 rounded-lg border border-slate-200 text-base font-bold shadow-sm">{getTransferNote()}</span>
                         <button
                           type="button"
                           onClick={() => {
                             navigator.clipboard.writeText(getTransferNote());
                             toast.success('Đã sao chép nội dung chuyển khoản!');
                           }}
-                          className="p-1 text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent"
+                          className="p-1.5 text-sky-600 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer border-none bg-transparent"
                         >
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
@@ -1882,36 +1882,36 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
                 {/* QR Code column */}
                 <div className="md:col-span-5 flex flex-col items-center justify-center text-center">
-                  <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-md flex flex-col items-center max-w-[220px] w-full">
+                  <div className="bg-white p-6 rounded-[24px] border border-slate-200 shadow-md flex flex-col items-center max-w-[280px] w-full">
                     <div 
-                      className="relative group cursor-zoom-in overflow-hidden rounded-lg w-full flex justify-center bg-slate-50"
+                      className="relative group cursor-zoom-in overflow-hidden rounded-xl w-full flex justify-center bg-slate-50"
                       onClick={() => setZoomedQr(true)}
                     >
                       <img
                         src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
                         alt="VietQR Payment Code"
-                        className="w-40 h-40 object-contain transition-transform group-hover:scale-105 duration-200"
+                        className="w-48 h-48 object-contain transition-transform group-hover:scale-105 duration-200"
                         referrerPolicy="no-referrer"
                       />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center text-white rounded-lg">
-                        <Maximize2 className="w-5 h-5" />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center text-white rounded-xl">
+                        <Maximize2 className="w-6 h-6" />
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-center gap-2 w-full">
+                    <div className="mt-4 flex items-center gap-3 w-full">
                       <button
                         type="button"
                         onClick={() => setZoomedQr(true)}
-                        className="flex-1 py-1.5 px-2 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-colors border border-slate-200 cursor-pointer"
+                        className="flex-1 py-2 px-3 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 transition-colors border border-slate-200 cursor-pointer"
                       >
-                        <Maximize2 className="w-3 h-3" /> Phóng to
+                        <Maximize2 className="w-4 h-4" /> Phóng to
                       </button>
                       <button
                         type="button"
                         onClick={downloadQrCode}
-                        className="flex-1 py-1.5 px-2 bg-[#10b981] hover:bg-emerald-100 text-[#064e3b] rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-colors border border-emerald-200 cursor-pointer"
+                        className="flex-1 py-2 px-3 bg-[#10b981] hover:bg-emerald-100 text-[#064e3b] rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 transition-colors border border-emerald-200 cursor-pointer"
                       >
-                        <Download className="w-3 h-3" /> Tải về
+                        <Download className="w-4 h-4" /> Tải về
                       </button>
                     </div>
                   </div>
@@ -1919,10 +1919,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center text-center p-8 bg-amber-50/60 rounded-2xl border border-dashed border-amber-200 w-full">
-                <AlertTriangle className="w-12 h-12 text-amber-500 mb-3 animate-bounce" />
-                <h3 className="text-sm font-extrabold text-amber-800 uppercase tracking-wider mb-1">Cấu hình thanh toán chưa hoàn thành</h3>
-                <p className="text-xs text-amber-700 max-w-lg leading-relaxed font-semibold">
+              <div className="flex flex-col items-center justify-center text-center p-10 bg-amber-50/60 rounded-[24px] border border-dashed border-amber-200 w-full">
+                <AlertTriangle className="w-14 h-14 text-amber-500 mb-4 animate-bounce" />
+                <h3 className="text-base font-extrabold text-amber-800 uppercase tracking-wider mb-2">Cấu hình thanh toán chưa hoàn thành</h3>
+                <p className="text-sm text-amber-700 max-w-lg leading-relaxed font-semibold">
                   Giáo viên/Tutor của bạn chưa kích hoạt tính năng thanh toán trực tuyến hoặc chưa điền thông tin tài khoản ngân hàng. Vui lòng liên hệ trực tiếp để hoàn thành học phí!
                 </p>
               </div>
@@ -1930,23 +1930,23 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
             {/* Submitting confirm notifications */}
             {paymentSettings && paymentSettings.enabled !== false && (
-              <div className="border-t border-slate-100 mt-6 pt-5 flex flex-col items-center text-center">
+              <div className="border-t border-slate-100 mt-8 pt-6 flex flex-col items-center text-center">
                 {pendingNotification ? (
-                  <div className="bg-amber-50 border border-amber-200/50 rounded-2xl p-4 max-w-lg w-full flex items-start gap-3 text-left">
-                    <Clock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5 animate-spin" />
+                  <div className="bg-amber-50 border border-amber-200/50 rounded-2xl p-5 max-w-lg w-full flex items-start gap-4 text-left">
+                    <Clock className="w-6 h-6 text-amber-500 shrink-0 mt-0.5 animate-spin" />
                     <div>
-                      <h4 className="text-xs font-extrabold text-amber-800 uppercase tracking-wider mb-1">Yêu cầu xác nhận đang được xử lý</h4>
-                      <p className="text-sm text-amber-700 font-semibold">
+                      <h4 className="text-sm font-extrabold text-amber-800 uppercase tracking-wider mb-1">Yêu cầu xác nhận đang được xử lý</h4>
+                      <p className="text-base text-amber-700 font-semibold">
                         Bạn đã báo chuyển khoản số tiền học phí <span className="font-black">{showFee ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pendingNotification.amount) : '****** ₫'}</span> thành công.
                       </p>
-                      <p className="text-xs text-slate-500 mt-1.5 font-medium leading-relaxed">
+                      <p className="text-sm text-slate-500 mt-2 font-medium leading-relaxed">
                         Hệ thống đã chuyển thông tin tới Giáo viên. Vui lòng đợi trong giây lát khi giáo viên kiểm tra và cập nhật học phí!
                       </p>
                     </div>
                   </div>
                 ) : (
                   <div className="max-w-lg w-full">
-                    <p className="text-xs text-slate-400 font-medium mb-3">
+                    <p className="text-sm text-slate-400 font-medium mb-4">
                       Nếu bạn đã chuyển khoản thành công bằng ứng dụng ngân hàng, vui lòng nhấn nút bên dưới để gửi tin nhắn báo nhanh cho giáo viên xác nhận học phí cho bạn:
                     </p>
                     <button
