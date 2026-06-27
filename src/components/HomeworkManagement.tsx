@@ -13,7 +13,7 @@ interface Props {
   updateClass: (cls: ClassSession) => Promise<void>;
 }
 
-export default function HomeworkManagement({ students, classes, updateClass, addClass }: Props & { addClass?: (cls: Omit<ClassSession, 'id'>) => Promise<void> }) {
+export default function HomeworkManagement({ students, classes, updateClass, addClass }: Props & { addClass?: (cls: ClassSession) => Promise<void> }) {
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignStudentId, setAssignStudentId] = useState('');
   const [assignTopic, setAssignTopic] = useState('');

@@ -758,46 +758,56 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         </div>
       </header>
 
-      {/* TABS OVERVIEW (To match screenshot pills) */}
-      <div className="bg-white border-b border-slate-200">
+      {/* TABS OVERVIEW (Enhanced Premium Look with Slide LayoutId Animation) */}
+      <div className="bg-white border-b border-slate-100 shadow-sm sticky top-[61px] z-30 backdrop-blur-xl bg-white/95">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="flex overflow-x-auto hide-scrollbar gap-2 py-3">
-            <button
-              onClick={() => setActivePortalTab('history')}
-              className={`px-5 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap outline-none border-none cursor-pointer ${
-                activePortalTab === 'history'
-                  ? 'bg-sky-50 text-sky-600 shadow-sm'
-                  : 'bg-transparent text-slate-500 hover:bg-slate-50'
-              }`}
-            >
-              Lịch sử học tập
-            </button>
-            <button
-              onClick={() => setActivePortalTab('homework')}
-              className={`px-5 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap outline-none border-none cursor-pointer flex items-center gap-1.5 ${
-                activePortalTab === 'homework'
-                  ? 'bg-sky-50 text-sky-600 shadow-sm'
-                  : 'bg-transparent text-slate-500 hover:bg-slate-50'
-              }`}
-            >
-              Bài tập về nhà
-              {homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length > 0 && (
-                <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-              )}
-            </button>
-            <button
-              onClick={() => {
-                setActivePortalTab('payment');
-                setShowFee(true);
-              }}
-              className={`px-5 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap outline-none border-none cursor-pointer ${
-                activePortalTab === 'payment'
-                  ? 'bg-sky-50 text-sky-600 shadow-sm'
-                  : 'bg-transparent text-slate-500 hover:bg-slate-50'
-              }`}
-            >
-              Thanh toán
-            </button>
+          <div className="flex overflow-x-auto hide-scrollbar gap-3 py-2.5">
+            {[
+              { id: 'history', label: 'Lịch sử học tập', icon: BookOpen },
+              { 
+                id: 'homework', 
+                label: 'Bài tập về nhà', 
+                icon: FileText,
+                badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length
+              },
+              { id: 'payment', label: 'Thanh toán học phí', icon: CreditCard }
+            ].map((tab) => {
+              const isActive = activePortalTab === tab.id;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setActivePortalTab(tab.id as any);
+                    if (tab.id === 'payment') {
+                      setShowFee(true);
+                    }
+                  }}
+                  className={`relative px-5 py-2.5 rounded-full text-sm font-bold transition-all whitespace-nowrap flex items-center gap-2 outline-none border-none cursor-pointer ${
+                    isActive 
+                      ? 'text-sky-600' 
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="activePortalTabPill"
+                      className="absolute inset-0 bg-sky-50 rounded-full border border-sky-100/50 shadow-xs"
+                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-1.5">
+                    <Icon className={`w-4 h-4 ${isActive ? 'text-sky-600' : 'text-slate-400'}`} />
+                    <span>{tab.label}</span>
+                    {!!tab.badge && tab.badge > 0 && (
+                      <span className="ml-1.5 px-2 py-0.5 text-[10px] font-black bg-rose-500 text-white rounded-full leading-none flex items-center justify-center animate-pulse">
+                        {tab.badge}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -994,9 +1004,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             animate={{ opacity: 1, y: 0 }}
             className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden"
           >
-             <div className="p-6 border-b border-slate-100">
+             <div className="p-6 border-b border-slate-100/80 bg-slate-50/40">
                <h3 className="font-bold text-xl text-slate-800">Lịch sử học tập</h3>
-               <p className="text-slate-500 text-sm mt-1">Danh sách các buổi học và đánh giá từ giáo viên.</p>
+               <p className="text-slate-500 text-sm mt-1">Danh sách chi tiết các buổi học và đính kèm bài tập.</p>
              </div>
              
              {sortedClasses.length === 0 ? (
@@ -1005,59 +1015,72 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                  <p className="text-slate-500 font-medium">Chưa có buổi học nào được ghi nhận.</p>
                </div>
              ) : (
-               <>
-                 <div className="divide-y divide-slate-100">
-                  {paginatedClasses.map(cls => (
-                    <div key={cls.id} className="p-6 hover:bg-slate-50 transition-colors">
-                      <div className="flex flex-col md:flex-row md:items-start gap-4">
-                        
-                        <div className="md:w-32 flex-shrink-0">
-                          <div className="font-bold text-slate-800 mb-1">
-                            {new Date(cls.date).toLocaleDateString('vi-VN')}
-                          </div>
-                          <div className="flex items-center gap-1.5 text-sm font-medium">
+               <div className="p-6 md:p-8">
+                 <div className="relative border-l border-slate-200 ml-4 md:ml-32 my-6 pl-6 space-y-12">
+                   {paginatedClasses.map((cls) => (
+                     <div key={cls.id} className="relative group">
+                       <div className="absolute -left-[31px] top-1.5 flex items-center justify-center">
+                        <span className={`w-3.5 h-3.5 rounded-full border-[3px] border-white shadow-sm flex items-center justify-center ${
+                          cls.isPaid 
+                            ? 'bg-emerald-500 ring-4 ring-emerald-50' 
+                            : 'bg-amber-500 ring-4 ring-amber-50'
+                        }`} />
+                      </div>
+
+                      {/* Side date marker */}
+                      <div className="md:absolute md:-left-36 md:top-1.5 md:w-28 text-left md:text-right font-semibold text-xs text-slate-400">
+                        <span className="block text-slate-700 font-extrabold text-sm md:text-base">
+                          {new Date(cls.date).toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' })}
+                        </span>
+                        <span className="block text-[10px] uppercase font-black tracking-wider text-slate-400 mt-0.5">
+                          Năm {new Date(cls.date).getFullYear()}
+                        </span>
+                      </div>
+
+                      {/* Class Info Card */}
+                      <div className="bg-white rounded-3xl border border-slate-100 shadow-xs hover:shadow-md transition-all duration-300 p-5 md:p-6 text-left">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                          <h4 className="font-extrabold text-base md:text-lg text-slate-800 group-hover:text-sky-600 transition-colors">
+                            {cls.topic}
+                          </h4>
+                          <div className="flex items-center gap-1.5 self-start sm:self-auto">
                             {cls.isPaid ? (
-                              <span className="text-emerald-600 flex items-center gap-1"><CheckCircle2 className="w-4 h-4"/> Đã đóng</span>
+                              <span className="px-2.5 py-1 text-[10px] font-black bg-emerald-50 text-emerald-600 rounded-lg border border-emerald-100 flex items-center gap-1"><Check className="w-3 h-3"/> ĐÃ HOÀN THÀNH</span>
                             ) : (
-                               <span className="text-amber-600 flex items-center gap-1"><AlertCircle className="w-4 h-4"/> Chưa đóng</span>
+                              <span className="px-2.5 py-1 text-[10px] font-black bg-amber-50 text-amber-600 rounded-lg border border-amber-100 flex items-center gap-1"><Clock className="w-3 h-3"/> CHỜ THANH TOÁN</span>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex-1">
-                          <h4 className="font-bold text-lg text-slate-800 mb-2">{cls.topic}</h4>
-
-                          {cls.homeworkFile && (
-                            <div className="mt-4 bg-sky-50/80 border border-sky-100 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                              <div className="flex items-center gap-3">
-                                <div className="p-2.5 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
-                                  <FileText className="w-5 h-5" />
-                                </div>
-                                <div className="min-w-0">
-                                  <p className="text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-0.5">📚 Bài tập về nhà / Homework</p>
-                                  <p className="text-sm font-extrabold text-sky-950 truncate max-w-[200px] sm:max-w-md">{cls.homeworkFile.name}</p>
-                                  <p className="text-[11px] font-semibold text-slate-400 mt-0.5">
-                                    {(cls.homeworkFile.size / 1024).toFixed(1)} KB • {cls.homeworkFile.name.split('.').pop()?.toUpperCase()}
-                                  </p>
-                                </div>
+                        {cls.homeworkFile && (
+                          <div className="mt-4 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                              <div className="p-2.5 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
+                                <FileText className="w-5 h-5" />
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => handleDownloadHomework(cls)}
-                                className="px-4 py-2.5 text-xs font-extrabold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-sm transition-all flex items-center gap-1.5 self-stretch sm:self-auto justify-center cursor-pointer shrink-0"
-                              >
-                                <Paperclip className="w-3.5 h-3.5" /> Tải bài tập về
-                              </button>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-0.5">📚 Bài tập về nhà / Homework</p>
+                                <p className="text-sm font-extrabold text-sky-950 truncate max-w-[200px] sm:max-w-md">{cls.homeworkFile.name}</p>
+                                <p className="text-[11px] font-semibold text-slate-400 mt-0.5">
+                                  {(cls.homeworkFile.size / 1024).toFixed(1)} KB • {cls.homeworkFile.name.split('.').pop()?.toUpperCase()}
+                                </p>
+                              </div>
                             </div>
-                          )}
-                        </div>
-
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadHomework(cls)}
+                              className="px-4 py-2.5 text-xs font-extrabold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 self-stretch sm:self-auto justify-center cursor-pointer shrink-0 border-none"
+                            >
+                              <Paperclip className="w-3.5 h-3.5" /> Tải đề bài về
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
-                 </div>
-               </>
-             )}
+                </div>
+              </div>
+            )}
           </motion.div>
         )}
 
@@ -2280,9 +2303,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         )}
       </AnimatePresence>
       
-      <div className="mt-12 text-center text-slate-400 text-sm pb-8">
-        Được gửi từ <span className="font-semibold text-slate-500">TutorFlow</span>
-      </div>
+      {/* Version Footer */}
+      <footer className="max-w-7xl mx-auto mt-16 pt-8 pb-12 border-t border-slate-200/50 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
+        <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
+        <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Version v1.1</span>
+        </div>
+      </footer>
     </div>
   );
 }

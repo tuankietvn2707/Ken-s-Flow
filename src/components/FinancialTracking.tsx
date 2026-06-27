@@ -142,7 +142,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
   };
   
   const allFinancials = students.filter(s => s.status !== 'inactive').map(student => {
-    const studentClasses = classes.filter(c => c.studentId === student.id);
+    const studentClasses = classes.filter(c => c.studentId === student.id && !c.isSupplementary);
     const unpaidClasses = studentClasses.filter(c => !c.isPaid);
     const hasPaidClasses = studentClasses.some(c => c.isPaid && c.paymentBatchId);
     

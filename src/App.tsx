@@ -1156,6 +1156,15 @@ export default function App() {
               </div>
           </div>
         )}
+        
+        {/* Version Footer */}
+        <footer className="mt-16 pt-6 border-t border-slate-100/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
+          <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
+          <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Version v1.1</span>
+          </div>
+        </footer>
       </main>
 
       {/* Global Theme Modal */}
