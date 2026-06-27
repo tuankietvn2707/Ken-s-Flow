@@ -1677,12 +1677,11 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                       setSubmitting(true);
                       try {
                         await addClass({
+                          id: crypto.randomUUID(),
                           studentId: assignStudentId,
                           date: new Date().toISOString().split('T')[0],
                           time: '',
                           duration: 0,
-                          fee: 0,
-                          status: 'completed',
                           topic: assignTopic,
                           isSupplementary: true,
                           isPaid: true,
