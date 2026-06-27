@@ -188,7 +188,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   }
 
   const sortedClasses = [...classes].filter(c => !c.isSupplementary).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  const unpaidClassesCount = classes.filter(c => !c.isPaid).reduce((sum, c) => sum + (c.duration || 1), 0);
+  const unpaidClassesCount = classes.filter(c => !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
   const unpaidTotal = unpaidClassesCount * (student.fee || 0);
 
   const getVietQrBankId = (id: string): string => {
@@ -848,46 +848,46 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               </div>
 
               {/* Data table block */}
-              <div className="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-xs font-medium text-slate-600">
+              <div className="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 text-sm font-medium text-slate-600">
                 <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Họ tên học sinh</p>
-                  <p className="text-slate-900 font-extrabold text-sm">{student.name}</p>
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Họ tên học sinh</p>
+                  <p className="text-slate-900 font-extrabold text-base md:text-lg">{student.name}</p>
                 </div>
 
                 <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Nghề nghiệp / Lớp học</p>
-                  <p className="text-slate-800 font-bold">{student.occupation || '—'}</p>
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Nghề nghiệp / Lớp học</p>
+                  <p className="text-slate-800 font-bold text-sm">{student.occupation || '—'}</p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Giới tính</p>
-                    <p className="text-slate-800 font-bold">{student.gender || 'Nam'}</p>
+                    <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Giới tính</p>
+                    <p className="text-slate-800 font-bold text-sm">{student.gender || 'Nam'}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Năm sinh</p>
-                    <p className="text-slate-800 font-bold">{student.birthYear || '—'}</p>
+                    <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Năm sinh</p>
+                    <p className="text-slate-800 font-bold text-sm">{student.birthYear || '—'}</p>
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Trình độ hiện tại</p>
-                  <p className="text-amber-800 font-extrabold bg-amber-50 px-2.5 py-0.5 rounded border border-amber-100/60 inline-block w-fit">
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Trình độ hiện tại</p>
+                  <p className="text-amber-800 font-extrabold text-sm bg-amber-50 px-2.5 py-0.5 rounded border border-amber-100/60 inline-block w-fit">
                     {student.currentLevel || '—'}
                   </p>
                 </div>
 
                 <div className="space-y-1">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Mục tiêu đầu ra</p>
-                  <p className="text-indigo-800 font-extrabold bg-indigo-50 px-2.5 py-0.5 rounded border border-indigo-100/60 inline-block w-fit">
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Mục tiêu đầu ra</p>
+                  <p className="text-indigo-800 font-extrabold text-sm bg-indigo-50 px-2.5 py-0.5 rounded border border-indigo-100/60 inline-block w-fit">
                     {student.goal || '—'}
                   </p>
                 </div>
 
                 <div className="space-y-1 sm:col-span-2">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">Lịch học cố định</p>
-                  <p className="text-slate-800 font-bold text-xs flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-sky-500" />
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Lịch học cố định</p>
+                  <p className="text-slate-800 font-bold text-sm flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4 text-sky-500" />
                     {student.schedule || '—'}
                   </p>
                 </div>
@@ -972,21 +972,30 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   <CreditCard className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-tight">Thanh toán học phí trực tuyến</h3>
-                  <p className="text-slate-500 text-xs">Xem thông báo đóng học phí và lấy mã chuyển khoản QR VietQR tự động nhanh nhất</p>
+                  <h3 className="font-extrabold text-base md:text-lg text-slate-800 uppercase tracking-tight">Thanh toán học phí trực tuyến</h3>
+                  <p className="text-slate-500 text-sm mt-0.5">Xem thông báo đóng học phí và lấy mã chuyển khoản QR VietQR tự động nhanh nhất</p>
                 </div>
               </div>
               
               <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-                <span className="px-3 py-1.5 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-lg border border-emerald-100 whitespace-nowrap">
-                  {unpaidClassesCount > 0 ? `Học phí chưa nộp: ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}` : 'Đã đóng đủ học phí'}
-                </span>
+                <button 
+                  type="button"
+                  onClick={() => setShowFee(!showFee)}
+                  className="px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-bold rounded-xl border border-emerald-200 whitespace-nowrap cursor-pointer transition-colors shadow-sm flex items-center gap-2"
+                >
+                  {unpaidClassesCount > 0 ? (
+                    <>
+                      Học phí chưa nộp: <span className="font-extrabold">{showFee ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal) : '****** ₫'}</span>
+                      {showFee ? <EyeOff className="w-4 h-4 opacity-70 ml-1" /> : <Eye className="w-4 h-4 opacity-70 ml-1" />}
+                    </>
+                  ) : 'Đã đóng đủ học phí'}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     setActivePortalTab('payment');
                   }}
-                  className="px-4 py-2 bg-[#154398] hover:bg-blue-800 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shadow-sm flex items-center gap-1 shrink-0 whitespace-nowrap"
+                  className="px-5 py-2.5 bg-[#154398] hover:bg-blue-800 text-white font-bold text-sm uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shadow-md hover:shadow-lg flex items-center gap-1.5 shrink-0 whitespace-nowrap"
                 >
                   Thanh toán ngay ➜
                 </button>
@@ -1038,30 +1047,30 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       </div>
 
                       {/* Class Info Card */}
-                      <div className="bg-white rounded-3xl border border-slate-100 shadow-xs hover:shadow-md transition-all duration-300 p-5 md:p-6 text-left">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-                          <h4 className="font-extrabold text-base md:text-lg text-slate-800 group-hover:text-sky-600 transition-colors">
+                      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-300 p-6 md:p-8 text-left">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                          <h4 className="font-extrabold text-lg md:text-xl text-slate-800 group-hover:text-sky-600 transition-colors">
                             {cls.topic}
                           </h4>
-                          <div className="flex items-center gap-1.5 self-start sm:self-auto">
+                          <div className="flex items-center gap-2 self-start sm:self-auto">
                             {cls.isPaid ? (
-                              <span className="px-2.5 py-1 text-[10px] font-black bg-emerald-50 text-emerald-600 rounded-lg border border-emerald-100 flex items-center gap-1"><Check className="w-3 h-3"/> ĐÃ HOÀN THÀNH</span>
+                              <span className="px-3 py-1.5 text-xs font-black bg-emerald-50 text-emerald-600 rounded-lg border border-emerald-100 flex items-center gap-1"><Check className="w-3.5 h-3.5"/> ĐÃ HOÀN THÀNH</span>
                             ) : (
-                              <span className="px-2.5 py-1 text-[10px] font-black bg-amber-50 text-amber-600 rounded-lg border border-amber-100 flex items-center gap-1"><Clock className="w-3 h-3"/> CHỜ THANH TOÁN</span>
+                              <span className="px-3 py-1.5 text-xs font-black bg-amber-50 text-amber-600 rounded-lg border border-amber-100 flex items-center gap-1"><Clock className="w-3.5 h-3.5"/> CHỜ THANH TOÁN</span>
                             )}
                           </div>
                         </div>
 
                         {cls.homeworkFile && (
-                          <div className="mt-4 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                            <div className="flex items-center gap-3">
-                              <div className="p-2.5 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
-                                <FileText className="w-5 h-5" />
+                          <div className="mt-5 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                            <div className="flex items-center gap-4">
+                              <div className="p-3 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
+                                <FileText className="w-6 h-6" />
                               </div>
                               <div className="min-w-0">
-                                <p className="text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-0.5">📚 Bài tập về nhà / Homework</p>
-                                <p className="text-sm font-extrabold text-sky-950 truncate max-w-[200px] sm:max-w-md">{cls.homeworkFile.name}</p>
-                                <p className="text-[11px] font-semibold text-slate-400 mt-0.5">
+                                <p className="text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-1">📚 Bài tập về nhà / Homework</p>
+                                <p className="text-base font-extrabold text-sky-950 truncate max-w-[200px] sm:max-w-md">{cls.homeworkFile.name}</p>
+                                <p className="text-xs font-semibold text-slate-400 mt-0.5">
                                   {(cls.homeworkFile.size / 1024).toFixed(1)} KB • {cls.homeworkFile.name.split('.').pop()?.toUpperCase()}
                                 </p>
                               </div>
@@ -1069,9 +1078,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                             <button
                               type="button"
                               onClick={() => handleDownloadHomework(cls)}
-                              className="px-4 py-2.5 text-xs font-extrabold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 self-stretch sm:self-auto justify-center cursor-pointer shrink-0 border-none"
+                              className="px-5 py-3 text-sm font-extrabold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-sm hover:shadow-md transition-all flex items-center gap-2 self-stretch sm:self-auto justify-center cursor-pointer shrink-0 border-none"
                             >
-                              <Paperclip className="w-3.5 h-3.5" /> Tải đề bài về
+                              <Paperclip className="w-4 h-4" /> Tải đề bài về
                             </button>
                           </div>
                         )}
@@ -1802,48 +1811,59 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                 
                 {/* Information form */}
-                <div className="md:col-span-7 space-y-3.5">
+                <div className="md:col-span-7 space-y-4">
                   <div className="flex items-center gap-2 text-[#154398]">
-                    <ShieldCheck className="w-5 h-5 text-[#154398]" />
-                    <span className="font-extrabold text-xs uppercase tracking-wider">Cổng VietQR Chuyển Khoản Trực Tuyến An Toàn</span>
+                    <ShieldCheck className="w-6 h-6 text-[#154398]" />
+                    <span className="font-extrabold text-sm uppercase tracking-wider">Cổng VietQR Chuyển Khoản Trực Tuyến An Toàn</span>
                   </div>
-                  <p className="text-xs text-slate-500 leading-relaxed font-medium">
-                    Quét mã QR bằng ứng dụng ngân hàng di động bất kỳ để tự động hóa điền STK, Số tiền học phí ({new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}) và Nội dung chuyển khoản. Hoặc chuyển tay:
+                  <p className="text-sm text-slate-500 leading-relaxed font-medium">
+                    Quét mã QR bằng ứng dụng ngân hàng di động bất kỳ để tự động điền STK, Số tiền học phí {showFee ? `(${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)})` : ''} và Nội dung chuyển khoản. Hoặc chuyển tay:
                   </p>
 
-                  <div className="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
-                    <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-100">
-                      <span className="text-slate-400">Ngân hàng</span>
-                      <span className="text-slate-800 uppercase font-black">{paymentSettings.bankName}</span>
+                  <div className="space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div className="flex items-center justify-between text-sm font-bold py-2 border-b border-slate-200">
+                      <span className="text-slate-500">Ngân hàng</span>
+                      <span className="text-slate-800 uppercase font-black text-base">{paymentSettings.bankName}</span>
                     </div>
-                    <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-100">
-                      <span className="text-slate-400">Số tài khoản</span>
-                      <div className="flex items-center gap-1">
-                        <span className="text-slate-800 font-mono tracking-wider font-extrabold text-sm">{paymentSettings.accountNo}</span>
+                    <div className="flex items-center justify-between text-sm font-bold py-2 border-b border-slate-200">
+                      <span className="text-slate-500">Số tài khoản</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-slate-800 font-mono tracking-wider font-extrabold text-base">{paymentSettings.accountNo}</span>
                         <button
                           type="button"
                           onClick={() => {
                             navigator.clipboard.writeText(paymentSettings.accountNo || '');
                             toast.success('Đã sao chép số tài khoản!');
                           }}
-                          className="p-1 text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent"
+                          className="p-1.5 text-sky-600 hover:bg-sky-100 rounded-lg transition-colors cursor-pointer border-none bg-transparent"
                         >
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-100">
-                      <span className="text-slate-400">Chủ tài khoản</span>
-                      <span className="text-slate-800 uppercase font-black">{paymentSettings.accountName}</span>
+                    <div className="flex items-center justify-between text-sm font-bold py-2 border-b border-slate-200">
+                      <span className="text-slate-500">Chủ tài khoản</span>
+                      <span className="text-slate-800 uppercase font-black text-base">{paymentSettings.accountName}</span>
                     </div>
-                    <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-100">
-                      <span className="text-slate-400">Số tiền học phí</span>
-                      <span className="text-[#154398] font-black text-sm">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}</span>
+                    <div className="flex items-center justify-between text-sm font-bold py-2 border-b border-slate-200">
+                      <span className="text-slate-500">Số tiền học phí</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[#154398] font-black text-lg">
+                          {showFee ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal) : '****** ₫'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowFee(!showFee)}
+                          className="p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600 rounded-lg transition-colors cursor-pointer border-none bg-slate-100 shadow-xs"
+                        >
+                          {showFee ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between text-xs font-bold py-1">
-                      <span className="text-slate-400">Nội dung CK</span>
-                      <div className="flex items-center gap-1">
-                        <span className="text-slate-800 font-mono bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-xs font-bold">{getTransferNote()}</span>
+                    <div className="flex items-center justify-between text-sm font-bold py-2">
+                      <span className="text-slate-500">Nội dung CK</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-slate-800 font-mono bg-white px-3 py-1 rounded border border-slate-200 text-sm font-bold shadow-sm">{getTransferNote()}</span>
                         <button
                           type="button"
                           onClick={() => {
@@ -1916,10 +1936,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                     <Clock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5 animate-spin" />
                     <div>
                       <h4 className="text-xs font-extrabold text-amber-800 uppercase tracking-wider mb-1">Yêu cầu xác nhận đang được xử lý</h4>
-                      <p className="text-xs text-amber-700 font-semibold">
-                        Bạn đã báo chuyển khoản số tiền học phí <span className="font-bold">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pendingNotification.amount)}</span> thành công.
+                      <p className="text-sm text-amber-700 font-semibold">
+                        Bạn đã báo chuyển khoản số tiền học phí <span className="font-black">{showFee ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pendingNotification.amount) : '****** ₫'}</span> thành công.
                       </p>
-                      <p className="text-[11px] text-slate-500 mt-1 font-medium leading-relaxed">
+                      <p className="text-xs text-slate-500 mt-1.5 font-medium leading-relaxed">
                         Hệ thống đã chuyển thông tin tới Giáo viên. Vui lòng đợi trong giây lát khi giáo viên kiểm tra và cập nhật học phí!
                       </p>
                     </div>

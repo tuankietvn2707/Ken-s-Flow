@@ -72,7 +72,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
 
   const getUnpaidAmount = () => {
     const unpaidSessions = classes.filter(c => c.studentId === student.id && !c.isPaid);
-    const totalDuration = unpaidSessions.reduce((sum, c) => sum + c.duration, 0);
+    const totalDuration = unpaidSessions.reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
     return totalDuration * student.fee;
   };
 
@@ -442,7 +442,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
             <div className="flex items-baseline gap-3">
               <p className="text-3xl font-extrabold text-sky-950 tracking-tight">{formatVND(getUnpaidAmount())}</p>
               <p className="text-[15px] font-medium text-sky-700/80 bg-white px-3 py-1 rounded-full border border-sky-100/50 ">
-                ({classes.filter(c => c.studentId === student.id && !c.isPaid).reduce((sum, c) => sum + c.duration, 0)} sessions unpaid)
+                ({classes.filter(c => c.studentId === student.id && !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0)} sessions unpaid)
               </p>
             </div>
           </div>
@@ -455,7 +455,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
                 const unpaid = classes.filter(c => c.studentId === student.id && !c.isPaid);
                 const unpaidIds = unpaid.map(c => c.id);
                 if (unpaidIds.length > 0) {
-                  const duration = unpaid.reduce((sum, c) => sum + c.duration, 0);
+                  const duration = unpaid.reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
                   markClassesAsPaid(student.id, unpaidIds, student.name, duration * student.fee, duration);
                 }
               }}
