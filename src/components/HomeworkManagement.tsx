@@ -10,7 +10,13 @@ interface Props {
   updateClass: (cls: ClassSession) => Promise<void>;
 }
 
-export default function HomeworkManagement({ students, classes, updateClass }: Props) {
+export default function HomeworkManagement({ students, classes, updateClass, addClass }: Props & { addClass?: (cls: Omit<ClassSession, 'id'>) => Promise<void> }) {
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [assignStudentId, setAssignStudentId] = useState('');
+  const [assignTopic, setAssignTopic] = useState('');
+  const [assignFile, setAssignFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
+  const [assignError, setAssignError] = useState('');
+
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
   const [grade, setGrade] = useState('');
@@ -261,10 +267,17 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
       >
         <div className="flex flex-col gap-1 items-start">
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight drop-shadow-sm pb-1 animate-rainbow-text">
-            Quản Lý Bài Tập
+            Homework Management
           </h1>
-          <p className="text-slate-600 font-medium text-lg">Giao bài và nhận bài làm trực tiếp từ học sinh</p>
+          <p className="text-slate-600 font-medium text-lg">Assign and grade homework directly</p>
         </div>
+        <button
+          onClick={() => setShowAssignModal(true)}
+          className="px-4 py-2 bg-sky-600 text-white rounded-xl font-bold flex items-center gap-2 hover:bg-sky-700 transition-all shadow-md shadow-sky-600/20"
+        >
+          <BookOpen className="w-5 h-5" />
+          Assign Supplementary Homework
+        </button>
       </motion.div>
 
       {/* Stats Summary */}
@@ -275,7 +288,7 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
           </div>
           <div>
             <div className="text-2xl font-black text-slate-800">{homeworkSessions.length}</div>
-            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Bài Đã Giao</div>
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Assigned</div>
           </div>
         </div>
 
@@ -287,7 +300,7 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
             <div className="text-2xl font-black text-amber-800">
               {homeworkSessions.filter(c => getSubmissionStatus(c) === 'pending').length}
             </div>
-            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Chờ Chấm Điểm</div>
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Pending Review</div>
           </div>
         </div>
 
@@ -299,7 +312,7 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
             <div className="text-2xl font-black text-emerald-800">
               {homeworkSessions.filter(c => getSubmissionStatus(c) === 'reviewed').length}
             </div>
-            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Đã Phản Hồi</div>
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Reviewed</div>
           </div>
         </div>
       </div>
@@ -312,7 +325,7 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
             <div className="space-y-3">
               <input
                 type="text"
-                placeholder="Tìm kiếm học viên, chủ đề..."
+                placeholder="Search students, topics..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-2xl border border-slate-100 bg-slate-50/50 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all"
@@ -320,10 +333,10 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
 
               <div className="flex flex-wrap gap-1 bg-slate-50 p-1 rounded-2xl">
                 {[
-                  { id: 'all', label: 'Tất cả' },
-                  { id: 'pending', label: 'Chờ chấm' },
-                  { id: 'reviewed', label: 'Đã chấm' },
-                  { id: 'no_submission', label: 'Chưa nộp' }
+                  { id: 'all', label: 'All' },
+                  { id: 'pending', label: 'Pending' },
+                  { id: 'reviewed', label: 'Graded' },
+                  { id: 'no_submission', label: 'Not Submitted' }
                 ].map(tab => (
                   <button
                     key={tab.id}
@@ -984,6 +997,127 @@ export default function HomeworkManagement({ students, classes, updateClass }: P
           )}
         </div>
       </div>
+
+      {/* Assign Supplementary Homework Modal */}
+      <AnimatePresence>
+        {showAssignModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowAssignModal(false)} />
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 w-full max-w-lg border border-slate-100">
+              <div className="flex justify-between items-center mb-5">
+                <h3 className="text-xl font-extrabold text-slate-800">Assign Supplementary Homework</h3>
+                <button onClick={() => setShowAssignModal(false)} className="p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none bg-transparent">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {assignError && (
+                <div className="mb-4 p-3 bg-rose-50 text-rose-600 rounded-xl text-sm font-medium border border-rose-100 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                  <p>{assignError}</p>
+                </div>
+              )}
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1.5">Student <span className="text-rose-500">*</span></label>
+                  <select 
+                    value={assignStudentId} 
+                    onChange={e => setAssignStudentId(e.target.value)} 
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-colors"
+                  >
+                    <option value="">Select Student</option>
+                    {students.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1.5">Topic <span className="text-rose-500">*</span></label>
+                  <input
+                    type="text"
+                    value={assignTopic}
+                    onChange={e => setAssignTopic(e.target.value)}
+                    placeholder="Enter topic..."
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1.5">Homework File (Optional)</label>
+                  <div className="border-2 border-dashed border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 transition-colors relative">
+                    <input
+                      type="file"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setAssignFile({ name: file.name, type: file.type, size: file.size, data: reader.result });
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                    />
+                    {assignFile ? (
+                      <div className="text-sky-600 font-medium text-sm flex items-center justify-center gap-2">
+                        <FileText className="w-4 h-4" /> {assignFile.name}
+                      </div>
+                    ) : (
+                      <div className="text-slate-400 font-medium text-sm flex flex-col items-center gap-1">
+                        <Upload className="w-5 h-5 mb-1" />
+                        Attach PDF/Word/Image
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex gap-3 mt-6">
+                  <Button variant="outline" className="flex-1" onClick={() => setShowAssignModal(false)}>
+                    Cancel
+                  </Button>
+                  <Button 
+                    className="flex-1 bg-sky-600 hover:bg-sky-700 text-white"
+                    disabled={submitting}
+                    onClick={async () => {
+                      if (!assignStudentId) { setAssignError('Please select a student'); return; }
+                      if (!assignTopic.trim()) { setAssignError('Please enter a topic'); return; }
+                      if (!addClass) { setAssignError('System error: addClass missing'); return; }
+                      setSubmitting(true);
+                      try {
+                        await addClass({
+                          studentId: assignStudentId,
+                          date: new Date().toISOString().split('T')[0],
+                          time: '',
+                          duration: 0,
+                          fee: 0,
+                          status: 'completed',
+                          topic: assignTopic,
+                          isSupplementary: true,
+                          isPaid: true,
+                          homeworkFile: assignFile || undefined
+                        });
+                        setShowAssignModal(false);
+                        setAssignStudentId('');
+                        setAssignTopic('');
+                        setAssignFile(null);
+                      } catch (err) {
+                        setAssignError('Error creating homework');
+                      } finally {
+                        setSubmitting(false);
+                      }
+                    }}
+                  >
+                    {submitting ? 'Assigning...' : 'Assign Homework'}
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

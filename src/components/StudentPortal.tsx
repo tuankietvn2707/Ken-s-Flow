@@ -2378,7 +2378,7 @@ function StudentNotificationBell({ tutorId, studentId, onNavigateToHomework }: {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 mt-2 w-80 sm:w-96 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-sky-100 overflow-hidden flex flex-col origin-top-right transform text-left"
+            className="absolute right-0 mt-2 w-[calc(100vw-32px)] max-w-[384px] bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-sky-100 overflow-hidden flex flex-col origin-top-right transform text-left"
           >
             <div className="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
               <span className="font-bold text-xs text-sky-900 uppercase tracking-wider">Thông báo của bạn</span>
