@@ -1,8 +1,9 @@
 import React, { useState, useRef } from 'react';
-import { Student, ClassSession } from '../types';
-import { BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload } from 'lucide-react';
+import { Student, ClassSession, QuizQuestion } from '../types';
+import { BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
+import mammoth from 'mammoth';
 
 interface Props {
   students: Student[];
@@ -16,6 +17,140 @@ export default function HomeworkManagement({ students, classes, updateClass, add
   const [assignTopic, setAssignTopic] = useState('');
   const [assignFile, setAssignFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
   const [assignError, setAssignError] = useState('');
+
+  // AI Quiz Generation states for Assign Modal
+  const [quizGenFile, setQuizGenFile] = useState<{ name: string, data: string, type: string } | null>(null);
+  const quizGenFileInputRef = useRef<HTMLInputElement>(null);
+  const [quizGenCount, setQuizGenCount] = useState<number>(5);
+  const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
+  const [hasHomeworkQuiz, setHasHomeworkQuiz] = useState(false);
+
+  const handleQuizGenFileChange = (file: File) => {
+    setAssignError('');
+    const MAX_SIZE = 5 * 1024 * 1024;
+    if (file.size > MAX_SIZE) {
+      setAssignError('File must be less than 5MB');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setQuizGenFile({
+          name: file.name,
+          type: file.type,
+          data: reader.result
+        });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const generateQuizFromDedicatedFile = async () => {
+    if (!quizGenFile) return;
+    setIsGeneratingQuiz(true);
+    setAssignError('');
+    try {
+      const mimeTypeMatch = quizGenFile.data.match(/data:([^;]+);base64,/);
+      const mimeType = mimeTypeMatch ? mimeTypeMatch[1] : 'application/pdf';
+      const base64Data = quizGenFile.data.split(',')[1];
+      
+      let promptParts: any[] = [
+        { text: `Hãy đọc nội dung file này. Trích xuất hoặc tự động tạo đúng ${quizGenCount} câu hỏi đa dạng các loại câu hỏi dựa trên nội dung tài liệu hoặc liên quan trực tiếp đến tài liệu.
+Các loại câu hỏi cần tạo ngẫu nhiên/đa dạng gồm:
+1. "multiple-choice" (Trắc nghiệm): Có 4 lựa chọn. Lưu ý cực kỳ quan trọng: Vị trí của đáp án đúng trong mảng 'options' và giá trị 'correctOptionIndex' PHẢI ĐƯỢC ĐẶT NGẪU NHIÊN (từ 0 đến 3), không được cố định ở đáp án đầu tiên (index 0 / lựa chọn A) cho mọi câu hỏi. Hãy đảo ngẫu nhiên vị trí của đáp án đúng.
+2. "fill-blank" (Điền từ): Câu hỏi hoặc câu khuyết cần điền một từ/cụm từ ngắn đúng vào ô trống.
+3. "cloze" (Đoạn văn điền từ): Đoạn văn có các ô trống dạng [1], [2], [3]... kèm theo danh sách từ vựng gợi ý (options) và danh sách đáp án đúng tương ứng (clozeAnswers).
+4. "essay" (Tự luận): Câu hỏi tự luận mở.
+
+Hãy tạo ngẫu nhiên một sự kết hợp đa dạng của các dạng câu hỏi trên (hoặc tập trung vào các dạng phù hợp nhất với tài liệu), đảm bảo tổng số câu hỏi chính xác là ${quizGenCount}.
+Để tránh lộn xộn, bạn PHẢI nhóm các câu hỏi cùng loại lại với nhau và sắp xếp theo thứ tự: toàn bộ câu hỏi Trắc nghiệm trước, sau đó đến Điền từ, tiếp theo là Đoạn văn điền từ, và cuối cùng là Tự luận.
+
+Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code block markdown hay bất kỳ text nào khác nằm ngoài mảng JSON. Mỗi object trong mảng có cấu trúc tùy theo loại câu hỏi:
+
+- Dạng multiple-choice:
+{"type": "multiple-choice", "questionText": "nội dung câu hỏi", "options": ["Lựa chọn A", "Lựa chọn B", "Lựa chọn C", "Lựa chọn D"], "correctOptionIndex": 2} (correctOptionIndex là số ngẫu nhiên từ 0 đến 3 tương ứng với đáp án đúng nằm trong mảng options)
+
+- Dạng fill-blank:
+{"type": "fill-blank", "questionText": "nội dung câu hỏi cần điền từ", "correctText": "đáp án đúng"}
+
+- Dạng cloze:
+{"type": "cloze", "questionText": "Đoạn văn có các ô trống ký hiệu là [1], [2]... Ví dụ: London is the [1] of England. It is a very [2] city...", "options": ["capital", "beautiful", "large", "river"], "clozeAnswers": ["capital", "beautiful"]} (clozeAnswers chứa các từ đúng cho [1], [2]... theo thứ tự, options chứa hộp từ gợi ý gồm cả từ đúng và từ nhiễu)
+
+- Dạng essay:
+{"type": "essay", "questionText": "nội dung câu hỏi tự luận"}
+
+Đảm bảo mảng chứa đúng ${quizGenCount} phần tử.` }
+      ];
+
+      if (mimeType.includes('wordprocessingml.document') || mimeType.includes('msword')) {
+        const binaryString = atob(base64Data);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        const result = await mammoth.extractRawText({ arrayBuffer: bytes.buffer });
+        promptParts.push({ text: `\n\nNội dung file:\n${result.value}` });
+      } else {
+        promptParts.push({ inlineData: { mimeType, data: base64Data } });
+      }
+      
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [
+            {
+              role: 'user',
+              parts: promptParts
+            }
+          ]
+        })
+      });
+
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.error || 'Lỗi khi gọi API tạo trắc nghiệm');
+      }
+      const resData = await response.json();
+      
+      let reply = resData.reply;
+      reply = reply.replace(/```json/g, '').replace(/```/g, '').trim();
+      
+      const parsedQuizzes = JSON.parse(reply);
+      if (Array.isArray(parsedQuizzes)) {
+        const typeOrder = {
+          'multiple-choice': 1,
+          'fill-blank': 2,
+          'cloze': 3,
+          'essay': 4
+        };
+        const sortedQuizzes = [...parsedQuizzes].sort((a, b) => {
+          const orderA = typeOrder[(a.type || 'multiple-choice') as keyof typeof typeOrder] || 1;
+          const orderB = typeOrder[(b.type || 'multiple-choice') as keyof typeof typeOrder] || 1;
+          return orderA - orderB;
+        });
+        
+        const mapped: QuizQuestion[] = sortedQuizzes.map(q => ({
+          id: crypto.randomUUID(),
+          questionText: q.questionText,
+          type: q.type || 'multiple-choice',
+          options: q.options,
+          correctOptionIndex: q.correctOptionIndex,
+          correctText: q.correctText,
+          clozeAnswers: q.clozeAnswers
+        }));
+        setQuizQuestions(mapped);
+        setHasHomeworkQuiz(true);
+      }
+    } catch (err: any) {
+      console.error(err);
+      setAssignError(err.message || 'Lỗi tạo trắc nghiệm bằng AI');
+    } finally {
+      setIsGeneratingQuiz(false);
+    }
+  };
 
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
@@ -1042,37 +1177,489 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1.5">Homework File (Optional)</label>
-                  <div className="border-2 border-dashed border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 transition-colors relative">
-                    <input
-                      type="file"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          if (typeof reader.result === 'string') {
-                            setAssignFile({ name: file.name, type: file.type, size: file.size, data: reader.result });
-                          }
-                        };
-                        reader.readAsDataURL(file);
-                      }}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                    />
-                    {assignFile ? (
-                      <div className="text-sky-600 font-medium text-sm flex items-center justify-center gap-2">
-                        <FileText className="w-4 h-4" /> {assignFile.name}
+                <div className="space-y-3 mt-4">
+                  <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
+                    Hình thức Bài tập về nhà
+                  </label>
+                  <div className="flex flex-wrap gap-4">
+                    <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
+                      hasHomeworkQuiz 
+                        ? 'bg-sky-50/50 border-sky-200 text-sky-900 shadow-sm' 
+                        : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
+                    }`}>
+                      <input
+                        type="checkbox"
+                        checked={hasHomeworkQuiz}
+                        onChange={(e) => setHasHomeworkQuiz(e.target.checked)}
+                        className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                      />
+                      <div className="text-left">
+                        <p className="text-xs font-bold">Giao bài tập trực tuyến</p>
+                        <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Soạn bộ câu hỏi trắc nghiệm, điền khuyết & tự luận</p>
+                      </div>
+                    </label>
+
+                    <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
+                      !hasHomeworkQuiz 
+                        ? 'bg-sky-50/50 border-sky-200 text-sky-900 shadow-sm' 
+                        : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
+                    }`}>
+                      <input
+                        type="checkbox"
+                        checked={!hasHomeworkQuiz}
+                        onChange={(e) => setHasHomeworkQuiz(!e.target.checked)}
+                        className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                      />
+                      <div className="text-left">
+                        <p className="text-xs font-bold">Thêm file đính kèm</p>
+                        <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Tải lên file PDF, Word hoặc Ảnh bài tập</p>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+
+                {hasHomeworkQuiz ? (
+                  <div className="space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10">
+                    <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl p-2.5 rounded-2xl border border-sky-100/50">
+                      <label className="block text-sm font-bold text-sky-950 tracking-wide flex items-center gap-1.5">
+                        <FileText className="w-4 h-4 text-sky-600 animate-pulse" />
+                        Câu hỏi Trắc nghiệm ({quizQuestions.length})
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuizQuestions(prev => [
+                            ...prev,
+                            {
+                              id: crypto.randomUUID(),
+                              questionText: '',
+                              options: ['', '', '', ''],
+                              correctOptionIndex: 0
+                            }
+                          ]);
+                        }}
+                        className="px-3 py-1.5 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
+                      </button>
+                    </div>
+
+                    <div className="p-4 bg-purple-50/80 rounded-2xl border border-purple-100/60 shadow-sm">
+                      <div className="flex items-center gap-2 mb-3">
+                        <Sparkles className="w-4 h-4 text-purple-600" />
+                        <span className="text-sm font-bold text-purple-900">Tạo trắc nghiệm từ File bằng AI</span>
+                      </div>
+                      {quizGenFile ? (
+                        <div className="flex flex-col sm:flex-row gap-3 items-end">
+                          <div className="flex-1 w-full min-w-0">
+                            <label className="text-[11px] font-bold text-purple-700/70 mb-1 block">File đã chọn</label>
+                            <div className="bg-white border border-purple-200/60 rounded-xl px-3 py-2 text-sm text-purple-900 truncate font-medium">
+                              {quizGenFile.name}
+                            </div>
+                          </div>
+                          <div className="w-full sm:w-auto">
+                            <label className="text-[11px] font-bold text-purple-700/70 mb-1 block text-center">Số câu</label>
+                            <input 
+                              type="number" 
+                              value={quizGenCount} 
+                              onChange={e => setQuizGenCount(Number(e.target.value))}
+                              className="w-full sm:w-20 px-3 py-2 bg-white border border-purple-200/60 rounded-xl text-sm font-bold text-center outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100 transition-all"
+                              min="1" max="50"
+                            />
+                          </div>
+                          <div className="flex gap-2 w-full sm:w-auto">
+                            <button
+                              type="button"
+                              onClick={generateQuizFromDedicatedFile}
+                              disabled={isGeneratingQuiz}
+                              className="flex-1 sm:flex-none px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer border-none"
+                            >
+                              {isGeneratingQuiz ? 'Đang tạo...' : 'Tạo ngay'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setQuizGenFile(null)}
+                              className="p-2 bg-white border border-purple-200 text-rose-500 rounded-xl hover:bg-rose-50 hover:border-rose-200 transition-colors cursor-pointer"
+                            >
+                              <X className="w-5 h-5" />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex gap-3">
+                          <input 
+                            type="file" 
+                            ref={quizGenFileInputRef} 
+                            onChange={e => {
+                              const file = e.target.files?.[0];
+                              if (file) handleQuizGenFileChange(file);
+                            }}
+                            className="hidden" 
+                            accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" 
+                          />
+                          <button
+                            type="button"
+                            onClick={() => quizGenFileInputRef.current?.click()}
+                            className="w-full py-2.5 border border-dashed border-purple-300 hover:border-purple-500 hover:bg-purple-100/50 rounded-xl text-sm font-bold text-purple-700 transition-colors flex items-center justify-center gap-2 bg-white cursor-pointer"
+                          >
+                            <Upload className="w-4 h-4" />
+                            Tải lên file tài liệu (PDF, Word, Ảnh)
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {quizQuestions.length === 0 ? (
+                      <div className="border border-dashed border-sky-100 bg-white rounded-2xl p-8 text-center text-slate-400">
+                        <HelpCircle className="w-8 h-8 text-sky-300 mx-auto mb-2" />
+                        <p className="text-sm font-bold text-sky-900/80">Chưa tạo câu hỏi trắc nghiệm</p>
+                        <p className="text-xs font-semibold text-slate-400 mt-1">Bấm nút "Thêm câu hỏi" để thiết lập đề bài.</p>
                       </div>
                     ) : (
-                      <div className="text-slate-400 font-medium text-sm flex flex-col items-center gap-1">
-                        <Upload className="w-5 h-5 mb-1" />
-                        Attach PDF/Word/Image
+                      <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1">
+                        {quizQuestions.map((q, qIndex) => {
+                          const currentType = q.type || 'multiple-choice';
+                          return (
+                            <div key={q.id} className="bg-white/80 backdrop-blur-xl border border-slate-100 rounded-2xl p-4 relative space-y-3 shadow-sm hover:shadow-md transition-shadow">
+                              <div className="flex justify-between items-center border-b border-slate-50 pb-2">
+                                <span className="text-xs font-black text-sky-700 uppercase tracking-wider">
+                                  Câu hỏi {qIndex + 1}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setQuizQuestions(prev => prev.filter((_, idx) => idx !== qIndex));
+                                  }}
+                                  className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                >
+                                  <X className="w-4.5 h-4.5" />
+                                </button>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <label className="text-[11px] font-bold text-slate-400">Loại câu hỏi</label>
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                  {[
+                                    { id: 'multiple-choice', label: 'Trắc nghiệm' },
+                                    { id: 'fill-blank', label: 'Điền từ' },
+                                    { id: 'cloze', label: 'Đoạn văn điền từ' },
+                                    { id: 'essay', label: 'Tự luận' }
+                                  ].map(type => {
+                                    const isSelected = currentType === type.id;
+                                    return (
+                                      <button
+                                        key={type.id}
+                                        type="button"
+                                        onClick={() => {
+                                          setQuizQuestions(prev => prev.map((item, idx) => {
+                                            if (idx === qIndex) {
+                                              return {
+                                                ...item,
+                                                type: type.id as any,
+                                                options: type.id === 'multiple-choice' 
+                                                  ? (item.options || ['', '', '', '']) 
+                                                  : type.id === 'cloze' 
+                                                    ? (item.options || []) 
+                                                    : [],
+                                                correctOptionIndex: type.id === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
+                                                correctText: type.id === 'fill-blank' ? (item.correctText ?? '') : undefined,
+                                                clozeAnswers: type.id === 'cloze' ? (item.clozeAnswers || ['']) : undefined
+                                              };
+                                            }
+                                            return item;
+                                          }));
+                                        }}
+                                        className={`py-1.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center ${
+                                          isSelected 
+                                            ? 'bg-sky-500 text-white border-sky-500 shadow-sm font-extrabold'
+                                            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                                        }`}
+                                      >
+                                        {type.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <label className="text-[11px] font-bold text-slate-400">
+                                  {currentType === 'cloze' ? 'Đoạn văn đề bài (Dùng ký hiệu [1], [2], [3]... để làm ô trống)' : 'Nội dung câu hỏi'}
+                                </label>
+                                {currentType === 'cloze' ? (
+                                  <textarea
+                                    placeholder="Ví dụ: London is the [1] of England. It is a very [2] and interesting city..."
+                                    value={q.questionText}
+                                    onChange={(e) => {
+                                      const text = e.target.value;
+                                      setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
+                                    }}
+                                    rows={4}
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-slate-50/30 resize-y"
+                                  />
+                                ) : (
+                                  <input
+                                    type="text"
+                                    placeholder="Ví dụ: Tính 2 + 2 = ?"
+                                    value={q.questionText}
+                                    onChange={(e) => {
+                                      const text = e.target.value;
+                                      setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
+                                    }}
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-slate-50/30"
+                                  />
+                                )}
+                              </div>
+
+                              {currentType === 'multiple-choice' && (
+                                <div className="space-y-1.5">
+                                  <label className="text-[11px] font-bold text-slate-400">Các đáp án lựa chọn & Chọn đáp án ĐÚNG</label>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {(q.options || ['', '', '', '']).map((opt, oIndex) => {
+                                      const label = String.fromCharCode(65 + oIndex); // A, B, C, D
+                                      const isCorrect = q.correctOptionIndex === oIndex;
+                                      return (
+                                        <div key={oIndex} className="flex items-center gap-2">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, correctOptionIndex: oIndex } : item));
+                                            }}
+                                            className={`w-8 h-8 shrink-0 text-xs font-black rounded-lg border transition-all flex items-center justify-center cursor-pointer ${
+                                              isCorrect 
+                                                ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm' 
+                                                : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
+                                            }`}
+                                          >
+                                            {label}
+                                          </button>
+                                          <input
+                                            type="text"
+                                            placeholder={`Nhập đáp án ${label}...`}
+                                            value={opt}
+                                            onChange={(e) => {
+                                              const text = e.target.value;
+                                              setQuizQuestions(prev => prev.map((item, idx) => {
+                                                if (idx === qIndex) {
+                                                  const newOpts = [...(item.options || ['', '', '', ''])];
+                                                  newOpts[oIndex] = text;
+                                                  return { ...item, options: newOpts };
+                                                }
+                                                return item;
+                                              }));
+                                            }}
+                                            className={`w-full px-3 py-1.5 rounded-xl border text-xs font-semibold focus:outline-none transition-all ${
+                                              isCorrect 
+                                                ? 'border-emerald-200 bg-emerald-50/10 focus:border-emerald-400 text-emerald-950 font-bold' 
+                                                : 'border-slate-200 bg-white focus:border-sky-400'
+                                            }`}
+                                          />
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+
+                              {currentType === 'fill-blank' && (
+                                <div className="space-y-1.5">
+                                  <label className="text-[11px] font-bold text-emerald-600">Đáp án chính xác (Học sinh điền vào để hệ thống tự động chấm)</label>
+                                  <input
+                                    type="text"
+                                    placeholder="Nhập đáp án đúng (ví dụ: Newton, 10, photosynthesis...)"
+                                    value={q.correctText || ''}
+                                    onChange={(e) => {
+                                      const text = e.target.value;
+                                      setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, correctText: text } : item));
+                                    }}
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-400 transition-all bg-emerald-50/5 text-emerald-950"
+                                  />
+                                </div>
+                              )}
+
+                              {currentType === 'cloze' && (
+                                <div className="space-y-4 border border-sky-100 bg-sky-50/10 rounded-2xl p-4">
+                                  <div className="bg-sky-50 border border-sky-100 p-3 rounded-xl">
+                                    <p className="text-xs font-bold text-sky-850 flex items-center gap-1">
+                                      <HelpCircle className="w-4 h-4 text-sky-600 shrink-0" />
+                                      Hướng dẫn làm Đoạn văn điền khuyết
+                                    </p>
+                                    <p className="text-[10.5px] text-sky-700/90 font-medium mt-1 leading-relaxed">
+                                      Trong đoạn văn đề bài ở trên, hãy nhập các ký hiệu <span className="font-extrabold text-sky-900 bg-sky-100 px-1 rounded">[1]</span>, <span className="font-extrabold text-sky-900 bg-sky-100 px-1 rounded">[2]</span>, <span className="font-extrabold text-sky-900 bg-sky-100 px-1 rounded">[3]</span>... tại các vị trí bạn muốn tạo ô trống. Sau đó khai báo đáp án đúng cho từng ô trống đó ở bên dưới.
+                                    </p>
+                                  </div>
+
+                                  <div className="space-y-2.5">
+                                    <div className="flex items-center justify-between">
+                                      <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Danh sách Đáp án đúng</label>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setQuizQuestions(prev => prev.map((item, idx) => {
+                                            if (idx === qIndex) {
+                                              return {
+                                                ...item,
+                                                clozeAnswers: [...(item.clozeAnswers || ['']), '']
+                                              };
+                                            }
+                                            return item;
+                                          }));
+                                        }}
+                                        className="text-[11px] font-bold text-sky-600 hover:text-sky-700 hover:underline flex items-center gap-1"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" /> Thêm ô trống
+                                      </button>
+                                    </div>
+                                    {(q.clozeAnswers || ['']).map((ans, aIndex) => (
+                                      <div key={aIndex} className="flex items-center gap-2">
+                                        <span className="w-6 h-6 shrink-0 bg-sky-100 text-sky-800 text-[10px] font-black rounded flex items-center justify-center">
+                                          [{aIndex + 1}]
+                                        </span>
+                                        <input
+                                          type="text"
+                                          placeholder={`Nhập đáp án đúng cho ô [${aIndex + 1}]...`}
+                                          value={ans}
+                                          onChange={(e) => {
+                                            const text = e.target.value;
+                                            setQuizQuestions(prev => prev.map((item, idx) => {
+                                              if (idx === qIndex) {
+                                                const newAns = [...(item.clozeAnswers || [''])];
+                                                newAns[aIndex] = text;
+                                                return { ...item, clozeAnswers: newAns };
+                                              }
+                                              return item;
+                                            }));
+                                          }}
+                                          className="w-full px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50/30 text-xs font-semibold focus:outline-none focus:border-sky-400 transition-all"
+                                        />
+                                        {(q.clozeAnswers || ['']).length > 1 && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setQuizQuestions(prev => prev.map((item, idx) => {
+                                                if (idx === qIndex) {
+                                                  const newAns = [...(item.clozeAnswers || [''])];
+                                                  newAns.splice(aIndex, 1);
+                                                  return { ...item, clozeAnswers: newAns };
+                                                }
+                                                return item;
+                                              }));
+                                            }}
+                                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors shrink-0"
+                                          >
+                                            <Trash2 className="w-4 h-4" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+
+                                  <div className="space-y-1.5 border-t border-sky-100 pt-3">
+                                    <div className="flex items-center justify-between">
+                                      <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Hộp từ vựng gợi ý (Options) - Có thể chứa từ nhiễu</label>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setQuizQuestions(prev => prev.map((item, idx) => {
+                                            if (idx === qIndex) {
+                                              return {
+                                                ...item,
+                                                options: [...(item.options || []), '']
+                                              };
+                                            }
+                                            return item;
+                                          }));
+                                        }}
+                                        className="text-[11px] font-bold text-sky-600 hover:text-sky-700 hover:underline flex items-center gap-1"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" /> Thêm từ gợi ý
+                                      </button>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                      {(q.options || []).map((opt, oIndex) => (
+                                        <div key={oIndex} className="flex items-center gap-1">
+                                          <input
+                                            type="text"
+                                            placeholder="Từ gợi ý..."
+                                            value={opt}
+                                            onChange={(e) => {
+                                              const text = e.target.value;
+                                              setQuizQuestions(prev => prev.map((item, idx) => {
+                                                if (idx === qIndex) {
+                                                  const newOpts = [...(item.options || [])];
+                                                  newOpts[oIndex] = text;
+                                                  return { ...item, options: newOpts };
+                                                }
+                                                return item;
+                                              }));
+                                            }}
+                                            className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-sky-400 transition-all"
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setQuizQuestions(prev => prev.map((item, idx) => {
+                                                if (idx === qIndex) {
+                                                  const newOpts = [...(item.options || [])];
+                                                  newOpts.splice(oIndex, 1);
+                                                  return { ...item, options: newOpts };
+                                                }
+                                                return item;
+                                              }));
+                                            }}
+                                            className="p-1 text-slate-400 hover:text-rose-500 rounded transition-colors shrink-0"
+                                          >
+                                            <X className="w-3.5 h-3.5" />
+                                          </button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                    {(!q.options || q.options.length === 0) && (
+                                      <p className="text-[10px] text-slate-400 font-medium italic">Không có hộp từ gợi ý (Học sinh sẽ phải tự nghĩ từ để điền)</p>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
-                </div>
+                ) : (
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1.5">Homework File (Optional)</label>
+                    <div className="border-2 border-dashed border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 transition-colors relative">
+                      <input
+                        type="file"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            if (typeof reader.result === 'string') {
+                              setAssignFile({ name: file.name, type: file.type, size: file.size, data: reader.result });
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                      />
+                      {assignFile ? (
+                        <div className="text-sky-600 font-medium text-sm flex items-center justify-center gap-2">
+                          <FileText className="w-4 h-4" /> {assignFile.name}
+                        </div>
+                      ) : (
+                        <div className="text-slate-400 font-medium text-sm flex flex-col items-center gap-1">
+                          <Upload className="w-5 h-5 mb-1" />
+                          Attach PDF/Word/Image
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex gap-3 mt-6">
                   <Button variant="outline" className="flex-1" onClick={() => setShowAssignModal(false)}>
@@ -1085,6 +1672,8 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                       if (!assignStudentId) { setAssignError('Please select a student'); return; }
                       if (!assignTopic.trim()) { setAssignError('Please enter a topic'); return; }
                       if (!addClass) { setAssignError('System error: addClass missing'); return; }
+                      if (hasHomeworkQuiz && quizQuestions.length === 0) { setAssignError('Vui lòng thêm ít nhất một câu hỏi hoặc chuyển sang đính kèm file.'); return; }
+                      
                       setSubmitting(true);
                       try {
                         await addClass({
@@ -1097,12 +1686,16 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                           topic: assignTopic,
                           isSupplementary: true,
                           isPaid: true,
-                          homeworkFile: assignFile || undefined
+                          homeworkFile: (!hasHomeworkQuiz && assignFile) ? assignFile : undefined,
+                          homeworkQuiz: hasHomeworkQuiz ? quizQuestions : undefined
                         });
                         setShowAssignModal(false);
                         setAssignStudentId('');
                         setAssignTopic('');
                         setAssignFile(null);
+                        setQuizQuestions([]);
+                        setHasHomeworkQuiz(false);
+                        setQuizGenFile(null);
                       } catch (err) {
                         setAssignError('Error creating homework');
                       } finally {
