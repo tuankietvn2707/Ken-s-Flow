@@ -188,7 +188,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   }
 
   const sortedClasses = [...classes].filter(c => !c.isSupplementary).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  const unpaidClassesCount = classes.filter(c => !c.isPaid).length;
+  const unpaidClassesCount = classes.filter(c => !c.isPaid).reduce((sum, c) => sum + (c.duration || 1), 0);
   const unpaidTotal = unpaidClassesCount * (student.fee || 0);
 
   const getVietQrBankId = (id: string): string => {
