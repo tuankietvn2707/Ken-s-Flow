@@ -1138,8 +1138,8 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
         {showAssignModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowAssignModal(false)} />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 w-full max-w-lg border border-slate-100">
-              <div className="flex justify-between items-center mb-5">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto border border-slate-100">
+              <div className="flex justify-between items-center mb-5 sticky top-0 bg-white/90 backdrop-blur z-10 py-2 -mt-2">
                 <h3 className="text-xl font-extrabold text-slate-800">Assign Supplementary Homework</h3>
                 <button onClick={() => setShowAssignModal(false)} className="p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none bg-transparent">
                   <X className="w-5 h-5" />
@@ -1316,7 +1316,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                         <p className="text-xs font-semibold text-slate-400 mt-1">Bấm nút "Thêm câu hỏi" để thiết lập đề bài.</p>
                       </div>
                     ) : (
-                      <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1">
+                      <div className="space-y-4">
                         {quizQuestions.map((q, qIndex) => {
                           const currentType = q.type || 'multiple-choice';
                           return (
