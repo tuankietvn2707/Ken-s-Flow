@@ -78,6 +78,7 @@ export interface ClassSession {
     isAutoGraded?: boolean;
   };
   isHomeworkDraft?: boolean;
+  isSupplementary?: boolean;
 }
 
 export interface QuizQuestion {

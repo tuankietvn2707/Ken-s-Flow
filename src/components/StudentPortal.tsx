@@ -50,7 +50,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [activePortalTab, setActivePortalTab] = useState<'history' | 'homework'>('history');
+  const [activePortalTab, setActivePortalTab] = useState<'history' | 'homework' | 'payment'>('history');
   
   // Custom states matching Dong Thap University portal features
   const [searchQuery, setSearchQuery] = useState('');
@@ -385,6 +385,25 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     setFileError('');
   };
 
+  const createTutorNotification = async (cls: ClassSession, type: 'homework_submit' | 'homework_draft') => {
+    try {
+      const notificationData = {
+        studentId,
+        studentName: student?.name || 'Học sinh',
+        type: type,
+        timestamp: new Date().toISOString(),
+        status: 'pending',
+        read: false,
+        classId: cls.id,
+        topic: cls.topic
+      };
+      const notificationsRef = collection(db, `users/${tutorId}/notifications`);
+      await addDoc(notificationsRef, notificationData);
+    } catch (err) {
+      console.error('Error creating tutor notification:', err);
+    }
+  };
+
   const handleSubmitAnswer = async (cls: ClassSession, isDraft: boolean = false) => {
     if (!isDraft && !answerText.trim() && !answerFile) {
       setFileError('Vui lòng điền câu trả lời hoặc đính kèm file bài làm.');
@@ -408,6 +427,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       await updateDoc(classRef, {
         studentSubmission: submission
       });
+
+      // Send notification to tutor
+      await createTutorNotification(cls, isDraft ? 'homework_draft' : 'homework_submit');
 
       // Update local state
       setClasses(prev => prev.map(c => c.id === cls.id ? {
@@ -560,6 +582,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
       await updateDoc(classRef, updateData);
 
+      // Send notification to tutor
+      await createTutorNotification(cls, isDraft ? 'homework_draft' : 'homework_submit');
+
       // Update local state
       setClasses(prev => prev.map(c => c.id === cls.id ? {
         ...c,
@@ -658,25 +683,40 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     <div className="min-h-screen bg-[#f0f4f9] pb-16 font-sans selection:bg-sky-200 text-slate-800">
       {/* 1. TUTORFLOW MODERN HEADER */}
       <header className="bg-white border-b border-slate-200/80 sticky top-0 z-40 px-4 py-3">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
           
-          {/* Logo & Platform Name */}
-          <div className="flex items-center gap-2.5">
-            <div className="bg-sky-500 text-white p-1.5 rounded-lg shadow-sm">
-              <Wallet className="w-5 h-5" />
+          {/* Top Row on Mobile (Brand on left, utilities on right), Flex on Desktop */}
+          <div className="flex items-center justify-between w-full md:w-auto">
+            {/* Logo & Platform Name */}
+            <div className="flex items-center gap-2.5">
+              <div className="bg-sky-500 text-white p-1.5 rounded-lg shadow-sm">
+                <Wallet className="w-5 h-5" />
+              </div>
+              <div className="text-left flex items-center gap-2">
+                <span className="font-extrabold text-[22px] tracking-tight text-slate-900 bg-gradient-to-r from-sky-600 to-indigo-600 bg-clip-text text-transparent">
+                  TutorFlow
+                </span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none bg-slate-100 px-2 py-1 rounded-md hidden sm:inline-block">
+                  Học viên
+                </span>
+              </div>
             </div>
-            <div className="text-left flex items-center gap-2">
-              <span className="font-extrabold text-[22px] tracking-tight text-slate-900 bg-gradient-to-r from-sky-600 to-indigo-600 bg-clip-text text-transparent">
-                TutorFlow
-              </span>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none bg-slate-100 px-2 py-1 rounded-md hidden sm:inline-block">
-                Học viên
-              </span>
+
+            {/* Mobile utilities: aligned beautifully in line with logo */}
+            <div className="flex items-center gap-3 md:hidden">
+              <StudentNotificationBell tutorId={tutorId} studentId={studentId} onNavigateToHomework={handleNavigateToHomework} />
+              <div 
+                onClick={() => setShowStudentDetailsModal(true)}
+                className="w-9 h-9 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center overflow-hidden shadow-sm select-none cursor-pointer"
+                title="Click để xem thông tin chi tiết học sinh"
+              >
+                <DefaultAvatar gender={student.gender} />
+              </div>
             </div>
           </div>
 
-          {/* Interactive Search Box */}
-          <div className="relative max-w-md w-full md:mx-4">
+          {/* Interactive Search Box (Full width on mobile, max-w-md on desktop) */}
+          <div className="relative w-full md:max-w-md md:mx-4">
             <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-slate-400">
               <Search className="w-4 h-4" />
             </div>
@@ -688,7 +728,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1); // reset to first page
               }}
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:bg-white focus:border-sky-500 transition-all text-slate-700 placeholder-slate-400 shadow-sm"
+              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:bg-white focus:border-sky-500 transition-all text-slate-700 placeholder-slate-400 shadow-sm"
             />
             {searchQuery && (
               <button 
@@ -700,14 +740,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             )}
           </div>
 
-          {/* Navigation Utilities & Profile */}
-          <div className="flex items-center justify-between md:justify-end gap-5 shrink-0 pt-2 md:pt-0">
-            {/* News Bell count matching unread notifications */}
-            <div className="flex items-center gap-1">
-              <StudentNotificationBell tutorId={tutorId} studentId={studentId} onNavigateToHomework={handleNavigateToHomework} />
-            </div>
-
-            {/* Student Dropdown / Profile */}
+          {/* Desktop Navigation Utilities & Profile */}
+          <div className="hidden md:flex items-center gap-5 shrink-0">
+            <StudentNotificationBell tutorId={tutorId} studentId={studentId} onNavigateToHomework={handleNavigateToHomework} />
             <div 
               onClick={() => setShowStudentDetailsModal(true)}
               className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
@@ -751,11 +786,11 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             </button>
             <button
               onClick={() => {
-                setShowPaymentDetails(!showPaymentDetails);
-                if (!showPaymentDetails) setShowFee(true);
+                setActivePortalTab('payment');
+                setShowFee(true);
               }}
               className={`px-5 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap outline-none border-none cursor-pointer ${
-                showPaymentDetails
+                activePortalTab === 'payment'
                   ? 'bg-sky-50 text-sky-600 shadow-sm'
                   : 'bg-transparent text-slate-500 hover:bg-slate-50'
               }`}
@@ -918,214 +953,41 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         </div>
 
         {/* 3. CENTER BANNER: Thanh toán trực tuyến Option */}
-        <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm overflow-hidden">
-          <button
-            type="button"
-            onClick={() => {
-              setShowPaymentDetails(!showPaymentDetails);
-              if (!showPaymentDetails) {
-                setShowFee(true);
-              }
-            }}
-            className="w-full py-4 px-6 hover:bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4 transition-all text-left cursor-pointer bg-transparent border-none"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-[#154398]/10 text-[#154398] rounded-xl flex items-center justify-center shadow-xs shrink-0">
-                <CreditCard className="w-5 h-5" />
+        {activePortalTab !== 'payment' && (
+          <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm overflow-hidden">
+            <div className="py-4 px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-[#154398]/10 text-[#154398] rounded-xl flex items-center justify-center shadow-xs shrink-0">
+                  <CreditCard className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-tight">Thanh toán học phí trực tuyến</h3>
+                  <p className="text-slate-500 text-xs">Xem thông báo đóng học phí và lấy mã chuyển khoản QR VietQR tự động nhanh nhất</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-tight">Thanh toán học phí trực tuyến</h3>
-                <p className="text-slate-500 text-xs">Xem thông báo đóng học phí và lấy mã chuyển khoản QR VietQR tự động nhanh nhất</p>
+              
+              <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                <span className="px-3 py-1.5 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-lg border border-emerald-100 whitespace-nowrap">
+                  {unpaidClassesCount > 0 ? `Học phí chưa nộp: ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}` : 'Đã đóng đủ học phí'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePortalTab('payment');
+                  }}
+                  className="px-4 py-2 bg-[#154398] hover:bg-blue-800 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shadow-sm flex items-center gap-1 shrink-0 whitespace-nowrap"
+                >
+                  Thanh toán ngay ➜
+                </button>
               </div>
             </div>
-            
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-lg border border-emerald-100">
-                {unpaidClassesCount > 0 ? `Học phí chưa nộp: ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}` : 'Đã đóng đủ học phí'}
-              </span>
-              <span className="text-[#154398] font-bold text-xs uppercase tracking-wider flex items-center gap-1">
-                {showPaymentDetails ? 'Thu nhỏ' : 'Mở cổng thanh toán'}
-                <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${showPaymentDetails ? 'rotate-180' : ''}`} />
-              </span>
-            </div>
-          </button>
-
-          {/* Expanded Online Payment Details Accordion */}
-          <AnimatePresence>
-            {showPaymentDetails && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.3, ease: 'easeInOut' }}
-                className="bg-slate-50/70 rounded-2xl p-6 border border-slate-100 overflow-hidden text-left"
-              >
-                {paymentSettings && paymentSettings.bankId && paymentSettings.accountNo && paymentSettings.accountName && paymentSettings.enabled !== false ? (
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center text-left">
-                    
-                    {/* Information form */}
-                    <div className="md:col-span-7 space-y-3.5">
-                      <div className="flex items-center gap-2 text-[#154398]">
-                        <ShieldCheck className="w-5 h-5 text-[#154398]" />
-                        <span className="font-extrabold text-xs uppercase tracking-wider">Cổng VietQR Chuyển Khoản Trực Tuyến An Toàn</span>
-                      </div>
-                      <p className="text-xs text-slate-500 leading-relaxed font-medium">
-                        Quét mã QR bằng ứng dụng ngân hàng di động bất kỳ để tự động hóa điền STK, Số tiền học phí ({new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}) và Nội dung chuyển khoản. Hoặc chuyển tay:
-                      </p>
-
-                      <div className="space-y-2 bg-white/80 backdrop-blur-xl p-4 rounded-xl border border-slate-200 shadow-inner">
-                        <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-50">
-                          <span className="text-slate-400">Ngân hàng</span>
-                          <span className="text-slate-800 uppercase font-black">{paymentSettings.bankName}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-50">
-                          <span className="text-slate-400">Số tài khoản</span>
-                          <div className="flex items-center gap-1">
-                            <span className="text-slate-800 font-mono tracking-wider font-extrabold text-sm">{paymentSettings.accountNo}</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard.writeText(paymentSettings.accountNo || '');
-                                toast.success('Đã sao chép số tài khoản!');
-                              }}
-                              className="p-1 text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-50">
-                          <span className="text-slate-400">Chủ tài khoản</span>
-                          <span className="text-slate-800 uppercase font-black">{paymentSettings.accountName}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-50">
-                          <span className="text-slate-400">Số tiền học phí</span>
-                          <span className="text-emerald-700 font-black text-sm">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs font-bold py-1">
-                          <span className="text-slate-400">Nội dung CK</span>
-                          <div className="flex items-center gap-1">
-                            <span className="text-slate-800 font-mono bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-xs font-bold">{getTransferNote()}</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard.writeText(getTransferNote());
-                                toast.success('Đã sao chép nội dung chuyển khoản!');
-                              }}
-                              className="p-1 text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-
-                    </div>
-
-                    {/* QR Code column */}
-                    <div className="md:col-span-5 flex flex-col items-center justify-center text-center">
-                      <div className="bg-white/80 backdrop-blur-xl p-4 rounded-2xl border border-slate-200 shadow-md flex flex-col items-center max-w-[220px] w-full">
-                        <div 
-                          className="relative group cursor-zoom-in overflow-hidden rounded-lg w-full flex justify-center bg-slate-50"
-                          onClick={() => setZoomedQr(true)}
-                        >
-                          <img
-                            src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
-                            alt="VietQR Payment Code"
-                            className="w-40 h-40 object-contain transition-transform group-hover:scale-105 duration-200"
-                            referrerPolicy="no-referrer"
-                          />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center text-white rounded-lg">
-                            <Maximize2 className="w-5 h-5" />
-                          </div>
-                        </div>
-
-                        <div className="mt-3 flex items-center gap-2 w-full">
-                          <button
-                            type="button"
-                            onClick={() => setZoomedQr(true)}
-                            className="flex-1 py-1.5 px-2 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-colors border border-slate-200 cursor-pointer"
-                          >
-                            <Maximize2 className="w-3 h-3" /> Phóng to
-                          </button>
-                          <button
-                            type="button"
-                            onClick={downloadQrCode}
-                            className="flex-1 py-1.5 px-2 bg-[#10b981] hover:bg-emerald-100 text-[#064e3b] rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-colors border border-emerald-200 cursor-pointer"
-                          >
-                            <Download className="w-3 h-3" /> Tải về
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center text-center p-8 bg-amber-50/60 rounded-2xl border border-dashed border-amber-200 w-full">
-                    <AlertTriangle className="w-12 h-12 text-amber-500 mb-3 animate-bounce" />
-                    <h3 className="text-sm font-extrabold text-amber-800 uppercase tracking-wider mb-1">Cấu hình thanh toán chưa hoàn thành</h3>
-                    <p className="text-xs text-amber-700 max-w-lg leading-relaxed font-semibold">
-                      Giáo viên/Tutor của bạn chưa kích hoạt tính năng thanh toán trực tuyến hoặc chưa điền thông tin tài khoản ngân hàng. Vui lòng liên hệ trực tiếp để hoàn thành học phí!
-                    </p>
-                  </div>
-                )}
-
-                {/* Submitting confirm notifications */}
-                {paymentSettings && paymentSettings.enabled !== false && (
-                  <div className="border-t border-slate-200 mt-6 pt-5 flex flex-col items-center text-center">
-                    {pendingNotification ? (
-                      <div className="bg-amber-50 border border-amber-200/50 rounded-2xl p-4 max-w-lg w-full flex items-start gap-3 text-left">
-                        <Clock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5 animate-spin" />
-                        <div>
-                          <h4 className="text-xs font-extrabold text-amber-800 uppercase tracking-wider mb-1">Yêu cầu xác nhận đang được xử lý</h4>
-                          <p className="text-xs text-amber-700 font-semibold">
-                            Bạn đã báo chuyển khoản số tiền học phí <span className="font-bold">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pendingNotification.amount)}</span> thành công.
-                          </p>
-                          <p className="text-[11px] text-slate-500 mt-1 font-medium leading-relaxed">
-                            Hệ thống đã chuyển thông tin tới Giáo viên. Vui lòng đợi trong giây lát khi giáo viên kiểm tra và cập nhật học phí!
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="max-w-lg w-full">
-                        <p className="text-xs text-slate-400 font-medium mb-3">
-                          Nếu bạn đã chuyển khoản thành công bằng ứng dụng ngân hàng, vui lòng nhấn nút bên dưới để gửi tin nhắn báo nhanh cho giáo viên xác nhận học phí cho bạn:
-                        </p>
-                        <button
-                          type="button"
-                          onClick={handleConfirmPayment}
-                          disabled={submittingPayment || unpaidTotal === 0}
-                          className={`w-full py-3.5 rounded-2xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border-none ${
-                            unpaidTotal === 0
-                              ? 'bg-slate-100 text-slate-400 cursor-not-allowed shadow-none'
-                              : 'bg-[#154398] hover:bg-blue-800 text-white shadow-sky-600/10 hover:scale-[1.01]'
-                          }`}
-                        >
-                          {submittingPayment ? (
-                            <>
-                              <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/80 border-b-transparent"></div>
-                              Đang gửi yêu cầu...
-                            </>
-                          ) : (
-                            <>
-                              <CheckCircle2 className="w-4.5 h-4.5" />
-                              Xác nhận tôi đã hoàn tất chuyển khoản
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+          </div>
+        )}
 
         {/* Tab Content Area */}
 
         {/* History Tab */}
-        {activePortalTab === 'history' ? (
+        {activePortalTab === 'history' && (
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1196,8 +1058,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                </>
              )}
           </motion.div>
-        ) : (
-          /* Homework Tab */
+        )}
+
+        {/* Homework Tab */}
+        {activePortalTab === 'homework' && (
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1899,8 +1763,179 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           </motion.div>
         )}
 
+        {activePortalTab === 'payment' && (
+          <motion.div 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 space-y-6 text-left"
+          >
+            <div className="border-b border-slate-100 pb-4">
+              <h3 className="font-extrabold text-xl text-slate-800">CỔNG THANH TOÁN HỌC PHÍ</h3>
+              <p className="text-slate-500 text-sm mt-1">Thông tin chi tiết học phí và mã chuyển khoản tự động VietQR.</p>
+            </div>
+
+            {paymentSettings && paymentSettings.bankId && paymentSettings.accountNo && paymentSettings.accountName && paymentSettings.enabled !== false ? (
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                
+                {/* Information form */}
+                <div className="md:col-span-7 space-y-3.5">
+                  <div className="flex items-center gap-2 text-[#154398]">
+                    <ShieldCheck className="w-5 h-5 text-[#154398]" />
+                    <span className="font-extrabold text-xs uppercase tracking-wider">Cổng VietQR Chuyển Khoản Trực Tuyến An Toàn</span>
+                  </div>
+                  <p className="text-xs text-slate-500 leading-relaxed font-medium">
+                    Quét mã QR bằng ứng dụng ngân hàng di động bất kỳ để tự động hóa điền STK, Số tiền học phí ({new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}) và Nội dung chuyển khoản. Hoặc chuyển tay:
+                  </p>
+
+                  <div className="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-100">
+                      <span className="text-slate-400">Ngân hàng</span>
+                      <span className="text-slate-800 uppercase font-black">{paymentSettings.bankName}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-100">
+                      <span className="text-slate-400">Số tài khoản</span>
+                      <div className="flex items-center gap-1">
+                        <span className="text-slate-800 font-mono tracking-wider font-extrabold text-sm">{paymentSettings.accountNo}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(paymentSettings.accountNo || '');
+                            toast.success('Đã sao chép số tài khoản!');
+                          }}
+                          className="p-1 text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-100">
+                      <span className="text-slate-400">Chủ tài khoản</span>
+                      <span className="text-slate-800 uppercase font-black">{paymentSettings.accountName}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-bold py-1 border-b border-slate-100">
+                      <span className="text-slate-400">Số tiền học phí</span>
+                      <span className="text-[#154398] font-black text-sm">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-bold py-1">
+                      <span className="text-slate-400">Nội dung CK</span>
+                      <div className="flex items-center gap-1">
+                        <span className="text-slate-800 font-mono bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-xs font-bold">{getTransferNote()}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(getTransferNote());
+                            toast.success('Đã sao chép nội dung chuyển khoản!');
+                          }}
+                          className="p-1 text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+
+                {/* QR Code column */}
+                <div className="md:col-span-5 flex flex-col items-center justify-center text-center">
+                  <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-md flex flex-col items-center max-w-[220px] w-full">
+                    <div 
+                      className="relative group cursor-zoom-in overflow-hidden rounded-lg w-full flex justify-center bg-slate-50"
+                      onClick={() => setZoomedQr(true)}
+                    >
+                      <img
+                        src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
+                        alt="VietQR Payment Code"
+                        className="w-40 h-40 object-contain transition-transform group-hover:scale-105 duration-200"
+                        referrerPolicy="no-referrer"
+                      />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center text-white rounded-lg">
+                        <Maximize2 className="w-5 h-5" />
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-2 w-full">
+                      <button
+                        type="button"
+                        onClick={() => setZoomedQr(true)}
+                        className="flex-1 py-1.5 px-2 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-colors border border-slate-200 cursor-pointer"
+                      >
+                        <Maximize2 className="w-3 h-3" /> Phóng to
+                      </button>
+                      <button
+                        type="button"
+                        onClick={downloadQrCode}
+                        className="flex-1 py-1.5 px-2 bg-[#10b981] hover:bg-emerald-100 text-[#064e3b] rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-colors border border-emerald-200 cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" /> Tải về
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center text-center p-8 bg-amber-50/60 rounded-2xl border border-dashed border-amber-200 w-full">
+                <AlertTriangle className="w-12 h-12 text-amber-500 mb-3 animate-bounce" />
+                <h3 className="text-sm font-extrabold text-amber-800 uppercase tracking-wider mb-1">Cấu hình thanh toán chưa hoàn thành</h3>
+                <p className="text-xs text-amber-700 max-w-lg leading-relaxed font-semibold">
+                  Giáo viên/Tutor của bạn chưa kích hoạt tính năng thanh toán trực tuyến hoặc chưa điền thông tin tài khoản ngân hàng. Vui lòng liên hệ trực tiếp để hoàn thành học phí!
+                </p>
+              </div>
+            )}
+
+            {/* Submitting confirm notifications */}
+            {paymentSettings && paymentSettings.enabled !== false && (
+              <div className="border-t border-slate-100 mt-6 pt-5 flex flex-col items-center text-center">
+                {pendingNotification ? (
+                  <div className="bg-amber-50 border border-amber-200/50 rounded-2xl p-4 max-w-lg w-full flex items-start gap-3 text-left">
+                    <Clock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5 animate-spin" />
+                    <div>
+                      <h4 className="text-xs font-extrabold text-amber-800 uppercase tracking-wider mb-1">Yêu cầu xác nhận đang được xử lý</h4>
+                      <p className="text-xs text-amber-700 font-semibold">
+                        Bạn đã báo chuyển khoản số tiền học phí <span className="font-bold">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pendingNotification.amount)}</span> thành công.
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-1 font-medium leading-relaxed">
+                        Hệ thống đã chuyển thông tin tới Giáo viên. Vui lòng đợi trong giây lát khi giáo viên kiểm tra và cập nhật học phí!
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="max-w-lg w-full">
+                    <p className="text-xs text-slate-400 font-medium mb-3">
+                      Nếu bạn đã chuyển khoản thành công bằng ứng dụng ngân hàng, vui lòng nhấn nút bên dưới để gửi tin nhắn báo nhanh cho giáo viên xác nhận học phí cho bạn:
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleConfirmPayment}
+                      disabled={submittingPayment || unpaidTotal === 0}
+                      className={`w-full py-3.5 rounded-2xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border-none ${
+                        unpaidTotal === 0
+                          ? 'bg-slate-100 text-slate-400 cursor-not-allowed shadow-none'
+                          : 'bg-[#154398] hover:bg-blue-800 text-white shadow-sky-600/10 hover:scale-[1.01]'
+                      }`}
+                    >
+                      {submittingPayment ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/80 border-b-transparent"></div>
+                          Đang gửi yêu cầu...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4.5 h-4.5" />
+                          Xác nhận tôi đã hoàn tất chuyển khoản
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </motion.div>
+        )}
+
         {/* Pagination Section */}
-        {totalPages > 1 && (
+        {activePortalTab !== 'payment' && totalPages > 1 && (
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-white/80 backdrop-blur-xl rounded-3xl border border-sky-50 shadow-sm">
             <div className="text-xs sm:text-sm text-slate-500">
               Hiển thị <span className="font-semibold text-slate-700">{((currentPage - 1) * CLASSES_PER_PAGE) + 1}</span> - <span className="font-semibold text-slate-700">{Math.min(currentPage * CLASSES_PER_PAGE, activePortalTab === 'history' ? sortedClasses.length : homeworkSessions.length)}</span> trong tổng số <span className="font-semibold text-slate-700">{activePortalTab === 'history' ? sortedClasses.length : homeworkSessions.length}</span> mục
