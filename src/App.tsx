@@ -964,75 +964,49 @@ export default function App() {
             </div>
             
             <div 
-              className="flex-shrink-0 hidden sm:flex items-center justify-center pointer-events-auto z-20" 
-              ref={navRef}
-              onMouseEnter={() => setIsNavExpanded(true)}
-              onMouseLeave={() => setIsNavExpanded(false)}
+              className="flex-shrink-0 hidden sm:flex items-center justify-center pointer-events-auto z-20"
             >
-              <motion.div 
-                layout
-                transition={{ type: "spring", stiffness: 130, damping: 20, mass: 1 }}
-                className={`flex items-center bg-white/85  border border-sky-200/40 rounded-2xl shadow-sm ${isNavExpanded ? 'gap-2 p-1.5' : 'p-1'}`}
+              <div 
+                className="flex items-center bg-white/80 backdrop-blur-md border border-slate-200/50 rounded-full shadow-sm p-1.5 gap-1.5 lg:gap-2"
               >
-                <AnimatePresence mode="popLayout">
-                  {(() => {
-                    const tabsList = [
-                      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-                      { id: 'students', label: 'Students', icon: Users },
-                      { id: 'classes', label: 'Classes', icon: BookOpen },
-                      { id: 'homework', label: 'Homework', icon: FileText },
-                      { id: 'finances', label: 'Finances', icon: DongSign },
-                      { id: 'salary', label: 'Salary', icon: Banknote },
-                      { id: 'personal_finance', label: 'Income/Expense', icon: Wallet },
-                    ];
-                    
-                    const orderedTabs = isNavExpanded 
-                      ? tabsList
-                      : [tabsList.find(t => t.id === activeTab)!];
+                {(() => {
+                  const tabsList = [
+                    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+                    { id: 'students', label: 'Students', icon: Users },
+                    { id: 'classes', label: 'Classes', icon: BookOpen },
+                    { id: 'homework', label: 'Homework', icon: FileText },
+                    { id: 'finances', label: 'Finances', icon: DongSign },
+                    { id: 'salary', label: 'Salary', icon: Banknote },
+                    { id: 'personal_finance', label: 'Income/Expense', icon: Wallet },
+                  ];
 
-                    return orderedTabs.map((tab) => {
-                      const isActive = activeTab === tab.id;
-                      
-                      return (
-                        <motion.button
-                          layout
-                          key={tab.id}
-                          initial={{ opacity: 0, scale: 0.9, filter: 'blur(4px)' }}
-                          animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-                          exit={{ opacity: 0, scale: 0.9, filter: 'blur(4px)', transition: { duration: 0.2, ease: "easeOut" } }}
-                          transition={{ type: "spring", stiffness: 130, damping: 20, mass: 1 }}
-                          onClick={() => setActiveTab(tab.id)}
-                          className={`relative flex items-center px-4 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer outline-none border-none ${
-                            isActive ? 'text-sky-700' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
-                          }`}
-                        >
-                          {isActive && (
-                            <motion.div
-                              layoutId="activeTabPill"
-                              className="absolute inset-0 bg-gradient-to-r from-sky-50 to-indigo-50 rounded-xl border border-sky-200/60 shadow-[0_2px_12px_rgba(14,165,233,0.12)]"
-                              transition={{ type: 'spring', stiffness: 130, damping: 20, mass: 1 }}
-                            />
-                          )}
-                          <span className="relative z-10 flex items-center whitespace-nowrap">
-                            <tab.icon className="w-4 h-4 mr-2" />
-                            {tab.label}
-                          </span>
-                          {!isNavExpanded && isActive && (
-                            <motion.div 
-                              layout 
-                              initial={{ opacity: 0, scale: 0.5 }} 
-                              animate={{ opacity: 1, scale: 1 }} 
-                              className="relative z-10 ml-2 text-sky-500"
-                            >
-                              <ChevronDown className="w-4 h-4" />
-                            </motion.div>
-                          )}
-                        </motion.button>
-                      );
-                    });
-                  })()}
-                </AnimatePresence>
-              </motion.div>
+                  return tabsList.map((tab) => {
+                    const isActive = activeTab === tab.id;
+                    
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`relative flex items-center px-4 py-2.5 rounded-full text-xs lg:text-sm font-bold transition-all duration-200 cursor-pointer outline-none border-none bg-transparent ${
+                          isActive ? 'text-sky-700' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.div
+                            layoutId="activeTabPill"
+                            className="absolute inset-0 bg-gradient-to-r from-sky-50 to-indigo-50 rounded-full border border-sky-200/50 shadow-[0_2px_12px_rgba(14,165,233,0.08)]"
+                            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                          />
+                        )}
+                        <span className="relative z-10 flex items-center whitespace-nowrap gap-1.5">
+                          <tab.icon className="w-4 h-4 shrink-0" />
+                          <span>{tab.label}</span>
+                        </span>
+                      </button>
+                    );
+                  });
+                })()}
+              </div>
             </div>
             
             <div className="flex-1 flex items-center justify-end">
