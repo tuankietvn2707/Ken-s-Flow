@@ -392,6 +392,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
   const sortedClasses = React.useMemo(() => {
     return [...classes]
       .filter(cls => {
+        if (cls.isSupplementary) return false;
         const classDate = parseDateSafe(cls.date);
         if (isNaN(classDate.getTime())) return false;
         

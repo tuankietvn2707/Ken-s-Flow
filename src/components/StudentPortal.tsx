@@ -187,7 +187,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     );
   }
 
-  const sortedClasses = [...classes].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const sortedClasses = [...classes].filter(c => !c.isSupplementary).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   const unpaidClassesCount = classes.filter(c => !c.isPaid).length;
   const unpaidTotal = unpaidClassesCount * (student.fee || 0);
 
@@ -311,6 +311,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     sunday.setHours(23, 59, 59, 999);
 
     return classes.filter(cls => {
+      if (cls.isSupplementary) return false;
       const clsDate = new Date(cls.date);
       return clsDate >= monday && clsDate <= sunday;
     });

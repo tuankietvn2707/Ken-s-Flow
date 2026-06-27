@@ -4,6 +4,8 @@ import { BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Che
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import mammoth from 'mammoth';
+import { auth, db } from '../firebase';
+import { addDoc, collection } from 'firebase/firestore';
 
 interface Props {
   students: Student[];
@@ -1136,9 +1138,9 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
       {/* Assign Supplementary Homework Modal */}
       <AnimatePresence>
         {showAssignModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowAssignModal(false)} />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto border border-slate-100">
+          <div className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto sm:p-6">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowAssignModal(false)} />
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 w-full max-w-5xl border border-slate-100 my-4 sm:my-8">
               <div className="flex justify-between items-center mb-5 sticky top-0 bg-white/90 backdrop-blur z-10 py-2 -mt-2">
                 <h3 className="text-xl font-extrabold text-slate-800">Assign Supplementary Homework</h3>
                 <button onClick={() => setShowAssignModal(false)} className="p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none bg-transparent">
@@ -1676,8 +1678,9 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                       
                       setSubmitting(true);
                       try {
+                        const newHomeworkId = crypto.randomUUID();
                         await addClass({
-                          id: crypto.randomUUID(),
+                          id: newHomeworkId,
                           studentId: assignStudentId,
                           date: new Date().toISOString().split('T')[0],
                           time: '',
@@ -1688,6 +1691,23 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                           homeworkFile: (!hasHomeworkQuiz && assignFile) ? assignFile : undefined,
                           homeworkQuiz: hasHomeworkQuiz ? quizQuestions : undefined
                         });
+                        
+                        if (auth.currentUser) {
+                          try {
+                            const notificationsRef = collection(db, `users/${auth.currentUser.uid}/students/${assignStudentId}/notifications`);
+                            await addDoc(notificationsRef, {
+                              title: 'Bài tập về nhà mới',
+                              message: `Gia sư đã giao bài tập mới: ${assignTopic}`,
+                              type: 'homework',
+                              timestamp: new Date().toISOString(),
+                              read: false,
+                              classId: newHomeworkId
+                            });
+                          } catch (notifErr) {
+                            console.error("Error creating student notification:", notifErr);
+                          }
+                        }
+                        
                         setShowAssignModal(false);
                         setAssignStudentId('');
                         setAssignTopic('');

@@ -174,6 +174,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
   });
 
   const filteredClasses = classes.filter(c => {
+    if (c.isSupplementary) return false;
     const classDate = parseDateSafe(c.date);
     if (isNaN(classDate.getTime())) return false;
     const classMonth = `${classDate.getFullYear()}-${(classDate.getMonth() + 1).toString().padStart(2, '0')}`;
@@ -211,6 +212,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
   endOfWeek.setHours(23, 59, 59, 999);
 
   const classesThisWeek = classes.filter(c => {
+    if (c.isSupplementary) return false;
     const classDate = parseDateSafe(c.date);
     if (isNaN(classDate.getTime())) return false;
     return classDate >= startOfWeek && classDate <= endOfWeek;
