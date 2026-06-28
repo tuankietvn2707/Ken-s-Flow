@@ -26,6 +26,28 @@ const maxWidthClasses = {
   '5xl': 'max-w-5xl',
 };
 
+const panelVariants: any = {
+  hidden: {
+    opacity: 0,
+    scale: 0.95,
+    y: 16,
+    transition: {
+      duration: 0.2,
+      ease: 'easeIn',
+    },
+  },
+  visible: {
+    opacity: 1,
+    scale: 1,
+    y: 0,
+    transition: {
+      type: 'spring',
+      stiffness: 400,
+      damping: 30,
+    },
+  },
+};
+
 export function Modal({
   isOpen,
   onClose,
@@ -36,23 +58,52 @@ export function Modal({
   className,
   maxWidth = 'md',
 }: ModalProps) {
+  const closeButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const previousActiveElementRef = React.useRef<HTMLElement | null>(null);
+
+  // Escape key handler
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  // Focus trap / restore
+  React.useEffect(() => {
+    if (isOpen) {
+      previousActiveElementRef.current = document.activeElement as HTMLElement;
+      const focusTimeout = setTimeout(() => {
+        closeButtonRef.current?.focus();
+      }, 50);
+      return () => {
+        clearTimeout(focusTimeout);
+        previousActiveElementRef.current?.focus();
+      };
+    }
+  }, [isOpen]);
+
   return (
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-hidden">
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            initial={{ opacity: 0, backdropFilter: 'blur(0px)', WebkitBackdropFilter: 'blur(0px)' } as any}
+            animate={{ opacity: 1, backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' } as any}
+            exit={{ opacity: 0, backdropFilter: 'blur(0px)', WebkitBackdropFilter: 'blur(0px)' } as any}
             transition={{ duration: 0.3 }}
-            className="absolute inset-0 bg-slate-950/50 "
+            className="absolute inset-0 bg-slate-950/40"
             onClick={onClose}
           />
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            variants={panelVariants}
+            initial="hidden"
+            animate="visible"
+            exit="hidden"
             className={cn(
               "bg-white rounded-[32px] w-full flex flex-col border border-slate-100 relative max-h-[90vh] shadow-[0_24px_64px_rgba(15,23,42,0.12)] ring-1 ring-slate-100 object-contain z-10",
               maxWidthClasses[maxWidth],
@@ -66,6 +117,7 @@ export function Modal({
                   {description && <p className="text-[15px] font-medium text-sky-700/70 mt-1.5">{description}</p>}
                 </div>
                 <button
+                  ref={closeButtonRef}
                   onClick={onClose}
                   className="p-2 -mr-2 -mt-2 text-sky-400 hover:text-sky-600 hover:bg-white border border-transparent hover:border-sky-100 hover:shadow-sm rounded-2xl transition-all duration-300"
                 >
@@ -75,6 +127,7 @@ export function Modal({
             )}
             {!title && !description && (
               <button
+                ref={closeButtonRef}
                 onClick={onClose}
                 className="absolute top-6 right-6 p-2 text-sky-400 hover:text-sky-600 hover:bg-white border border-transparent hover:border-sky-100 hover:shadow-sm rounded-2xl transition-all duration-300 z-10"
               >
@@ -87,7 +140,7 @@ export function Modal({
             </div>
 
             {footer && (
-              <div className="px-8 py-5 border-t border-sky-100/50 flex justify-end gap-3 rounded-b-[32px] bg-white/80 backdrop-blur-xl ">
+              <div className="px-8 py-5 border-t border-sky-100/50 flex justify-end gap-3 rounded-b-[32px] bg-white/80 backdrop-blur-xl">
                 {footer}
               </div>
             )}
