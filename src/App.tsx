@@ -1124,47 +1124,45 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div className="relative">
-              <div className={activeTab === 'dashboard' ? 'block' : 'hidden'}>
-                <Dashboard students={students} classes={classes} salarySlips={salarySlips} setActiveTab={setActiveTab} displayName={displayName} addClass={addClass} />
-              </div>
-              <div className={activeTab === 'students' ? 'block' : 'hidden'}>
-                {visitedTabs.has('students') && (
+          <div className="relative overflow-hidden">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeTab}
+                initial={{ x: direction * 20, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={{ x: -direction * 20, opacity: 0 }}
+                transition={{ duration: 0.25, ease: [0.25, 0.46, 0.45, 0.94] }}
+                className="w-full"
+              >
+                {activeTab === 'dashboard' && (
+                  <Dashboard students={students} classes={classes} salarySlips={salarySlips} setActiveTab={setActiveTab} displayName={displayName} addClass={addClass} />
+                )}
+                {activeTab === 'students' && (
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <StudentManagement students={students} addStudent={addStudent} updateStudent={updateStudent} deleteStudent={deleteStudent} classes={classes} markClassesAsPaid={markClassesAsPaid} />
                   </React.Suspense>
                 )}
-              </div>
-              <div className={activeTab === 'classes' ? 'block' : 'hidden'}>
-                {visitedTabs.has('classes') && (
+                {activeTab === 'classes' && (
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <ClassTracker students={students} classes={classes} addClass={addClass} updateClass={updateClass} deleteClass={deleteClass} />
                   </React.Suspense>
                 )}
-              </div>
-              <div className={activeTab === 'homework' ? 'block' : 'hidden'}>
-                {visitedTabs.has('homework') && (
+                {activeTab === 'homework' && (
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <HomeworkManagement students={students} classes={classes} updateClass={updateClass} addClass={addClass} />
                   </React.Suspense>
                 )}
-              </div>
-              <div className={activeTab === 'finances' ? 'block' : 'hidden'}>
-                {visitedTabs.has('finances') && (
+                {activeTab === 'finances' && (
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <FinancialTracking students={students} classes={classes} markClassesAsPaid={markClassesAsPaid} undoLastPayment={undoLastPayment} />
                   </React.Suspense>
                 )}
-              </div>
-              <div className={activeTab === 'salary' ? 'block' : 'hidden'}>
-                {visitedTabs.has('salary') && (
+                {activeTab === 'salary' && (
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <SalaryTracker salarySlips={salarySlips} addSalarySlip={addSalarySlip} updateSalarySlip={updateSalarySlip} deleteSalarySlip={deleteSalarySlip} />
                   </React.Suspense>
                 )}
-              </div>
-              <div className={activeTab === 'personal_finance' ? 'block' : 'hidden'}>
-                {visitedTabs.has('personal_finance') && (
+                {activeTab === 'personal_finance' && (
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <PersonalFinance 
                       transactions={transactions}
@@ -1182,7 +1180,8 @@ export default function App() {
                     />
                   </React.Suspense>
                 )}
-              </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
         )}
         
@@ -1191,7 +1190,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.2.0</span>
+            <span>Version v1.2.1</span>
           </div>
         </footer>
       </main>
