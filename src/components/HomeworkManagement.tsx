@@ -761,23 +761,47 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                     </div>
                   )}
 
-                  {/* If it is multiple-choice quiz */}
+                  {/* If it is multiple-choice or other online quiz types */}
                   {selectedClass.homeworkQuiz && selectedClass.homeworkQuiz.length > 0 && (
                     <div>
-                      <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">Đề bài trắc nghiệm ({selectedClass.homeworkQuiz.length} câu):</h4>
+                      <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">Đề bài tập trực tuyến ({selectedClass.homeworkQuiz.length} câu):</h4>
                       <div className="space-y-3 max-h-[220px] overflow-y-auto pr-1">
-                        {selectedClass.homeworkQuiz.map((q, qIndex) => (
-                          <div key={q.id} className="bg-slate-50/50 rounded-xl p-3 border border-slate-100 space-y-1">
-                            <p className="text-xs font-bold text-slate-700">Câu {qIndex + 1}: {q.questionText}</p>
-                            <div className="grid grid-cols-2 gap-2 mt-1">
-                              {q.options.map((opt, oIndex) => (
-                                <div key={oIndex} className={`text-[10px] px-2 py-1 rounded border ${q.correctOptionIndex === oIndex ? 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold' : 'bg-white text-slate-500 border-slate-100'}`}>
-                                  {String.fromCharCode(65 + oIndex)}. {opt} {q.correctOptionIndex === oIndex && '✓'}
+                        {selectedClass.homeworkQuiz.map((q, qIndex) => {
+                          const qType = q.type || 'multiple-choice';
+                          return (
+                            <div key={q.id} className="bg-slate-50/50 rounded-xl p-3 border border-slate-100 space-y-1">
+                              <p className="text-xs font-bold text-slate-700">Câu {qIndex + 1}: {q.questionText}</p>
+                              
+                              {qType === 'multiple-choice' && (
+                                <div className="grid grid-cols-2 gap-2 mt-1">
+                                  {(q.options || []).map((opt, oIndex) => (
+                                    <div key={oIndex} className={`text-[10px] px-2 py-1 rounded border ${q.correctOptionIndex === oIndex ? 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold' : 'bg-white text-slate-500 border-slate-100'}`}>
+                                      {String.fromCharCode(65 + oIndex)}. {opt} {q.correctOptionIndex === oIndex && '✓'}
+                                    </div>
+                                  ))}
                                 </div>
-                              ))}
+                              )}
+
+                              {qType === 'fill-blank' && (
+                                <div className="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded w-fit font-bold mt-1">
+                                  Đáp án chính xác: "{q.correctText || ''}"
+                                </div>
+                              )}
+
+                              {qType === 'cloze' && (
+                                <div className="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded w-fit font-bold mt-1">
+                                  Đáp án điền khuyết: {(q.clozeAnswers || []).map((ans, idx) => `[${idx + 1}] ${ans}`).join(', ')}
+                                </div>
+                              )}
+
+                              {qType === 'essay' && (
+                                <div className="text-[10px] text-sky-800 bg-sky-50 border border-sky-100 px-2 py-1 rounded w-fit font-bold mt-1">
+                                  Câu hỏi tự luận (Học sinh trả lời bằng văn bản)
+                                </div>
+                              )}
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   )}

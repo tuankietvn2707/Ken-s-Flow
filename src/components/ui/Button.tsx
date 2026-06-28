@@ -34,19 +34,46 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  isLoading?: boolean;
+  loadingText?: string;
 }
 
+const getSpinnerClass = (variant: string | null | undefined) => {
+  switch (variant) {
+    case 'secondary':
+      return 'border-slate-300 border-t-slate-600';
+    case 'danger':
+      return 'border-red-200 border-t-red-600';
+    case 'ghost':
+    case 'outline':
+    case 'link':
+      return 'border-slate-200 border-t-slate-500';
+    default: // default, success, primary-equivalent
+      return 'border-white/40 border-t-white';
+  }
+};
+
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, type = "button", ...props }, ref) => {
+  ({ className, variant, size, asChild = false, isLoading = false, loadingText, type = "button", children, disabled, ...props }, ref) => {
     return (
       <motion.button
         type={type}
-        className={cn(buttonVariants({ variant, size, className }))}
-        whileTap={{ scale: 0.95 }}
+        disabled={disabled || isLoading}
+        className={cn(buttonVariants({ variant, size, className }), isLoading && "pointer-events-none opacity-70")}
+        whileTap={!isLoading ? { scale: 0.97 } : undefined}
         transition={{ type: "spring", stiffness: 500, damping: 25 }}
         ref={ref as any}
         {...props as any}
-      />
+      >
+        {isLoading ? (
+          <>
+            <div className={cn("inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid mr-2 shrink-0", getSpinnerClass(variant))} />
+            <span>{loadingText !== undefined ? loadingText : children}</span>
+          </>
+        ) : (
+          children
+        )}
+      </motion.button>
     );
   }
 );

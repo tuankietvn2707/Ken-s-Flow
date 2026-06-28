@@ -168,7 +168,12 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
     </div>
   );
 
-  const renderGridItem = (student: Student) => {
+  const cardVariants = {
+    hidden: { opacity: 0, y: 16, scale: 0.97 },
+    visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94] as any } }
+  };
+
+  const renderGridItem = (student: Student, index: number) => {
     // Extract a color from getAvatarColor for the ribbon (e.g., from "bg-sky-50 text-sky-600" to "bg-sky-500")
     const avatarColorStr = getAvatarColor(student.id);
     const colorMatch = avatarColorStr.match(/text-([a-z]+)-600/);
@@ -178,8 +183,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
       <motion.div 
         key={student.id}
         layout
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
+        variants={cardVariants}
         exit={{ opacity: 0, scale: 0.95 }}
         className={`bg-white  border border-white shadow-[0_4px_16px_rgba(14,165,233,0.06)] rounded-2xl p-5 hover:shadow-[0_12px_32px_rgba(14,165,233,0.12)] hover:-translate-y-1 transition-all duration-300 cursor-pointer group relative overflow-hidden ${student.status === 'inactive' ? 'opacity-70' : ''}`}
         onClick={() => onSelect(student)}
@@ -419,10 +423,16 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
           viewMode === 'grid' ? (
             <motion.div 
               key="grid"
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              variants={{
+                hidden: {},
+                visible: { transition: { staggerChildren: 0.05 } }
+              }}
+              initial="hidden"
+              animate="visible"
+              exit={{ opacity: 0 }}
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
             >
-              {paginatedStudents.map(student => renderGridItem(student))}
+              {paginatedStudents.map((student, index) => renderGridItem(student, index))}
             </motion.div>
           ) : (
             <motion.div 
