@@ -15,6 +15,7 @@ export interface Student {
   notes: string;
   targetColor?: string;
   status?: 'active' | 'inactive';
+  role?: 'student' | 'client'; // student = Học viên, client = Khách giải đề
   classCode?: string;
   courseBatch?: string;
   educationLevel?: string;
@@ -28,10 +29,12 @@ export interface Student {
 export interface ClassSession {
   id: string;
   studentId: string;
+  type?: 'class' | 'exam_solve'; // class = Buổi học, exam_solve = Giải đề
   date: string;
   time?: string;
-  topic: string;
-  duration: number;
+  topic: string; // Môn học / Tên buổi học
+  duration: number; // For exam_solve, this can be 1 (quantity)
+  examPrice?: number; // Đơn giá giải đề
   isPaid: boolean;
   paymentBatchId?: number;
   strengths?: string;

@@ -25,6 +25,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
+    role: 'student' as 'student' | 'client',
     birthYear: '',
     gender: 'Nam',
     occupation: '',
@@ -52,6 +53,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
       setFormData({
         firstName: fName,
         lastName: lName,
+        role: initialData.role || 'student',
         birthYear: initialData.birthYear?.toString() || '',
         gender: initialData.gender || 'Nam',
         occupation: initialData.occupation || initialData.background || '',
@@ -117,6 +119,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
       name: fullName,
       firstName: formData.firstName,
       lastName: formData.lastName,
+      role: formData.role,
       order: editingId ? (students.find(s => s.id === editingId)?.order || 0) : students.length,
       birthYear: formData.birthYear ? Number(formData.birthYear) : '',
       gender: formData.gender,
@@ -244,6 +247,16 @@ export default function StudentForm({ editingId, initialData, students, onClose,
               >
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
+              </Select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Role / Dịch vụ</label>
+              <Select
+                value={formData.role}
+                onChange={e => setFormData({...formData, role: e.target.value as 'student' | 'client'})}
+              >
+                <option value="student">👨‍🎓 Học viên (Học online/offline)</option>
+                <option value="client">✍️ Khách hàng (Nhờ giải đề)</option>
               </Select>
             </div>
             <div>

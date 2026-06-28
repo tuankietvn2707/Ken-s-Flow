@@ -189,7 +189,13 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
   const sortedClasses = [...classes].filter(c => !c.isSupplementary).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   const unpaidClassesCount = classes.filter(c => !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
-  const unpaidTotal = unpaidClassesCount * (student.fee || 0);
+  
+  const unpaidTotal = classes.filter(c => !c.isPaid).reduce((sum, c) => {
+    if (c.type === 'exam_solve') {
+      return sum + (Number(c.examPrice) || 0);
+    }
+    return sum + ((c.duration !== undefined ? Number(c.duration) : 1) * (student.fee || 0));
+  }, 0);
 
   const getVietQrBankId = (id: string): string => {
     const mapping: { [key: string]: string } = {
@@ -256,13 +262,13 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
       const notificationData = {
         studentId,
-        studentName: student.name,
-        amount: unpaidTotal,
-        transferNote: getTransferNote(),
+        studentName: student.name || 'Học viên',
+        amount: unpaidTotal || 0,
+        transferNote: getTransferNote() || 'THANH TOAN',
         timestamp: new Date().toISOString(),
         status: 'pending',
-        classesCount: unpaidClassesCount,
-        classIds: classIds
+        classesCount: Number(unpaidClassesCount) || 0,
+        classIds: classIds || []
       };
 
       const notificationsRef = collection(db, `users/${tutorId}/notifications`);
@@ -1025,10 +1031,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                </div>
              ) : (
                <div className="p-8 md:p-12">
-                 <div className="relative border-l-2 border-slate-200 ml-4 md:ml-32 my-6 pl-8 space-y-14">
+                 <div className="relative border-l-2 border-slate-200 ml-4 md:ml-40 my-6 pl-8 space-y-14">
                    {paginatedClasses.map((cls) => (
                      <div key={cls.id} className="relative group">
-                       <div className="absolute -left-[43px] top-1.5 flex items-center justify-center">
+                       <div className="absolute -left-[41px] top-1.5 flex items-center justify-center">
                         <span className={`w-4 h-4 rounded-full border-4 border-white shadow-sm flex items-center justify-center ${
                           cls.isPaid 
                             ? 'bg-emerald-500 ring-4 ring-emerald-50' 
@@ -1037,7 +1043,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       </div>
 
                       {/* Side date marker */}
-                      <div className="md:absolute md:-left-40 md:top-1.5 md:w-32 text-left md:text-right font-semibold text-xs text-slate-400">
+                      <div className="md:absolute md:-left-[152px] md:top-1.5 md:w-32 text-left md:text-right font-semibold text-xs text-slate-400 mb-3 md:mb-0">
                         <span className="block text-slate-700 font-extrabold text-base md:text-lg">
                           {new Date(cls.date).toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' })}
                         </span>
@@ -1049,7 +1055,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       {/* Class Info Card */}
                       <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm hover:shadow-md transition-all duration-300 p-8 text-left">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-                          <h4 className="font-extrabold text-xl text-slate-800 group-hover:text-sky-600 transition-colors">
+                          <h4 className="font-extrabold text-xl text-slate-800 group-hover:text-sky-600 transition-colors flex items-center gap-2">
+                            {cls.type === 'exam_solve' && <span className="text-[10px] bg-violet-100 text-violet-700 px-2 py-0.5 rounded uppercase tracking-widest font-black shrink-0">Giải đề</span>}
                             {cls.topic}
                           </h4>
                           <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -1123,7 +1130,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         <span className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider ${status.color}`}>
                           {status.text}
                         </span>
-                        <h4 className="font-extrabold text-xl text-slate-800 mt-3 flex items-center gap-2">
+                        <h4 className="font-extrabold text-xl text-slate-800 mt-3 flex items-center gap-2 flex-wrap">
+                          {cls.type === 'exam_solve' && <span className="text-[10px] bg-violet-100 text-violet-700 px-2 py-0.5 rounded uppercase tracking-widest font-black shrink-0">Giải đề</span>}
                           {hasQuiz && hasFile ? '📝📎' : hasQuiz ? '📝' : '📎'} {cls.topic}
                         </h4>
                         <p className="text-sm font-bold text-slate-400 flex items-center gap-1.5 mt-2">

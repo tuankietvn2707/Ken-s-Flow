@@ -71,10 +71,12 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   
   const [formData, setFormData] = useState({
     studentId: '',
+    type: 'class' as 'class' | 'exam_solve',
     date: new Date().toISOString().split('T')[0],
     time: '',
     topic: '',
     duration: '1',
+    examPrice: '',
     strengths: '',
     weaknesses: '',
     mistakes: '',
@@ -229,11 +231,16 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
   const handleFileChange = (file: File) => {
     setFileError('');
     
-    // File size validation (limit to 2MB due to Firestore limitations)
-    const MAX_SIZE = 2 * 1024 * 1024; // 2MB
+    // File size validation (limit to 1GB per user request)
+    const MAX_SIZE = 1024 * 1024 * 1024; // 1GB
     if (file.size > MAX_SIZE) {
-      setFileError('File vượt quá 2MB. Vui lòng chọn file nhỏ hơn.');
+      setFileError('File vượt quá 1GB. Vui lòng chọn file nhỏ hơn.');
       return;
+    }
+    
+    // Warning for large files in Base64
+    if (file.size > 10 * 1024 * 1024) {
+      toast.warning('Tải lên file lớn có thể gây chậm trình duyệt.');
     }
     
     const reader = new FileReader();
@@ -284,10 +291,12 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
         const payload: any = {
           ...classes.find(c => c.id === editingId)!,
           studentId: formData.studentId,
+          type: formData.type || 'class',
+          examPrice: formData.type === 'exam_solve' ? Number(formData.examPrice) : undefined,
           date: formData.date,
           time: formData.time,
           topic: formData.topic,
-          duration: Number(formData.duration),
+          duration: formData.type === 'exam_solve' ? 1 : Number(formData.duration),
           strengths: formData.strengths,
           weaknesses: formData.weaknesses,
           mistakes: formData.mistakes,
@@ -301,10 +310,12 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
         const payload: any = {
           id: crypto.randomUUID(),
           studentId: formData.studentId,
+          type: formData.type || 'class',
+          examPrice: formData.type === 'exam_solve' ? Number(formData.examPrice) : undefined,
           date: formData.date,
           time: formData.time,
           topic: formData.topic,
-          duration: Number(formData.duration),
+          duration: formData.type === 'exam_solve' ? 1 : Number(formData.duration),
           isPaid: false,
           strengths: formData.strengths,
           weaknesses: formData.weaknesses,
@@ -328,6 +339,8 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
   const editClass = (cls: ClassSession) => {
     setFormData({
       studentId: cls.studentId,
+      type: cls.type || 'class',
+      examPrice: cls.examPrice?.toString() || '',
       date: cls.date,
       time: cls.time || '',
       topic: cls.topic,
@@ -486,16 +499,27 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
               <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Student <span className="text-rose-500">*</span></label>
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Học viên / Khách hàng <span className="text-rose-500">*</span></label>
                     <Select
                       value={formData.studentId}
                       onChange={e => setFormData({...formData, studentId: e.target.value})}
                       className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     >
-                      <option value="">Select Student...</option>
+                      <option value="">Chọn người học/nhờ giải...</option>
                       {students.filter(s => s.status !== 'inactive').map(s => (
                         <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Loại <span className="text-rose-500">*</span></label>
+                    <Select
+                      value={formData.type || 'class'}
+                      onChange={e => setFormData({...formData, type: e.target.value as 'class' | 'exam_solve'})}
+                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
+                    >
+                      <option value="class">🎓 Dạy buổi học</option>
+                      <option value="exam_solve">✍️ Dịch vụ giải đề</option>
                     </Select>
                   </div>
                   <div className="space-y-1.5">
@@ -517,29 +541,46 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                     />
                   </div>
                   <div className="sm:col-span-2 space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Class Topic <span className="text-rose-500">*</span></label>
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
+                      {formData.type === 'exam_solve' ? 'Môn học / Tên đề' : 'Chủ đề buổi học'} <span className="text-rose-500">*</span>
+                    </label>
                     <Input
                       type="text"
-                      placeholder="E.g., Present Perfect, Speaking..."
+                      placeholder={formData.type === 'exam_solve' ? "Ví dụ: Đề kiểm tra Toán học kỳ 1" : "E.g., Present Perfect, Speaking..."}
                       value={formData.topic}
                       onChange={e => setFormData({...formData, topic: e.target.value})}
                       className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Duration (1 session = 1.5 Hours) <span className="text-rose-500">*</span></label>
-                    <Input
-                      type="number"
-                      min="0.5"
-                      step="0.5"
-                      value={formData.duration}
-                      onChange={e => setFormData({...formData, duration: e.target.value})}
-                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
-                    />
-                  </div>
+                  {formData.type === 'exam_solve' ? (
+                    <div className="space-y-1.5">
+                      <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Đơn giá giải đề (VNĐ) <span className="text-rose-500">*</span></label>
+                      <Input
+                        type="number"
+                        placeholder="150000"
+                        value={formData.examPrice || ''}
+                        onChange={e => setFormData({...formData, examPrice: e.target.value})}
+                        className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
+                      />
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Duration (1 session = 1.5 Hours) <span className="text-rose-500">*</span></label>
+                      <Input
+                        type="number"
+                        min="0.5"
+                        step="0.5"
+                        value={formData.duration}
+                        onChange={e => setFormData({...formData, duration: e.target.value})}
+                        className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
+                      />
+                    </div>
+                  )}
+                </div>
                   
-                  <div className="sm:col-span-2 mt-4 pt-6 border-t border-sky-100/60">
-                    <h4 className="text-sm font-extrabold text-sky-600/90 uppercase tracking-widest mb-4">Detailed Evaluation</h4>
+                  {formData.type !== 'exam_solve' && (
+                    <div className="sm:col-span-2 mt-4 pt-6 border-t border-sky-100/60">
+                      <h4 className="text-sm font-extrabold text-sky-600/90 uppercase tracking-widest mb-4">Detailed Evaluation</h4>
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                       <div className="space-y-1.5">
                         <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Strengths</label>
@@ -591,11 +632,14 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                           className="rounded-[20px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] resize-none"
                         />
                       </div>
-                      
-                      <div className="sm:col-span-2 space-y-3 mt-2">
-                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
-                          Hình thức Bài tập về nhà
-                        </label>
+                    </div>
+                  </div>
+                  )}
+                  
+                  <div className="sm:col-span-2 space-y-3 mt-2">
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
+                      Hình thức Giao bài / Gửi bài
+                    </label>
                         <div className="flex flex-wrap gap-4">
                           <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
                             hasHomeworkQuiz 
@@ -1015,9 +1059,6 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                           )}
                         </div>
                       )}
-                    </div>
-                  </div>
-                </div>
                 <div className="flex justify-end pt-6 gap-3 border-t border-sky-100/60">
                   <Button
                     type="button"
@@ -1119,7 +1160,10 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                       </td>
                       <td className="px-8 py-5 text-sm text-sky-800 font-semibold max-w-xs">
                         <div className="flex flex-col gap-1.5">
-                          <span className="truncate block max-w-[200px]">{cls.topic}</span>
+                          <span className="truncate block max-w-[200px]">
+                            {cls.type === 'exam_solve' && <span className="inline-block mr-2 px-2 py-0.5 bg-violet-100 text-violet-700 text-[10px] rounded font-black uppercase tracking-wider">Giải đề</span>}
+                            {cls.topic}
+                          </span>
                           <div className="flex flex-wrap gap-1">
                             {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && (
                               <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-purple-50 text-purple-600 border border-purple-100 shadow-sm">
@@ -1135,7 +1179,13 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                         </div>
                       </td>
                       <td className="px-8 py-5 whitespace-nowrap text-sm text-sky-600 font-semibold">
-                        {cls.duration} <span className="text-sky-500/80 font-medium">sessions</span>
+                        {cls.type === 'exam_solve' ? (
+                          <span className="text-violet-600 font-bold bg-violet-50 px-2.5 py-1 rounded-md border border-violet-100">
+                            {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(cls.examPrice || 0)}
+                          </span>
+                        ) : (
+                          <>{cls.duration} <span className="text-sky-500/80 font-medium">sessions</span></>
+                        )}
                       </td>
                       <td className="px-8 py-5 whitespace-nowrap">
                         {cls.isPaid ? (
