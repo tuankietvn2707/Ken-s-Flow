@@ -95,12 +95,14 @@ export default function StudentForm({ editingId, initialData, students, onClose,
       errors.birthYear = 'Invalid birth year.';
     }
 
-    if (!formData.fee) {
-      errors.fee = 'Please enter Fee per session.';
-    } else {
-      const rawFeeStr = formData.fee.replace(/\D/g, '');
-      if (!rawFeeStr || Number(rawFeeStr) <= 0) {
-        errors.fee = 'Fee must be greater than 0.';
+    if (formData.role !== 'client') {
+      if (!formData.fee) {
+        errors.fee = 'Please enter Fee per session.';
+      } else {
+        const rawFeeStr = formData.fee.replace(/\D/g, '');
+        if (!rawFeeStr || Number(rawFeeStr) <= 0) {
+          errors.fee = 'Fee must be greater than 0.';
+        }
       }
     }
     
@@ -110,7 +112,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
       return;
     }
     
-    const rawFee = formData.fee.replace(/\D/g, '');
+    const rawFee = formData.role === 'client' ? '' : formData.fee.replace(/\D/g, '');
     const feeValue = rawFee ? Number(rawFee) : 0;
     const fullName = `${formData.lastName} ${formData.firstName}`.trim();
     
@@ -154,7 +156,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
       isOpen={true}
       onClose={onClose}
       title={editingId ? 'Edit Student Details' : 'Add New Student'}
-      maxWidth="2xl"
+      maxWidth="4xl"
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
@@ -325,38 +327,42 @@ export default function StudentForm({ editingId, initialData, students, onClose,
         <fieldset className="bg-sky-50/40 p-4 rounded-2xl border border-sky-300/30">
           <legend className="text-sm font-semibold text-amber-600 bg-amber-50 px-3 py-1 rounded-full mb-2 flex items-center">
             <CreditCard className="w-4 h-4 mr-1.5" />
-            Part 3: Financial & Notes
+            {formData.role === 'client' ? 'Part 3: Configuration & Notes' : 'Part 3: Financial & Notes'}
           </legend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 mt-3">
-            <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Fee per session (VND) <span className="text-rose-500">*</span></label>
-              <div className="relative">
-                <Input
-                  type="text"
-                  placeholder="e.g. 200,000"
-                  value={formData.fee}
-                  onChange={e => {
-                    handleFeeChange(e);
-                    if (fieldErrors.fee) setFieldErrors({...fieldErrors, fee: ''});
-                  }}
-                  className={`pr-12 ${fieldErrors.fee ? 'border-rose-500 focus-visible:ring-rose-500' : ''}`}
-                />
-                <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                  <span className="text-sky-700/80 sm:text-sm">VND</span>
+            {formData.role !== 'client' && (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-sky-900 mb-1">Fee per session (VND) <span className="text-rose-500">*</span></label>
+                  <div className="relative">
+                    <Input
+                      type="text"
+                      placeholder="e.g. 200,000"
+                      value={formData.fee}
+                      onChange={e => {
+                        handleFeeChange(e);
+                        if (fieldErrors.fee) setFieldErrors({...fieldErrors, fee: ''});
+                      }}
+                      className={`pr-12 ${fieldErrors.fee ? 'border-rose-500 focus-visible:ring-rose-500' : ''}`}
+                    />
+                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                      <span className="text-sky-700/80 sm:text-sm">VND</span>
+                    </div>
+                  </div>
+                  {fieldErrors.fee && <p className="mt-1 text-xs text-rose-500">{fieldErrors.fee}</p>}
                 </div>
-              </div>
-              {fieldErrors.fee && <p className="mt-1 text-xs text-rose-500">{fieldErrors.fee}</p>}
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Payment Cycle</label>
-              <Select
-                value={formData.feeCycle}
-                onChange={e => setFormData({...formData, feeCycle: e.target.value})}
-              >
-                <option value="8">8 sessions/time</option>
-                <option value="12">12 sessions/time</option>
-              </Select>
-            </div>
+                <div>
+                  <label className="block text-sm font-medium text-sky-900 mb-1">Payment Cycle</label>
+                  <Select
+                    value={formData.feeCycle}
+                    onChange={e => setFormData({...formData, feeCycle: e.target.value})}
+                  >
+                    <option value="8">8 sessions/time</option>
+                    <option value="12">12 sessions/time</option>
+                  </Select>
+                </div>
+              </>
+            )}
             <div>
               <label className="block text-sm font-medium text-sky-900 mb-1">Preferred Schedule</label>
               <Input
