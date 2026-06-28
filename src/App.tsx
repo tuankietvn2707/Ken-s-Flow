@@ -73,17 +73,37 @@ export default function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [fontLoaded, setFontLoaded] = useState(false);
 
+  const [minTimeElapsed, setMinTimeElapsed] = useState(false);
+
+  const minTimerRef = useRef<any>(null);
+  const maxTimerRef = useRef<any>(null);
+
   useEffect(() => {
     document.fonts.ready.then(() => setFontLoaded(true));
   }, []);
   
   useEffect(() => {
-    if (!fontLoaded) return;
-    const timer = setTimeout(() => {
+    // Thiết lập thời gian tối thiểu 2 giây
+    minTimerRef.current = setTimeout(() => {
+      setMinTimeElapsed(true);
+    }, 2000);
+
+    // Thiết lập thời gian tối đa 4 giây (fallback)
+    maxTimerRef.current = setTimeout(() => {
       setShowSplash(false);
-    }, 6000);
-    return () => clearTimeout(timer);
-  }, [fontLoaded]);
+    }, 4000);
+
+    return () => {
+      if (minTimerRef.current) clearTimeout(minTimerRef.current);
+      if (maxTimerRef.current) clearTimeout(maxTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (fontLoaded && !loadingAuth && minTimeElapsed) {
+      setShowSplash(false);
+    }
+  }, [fontLoaded, loadingAuth, minTimeElapsed]);
   
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<ClassSession[]>([]);
