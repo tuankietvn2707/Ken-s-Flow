@@ -9,13 +9,15 @@ import { motion, AnimatePresence } from 'motion/react';
 
 // Eagerly loaded components for better performance
 import Dashboard from './components/Dashboard';
-import StudentManagement from './components/StudentManagement';
-import ClassTracker from './components/ClassTracker';
-import HomeworkManagement from './components/HomeworkManagement';
-import FinancialTracking from './components/FinancialTracking';
-import SalaryTracker from './components/SalaryTracker';
-import PersonalFinance from './components/PersonalFinance';
 import GlobalChatbot from './components/GlobalChatbot';
+
+// Lazy loaded components to reduce initial bundle size
+const StudentManagement = React.lazy(() => import('./components/StudentManagement'));
+const ClassTracker = React.lazy(() => import('./components/ClassTracker'));
+const HomeworkManagement = React.lazy(() => import('./components/HomeworkManagement'));
+const FinancialTracking = React.lazy(() => import('./components/FinancialTracking'));
+const SalaryTracker = React.lazy(() => import('./components/SalaryTracker'));
+const PersonalFinance = React.lazy(() => import('./components/PersonalFinance'));
 
 import Login from './components/Login';
 import LandingPage from './components/LandingPage';
@@ -115,6 +117,7 @@ export default function App() {
   const [notifications, setNotifications] = useState<any[]>([]);
   
   const [activeTab, setActiveTabState] = useState('dashboard');
+  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(new Set(['dashboard']));
   const [direction, setDirection] = useState(1); // 1 = forward, -1 = backward
 
   const tabOrder = ['dashboard', 'students', 'classes', 'homework', 'finances', 'salary', 'personal_finance'];
@@ -128,6 +131,14 @@ export default function App() {
       if (prevIdx !== -1 && newIdx !== -1) {
         setDirection(newIdx >= prevIdx ? 1 : -1);
       }
+      
+      setVisitedTabs(prev => {
+        if (prev.has(resolvedTab)) return prev;
+        const newSet = new Set(prev);
+        newSet.add(resolvedTab);
+        return newSet;
+      });
+      
       return resolvedTab;
     });
   }, []);
@@ -1118,35 +1129,59 @@ export default function App() {
                 <Dashboard students={students} classes={classes} salarySlips={salarySlips} setActiveTab={setActiveTab} displayName={displayName} addClass={addClass} />
               </div>
               <div className={activeTab === 'students' ? 'block' : 'hidden'}>
-                <StudentManagement students={students} addStudent={addStudent} updateStudent={updateStudent} deleteStudent={deleteStudent} classes={classes} markClassesAsPaid={markClassesAsPaid} />
+                {visitedTabs.has('students') && (
+                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                    <StudentManagement students={students} addStudent={addStudent} updateStudent={updateStudent} deleteStudent={deleteStudent} classes={classes} markClassesAsPaid={markClassesAsPaid} />
+                  </React.Suspense>
+                )}
               </div>
               <div className={activeTab === 'classes' ? 'block' : 'hidden'}>
-                <ClassTracker students={students} classes={classes} addClass={addClass} updateClass={updateClass} deleteClass={deleteClass} />
+                {visitedTabs.has('classes') && (
+                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                    <ClassTracker students={students} classes={classes} addClass={addClass} updateClass={updateClass} deleteClass={deleteClass} />
+                  </React.Suspense>
+                )}
               </div>
               <div className={activeTab === 'homework' ? 'block' : 'hidden'}>
-                <HomeworkManagement students={students} classes={classes} updateClass={updateClass} addClass={addClass} />
+                {visitedTabs.has('homework') && (
+                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                    <HomeworkManagement students={students} classes={classes} updateClass={updateClass} addClass={addClass} />
+                  </React.Suspense>
+                )}
               </div>
               <div className={activeTab === 'finances' ? 'block' : 'hidden'}>
-                <FinancialTracking students={students} classes={classes} markClassesAsPaid={markClassesAsPaid} undoLastPayment={undoLastPayment} />
+                {visitedTabs.has('finances') && (
+                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                    <FinancialTracking students={students} classes={classes} markClassesAsPaid={markClassesAsPaid} undoLastPayment={undoLastPayment} />
+                  </React.Suspense>
+                )}
               </div>
               <div className={activeTab === 'salary' ? 'block' : 'hidden'}>
-                <SalaryTracker salarySlips={salarySlips} addSalarySlip={addSalarySlip} updateSalarySlip={updateSalarySlip} deleteSalarySlip={deleteSalarySlip} />
+                {visitedTabs.has('salary') && (
+                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                    <SalaryTracker salarySlips={salarySlips} addSalarySlip={addSalarySlip} updateSalarySlip={updateSalarySlip} deleteSalarySlip={deleteSalarySlip} />
+                  </React.Suspense>
+                )}
               </div>
               <div className={activeTab === 'personal_finance' ? 'block' : 'hidden'}>
-                <PersonalFinance 
-                  transactions={transactions}
-                  financeHistory={financeHistory}
-                  goals={goals}
-                  initialBalance={initialBalance}
-                  addTransaction={addTransaction}
-                  deleteTransaction={deleteTransaction}
-                  addGoal={addGoal}
-                  updateGoal={updateGoal}
-                  deleteGoal={deleteGoal}
-                  updateInitialBalance={updateInitialBalance}
-                  consolidateAndResetBalance={consolidateAndResetBalance}
-                  deleteFinanceHistory={deleteFinanceHistory}
-                />
+                {visitedTabs.has('personal_finance') && (
+                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                    <PersonalFinance 
+                      transactions={transactions}
+                      financeHistory={financeHistory}
+                      goals={goals}
+                      initialBalance={initialBalance}
+                      addTransaction={addTransaction}
+                      deleteTransaction={deleteTransaction}
+                      addGoal={addGoal}
+                      updateGoal={updateGoal}
+                      deleteGoal={deleteGoal}
+                      updateInitialBalance={updateInitialBalance}
+                      consolidateAndResetBalance={consolidateAndResetBalance}
+                      deleteFinanceHistory={deleteFinanceHistory}
+                    />
+                  </React.Suspense>
+                )}
               </div>
           </div>
         )}
