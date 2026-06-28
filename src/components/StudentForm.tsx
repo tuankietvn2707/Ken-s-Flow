@@ -302,20 +302,20 @@ export default function StudentForm({ editingId, initialData, students, onClose,
                 value={formData.goal}
                 onChange={e => setFormData({...formData, goal: e.target.value})}
               />
-              <div className="mt-3">
-                <label className="block text-xs font-medium text-sky-700/80 mb-2">Goal Card Color</label>
-                <div className="flex flex-wrap gap-2">
-                  {['#D0E8FF', '#D1F2EB', '#D4EFDF', '#FCF3CF', '#FDEBD0', '#FAE5D3', '#FADBD8', '#E8DAEF', '#D7BDE2', '#F5B7B1', '#E5E7E9', '#E6E2D3'].map(color => (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => setFormData({...formData, targetColor: color})}
-                      className={`w-6 h-6 rounded-full border-2 transition-all ${formData.targetColor === color ? 'border-sky-600 scale-110 shadow-sm' : 'border-transparent hover:scale-110'}`}
-                      style={{ backgroundColor: color }}
-                      title={color}
-                    />
-                  ))}
-                </div>
+            </div>
+            <div className="sm:col-span-2 mt-1">
+              <label className="block text-xs font-medium text-sky-700/80 mb-2">Goal Card Color</label>
+              <div className="flex flex-wrap gap-2">
+                {['#D0E8FF', '#D1F2EB', '#D4EFDF', '#FCF3CF', '#FDEBD0', '#FAE5D3', '#FADBD8', '#E8DAEF', '#D7BDE2', '#F5B7B1', '#E5E7E9', '#E6E2D3'].map(color => (
+                  <button
+                    key={color}
+                    type="button"
+                    onClick={() => setFormData({...formData, targetColor: color})}
+                    className={`w-6 h-6 rounded-full border-2 transition-all ${formData.targetColor === color ? 'border-sky-600 scale-110 shadow-sm' : 'border-transparent hover:scale-110'}`}
+                    style={{ backgroundColor: color }}
+                    title={color}
+                  />
+                ))}
               </div>
             </div>
           </div>

@@ -774,14 +774,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex overflow-x-auto hide-scrollbar gap-3 py-2.5">
             {[
-              { id: 'history', label: 'Lịch sử học tập', icon: BookOpen },
+              { id: 'history', label: student.role === 'client' ? 'Lịch sử dịch vụ' : 'Lịch sử học tập', icon: BookOpen },
               { 
                 id: 'homework', 
-                label: 'Bài tập về nhà', 
+                label: student.role === 'client' ? 'Giao nhận tài liệu' : 'Bài tập về nhà', 
                 icon: FileText,
                 badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length
               },
-              { id: 'payment', label: 'Thanh toán học phí', icon: CreditCard }
+              { id: 'payment', label: student.role === 'client' ? 'Thanh toán phí dịch vụ' : 'Thanh toán học phí', icon: CreditCard }
             ].map((tab) => {
               const isActive = activePortalTab === tab.id;
               const Icon = tab.icon;
@@ -983,8 +983,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   <CreditCard className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-lg text-slate-800 uppercase tracking-tight">Thanh toán học phí trực tuyến</h3>
-                  <p className="text-slate-500 text-sm md:text-base mt-0.5">Xem thông báo đóng học phí và lấy mã chuyển khoản QR VietQR tự động nhanh nhất</p>
+                  <h3 className="font-extrabold text-lg text-slate-800 uppercase tracking-tight">{student.role === 'client' ? 'Thanh toán phí dịch vụ trực tuyến' : 'Thanh toán học phí trực tuyến'}</h3>
+                  <p className="text-slate-500 text-sm md:text-base mt-0.5">{student.role === 'client' ? 'Xem thông báo thanh toán và lấy mã chuyển khoản QR VietQR tự động nhanh nhất' : 'Xem thông báo đóng học phí và lấy mã chuyển khoản QR VietQR tự động nhanh nhất'}</p>
                 </div>
               </div>
               
@@ -999,7 +999,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       Học phí chưa nộp: <span className="font-extrabold">{showFee ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal) : '****** ₫'}</span>
                       {showFee ? <EyeOff className="w-5 h-5 opacity-70 ml-1" /> : <Eye className="w-5 h-5 opacity-70 ml-1" />}
                     </>
-                  ) : 'Đã đóng đủ học phí'}
+                  ) : (student.role === 'client' ? 'Đã thanh toán đủ' : 'Đã đóng đủ học phí')}
                 </button>
                 <button
                   type="button"
@@ -1025,8 +1025,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             className="bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden"
           >
              <div className="p-8 border-b border-slate-100/80 bg-slate-50/40">
-               <h3 className="font-black text-2xl text-slate-800">Lịch sử học tập</h3>
-               <p className="text-slate-500 text-base mt-2">Danh sách chi tiết các buổi học và đính kèm bài tập.</p>
+               <h3 className="font-black text-2xl text-slate-800">{student.role === 'client' ? 'Lịch sử dịch vụ' : 'Lịch sử học tập'}</h3>
+               <p className="text-slate-500 text-base mt-2">{student.role === 'client' ? 'Danh sách chi tiết các dịch vụ và tài liệu đính kèm.' : 'Danh sách chi tiết các buổi học và đính kèm bài tập.'}</p>
              </div>
              
              {sortedClasses.length === 0 ? (

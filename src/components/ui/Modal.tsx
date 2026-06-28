@@ -105,7 +105,7 @@ export function Modal({
             animate="visible"
             exit="hidden"
             className={cn(
-              "bg-white rounded-[32px] w-full flex flex-col border border-slate-100 relative max-h-[90vh] shadow-[0_24px_64px_rgba(15,23,42,0.12)] ring-1 ring-slate-100 object-contain z-10",
+              "bg-white rounded-[32px] w-full flex flex-col border border-slate-100 relative max-h-[90vh] shadow-[0_24px_64px_rgba(15,23,42,0.12)] ring-1 ring-slate-100 z-10",
               maxWidthClasses[maxWidth],
               className
             )}
@@ -135,7 +135,7 @@ export function Modal({
               </button>
             )}
             
-            <div className="px-8 py-6 overflow-y-auto min-h-0 bg-transparent flex-1 scrollbar-hide">
+            <div className="px-8 py-6 overflow-y-auto min-h-0 bg-transparent flex-1">
               {children}
             </div>
 
