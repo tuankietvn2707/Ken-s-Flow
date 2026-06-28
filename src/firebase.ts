@@ -40,5 +40,13 @@ export const getCachedAccessToken = () => {
   return localStorage.getItem('google_access_token');
 };
 
-// Khởi tạo Analytics (chỉ chạy trên trình duyệt)
-export const analytics = typeof window !== 'undefined' ? getAnalytics(app) : null;
+// Khởi tạo Analytics (chỉ chạy trên trình duyệt và không lỗi trong iframe)
+let initializedAnalytics = null;
+if (typeof window !== 'undefined') {
+  try {
+    initializedAnalytics = getAnalytics(app);
+  } catch (err) {
+    console.warn("Analytics initialization failed (this is expected in some sandboxed iframes):", err);
+  }
+}
+export const analytics = initializedAnalytics;
