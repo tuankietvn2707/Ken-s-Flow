@@ -250,13 +250,13 @@ export default function StudentForm({ editingId, initialData, students, onClose,
               </Select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Role / Dịch vụ</label>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Role / Service</label>
               <Select
                 value={formData.role}
                 onChange={e => setFormData({...formData, role: e.target.value as 'student' | 'client'})}
               >
-                <option value="student">👨‍🎓 Học viên (Học online/offline)</option>
-                <option value="client">✍️ Khách hàng (Nhờ giải đề)</option>
+                <option value="student">👨‍🎓 Student</option>
+                <option value="client">✍️ Client</option>
               </Select>
             </div>
             <div>

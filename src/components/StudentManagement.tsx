@@ -47,8 +47,8 @@ export default function StudentManagement({ students, addStudent, updateStudent,
         className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
       >
         <div className="flex flex-col gap-1 items-start">
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight drop-shadow-sm pb-1 animate-rainbow-text">Quản lý Người học & Khách hàng</h1>
-          <p className="text-slate-600 font-medium text-lg">Theo dõi thông tin, học phí, và tiến độ</p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight drop-shadow-sm pb-1 animate-rainbow-text">Students Management</h1>
+          <p className="text-slate-600 font-medium text-lg">Track information, goals, and status</p>
         </div>
         <Button
           onClick={() => setIsFormOpen(true)}
@@ -56,7 +56,7 @@ export default function StudentManagement({ students, addStudent, updateStudent,
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
           <Plus className="w-5 h-5 mr-2 group-hover:scale-110 group-hover:rotate-90 transition-all duration-300 relative z-10" />
-          <span className="font-semibold text-[15px] relative z-10">Thêm mới</span>
+          <span className="font-semibold text-[15px] relative z-10">Add Student</span>
         </Button>
       </motion.div>
 

@@ -134,8 +134,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     const pendingQuery = query(notificationsRef, where('studentId', '==', studentId), where('status', '==', 'pending'));
     const unsubPending = onSnapshot(pendingQuery, (snap) => {
       if (!snap.empty) {
-        const matched = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))[0];
-        setPendingNotification(matched);
+        const matched = snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any })).find(n => !n.type || n.type === 'payment');
+        if (matched) {
+          setPendingNotification(matched);
+        } else {
+          setPendingNotification(null);
+        }
       } else {
         setPendingNotification(null);
       }
@@ -263,6 +267,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       const notificationData = {
         studentId,
         studentName: student.name || 'Học viên',
+        type: 'payment',
         amount: unpaidTotal || 0,
         transferNote: getTransferNote() || 'THANH TOAN',
         timestamp: new Date().toISOString(),
@@ -1034,7 +1039,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                  <div className="relative border-l-2 border-slate-200 ml-4 md:ml-40 my-6 pl-8 space-y-14">
                    {paginatedClasses.map((cls) => (
                      <div key={cls.id} className="relative group">
-                       <div className="absolute -left-[41px] top-1.5 flex items-center justify-center">
+                       <div className="absolute -left-[39px] top-1.5 flex items-center justify-center">
                         <span className={`w-4 h-4 rounded-full border-4 border-white shadow-sm flex items-center justify-center ${
                           cls.isPaid 
                             ? 'bg-emerald-500 ring-4 ring-emerald-50' 
@@ -1043,7 +1048,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       </div>
 
                       {/* Side date marker */}
-                      <div className="md:absolute md:-left-[152px] md:top-1.5 md:w-32 text-left md:text-right font-semibold text-xs text-slate-400 mb-3 md:mb-0">
+                      <div className="md:absolute md:right-[calc(100%+48px)] md:top-1.5 md:w-32 text-left md:text-right font-semibold text-xs text-slate-400 mb-3 md:mb-0">
                         <span className="block text-slate-700 font-extrabold text-base md:text-lg">
                           {new Date(cls.date).toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' })}
                         </span>
@@ -1056,7 +1061,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm hover:shadow-md transition-all duration-300 p-8 text-left">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
                           <h4 className="font-extrabold text-xl text-slate-800 group-hover:text-sky-600 transition-colors flex items-center gap-2">
-                            {cls.type === 'exam_solve' && <span className="text-[10px] bg-violet-100 text-violet-700 px-2 py-0.5 rounded uppercase tracking-widest font-black shrink-0">Giải đề</span>}
+                            {cls.type === 'exam_solve' && <span className="text-[10px] bg-violet-100 text-violet-700 px-2 py-0.5 rounded uppercase tracking-widest font-black shrink-0">Exam Solve</span>}
                             {cls.topic}
                           </h4>
                           <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -1131,7 +1136,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                           {status.text}
                         </span>
                         <h4 className="font-extrabold text-xl text-slate-800 mt-3 flex items-center gap-2 flex-wrap">
-                          {cls.type === 'exam_solve' && <span className="text-[10px] bg-violet-100 text-violet-700 px-2 py-0.5 rounded uppercase tracking-widest font-black shrink-0">Giải đề</span>}
+                          {cls.type === 'exam_solve' && <span className="text-[10px] bg-violet-100 text-violet-700 px-2 py-0.5 rounded uppercase tracking-widest font-black shrink-0">Exam Solve</span>}
                           {hasQuiz && hasFile ? '📝📎' : hasQuiz ? '📝' : '📎'} {cls.topic}
                         </h4>
                         <p className="text-sm font-bold text-slate-400 flex items-center gap-1.5 mt-2">

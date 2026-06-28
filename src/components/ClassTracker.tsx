@@ -499,27 +499,27 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
               <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Học viên / Khách hàng <span className="text-rose-500">*</span></label>
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Student / Client <span className="text-rose-500">*</span></label>
                     <Select
                       value={formData.studentId}
                       onChange={e => setFormData({...formData, studentId: e.target.value})}
                       className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     >
-                      <option value="">Chọn người học/nhờ giải...</option>
+                      <option value="">Select Student or Client...</option>
                       {students.filter(s => s.status !== 'inactive').map(s => (
                         <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Loại <span className="text-rose-500">*</span></label>
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Type <span className="text-rose-500">*</span></label>
                     <Select
                       value={formData.type || 'class'}
                       onChange={e => setFormData({...formData, type: e.target.value as 'class' | 'exam_solve'})}
                       className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     >
-                      <option value="class">🎓 Dạy buổi học</option>
-                      <option value="exam_solve">✍️ Dịch vụ giải đề</option>
+                      <option value="class">🎓 Class Session</option>
+                      <option value="exam_solve">✍️ Exam Solving Service</option>
                     </Select>
                   </div>
                   <div className="space-y-1.5">
@@ -542,11 +542,11 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                   </div>
                   <div className="sm:col-span-2 space-y-1.5">
                     <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
-                      {formData.type === 'exam_solve' ? 'Môn học / Tên đề' : 'Chủ đề buổi học'} <span className="text-rose-500">*</span>
+                      {formData.type === 'exam_solve' ? 'Subject / Exam Title' : 'Class Topic'} <span className="text-rose-500">*</span>
                     </label>
                     <Input
                       type="text"
-                      placeholder={formData.type === 'exam_solve' ? "Ví dụ: Đề kiểm tra Toán học kỳ 1" : "E.g., Present Perfect, Speaking..."}
+                      placeholder={formData.type === 'exam_solve' ? "E.g., Math Final Exam..." : "E.g., Present Perfect, Speaking..."}
                       value={formData.topic}
                       onChange={e => setFormData({...formData, topic: e.target.value})}
                       className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
@@ -554,7 +554,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                   </div>
                   {formData.type === 'exam_solve' ? (
                     <div className="space-y-1.5">
-                      <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Đơn giá giải đề (VNĐ) <span className="text-rose-500">*</span></label>
+                      <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Exam Solving Price (VND) <span className="text-rose-500">*</span></label>
                       <Input
                         type="number"
                         placeholder="150000"
@@ -638,7 +638,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                   
                   <div className="sm:col-span-2 space-y-3 mt-2">
                     <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
-                      Hình thức Giao bài / Gửi bài
+                      Homework / Submission Method
                     </label>
                         <div className="flex flex-wrap gap-4">
                           <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
@@ -781,13 +781,13 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                     </div>
 
                                     <div className="space-y-1.5">
-                                      <label className="text-[11px] font-bold text-slate-400">Loại câu hỏi</label>
+                                      <label className="text-[11px] font-bold text-slate-400">Question Type</label>
                                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                         {[
-                                          { id: 'multiple-choice', label: 'Trắc nghiệm' },
-                                          { id: 'fill-blank', label: 'Điền từ' },
-                                          { id: 'cloze', label: 'Đoạn văn điền từ' },
-                                          { id: 'essay', label: 'Tự luận' }
+                                          { id: 'multiple-choice', label: 'Multiple Choice' },
+                                          { id: 'fill-blank', label: 'Fill in Blank' },
+                                          { id: 'cloze', label: 'Cloze Test' },
+                                          { id: 'essay', label: 'Essay' }
                                         ].map(type => {
                                           const isSelected = currentType === type.id;
                                           return (
@@ -1161,7 +1161,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                       <td className="px-8 py-5 text-sm text-sky-800 font-semibold max-w-xs">
                         <div className="flex flex-col gap-1.5">
                           <span className="truncate block max-w-[200px]">
-                            {cls.type === 'exam_solve' && <span className="inline-block mr-2 px-2 py-0.5 bg-violet-100 text-violet-700 text-[10px] rounded font-black uppercase tracking-wider">Giải đề</span>}
+                            {cls.type === 'exam_solve' && <span className="inline-block mr-2 px-2 py-0.5 bg-violet-100 text-violet-700 text-[10px] rounded font-black uppercase tracking-wider">Exam Solve</span>}
                             {cls.topic}
                           </span>
                           <div className="flex flex-wrap gap-1">

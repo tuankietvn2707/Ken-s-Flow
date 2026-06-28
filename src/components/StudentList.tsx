@@ -208,9 +208,9 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
           </h3>
           <p className="text-sm font-medium text-slate-500 mb-4 flex items-center gap-2">
             {student.role === 'client' ? (
-              <span className="inline-flex px-2 py-0.5 rounded text-[10px] font-bold bg-violet-100 text-violet-700 tracking-wider uppercase">Khách hàng</span>
+              <span className="inline-flex px-2 py-0.5 rounded text-[10px] font-bold bg-violet-100 text-violet-700 tracking-wider uppercase">Client</span>
             ) : (
-              <span className="inline-flex px-2 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-700 tracking-wider uppercase">Học viên</span>
+              <span className="inline-flex px-2 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-700 tracking-wider uppercase">Student</span>
             )}
             {student.occupation || 'N/A'}
           </p>
@@ -283,7 +283,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               <div className="font-extrabold text-sky-950 group-hover:text-sky-700 transition-colors tracking-tight text-[15px] flex items-center gap-2">
                 {student.lastName} {student.firstName}
                 {student.role === 'client' && (
-                  <span className="inline-flex px-1.5 py-0.5 rounded text-[9px] font-bold bg-violet-100 text-violet-700 tracking-wider uppercase">Khách hàng</span>
+                  <span className="inline-flex px-1.5 py-0.5 rounded text-[9px] font-bold bg-violet-100 text-violet-700 tracking-wider uppercase">Client</span>
                 )}
               </div>
               <div className="text-[13px] font-medium text-sky-600/70 mt-0.5">

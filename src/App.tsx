@@ -1003,8 +1003,8 @@ export default function App() {
                 {(() => {
                   const tabsList = [
                     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-                    { id: 'students', label: 'Học viên/Khách', icon: Users },
-                    { id: 'classes', label: 'Lịch dạy & Giải đề', icon: BookOpen },
+                    { id: 'students', label: 'Students', icon: Users },
+                    { id: 'classes', label: 'Classes & Services', icon: BookOpen },
                     { id: 'homework', label: 'Homework', icon: FileText },
                     { id: 'finances', label: 'Finances', icon: DongSign },
                     { id: 'salary', label: 'Salary', icon: Banknote },
@@ -1067,13 +1067,13 @@ export default function App() {
             <MobileTabButton 
               active={activeTab === 'students'} 
               onClick={() => setActiveTab('students')}
-              label="Học viên/Khách"
+              label="Students"
               colorClass="glass-active text-slate-900 border-sky-200/50"
             />
             <MobileTabButton 
               active={activeTab === 'classes'} 
               onClick={() => setActiveTab('classes')}
-              label="Dạy & Giải đề"
+              label="Classes"
               colorClass="glass-active text-slate-900 border-sky-200/50"
             />
             <MobileTabButton 
