@@ -114,7 +114,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
     
     const rawFee = formData.role === 'client' ? '' : formData.fee.replace(/\D/g, '');
     const feeValue = rawFee ? Number(rawFee) : 0;
-    const fullName = `${formData.lastName} ${formData.firstName}`.trim();
+    const fullName = `${formData.firstName} ${formData.lastName}`.trim();
     
     const studentData: Student = {
       id: editingId || crypto.randomUUID(),

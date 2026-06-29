@@ -709,7 +709,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   TutorFlow
                 </span>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none bg-slate-100 px-2 py-1 rounded-md hidden sm:inline-block">
-                  Học viên
+                  {student.role === 'client' ? 'Khách hàng' : 'Học viên'}
                 </span>
               </div>
             </div>
@@ -720,7 +720,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               <div 
                 onClick={() => setShowStudentDetailsModal(true)}
                 className="w-9 h-9 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center overflow-hidden shadow-sm select-none cursor-pointer"
-                title="Click để xem thông tin chi tiết học sinh"
+                title={student.role === 'client' ? "Click để xem thông tin chi tiết khách hàng" : "Click để xem thông tin chi tiết học sinh"}
               >
                 <DefaultAvatar gender={student.gender} />
               </div>
@@ -734,7 +734,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             </div>
             <input
               type="text"
-              placeholder="Tìm kiếm buổi học, chủ đề..."
+              placeholder={student.role === 'client' ? "Tìm kiếm dịch vụ, chủ đề..." : "Tìm kiếm buổi học, chủ đề..."}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -758,7 +758,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             <div 
               onClick={() => setShowStudentDetailsModal(true)}
               className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
-              title="Click để xem thông tin chi tiết học sinh"
+              title={student.role === 'client' ? "Click để xem thông tin chi tiết khách hàng" : "Click để xem thông tin chi tiết học sinh"}
             >
               <div className="w-9 h-9 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center overflow-hidden shadow-sm select-none">
                 <DefaultAvatar gender={student.gender} />
@@ -775,12 +775,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           <div className="flex overflow-x-auto hide-scrollbar gap-3 py-2.5">
             {[
               { id: 'history', label: student.role === 'client' ? 'Lịch sử dịch vụ' : 'Lịch sử học tập', icon: BookOpen },
-              { 
+              ...(student.role === 'client' ? [] : [{ 
                 id: 'homework', 
-                label: student.role === 'client' ? 'Giao nhận tài liệu' : 'Bài tập về nhà', 
+                label: 'Bài tập về nhà', 
                 icon: FileText,
                 badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length
-              },
+              }]),
               { id: 'payment', label: student.role === 'client' ? 'Thanh toán phí dịch vụ' : 'Thanh toán học phí', icon: CreditCard }
             ].map((tab) => {
               const isActive = activePortalTab === tab.id;
@@ -832,7 +832,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           <div className="lg:col-span-8 bg-white rounded-[32px] p-8 md:p-10 shadow-sm border border-slate-100 text-left">
             <h2 className="text-slate-800 font-black text-xl uppercase tracking-tight border-b border-slate-100 pb-5 mb-8 flex items-center gap-2">
               <span className="w-2 h-7 bg-sky-500 rounded-full"></span>
-              Thông tin học sinh
+              {student.role === 'client' ? 'Thông tin khách hàng' : 'Thông tin học sinh'}
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
@@ -861,7 +861,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               {/* Data table block */}
               <div className="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6 text-sm md:text-base font-medium text-slate-600">
                 <div className="space-y-1.5">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Họ tên học sinh</p>
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">
+                    {student.role === 'client' ? 'Họ tên khách hàng' : 'Họ tên học sinh'}
+                  </p>
                   <p className="text-slate-900 font-extrabold text-lg md:text-xl">{student.name}</p>
                 </div>
 
@@ -896,7 +898,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Lịch học cố định</p>
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">
+                    {student.role === 'client' ? 'Lịch hẹn cố định' : 'Lịch học cố định'}
+                  </p>
                   <p className="text-slate-800 font-bold flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100 w-fit">
                     <Calendar className="w-5 h-5 text-sky-500" />
                     {student.schedule || '—'}
@@ -935,7 +939,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   {classesThisWeekCount}
                 </p>
                 <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  LỊCH HỌC TRONG TUẦN
+                  {student.role === 'client' ? 'LỊCH HẸN TRONG TUẦN' : 'LỊCH HỌC TRONG TUẦN'}
                 </p>
               </div>
               <button
@@ -947,28 +951,30 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             </div>
 
             {/* Card 3: Test schedule */}
-            <div className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100 flex items-center gap-5">
-              <div className="w-14 h-14 bg-amber-50 rounded-2xl flex items-center justify-center shrink-0">
-                <Award className="w-6 h-6 text-amber-500" />
+            {student.role !== 'client' && (
+              <div className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-100 flex items-center gap-5">
+                <div className="w-14 h-14 bg-amber-50 rounded-2xl flex items-center justify-center shrink-0">
+                  <Award className="w-6 h-6 text-amber-500" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-3xl font-black text-slate-800 leading-none mb-1">
+                    {pendingExamsCount}
+                  </p>
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    BÀI TẬP CHƯA LÀM
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setActivePortalTab('homework');
+                    toast.success('Đã chuyển sang tab Bài tập về nhà!');
+                  }}
+                  className="w-10 h-10 rounded-full bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
               </div>
-              <div className="flex-1">
-                <p className="text-3xl font-black text-slate-800 leading-none mb-1">
-                  {pendingExamsCount}
-                </p>
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  BÀI TẬP CHƯA LÀM
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  setActivePortalTab('homework');
-                  toast.success('Đã chuyển sang tab Bài tập về nhà!');
-                }}
-                className="w-10 h-10 rounded-full bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
+            )}
 
           </div>
 
@@ -2110,11 +2116,19 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               <div className="bg-gradient-to-r from-slate-900 via-sky-800 to-sky-600 text-white p-5 flex items-center justify-between relative">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center border border-white/20">
-                    <GraduationCap className="w-6 h-6 text-sky-300" />
+                    {student.role === 'client' ? (
+                      <Briefcase className="w-6 h-6 text-sky-300" />
+                    ) : (
+                      <GraduationCap className="w-6 h-6 text-sky-300" />
+                    )}
                   </div>
                   <div>
-                    <h3 className="font-extrabold text-base tracking-tight uppercase">Hồ sơ học sinh chi tiết</h3>
-                    <p className="text-[10px] text-sky-200 uppercase font-bold tracking-wider">Cổng thông tin học tập TutorFlow</p>
+                    <h3 className="font-extrabold text-base tracking-tight uppercase">
+                      {student.role === 'client' ? 'Hồ sơ khách hàng chi tiết' : 'Hồ sơ học sinh chi tiết'}
+                    </h3>
+                    <p className="text-[10px] text-sky-200 uppercase font-bold tracking-wider">
+                      {student.role === 'client' ? 'Cổng thông tin dịch vụ TutorFlow' : 'Cổng thông tin học tập TutorFlow'}
+                    </p>
                   </div>
                 </div>
                 <button
@@ -2142,7 +2156,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   <div className="text-center sm:text-left space-y-1.5 flex-1">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                       <span className="px-2.5 py-1 bg-sky-100 text-sky-800 text-[9px] font-black uppercase rounded-md tracking-wider">
-                        Đang theo học
+                        {student.role === 'client' ? 'Đang hoạt động' : 'Đang theo học'}
                       </span>
                     </div>
                     <h4 className="text-xl font-black text-slate-800 leading-tight">{student.name}</h4>
@@ -2157,17 +2171,21 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   <div className="space-y-4">
                     <h5 className="font-extrabold text-xs text-sky-600 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
                       <span className="w-1 h-3.5 bg-sky-500 rounded-full"></span>
-                      Lộ trình đào tạo
+                      {student.role === 'client' ? 'Thông tin hợp tác' : 'Lộ trình đào tạo'}
                     </h5>
 
                     <div className="space-y-3 font-medium">
                       <div className="flex justify-between py-1.5 border-b border-slate-50">
                         <span className="text-slate-400 font-semibold">Trạng thái</span>
-                        <span className="text-emerald-700 font-bold">Đang học chính thức</span>
+                        <span className="text-emerald-700 font-bold">
+                          {student.role === 'client' ? 'Đang hoạt động' : 'Đang học chính thức'}
+                        </span>
                       </div>
                       <div className="flex justify-between py-1.5 border-b border-slate-50">
                         <span className="text-slate-400 font-semibold">Vai trò</span>
-                        <span className="text-slate-800 font-bold">Học sinh</span>
+                        <span className="text-slate-800 font-bold">
+                          {student.role === 'client' ? 'Khách hàng' : 'Học sinh'}
+                        </span>
                       </div>
                       <div className="flex justify-between py-1.5 border-b border-slate-50">
                         <span className="text-slate-400 font-semibold">Lớp học / Nghề nghiệp</span>
@@ -2341,7 +2359,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.3.0</span>
+          <span>Version v1.3.1</span>
         </div>
       </footer>
     </div>

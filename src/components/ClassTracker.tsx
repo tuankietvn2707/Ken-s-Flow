@@ -30,6 +30,9 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   
+  const selectedStudentForForm = students.find(s => s.id === formData.studentId);
+  const isClientForForm = selectedStudentForForm?.role === 'client';
+  
   const avatarColors = [
     'bg-red-50/80 text-red-600',
     'bg-orange-50/80 text-orange-600',
@@ -302,8 +305,8 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
           mistakes: formData.mistakes,
           remedies: formData.remedies,
           nextLessonPrep: formData.nextLessonPrep,
-          homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
-          homeworkQuiz: hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null,
+          homeworkFile: isClientForForm ? null : (hasHomeworkFile ? (homeworkFile || null) : null),
+          homeworkQuiz: isClientForForm ? null : (hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null),
         };
         await updateClass(payload);
       } else {
@@ -322,8 +325,8 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
           mistakes: formData.mistakes,
           remedies: formData.remedies,
           nextLessonPrep: formData.nextLessonPrep,
-          homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
-          homeworkQuiz: hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null,
+          homeworkFile: isClientForForm ? null : (hasHomeworkFile ? (homeworkFile || null) : null),
+          homeworkQuiz: isClientForForm ? null : (hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null),
         };
         await addClass(payload);
       }
@@ -382,10 +385,12 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
     setFormError('');
     setFormData({
       studentId: '',
+      type: 'class',
       date: new Date().toISOString().split('T')[0],
       time: '',
       topic: '',
       duration: '1',
+      examPrice: '',
       strengths: '',
       weaknesses: '',
       mistakes: '',
@@ -636,10 +641,12 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                   </div>
                   )}
                   
-                  <div className="sm:col-span-2 space-y-3 mt-2">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
-                      Homework / Submission Method
-                    </label>
+                  {!isClientForForm && (
+                    <>
+                      <div className="sm:col-span-2 space-y-3 mt-2">
+                        <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
+                          Homework / Submission Method
+                        </label>
                         <div className="flex flex-wrap gap-4">
                           <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
                             hasHomeworkQuiz 
@@ -659,8 +666,6 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                           </label>
                         </div>
                       </div>
-
-
 
                       {hasHomeworkQuiz && (
                         <div className="sm:col-span-2 space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10">
@@ -1059,6 +1064,8 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                           )}
                         </div>
                       )}
+                    </>
+                  )}
                 <div className="flex justify-end pt-6 gap-3 border-t border-sky-100/60">
                   <Button
                     type="button"
