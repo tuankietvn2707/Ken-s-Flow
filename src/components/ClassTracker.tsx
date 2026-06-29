@@ -30,9 +30,6 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   
-  const selectedStudentForForm = students.find(s => s.id === formData.studentId);
-  const isClientForForm = selectedStudentForForm?.role === 'client';
-  
   const avatarColors = [
     'bg-red-50/80 text-red-600',
     'bg-orange-50/80 text-orange-600',
@@ -86,6 +83,9 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
     remedies: '',
     nextLessonPrep: ''
   });
+
+  const selectedStudentForForm = students.find(s => s.id === formData.studentId);
+  const isClientForForm = selectedStudentForForm?.role === 'client';
 
   const [homeworkFile, setHomeworkFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
   const [hasHomeworkFile, setHasHomeworkFile] = useState(false);
