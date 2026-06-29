@@ -204,7 +204,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         </div>
         <div className="pl-2 relative z-10">
           <h3 className={`font-extrabold text-slate-800 text-lg line-clamp-1 group-hover:text-${themeColor}-600 transition-colors tracking-tight flex items-center gap-2`}>
-            {student.firstName && student.lastName ? `${student.firstName} ${student.lastName}` : (student.name || '')}
+            {student.firstName && student.lastName ? `${student.lastName} ${student.firstName}` : (student.name || '')}
           </h3>
           <p className="text-sm font-medium text-slate-500 mb-4 flex items-center gap-2">
             {student.role === 'client' ? (
@@ -281,7 +281,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
             </div>
             <div>
               <div className="font-extrabold text-sky-950 group-hover:text-sky-700 transition-colors tracking-tight text-[15px] flex items-center gap-2">
-                {student.firstName && student.lastName ? `${student.firstName} ${student.lastName}` : (student.name || '')}
+                {student.firstName && student.lastName ? `${student.lastName} ${student.firstName}` : (student.name || '')}
                 {student.role === 'client' && (
                   <span className="inline-flex px-1.5 py-0.5 rounded text-[9px] font-bold bg-violet-100 text-violet-700 tracking-wider uppercase">Client</span>
                 )}

@@ -191,6 +191,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     );
   }
 
+  const studentFullName = student.lastName && student.firstName ? `${student.lastName} ${student.firstName}` : (student.name || '');
+
   const sortedClasses = [...classes].filter(c => !c.isSupplementary).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   const unpaidClassesCount = classes.filter(c => !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
   
@@ -225,7 +227,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const getTransferNote = () => {
     if (!paymentSettings || !student) return '';
     const template = paymentSettings.transferNoteTemplate || 'TTHocphi [Tên học sinh]';
-    return template.replace(/\[Tên học sinh\]/g, student.name)
+    return template.replace(/\[Tên học sinh\]/g, studentFullName)
                    .normalize("NFD")
                    .replace(/[\u0300-\u036f]/g, "")
                    .replace(/đ/g, 'd')
@@ -266,7 +268,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
       const notificationData = {
         studentId,
-        studentName: student.name || 'Học viên',
+        studentName: studentFullName || 'Học viên',
         type: 'payment',
         amount: unpaidTotal || 0,
         transferNote: getTransferNote() || 'THANH TOAN',
@@ -864,18 +866,20 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">
                     {student.role === 'client' ? 'Họ tên khách hàng' : 'Họ tên học sinh'}
                   </p>
-                  <p className="text-slate-900 font-extrabold text-lg md:text-xl">{student.name}</p>
+                  <p className="text-slate-900 font-extrabold text-lg md:text-xl">{studentFullName}</p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Nghề nghiệp / Lớp học</p>
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">
+                    {student.role === 'client' ? 'Nghề nghiệp / Lĩnh vực' : 'Nghề nghiệp / Lớp học'}
+                  </p>
                   <p className="text-slate-800 font-bold">{student.occupation || '—'}</p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-6">
                   <div className="space-y-1.5">
                     <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Giới tính</p>
-                    <p className="text-slate-800 font-bold">{student.gender || 'Nam'}</p>
+                    <p className="text-slate-800 font-bold">{student.gender === 'Female' ? 'Nữ' : student.gender === 'Male' ? 'Nam' : (student.gender || '—')}</p>
                   </div>
                   <div className="space-y-1.5">
                     <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Năm sinh</p>
@@ -884,22 +888,38 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Trình độ hiện tại</p>
-                  <p className="text-amber-800 font-extrabold bg-amber-50 px-3 py-1 rounded-lg border border-amber-100/60 inline-block w-fit">
-                    {student.currentLevel || '—'}
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">
+                    {student.role === 'client' ? 'Dịch vụ đăng ký' : 'Trình độ hiện tại'}
                   </p>
+                  {student.role === 'client' ? (
+                    <p className="text-violet-800 font-extrabold bg-violet-50 px-3 py-1 rounded-lg border border-violet-100 inline-block w-fit">
+                      {student.currentLevel || 'Dịch vụ TutorFlow'}
+                    </p>
+                  ) : (
+                    <p className="text-amber-800 font-extrabold bg-amber-50 px-3 py-1 rounded-lg border border-amber-100/60 inline-block w-fit">
+                      {student.currentLevel || '—'}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Mục tiêu đầu ra</p>
-                  <p className="text-indigo-800 font-extrabold bg-indigo-50 px-3 py-1 rounded-lg border border-indigo-100/60 inline-block w-fit">
-                    {student.goal || '—'}
+                  <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">
+                    {student.role === 'client' ? 'Yêu cầu / Định hướng' : 'Mục tiêu đầu ra'}
                   </p>
+                  {student.role === 'client' ? (
+                    <p className="text-emerald-800 font-extrabold bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-100 inline-block w-fit">
+                      {student.goal || '—'}
+                    </p>
+                  ) : (
+                    <p className="text-indigo-800 font-extrabold bg-indigo-50 px-3 py-1 rounded-lg border border-indigo-100/60 inline-block w-fit">
+                      {student.goal || '—'}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
                   <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">
-                    {student.role === 'client' ? 'Lịch hẹn cố định' : 'Lịch học cố định'}
+                    {student.role === 'client' ? 'Lịch hẹn định kỳ' : 'Lịch học cố định'}
                   </p>
                   <p className="text-slate-800 font-bold flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100 w-fit">
                     <Calendar className="w-5 h-5 text-sky-500" />
@@ -2106,119 +2126,138 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             onClick={() => setShowStudentDetailsModal(false)}
           >
             <motion.div
-              initial={{ scale: 0.93, y: 15 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.93, y: 15 }}
-              className="bg-white rounded-2xl max-w-2xl w-full relative shadow-2xl border border-slate-200 overflow-hidden text-left flex flex-col my-8"
+              initial={{ scale: 0.95, y: 15, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 15, opacity: 0 }}
+              transition={{ type: "spring", duration: 0.5, bounce: 0.2 }}
+              className="bg-white rounded-[32px] max-w-2xl w-full relative shadow-[0_25px_60px_-15px_rgba(0,0,0,0.2)] border border-slate-100 overflow-hidden text-left flex flex-col my-8"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Modal Header */}
-              <div className="bg-gradient-to-r from-slate-900 via-sky-800 to-sky-600 text-white p-5 flex items-center justify-between relative">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center border border-white/20">
+              {/* Modal Header: Premium Royal Gradient */}
+              <div className={`bg-gradient-to-r ${student.role === 'client' ? 'from-slate-950 via-slate-900 to-indigo-950' : 'from-slate-900 via-sky-900 to-sky-950'} text-white p-6 md:p-8 flex items-center justify-between relative overflow-hidden`}>
+                {/* Visual ambient accent glows */}
+                <div className="absolute top-0 right-0 w-48 h-48 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                <div className="absolute bottom-0 left-0 w-32 h-32 bg-violet-500/10 rounded-full blur-2xl pointer-events-none"></div>
+                
+                <div className="flex items-center gap-4 relative z-10">
+                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border ${student.role === 'client' ? 'bg-violet-500/20 border-violet-400/30' : 'bg-sky-500/20 border-sky-400/30'} backdrop-blur-md shrink-0`}>
                     {student.role === 'client' ? (
-                      <Briefcase className="w-6 h-6 text-sky-300" />
+                      <Briefcase className="w-6 h-6 text-violet-300" />
                     ) : (
                       <GraduationCap className="w-6 h-6 text-sky-300" />
                     )}
                   </div>
                   <div>
-                    <h3 className="font-extrabold text-base tracking-tight uppercase">
-                      {student.role === 'client' ? 'Hồ sơ khách hàng chi tiết' : 'Hồ sơ học sinh chi tiết'}
+                    <h3 className="font-black text-lg md:text-xl tracking-tight flex items-center gap-2">
+                      {student.role === 'client' ? 'Hồ Sơ Đối Tác Khách Hàng' : 'Hồ Sơ Học Viên Chi Tiết'}
+                      {student.role === 'client' && <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold px-2 py-0.5 rounded-full uppercase tracking-widest flex items-center gap-1"><Sparkles className="w-2.5 h-2.5" /> VIP</span>}
                     </h3>
-                    <p className="text-[10px] text-sky-200 uppercase font-bold tracking-wider">
-                      {student.role === 'client' ? 'Cổng thông tin dịch vụ TutorFlow' : 'Cổng thông tin học tập TutorFlow'}
+                    <p className="text-xs text-slate-300 font-medium mt-0.5 tracking-wide">
+                      {student.role === 'client' ? 'Cổng quản lý dịch vụ và hợp tác cao cấp' : 'Hệ thống quản lý học tập và phát triển năng lực'}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowStudentDetailsModal(false)}
-                  className="p-1.5 hover:bg-white/10 text-white/80 hover:text-white rounded-full transition-colors border-none bg-transparent cursor-pointer"
+                  className="p-2 hover:bg-white/10 text-white/70 hover:text-white rounded-full transition-all border-none bg-transparent cursor-pointer relative z-10 shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Modal Content */}
-              <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+              {/* Modal Content: Multi-grid elegant cards */}
+              <div className="p-6 md:p-8 space-y-8 max-h-[70vh] overflow-y-auto bg-slate-50/50">
                 
-                {/* Top overview row */}
-                <div className="flex flex-col sm:flex-row items-center gap-5 pb-5 border-b border-slate-100">
+                {/* Top elegant overview card */}
+                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex flex-col sm:flex-row items-center gap-6">
                   <div 
-                    className="w-24 h-32 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden flex items-center justify-center text-5xl shrink-0 shadow-xs relative"
+                    className="w-28 h-36 bg-gradient-to-b from-slate-50 to-slate-100 border-2 border-slate-100 rounded-2xl overflow-hidden flex items-center justify-center text-6xl shrink-0 shadow-sm relative ring-4 ring-slate-50"
                   >
                     <span className="select-none filter drop-shadow-sm w-full h-full flex items-center justify-center">
                       <DefaultAvatar gender={student.gender} />
                     </span>
                   </div>
                   
-                  <div className="text-center sm:text-left space-y-1.5 flex-1">
+                  <div className="text-center sm:text-left space-y-2 flex-1">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <span className="px-2.5 py-1 bg-sky-100 text-sky-800 text-[9px] font-black uppercase rounded-md tracking-wider">
-                        {student.role === 'client' ? 'Đang hoạt động' : 'Đang theo học'}
+                      <span className={`px-2.5 py-1 text-[10px] font-extrabold uppercase rounded-lg tracking-wider border ${student.role === 'client' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-sky-50 text-sky-700 border-sky-100'} flex items-center gap-1`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${student.role === 'client' ? 'bg-emerald-500 animate-pulse' : 'bg-sky-500'} inline-block`}></span>
+                        {student.role === 'client' ? 'Đối tác hoạt động' : 'Học viên chính thức'}
                       </span>
+                      {student.role === 'client' && (
+                        <span className="px-2.5 py-1 bg-violet-50 text-violet-700 border border-violet-100 text-[10px] font-extrabold uppercase rounded-lg tracking-wider">
+                          Dịch Vụ Doanh Nghiệp
+                        </span>
+                      )}
                     </div>
-                    <h4 className="text-xl font-black text-slate-800 leading-tight">{student.name}</h4>
-                    <p className="text-xs text-slate-500 font-bold">{student.occupation || '—'}</p>
+                    <h4 className="text-2xl font-black text-slate-900 leading-tight tracking-tight">{studentFullName}</h4>
+                    <p className="text-sm text-slate-500 font-bold flex items-center justify-center sm:justify-start gap-1.5">
+                      <Briefcase className="w-4 h-4 text-slate-400" />
+                      {student.role === 'client' ? 'Lĩnh vực hoạt động: ' : 'Nghề nghiệp: '}
+                      <span className="text-slate-800 font-extrabold">{student.occupation || 'Chưa cập nhật'}</span>
+                    </p>
                   </div>
                 </div>
 
-                {/* Info grids */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs text-slate-600">
+                {/* Styled Columns Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   
-                  {/* Left Column: Academic block */}
-                  <div className="space-y-4">
-                    <h5 className="font-extrabold text-xs text-sky-600 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
-                      <span className="w-1 h-3.5 bg-sky-500 rounded-full"></span>
-                      {student.role === 'client' ? 'Thông tin hợp tác' : 'Lộ trình đào tạo'}
+                  {/* Left Column Card: Cooperation & Basic Info */}
+                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.02)] space-y-4">
+                    <h5 className="font-extrabold text-xs text-indigo-900 uppercase tracking-wider pb-2 border-b border-slate-100 flex items-center gap-2">
+                      <span className="w-1.5 h-4 bg-indigo-600 rounded-full"></span>
+                      {student.role === 'client' ? 'Thông Tin Đối Tác' : 'Thông Tin Đào Tạo'}
                     </h5>
 
-                    <div className="space-y-3 font-medium">
-                      <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Trạng thái</span>
-                        <span className="text-emerald-700 font-bold">
-                          {student.role === 'client' ? 'Đang hoạt động' : 'Đang học chính thức'}
+                    <div className="space-y-4 text-sm">
+                      <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                        <span className="text-slate-400 font-bold">Trạng thái</span>
+                        <span className={`font-extrabold px-2.5 py-0.5 rounded-full text-xs ${student.role === 'client' ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-700'}`}>
+                          {student.role === 'client' ? 'Đang hoạt động' : 'Học chính thức'}
                         </span>
                       </div>
-                      <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Vai trò</span>
-                        <span className="text-slate-800 font-bold">
-                          {student.role === 'client' ? 'Khách hàng' : 'Học sinh'}
-                        </span>
+                      <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                        <span className="text-slate-400 font-bold">Mã đối tác</span>
+                        <span className="text-slate-800 font-mono font-bold">TF-{student.id.substring(0, 8).toUpperCase()}</span>
                       </div>
-                      <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Lớp học / Nghề nghiệp</span>
-                        <span className="text-slate-900 font-bold">{student.occupation || '—'}</span>
+                      <div className="flex justify-between items-center py-1">
+                        <span className="text-slate-400 font-bold">Phân nhóm</span>
+                        <span className="text-slate-900 font-bold flex items-center gap-1">
+                          <ShieldCheck className="w-4 h-4 text-sky-500" />
+                          {student.role === 'client' ? 'Phân khúc Doanh Nghiệp' : 'Lớp Đào Tạo Chuyên Sâu'}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Right Column: Personal & Goals block */}
-                  <div className="space-y-4">
-                    <h5 className="font-extrabold text-xs text-sky-600 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
-                      <span className="w-1 h-3.5 bg-sky-500 rounded-full"></span>
-                      Thông tin cá nhân & Mục tiêu
+                  {/* Right Column Card: Personal Details & Custom Badges */}
+                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.02)] space-y-4">
+                    <h5 className="font-extrabold text-xs text-indigo-900 uppercase tracking-wider pb-2 border-b border-slate-100 flex items-center gap-2">
+                      <span className="w-1.5 h-4 bg-indigo-600 rounded-full"></span>
+                      {student.role === 'client' ? 'Dịch Vụ & Định Hướng' : 'Thông Tin Học Tập'}
                     </h5>
 
-                    <div className="space-y-3 font-medium">
-                      <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Giới tính</span>
-                        <span className="text-slate-800 font-bold">{student.gender || 'Nam'}</span>
-                      </div>
-                      <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Năm sinh</span>
-                        <span className="text-slate-800 font-bold">{student.birthYear || '—'}</span>
-                      </div>
-                      <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Trình độ hiện tại</span>
-                        <span className="text-amber-800 font-extrabold bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
-                          {student.currentLevel || '—'}
+                    <div className="space-y-4 text-sm">
+                      <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                        <span className="text-slate-400 font-bold">Năm sinh / Giới tính</span>
+                        <span className="text-slate-800 font-bold">
+                          {student.birthYear || '—'} / {student.gender === 'Female' ? 'Nữ' : student.gender === 'Male' ? 'Nam' : (student.gender || '—')}
                         </span>
                       </div>
-                      <div className="flex justify-between py-1.5 border-b border-slate-50">
-                        <span className="text-slate-400 font-semibold">Mục tiêu đầu ra</span>
-                        <span className="text-indigo-800 font-extrabold bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
+                      <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                        <span className="text-slate-400 font-bold">
+                          {student.role === 'client' ? 'Gói dịch vụ ký kết' : 'Trình độ hiện tại'}
+                        </span>
+                        <span className={`font-extrabold px-2.5 py-0.5 rounded-full text-xs ${student.role === 'client' ? 'bg-violet-50 text-violet-700' : 'bg-amber-50 text-amber-700'}`}>
+                          {student.currentLevel || (student.role === 'client' ? 'Dịch vụ TutorFlow' : '—')}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center py-1">
+                        <span className="text-slate-400 font-bold">
+                          {student.role === 'client' ? 'Yêu cầu trọng điểm' : 'Mục tiêu đầu ra'}
+                        </span>
+                        <span className={`font-extrabold px-2.5 py-0.5 rounded-full text-xs ${student.role === 'client' ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}`}>
                           {student.goal || '—'}
                         </span>
                       </div>
@@ -2227,17 +2266,33 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
                 </div>
 
-                {/* Schedule & Notes */}
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2.5 text-slate-600">
-                  <h6 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Lịch học & Phân bổ thời gian</h6>
-                  <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4 text-sky-600" />
-                    Lịch học cố định: <span className="font-black text-sky-600">{student.schedule || 'Thứ 2, Thứ 4 (18:00 - 19:30)'}</span>
-                  </p>
+                {/* Schedule & Description Notes: Full Width Luxury Card */}
+                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.02)] space-y-4 text-slate-700">
+                  <h6 className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2">Lịch Trình & Nội Dung Thống Nhất</h6>
+                  <div className="flex items-center gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                    <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                      <Calendar className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">
+                        {student.role === 'client' ? 'Thời gian họp / Làm việc định kỳ' : 'Lịch học cố định hàng tuần'}
+                      </p>
+                      <p className="text-sm font-black text-slate-800 mt-0.5">
+                        {student.schedule || 'Thống nhất theo từng buổi hẹn'}
+                      </p>
+                    </div>
+                  </div>
+                  
                   {student.notes && (
-                    <div className="pt-2 border-t border-slate-200/60 text-xs text-slate-500 font-medium">
-                      <span className="font-extrabold text-slate-700 block mb-0.5">Mô tả định hướng chương trình học tập:</span>
-                      "{student.notes}"
+                    <div className="pt-2">
+                      <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-2">
+                        {student.role === 'client' ? 'Định hướng hợp tác & Mô tả chi tiết' : 'Định hướng chương trình học tập'}
+                      </p>
+                      <div className="bg-slate-50/50 p-4 rounded-2xl border border-slate-100/60 text-xs md:text-sm text-slate-600 font-medium leading-relaxed italic relative pl-8">
+                        <span className="absolute left-3 top-3 text-2xl text-indigo-200/80 font-serif leading-none select-none">“</span>
+                        {student.notes}
+                        <span className="absolute right-3 bottom-1 text-2xl text-indigo-200/80 font-serif leading-none select-none">”</span>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -2245,11 +2300,11 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               </div>
 
               {/* Modal Footer */}
-              <div className="bg-slate-50 border-t border-slate-200 p-4 flex justify-end gap-3">
+              <div className="bg-slate-50 border-t border-slate-100 p-5 flex justify-end gap-3 rounded-b-[32px]">
                 <button
                   type="button"
                   onClick={() => setShowStudentDetailsModal(false)}
-                  className="px-5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition-all cursor-pointer border-none"
+                  className="px-6 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 hover:text-slate-800 text-xs font-bold rounded-2xl transition-all cursor-pointer border-none shadow-xs"
                 >
                   Đóng hồ sơ
                 </button>
@@ -2359,7 +2414,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.3.1</span>
+          <span>Version v1.3.2</span>
         </div>
       </footer>
     </div>

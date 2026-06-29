@@ -266,19 +266,27 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
             </div>
             <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-6 w-full">
               <div className="bg-sky-50/30 p-4 rounded-2xl border border-sky-100/50">
-                <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">Full Name</p>
-                <p className="font-extrabold text-sky-950 text-lg tracking-tight">{student.name}</p>
+                <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">
+                  {student.role === 'client' ? 'Customer Name' : 'Full Name'}
+                </p>
+                <p className="font-extrabold text-sky-950 text-lg tracking-tight">
+                  {student.lastName && student.firstName ? `${student.lastName} ${student.firstName}` : (student.name || '')}
+                </p>
               </div>
               <div className="bg-sky-50/30 p-4 rounded-2xl border border-sky-100/50">
                 <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">Birth Year</p>
                 <p className="font-extrabold text-sky-950 text-lg tracking-tight">{student.birthYear || '—'}</p>
               </div>
               <div className="bg-sky-50/30 p-4 rounded-2xl border border-sky-100/50">
-                <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">Current Level</p>
+                <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">
+                  {student.role === 'client' ? 'Service Registered' : 'Current Level'}
+                </p>
                 <p className="font-extrabold text-sky-950 text-lg tracking-tight">{student.currentLevel || '—'}</p>
               </div>
               <div className="bg-sky-50/30 p-4 rounded-2xl border border-sky-100/50">
-                <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">Goal</p>
+                <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">
+                  {student.role === 'client' ? 'Project Goal' : 'Goal'}
+                </p>
                 {student.goal ? (
                    <button 
                     onClick={() => {

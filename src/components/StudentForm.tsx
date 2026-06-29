@@ -88,8 +88,8 @@ export default function StudentForm({ editingId, initialData, students, onClose,
     const errors: Record<string, string> = {};
     const currentYear = new Date().getFullYear();
 
-    if (!formData.lastName.trim()) errors.lastName = 'Please enter First Name.';
-    if (!formData.firstName.trim()) errors.firstName = 'Please enter Last Name.';
+    if (!formData.firstName.trim()) errors.firstName = 'Please enter First Name.';
+    if (!formData.lastName.trim()) errors.lastName = 'Please enter Last Name.';
     
     if (formData.birthYear && (Number(formData.birthYear) < 1950 || Number(formData.birthYear) > currentYear)) {
       errors.birthYear = 'Invalid birth year.';
@@ -114,7 +114,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
     
     const rawFee = formData.role === 'client' ? '' : formData.fee.replace(/\D/g, '');
     const feeValue = rawFee ? Number(rawFee) : 0;
-    const fullName = `${formData.firstName} ${formData.lastName}`.trim();
+    const fullName = `${formData.lastName} ${formData.firstName}`.trim();
     
     const studentData: Student = {
       id: editingId || crypto.randomUUID(),
@@ -204,20 +204,6 @@ export default function StudentForm({ editingId, initialData, students, onClose,
               <Input
                 type="text"
                 placeholder="e.g. John"
-                value={formData.lastName}
-                onChange={e => {
-                  setFormData({...formData, lastName: e.target.value});
-                  if (fieldErrors.lastName) setFieldErrors({...fieldErrors, lastName: ''});
-                }}
-                className={fieldErrors.lastName ? 'border-rose-500 focus-visible:ring-rose-500' : ''}
-              />
-              {fieldErrors.lastName && <p className="mt-1 text-xs text-rose-500">{fieldErrors.lastName}</p>}
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-sky-900 mb-1">Last Name <span className="text-rose-500">*</span></label>
-              <Input
-                type="text"
-                placeholder="e.g. Doe"
                 value={formData.firstName}
                 onChange={e => {
                   setFormData({...formData, firstName: e.target.value});
@@ -226,6 +212,20 @@ export default function StudentForm({ editingId, initialData, students, onClose,
                 className={fieldErrors.firstName ? 'border-rose-500 focus-visible:ring-rose-500' : ''}
               />
               {fieldErrors.firstName && <p className="mt-1 text-xs text-rose-500">{fieldErrors.firstName}</p>}
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Last Name <span className="text-rose-500">*</span></label>
+              <Input
+                type="text"
+                placeholder="e.g. Doe"
+                value={formData.lastName}
+                onChange={e => {
+                  setFormData({...formData, lastName: e.target.value});
+                  if (fieldErrors.lastName) setFieldErrors({...fieldErrors, lastName: ''});
+                }}
+                className={fieldErrors.lastName ? 'border-rose-500 focus-visible:ring-rose-500' : ''}
+              />
+              {fieldErrors.lastName && <p className="mt-1 text-xs text-rose-500">{fieldErrors.lastName}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-sky-900 mb-1">Birth Year</label>
