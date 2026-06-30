@@ -389,11 +389,45 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   // Download tracking
   const handleDownloadHomework = async (cls: ClassSession) => {
     if (!cls.homeworkFile) return;
-    // Trigger download
-    const link = document.createElement('a');
-    link.href = cls.homeworkFile.data;
-    link.download = cls.homeworkFile.name;
-    link.click();
+
+    if (cls.homeworkFile.data === 'chunked') {
+      const toastId = toast.loading('Đang chuẩn bị tải tệp về, vui lòng chờ...');
+      try {
+        const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/chunks`);
+        const snapshot = await getDocs(chunksRef);
+        let sortedChunks = snapshot.docs.map(d => d.data());
+        sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
+        
+        const fullBase64 = sortedChunks.map(c => c.data).join('');
+        
+        const link = document.createElement('a');
+        link.href = fullBase64;
+        link.download = cls.homeworkFile.name;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        toast.dismiss(toastId);
+        toast.success('Tải tệp xuống thành công!');
+      } catch (error) {
+        console.error("Error downloading chunked file:", error);
+        toast.dismiss(toastId);
+        toast.error('Lỗi khi tải tệp. Vui lòng thử lại.');
+      }
+    } else {
+      // Trigger download
+      try {
+        const link = document.createElement('a');
+        link.href = cls.homeworkFile.data;
+        link.download = cls.homeworkFile.name;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } catch (error) {
+        console.error("Error doing direct download:", error);
+        toast.error('Lỗi khi tải tệp.');
+      }
+    }
   };
 
   // Answer File Upload Handler
@@ -2670,7 +2704,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.3.4</span>
+          <span>Version v1.3.5</span>
         </div>
       </footer>
     </div>

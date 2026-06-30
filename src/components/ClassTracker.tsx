@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Student, ClassSession, parseDateSafe, QuizQuestion } from '../types';
-import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles } from 'lucide-react';
+import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles, Download } from 'lucide-react';
+import { db, auth } from '../firebase';
+import { collection, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
@@ -263,6 +265,56 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
       setFileError('Failed to read file. Please try again.');
     };
     reader.readAsDataURL(file);
+  };
+
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  const handleDownloadFile = async () => {
+    if (!homeworkFile) return;
+    
+    if (homeworkFile.data === 'chunked' && editingId) {
+      const toastId = toast.loading('Đang chuẩn bị tải tệp về, vui lòng chờ...');
+      try {
+        setIsDownloading(true);
+        const currentUser = auth.currentUser;
+        if (!currentUser) throw new Error("Chưa đăng nhập");
+        
+        const chunksRef = collection(db, `users/${currentUser.uid}/classes/${editingId}/chunks`);
+        const snapshot = await getDocs(chunksRef);
+        let sortedChunks = snapshot.docs.map(d => d.data());
+        sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
+        
+        const fullBase64 = sortedChunks.map(c => c.data).join('');
+        
+        const link = document.createElement('a');
+        link.href = fullBase64;
+        link.download = homeworkFile.name;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        toast.dismiss(toastId);
+        toast.success('Tải tệp xuống thành công!');
+      } catch (error) {
+        console.error("Error downloading chunks in ClassTracker:", error);
+        toast.dismiss(toastId);
+        toast.error('Lỗi khi tải tệp.');
+      } finally {
+        setIsDownloading(false);
+      }
+    } else if (homeworkFile.data && homeworkFile.data !== 'chunked') {
+      try {
+        const link = document.createElement('a');
+        link.href = homeworkFile.data;
+        link.download = homeworkFile.name;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } catch (error) {
+        console.error("Error direct downloading:", error);
+        toast.error('Lỗi khi tải tệp.');
+      }
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -681,16 +733,27 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                 <p className="text-xs text-slate-500">{(homeworkFile.size / 1024 / 1024).toFixed(2)} MB</p>
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setHomeworkFile(null);
-                                setFileError('');
-                              }}
-                              className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer shrink-0"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={handleDownloadFile}
+                                className="p-2 text-sky-600 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer"
+                                title="Tải tệp này xuống"
+                                disabled={isDownloading}
+                              >
+                                <Download className="w-4 h-4 animate-pulse-subtle" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setHomeworkFile(null);
+                                  setFileError('');
+                                }}
+                                className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
                         ) : (
                           <div>

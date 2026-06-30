@@ -574,7 +574,27 @@ export default function App() {
   const addClass = useCallback(async (cls: ClassSession) => {
     if (!user) return;
     try {
-      const cleanCls = deepClean(cls);
+      let cleanCls = deepClean(cls);
+
+      // Chunk file if needed to prevent 1MB Firestore limit
+      if (cleanCls.homeworkFile && cleanCls.homeworkFile.data && cleanCls.homeworkFile.data.startsWith('data:')) {
+        const dataStr = cleanCls.homeworkFile.data;
+        const chunkSize = 200000; // 200KB per chunk
+        const totalChunks = Math.ceil(dataStr.length / chunkSize);
+
+        // Save chunks
+        for (let i = 0; i < totalChunks; i++) {
+          const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
+          await setDoc(doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${i}`), {
+            chunkIndex: i,
+            data: chunkData
+          });
+        }
+
+        // Replace with placeholder
+        cleanCls.homeworkFile.data = "chunked";
+      }
+
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
       setClasses(prev => [cls, ...prev]);
       toast.success('Class added successfully');
@@ -589,8 +609,54 @@ export default function App() {
     if (!user) return;
     try {
       const prevCls = classes.find(c => c.id === cls.id);
-      
-      const cleanCls = deepClean(cls);
+      let cleanCls = deepClean(cls);
+
+      // Handle chunking or clearing of files
+      if (cleanCls.homeworkFile) {
+        if (cleanCls.homeworkFile.data && cleanCls.homeworkFile.data.startsWith('data:')) {
+          const dataStr = cleanCls.homeworkFile.data;
+          const chunkSize = 200000; // 200KB per chunk
+          const totalChunks = Math.ceil(dataStr.length / chunkSize);
+
+          // Clear previous chunks
+          try {
+            const chunksRef = collection(db, `users/${user.uid}/classes/${cls.id}/chunks`);
+            const snapshot = await getDocs(chunksRef);
+            if (!snapshot.empty) {
+              const batch = writeBatch(db);
+              snapshot.docs.forEach(doc => batch.delete(doc.ref));
+              await batch.commit();
+            }
+          } catch (e) {
+            console.warn("Could not clear previous chunks:", e);
+          }
+
+          // Save new chunks
+          for (let i = 0; i < totalChunks; i++) {
+            const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
+            await setDoc(doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${i}`), {
+              chunkIndex: i,
+              data: chunkData
+            });
+          }
+
+          cleanCls.homeworkFile.data = "chunked";
+        }
+      } else {
+        // Clear previous chunks on file removal
+        try {
+          const chunksRef = collection(db, `users/${user.uid}/classes/${cls.id}/chunks`);
+          const snapshot = await getDocs(chunksRef);
+          if (!snapshot.empty) {
+            const batch = writeBatch(db);
+            snapshot.docs.forEach(doc => batch.delete(doc.ref));
+            await batch.commit();
+          }
+        } catch (e) {
+          console.warn("Could not clear chunks on file removal:", e);
+        }
+      }
+
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
       setClasses(prev => prev.map(c => c.id === cls.id ? cls : c));
 
@@ -1431,7 +1497,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.3.4</span>
+            <span>Version v1.3.5</span>
           </div>
         </footer>
       </main>
