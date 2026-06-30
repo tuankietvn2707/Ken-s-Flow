@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip } from './types';
-import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock } from 'lucide-react';
+import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles } from 'lucide-react';
 import { auth, db, setCachedAccessToken } from './firebase';
 import { onAuthStateChanged, signOut, User, updatePassword } from 'firebase/auth';
 import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, orderBy, addDoc } from 'firebase/firestore';
@@ -115,6 +115,46 @@ export default function App() {
   const [salarySlips, setSalarySlips] = useState<SalarySlip[]>([]);
   const [initialBalance, setInitialBalance] = useState<{ cash: number; banking: number }>({ cash: 0, banking: 0 });
   const [notifications, setNotifications] = useState<any[]>([]);
+
+  // PWA & Home screen pinning states
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [installActiveTab, setInstallActiveTab] = useState<'ios' | 'android' | 'desktop'>(() => {
+    if (typeof window !== 'undefined' && window.navigator) {
+      const ua = window.navigator.userAgent.toLowerCase();
+      if (/iphone|ipad|ipod/.test(ua)) return 'ios';
+      if (/android/.test(ua)) return 'android';
+    }
+    return 'desktop';
+  });
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      try {
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          setDeferredPrompt(null);
+          toast.success('Đang ghim ứng dụng TutorFlow vào màn hình chính!');
+        }
+      } catch (err) {
+        console.error('PWA Installation failed', err);
+      }
+    } else {
+      setShowInstallGuide(true);
+    }
+  };
   
   const [activeTab, setActiveTabState] = useState('dashboard');
   const [visitedTabs, setVisitedTabs] = useState<Set<string>>(new Set(['dashboard']));
@@ -1040,7 +1080,15 @@ export default function App() {
               </div>
             </div>
             
-            <div className="flex-1 flex items-center justify-end">
+            <div className="flex-1 flex items-center justify-end gap-2.5">
+              <button 
+                onClick={handleInstallClick}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-sky-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 border border-sky-100/60 text-sky-700 text-xs font-bold rounded-full transition-all cursor-pointer shadow-xs shrink-0"
+                title="Ghim ứng dụng này ra màn hình chính điện thoại hoặc máy tính để truy cập nhanh"
+              >
+                <Smartphone className="w-4 h-4 text-sky-500" />
+                <span className="hidden md:inline">Ghim màn hình</span>
+              </button>
               <NotificationMenu 
                 notifications={notifications} 
                 onConfirm={confirmNotificationPayment} 
@@ -1184,13 +1232,209 @@ export default function App() {
             </AnimatePresence>
           </div>
         )}
-        
+
+        {/* Guide Modal to Add to Home Screen (Ghim màn hình chính) */}
+        <AnimatePresence>
+          {showInstallGuide && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-slate-950/40 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
+              onClick={() => setShowInstallGuide(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, y: 15, opacity: 0 }}
+                animate={{ scale: 1, y: 0, opacity: 1 }}
+                exit={{ scale: 0.95, y: 15, opacity: 0 }}
+                transition={{ type: "spring", duration: 0.45 }}
+                className="bg-white rounded-[28px] max-w-lg w-full shadow-[0_24px_50px_rgba(0,0,0,0.12)] border border-slate-100 overflow-hidden text-left flex flex-col my-8"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Header */}
+                <div className="p-6 bg-gradient-to-tr from-sky-50 to-indigo-50/70 border-b border-slate-100/80 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center border border-sky-200/50">
+                      <Smartphone className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-extrabold text-base text-slate-900">Ghim vào Màn hình chính</h3>
+                      <p className="text-xs text-slate-500 font-medium">Trải nghiệm cổng Quản lý như một ứng dụng thực thụ</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowInstallGuide(false)}
+                    className="p-2 hover:bg-slate-200/50 text-slate-400 hover:text-slate-600 rounded-full transition-all border-none bg-transparent cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Body */}
+                <div className="p-6 space-y-5">
+                  {/* Custom system tabs */}
+                  <div className="grid grid-cols-3 gap-1 bg-slate-100/80 p-1 rounded-2xl">
+                    {[
+                      { id: 'ios', label: 'iPhone/iPad' },
+                      { id: 'android', label: 'Android' },
+                      { id: 'desktop', label: 'Máy tính' }
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        onClick={() => setInstallActiveTab(tab.id as any)}
+                        className={`py-2 px-3 text-xs font-bold rounded-xl transition-all cursor-pointer border-none ${
+                          installActiveTab === tab.id 
+                            ? 'bg-white text-sky-600 shadow-xs' 
+                            : 'text-slate-500 hover:text-slate-800 bg-transparent'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Steps Description based on current system */}
+                  <div className="bg-slate-50/50 rounded-2xl p-5 border border-slate-100">
+                    {installActiveTab === 'ios' && (
+                      <div className="space-y-4">
+                        <p className="text-xs text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg font-bold border border-indigo-100/50 inline-block">
+                          Dành cho trình duyệt Safari trên iOS
+                        </p>
+                        <div className="space-y-3.5 text-xs text-slate-600 leading-relaxed">
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">1</span>
+                            <p>Mở trang web này bằng trình duyệt <strong className="text-slate-800">Safari</strong> trên iPhone/iPad của bạn.</p>
+                          </div>
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">2</span>
+                            <p>Nhấp vào nút <strong className="text-slate-800">Chia sẻ</strong> <ArrowUpFromLine className="w-4 h-4 text-sky-500 inline mx-0.5" /> ở thanh công cụ dưới màn hình.</p>
+                          </div>
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">3</span>
+                            <p>Cuộn xuống và chọn <strong className="text-slate-800">"Thêm vào MH chính" (Add to Home Screen)</strong> <Plus className="w-4 h-4 text-slate-700 inline mx-0.5 bg-slate-200 rounded p-0.5" />.</p>
+                          </div>
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">4</span>
+                            <p>Chọn <strong className="text-slate-800">"Thêm" (Add)</strong> ở góc trên bên phải để hoàn tất ghim ứng dụng.</p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {installActiveTab === 'android' && (
+                      <div className="space-y-4">
+                        <p className="text-xs text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg font-bold border border-emerald-100/50 inline-block">
+                          Dành cho trình duyệt Chrome trên Android
+                        </p>
+                        <div className="space-y-3.5 text-xs text-slate-600 leading-relaxed">
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">1</span>
+                            <p>Mở trang web bằng trình duyệt <strong className="text-slate-800">Chrome</strong> trên điện thoại Android của bạn.</p>
+                          </div>
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">2</span>
+                            <p>Nhấp vào biểu tượng <strong className="text-slate-800">3 dấu chấm</strong> <MoreVertical className="w-4 h-4 text-slate-600 inline mx-0.5" /> ở góc phải phía trên.</p>
+                          </div>
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">3</span>
+                            <p>Chọn <strong className="text-slate-800">"Thêm vào Màn hình chính"</strong> hoặc <strong className="text-slate-800">"Cài đặt ứng dụng"</strong> <Download className="w-4 h-4 text-slate-600 inline mx-0.5" />.</p>
+                          </div>
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">4</span>
+                            <p>Nhấn <strong className="text-slate-800">Xác nhận / Cài đặt</strong> để hệ thống tự động ghim biểu tượng ra màn hình.</p>
+                          </div>
+                        </div>
+
+                        {deferredPrompt && (
+                          <div className="pt-3 border-t border-slate-100 flex justify-center">
+                            <button
+                              onClick={() => {
+                                setShowInstallGuide(false);
+                                handleInstallClick();
+                              }}
+                              className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-bold rounded-xl text-xs shadow-md shadow-sky-500/10 hover:shadow-lg transition-all border-none cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              Cài đặt nhanh tự động ngay
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {installActiveTab === 'desktop' && (
+                      <div className="space-y-4">
+                        <p className="text-xs text-sky-700 bg-sky-50 px-3 py-1.5 rounded-lg font-bold border border-sky-100/50 inline-block">
+                          Dành cho máy tính (Chrome, Edge, Cốc Cốc)
+                        </p>
+                        <div className="space-y-3.5 text-xs text-slate-600 leading-relaxed">
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">1</span>
+                            <p>Click biểu tượng <strong className="text-slate-800">Cài đặt ứng dụng</strong> (hình chiếc máy tính có mũi tên tải xuống) trên thanh địa chỉ.</p>
+                          </div>
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">2</span>
+                            <p>Hoặc nhấp vào <strong className="text-slate-800">3 dấu chấm cài đặt</strong> ở góc trên bên phải trình duyệt.</p>
+                          </div>
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">3</span>
+                            <p>Chọn <strong className="text-slate-800">"Lưu và chia sẻ" (Save and Share)</strong> &gt; <strong className="text-slate-800">"Cài đặt ứng dụng TutorFlow..."</strong>.</p>
+                          </div>
+                          <div className="flex gap-3">
+                            <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">4</span>
+                            <p>Bấm nút <strong className="text-slate-800">Cài đặt (Install)</strong> trong popup hiện ra.</p>
+                          </div>
+                        </div>
+
+                        {deferredPrompt && (
+                          <div className="pt-3 border-t border-slate-100 flex justify-center">
+                            <button
+                              onClick={() => {
+                                setShowInstallGuide(false);
+                                handleInstallClick();
+                              }}
+                              className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-bold rounded-xl text-xs shadow-md shadow-sky-500/10 hover:shadow-lg transition-all border-none cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              Cài đặt nhanh tự động ngay
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Additional advice */}
+                  <div className="p-4 bg-sky-50/40 rounded-2xl border border-sky-100/50 flex gap-3 text-xs text-sky-800">
+                    <Sparkles className="w-5 h-5 text-sky-500 shrink-0" />
+                    <p className="leading-relaxed">
+                      Sau khi ghim, bạn có thể click vào biểu tượng <strong className="text-sky-900">TutorFlow</strong> trực tiếp ngoài màn hình để mở cổng quản lý ngay lập tức mà không cần nhập địa chỉ web nữa!
+                    </p>
+                  </div>
+                </div>
+
+                {/* Footer */}
+                <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowInstallGuide(false)}
+                    className="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl transition-all cursor-pointer border-none"
+                  >
+                    Đã hiểu
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Version Footer */}
         <footer className="mt-16 pt-6 border-t border-slate-100/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.3.2</span>
+            <span>Version v1.3.4</span>
           </div>
         </footer>
       </main>

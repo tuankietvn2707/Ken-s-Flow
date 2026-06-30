@@ -8,7 +8,7 @@ import {
   X, Send, Star, MessageSquare, Clock, AlertTriangle, Download, Check,
   QrCode, CreditCard, Copy, ExternalLink, ShieldCheck, Maximize2, Bell, BellOff,
   Eye, EyeOff, Search, Award, Home, ChevronDown, User, MapPin, GraduationCap, Briefcase,
-  Camera, Smile, Sparkles
+  Camera, Smile, Sparkles, Smartphone, Plus, ArrowUpFromLine, MoreVertical
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -59,7 +59,47 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [showStudentDetailsModal, setShowStudentDetailsModal] = useState(false);
   const [showWeeklyScheduleModal, setShowWeeklyScheduleModal] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
-  
+
+  // PWA & Home screen pinning states
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [installActiveTab, setInstallActiveTab] = useState<'ios' | 'android' | 'desktop'>(() => {
+    if (typeof window !== 'undefined' && window.navigator) {
+      const ua = window.navigator.userAgent.toLowerCase();
+      if (/iphone|ipad|ipod/.test(ua)) return 'ios';
+      if (/android/.test(ua)) return 'android';
+    }
+    return 'desktop';
+  });
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      try {
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          setDeferredPrompt(null);
+          toast.success('Đang ghim ứng dụng TutorFlow vào màn hình chính!');
+        }
+      } catch (err) {
+        console.error('PWA Installation failed', err);
+      }
+    } else {
+      setShowInstallGuide(true);
+    }
+  };
+
   // Homework submission states
   const [selectedHomeworkId, setSelectedHomeworkId] = useState<string | null>(null);
   const [activeHomeworkFormType, setActiveHomeworkFormType] = useState<'file' | 'quiz' | null>(null);
@@ -717,7 +757,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             </div>
 
             {/* Mobile utilities: aligned beautifully in line with logo */}
-            <div className="flex items-center gap-3 md:hidden">
+            <div className="flex items-center gap-2.5 md:hidden">
+              <button 
+                onClick={handleInstallClick}
+                className="w-9 h-9 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-600 flex items-center justify-center transition-all cursor-pointer border border-sky-100/50"
+                title="Ghim ra màn hình chính"
+              >
+                <Smartphone className="w-5 h-5" />
+              </button>
               <StudentNotificationBell tutorId={tutorId} studentId={studentId} onNavigateToHomework={handleNavigateToHomework} />
               <div 
                 onClick={() => setShowStudentDetailsModal(true)}
@@ -755,7 +802,15 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           </div>
 
           {/* Desktop Navigation Utilities & Profile */}
-          <div className="hidden md:flex items-center gap-5 shrink-0">
+          <div className="hidden md:flex items-center gap-4 shrink-0">
+            <button 
+              onClick={handleInstallClick}
+              className="flex items-center gap-2 px-3.5 py-1.5 bg-gradient-to-r from-sky-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 border border-sky-100/60 text-sky-700 text-xs font-bold rounded-full transition-all cursor-pointer shadow-xs"
+              title="Ghim cổng học sinh/khách hàng này vào màn hình chính điện thoại hoặc máy tính"
+            >
+              <Smartphone className="w-4 h-4 text-sky-500" />
+              <span>Ghim màn hình chính</span>
+            </button>
             <StudentNotificationBell tutorId={tutorId} studentId={studentId} onNavigateToHomework={handleNavigateToHomework} />
             <div 
               onClick={() => setShowStudentDetailsModal(true)}
@@ -2130,63 +2185,58 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.95, y: 15, opacity: 0 }}
               transition={{ type: "spring", duration: 0.5, bounce: 0.2 }}
-              className="bg-white rounded-[32px] max-w-2xl w-full relative shadow-[0_25px_60px_-15px_rgba(0,0,0,0.2)] border border-slate-100 overflow-hidden text-left flex flex-col my-8"
+              className="bg-white rounded-[32px] max-w-2xl w-full relative shadow-[0_20px_50px_rgba(0,0,0,0.1)] border border-slate-100 overflow-hidden text-left flex flex-col my-8"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Modal Header: Premium Royal Gradient */}
-              <div className={`bg-gradient-to-r ${student.role === 'client' ? 'from-slate-950 via-slate-900 to-indigo-950' : 'from-slate-900 via-sky-900 to-sky-950'} text-white p-6 md:p-8 flex items-center justify-between relative overflow-hidden`}>
-                {/* Visual ambient accent glows */}
-                <div className="absolute top-0 right-0 w-48 h-48 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
-                <div className="absolute bottom-0 left-0 w-32 h-32 bg-violet-500/10 rounded-full blur-2xl pointer-events-none"></div>
-                
-                <div className="flex items-center gap-4 relative z-10">
-                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border ${student.role === 'client' ? 'bg-violet-500/20 border-violet-400/30' : 'bg-sky-500/20 border-sky-400/30'} backdrop-blur-md shrink-0`}>
+              {/* Modal Header: Gentle & Soft Pastel design */}
+              <div className={`p-6 md:p-8 flex items-center justify-between relative border-b border-slate-100/80 ${student.role === 'client' ? 'bg-violet-50/50' : 'bg-sky-50/50'}`}>
+                <div className="flex items-center gap-4">
+                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${student.role === 'client' ? 'bg-violet-100 text-violet-600' : 'bg-sky-100 text-sky-600'} shrink-0`}>
                     {student.role === 'client' ? (
-                      <Briefcase className="w-6 h-6 text-violet-300" />
+                      <Briefcase className="w-6 h-6" />
                     ) : (
-                      <GraduationCap className="w-6 h-6 text-sky-300" />
+                      <GraduationCap className="w-6 h-6" />
                     )}
                   </div>
                   <div>
-                    <h3 className="font-black text-lg md:text-xl tracking-tight flex items-center gap-2">
-                      {student.role === 'client' ? 'Hồ Sơ Đối Tác Khách Hàng' : 'Hồ Sơ Học Viên Chi Tiết'}
-                      {student.role === 'client' && <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold px-2 py-0.5 rounded-full uppercase tracking-widest flex items-center gap-1"><Sparkles className="w-2.5 h-2.5" /> VIP</span>}
+                    <h3 className={`font-black text-lg md:text-xl tracking-tight ${student.role === 'client' ? 'text-violet-950' : 'text-sky-950'}`}>
+                      {student.role === 'client' ? 'Thông Tin Đối Tác Khách Hàng' : 'Thông Tin Học Viên Chi Tiết'}
                     </h3>
-                    <p className="text-xs text-slate-300 font-medium mt-0.5 tracking-wide">
-                      {student.role === 'client' ? 'Cổng quản lý dịch vụ và hợp tác cao cấp' : 'Hệ thống quản lý học tập và phát triển năng lực'}
+                    <p className="text-xs text-slate-500 font-medium mt-0.5 tracking-wide">
+                      {student.role === 'client' ? 'Cổng quản lý dịch vụ và hợp tác' : 'Hệ thống quản lý học tập và phát triển năng lực'}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowStudentDetailsModal(false)}
-                  className="p-2 hover:bg-white/10 text-white/70 hover:text-white rounded-full transition-all border-none bg-transparent cursor-pointer relative z-10 shrink-0"
+                  className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-full transition-all border-none bg-transparent cursor-pointer shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Modal Content: Multi-grid elegant cards */}
-              <div className="p-6 md:p-8 space-y-8 max-h-[70vh] overflow-y-auto bg-slate-50/50">
+              {/* Modal Content: Clean cards with soft pastel vibes */}
+              <div className="p-6 md:p-8 space-y-6 max-h-[70vh] overflow-y-auto bg-slate-50/40">
                 
-                {/* Top elegant overview card */}
-                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex flex-col sm:flex-row items-center gap-6">
+                {/* Top overview card */}
+                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] flex flex-col sm:flex-row items-center gap-6">
                   <div 
-                    className="w-28 h-36 bg-gradient-to-b from-slate-50 to-slate-100 border-2 border-slate-100 rounded-2xl overflow-hidden flex items-center justify-center text-6xl shrink-0 shadow-sm relative ring-4 ring-slate-50"
+                    className="w-28 h-36 bg-gradient-to-b from-slate-50 to-slate-100 border-2 border-slate-100 rounded-2xl overflow-hidden flex items-center justify-center text-6xl shrink-0 shadow-xs relative ring-4 ring-slate-50"
                   >
-                    <span className="select-none filter drop-shadow-sm w-full h-full flex items-center justify-center">
+                    <span className="select-none filter drop-shadow-xs w-full h-full flex items-center justify-center">
                       <DefaultAvatar gender={student.gender} />
                     </span>
                   </div>
                   
                   <div className="text-center sm:text-left space-y-2 flex-1">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <span className={`px-2.5 py-1 text-[10px] font-extrabold uppercase rounded-lg tracking-wider border ${student.role === 'client' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-sky-50 text-sky-700 border-sky-100'} flex items-center gap-1`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${student.role === 'client' ? 'bg-emerald-500 animate-pulse' : 'bg-sky-500'} inline-block`}></span>
+                      <span className={`px-2.5 py-1 text-[10px] font-extrabold uppercase rounded-lg tracking-wider border ${student.role === 'client' ? 'bg-emerald-50 text-emerald-700 border-emerald-100/60' : 'bg-sky-50 text-sky-700 border-sky-100/60'} flex items-center gap-1`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${student.role === 'client' ? 'bg-emerald-500' : 'bg-sky-500'} inline-block`}></span>
                         {student.role === 'client' ? 'Đối tác hoạt động' : 'Học viên chính thức'}
                       </span>
                       {student.role === 'client' && (
-                        <span className="px-2.5 py-1 bg-violet-50 text-violet-700 border border-violet-100 text-[10px] font-extrabold uppercase rounded-lg tracking-wider">
+                        <span className="px-2.5 py-1 bg-violet-50 text-violet-600 border border-violet-100/60 text-[10px] font-extrabold uppercase rounded-lg tracking-wider">
                           Dịch Vụ Doanh Nghiệp
                         </span>
                       )}
@@ -2204,16 +2254,16 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   
                   {/* Left Column Card: Cooperation & Basic Info */}
-                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.02)] space-y-4">
-                    <h5 className="font-extrabold text-xs text-indigo-900 uppercase tracking-wider pb-2 border-b border-slate-100 flex items-center gap-2">
-                      <span className="w-1.5 h-4 bg-indigo-600 rounded-full"></span>
+                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] space-y-4">
+                    <h5 className={`font-extrabold text-xs px-3 py-1.5 rounded-xl inline-flex items-center gap-2 ${student.role === 'client' ? 'bg-violet-50 text-violet-700' : 'bg-sky-50 text-sky-700'}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${student.role === 'client' ? 'bg-violet-400' : 'bg-sky-400'}`}></span>
                       {student.role === 'client' ? 'Thông Tin Đối Tác' : 'Thông Tin Đào Tạo'}
                     </h5>
 
-                    <div className="space-y-4 text-sm">
+                    <div className="space-y-3.5 text-sm">
                       <div className="flex justify-between items-center py-1 border-b border-slate-50">
                         <span className="text-slate-400 font-bold">Trạng thái</span>
-                        <span className={`font-extrabold px-2.5 py-0.5 rounded-full text-xs ${student.role === 'client' ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-700'}`}>
+                        <span className={`font-extrabold px-2.5 py-0.5 rounded-full text-xs ${student.role === 'client' ? 'bg-emerald-50 text-emerald-600' : 'bg-sky-50 text-sky-600'}`}>
                           {student.role === 'client' ? 'Đang hoạt động' : 'Học chính thức'}
                         </span>
                       </div>
@@ -2225,20 +2275,20 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         <span className="text-slate-400 font-bold">Phân nhóm</span>
                         <span className="text-slate-900 font-bold flex items-center gap-1">
                           <ShieldCheck className="w-4 h-4 text-sky-500" />
-                          {student.role === 'client' ? 'Phân khúc Doanh Nghiệp' : 'Lớp Đào Tạo Chuyên Sâu'}
+                          {student.role === 'client' ? 'Doanh Nghiệp' : 'Lớp Chuyên Sâu'}
                         </span>
                       </div>
                     </div>
                   </div>
 
                   {/* Right Column Card: Personal Details & Custom Badges */}
-                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.02)] space-y-4">
-                    <h5 className="font-extrabold text-xs text-indigo-900 uppercase tracking-wider pb-2 border-b border-slate-100 flex items-center gap-2">
-                      <span className="w-1.5 h-4 bg-indigo-600 rounded-full"></span>
-                      {student.role === 'client' ? 'Dịch Vụ & Định Hướng' : 'Thông Tin Học Tập'}
+                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] space-y-4">
+                    <h5 className={`font-extrabold text-xs px-3 py-1.5 rounded-xl inline-flex items-center gap-2 ${student.role === 'client' ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${student.role === 'client' ? 'bg-emerald-400' : 'bg-indigo-400'}`}></span>
+                      {student.role === 'client' ? 'Dịch Vụ & Định Hướng' : 'Thông Tin Cá Nhân'}
                     </h5>
 
-                    <div className="space-y-4 text-sm">
+                    <div className="space-y-3.5 text-sm">
                       <div className="flex justify-between items-center py-1 border-b border-slate-50">
                         <span className="text-slate-400 font-bold">Năm sinh / Giới tính</span>
                         <span className="text-slate-800 font-bold">
@@ -2247,17 +2297,17 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       </div>
                       <div className="flex justify-between items-center py-1 border-b border-slate-50">
                         <span className="text-slate-400 font-bold">
-                          {student.role === 'client' ? 'Gói dịch vụ ký kết' : 'Trình độ hiện tại'}
+                          {student.role === 'client' ? 'Gói dịch vụ' : 'Trình độ hiện tại'}
                         </span>
-                        <span className={`font-extrabold px-2.5 py-0.5 rounded-full text-xs ${student.role === 'client' ? 'bg-violet-50 text-violet-700' : 'bg-amber-50 text-amber-700'}`}>
+                        <span className={`font-extrabold px-2.5 py-0.5 rounded-full text-xs ${student.role === 'client' ? 'bg-violet-50 text-violet-600' : 'bg-amber-50 text-amber-600'}`}>
                           {student.currentLevel || (student.role === 'client' ? 'Dịch vụ TutorFlow' : '—')}
                         </span>
                       </div>
                       <div className="flex justify-between items-center py-1">
                         <span className="text-slate-400 font-bold">
-                          {student.role === 'client' ? 'Yêu cầu trọng điểm' : 'Mục tiêu đầu ra'}
+                          {student.role === 'client' ? 'Định hướng' : 'Mục tiêu'}
                         </span>
-                        <span className={`font-extrabold px-2.5 py-0.5 rounded-full text-xs ${student.role === 'client' ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}`}>
+                        <span className={`font-extrabold px-2.5 py-0.5 rounded-full text-xs ${student.role === 'client' ? 'bg-emerald-50 text-emerald-600' : 'bg-indigo-50 text-indigo-600'}`}>
                           {student.goal || '—'}
                         </span>
                       </div>
@@ -2267,18 +2317,21 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 </div>
 
                 {/* Schedule & Description Notes: Full Width Luxury Card */}
-                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.02)] space-y-4 text-slate-700">
-                  <h6 className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2">Lịch Trình & Nội Dung Thống Nhất</h6>
-                  <div className="flex items-center gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                    <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] space-y-4 text-slate-700">
+                  <h6 className="font-extrabold text-xs px-3 py-1.5 rounded-xl inline-flex items-center gap-2 bg-slate-100/80 text-slate-700">
+                    <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                    Lịch trình & Định hướng thống nhất
+                  </h6>
+                  <div className="flex items-center gap-3 bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
+                    <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 border border-sky-100/60">
                       <Calendar className="w-5 h-5" />
                     </div>
                     <div>
                       <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">
-                        {student.role === 'client' ? 'Thời gian họp / Làm việc định kỳ' : 'Lịch học cố định hàng tuần'}
+                        {student.role === 'client' ? 'Thời gian làm việc định kỳ' : 'Lịch học cố định hàng tuần'}
                       </p>
-                      <p className="text-sm font-black text-slate-800 mt-0.5">
-                        {student.schedule || 'Thống nhất theo từng buổi hẹn'}
+                      <p className="text-sm font-extrabold text-slate-800 mt-0.5">
+                        {student.schedule || 'Thống nhất theo từng buổi'}
                       </p>
                     </div>
                   </div>
@@ -2286,9 +2339,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   {student.notes && (
                     <div className="pt-2">
                       <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-2">
-                        {student.role === 'client' ? 'Định hướng hợp tác & Mô tả chi tiết' : 'Định hướng chương trình học tập'}
+                        {student.role === 'client' ? 'Ghi chú mô tả chi tiết' : 'Định hướng chương trình học'}
                       </p>
-                      <div className="bg-slate-50/50 p-4 rounded-2xl border border-slate-100/60 text-xs md:text-sm text-slate-600 font-medium leading-relaxed italic relative pl-8">
+                      <div className="bg-slate-50/40 p-4 rounded-2xl border border-slate-100/60 text-xs md:text-sm text-slate-600 font-medium leading-relaxed italic relative pl-8">
                         <span className="absolute left-3 top-3 text-2xl text-indigo-200/80 font-serif leading-none select-none">“</span>
                         {student.notes}
                         <span className="absolute right-3 bottom-1 text-2xl text-indigo-200/80 font-serif leading-none select-none">”</span>
@@ -2408,13 +2461,209 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Guide Modal to Add to Home Screen (Ghim màn hình chính) */}
+      <AnimatePresence>
+        {showInstallGuide && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
+            onClick={() => setShowInstallGuide(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 15, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 15, opacity: 0 }}
+              transition={{ type: "spring", duration: 0.45 }}
+              className="bg-white rounded-[28px] max-w-lg w-full shadow-[0_24px_50px_rgba(0,0,0,0.12)] border border-slate-100 overflow-hidden text-left flex flex-col my-8"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="p-6 bg-gradient-to-tr from-sky-50 to-indigo-50/70 border-b border-slate-100/80 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center border border-sky-200/50">
+                    <Smartphone className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-base text-slate-900">Ghim vào Màn hình chính</h3>
+                    <p className="text-xs text-slate-500 font-medium">Trải nghiệm cổng {student?.role === 'client' ? 'Khách hàng' : 'Học viên'} như một ứng dụng thực thụ</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowInstallGuide(false)}
+                  className="p-2 hover:bg-slate-200/50 text-slate-400 hover:text-slate-600 rounded-full transition-all border-none bg-transparent cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-6 space-y-5">
+                {/* Custom system tabs */}
+                <div className="grid grid-cols-3 gap-1 bg-slate-100/80 p-1 rounded-2xl">
+                  {[
+                    { id: 'ios', label: 'iPhone/iPad' },
+                    { id: 'android', label: 'Android' },
+                    { id: 'desktop', label: 'Máy tính' }
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setInstallActiveTab(tab.id as any)}
+                      className={`py-2 px-3 text-xs font-bold rounded-xl transition-all cursor-pointer border-none ${
+                        installActiveTab === tab.id 
+                          ? 'bg-white text-sky-600 shadow-xs' 
+                          : 'text-slate-500 hover:text-slate-800 bg-transparent'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Steps Description based on current system */}
+                <div className="bg-slate-50/50 rounded-2xl p-5 border border-slate-100">
+                  {installActiveTab === 'ios' && (
+                    <div className="space-y-4">
+                      <p className="text-xs text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg font-bold border border-indigo-100/50 inline-block">
+                        Dành cho trình duyệt Safari trên iOS
+                      </p>
+                      <div className="space-y-3.5 text-xs text-slate-600 leading-relaxed">
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">1</span>
+                          <p>Mở cổng này bằng trình duyệt <strong className="text-slate-800">Safari</strong> trên iPhone/iPad của bạn.</p>
+                        </div>
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">2</span>
+                          <p>Nhấp vào nút <strong className="text-slate-800">Chia sẻ</strong> <ArrowUpFromLine className="w-4 h-4 text-sky-500 inline mx-0.5" /> ở thanh công cụ dưới màn hình.</p>
+                        </div>
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">3</span>
+                          <p>Cuộn xuống và chọn <strong className="text-slate-800">"Thêm vào MH chính" (Add to Home Screen)</strong> <Plus className="w-4 h-4 text-slate-700 inline mx-0.5 bg-slate-200 rounded p-0.5" />.</p>
+                        </div>
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">4</span>
+                          <p>Chọn <strong className="text-slate-800">"Thêm" (Add)</strong> ở góc trên bên phải để hoàn tất ghim ứng dụng.</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {installActiveTab === 'android' && (
+                    <div className="space-y-4">
+                      <p className="text-xs text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg font-bold border border-emerald-100/50 inline-block">
+                        Dành cho trình duyệt Chrome trên Android
+                      </p>
+                      <div className="space-y-3.5 text-xs text-slate-600 leading-relaxed">
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">1</span>
+                          <p>Mở cổng bằng trình duyệt <strong className="text-slate-800">Chrome</strong> trên điện thoại Android của bạn.</p>
+                        </div>
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">2</span>
+                          <p>Nhấp vào biểu tượng <strong className="text-slate-800">3 dấu chấm</strong> <MoreVertical className="w-4 h-4 text-slate-600 inline mx-0.5" /> ở góc phải phía trên.</p>
+                        </div>
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">3</span>
+                          <p>Chọn <strong className="text-slate-800">"Thêm vào Màn hình chính"</strong> hoặc <strong className="text-slate-800">"Cài đặt ứng dụng"</strong> <Download className="w-4 h-4 text-slate-600 inline mx-0.5" />.</p>
+                        </div>
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">4</span>
+                          <p>Nhấn <strong className="text-slate-800">Xác nhận / Cài đặt</strong> để hệ thống tự động ghim biểu tượng ra màn hình.</p>
+                        </div>
+                      </div>
+
+                      {deferredPrompt && (
+                        <div className="pt-3 border-t border-slate-100 flex justify-center">
+                          <button
+                            onClick={() => {
+                              setShowInstallGuide(false);
+                              handleInstallClick();
+                            }}
+                            className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-bold rounded-xl text-xs shadow-md shadow-sky-500/10 hover:shadow-lg transition-all border-none cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            Cài đặt nhanh tự động ngay
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {installActiveTab === 'desktop' && (
+                    <div className="space-y-4">
+                      <p className="text-xs text-sky-700 bg-sky-50 px-3 py-1.5 rounded-lg font-bold border border-sky-100/50 inline-block">
+                        Dành cho máy tính (Chrome, Edge, Cốc Cốc)
+                      </p>
+                      <div className="space-y-3.5 text-xs text-slate-600 leading-relaxed">
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">1</span>
+                          <p>Click biểu tượng <strong className="text-slate-800">Cài đặt ứng dụng</strong> (hình chiếc máy tính có mũi tên tải xuống) trên thanh địa chỉ.</p>
+                        </div>
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">2</span>
+                          <p>Hoặc nhấp vào <strong className="text-slate-800">3 dấu chấm cài đặt</strong> ở góc trên bên phải trình duyệt.</p>
+                        </div>
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">3</span>
+                          <p>Chọn <strong className="text-slate-800">"Lưu và chia sẻ" (Save and Share)</strong> &gt; <strong className="text-slate-800">"Cài đặt ứng dụng TutorFlow..."</strong>.</p>
+                        </div>
+                        <div className="flex gap-3">
+                          <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-600 font-bold flex items-center justify-center shrink-0">4</span>
+                          <p>Bấm nút <strong className="text-slate-800">Cài đặt (Install)</strong> trong popup hiện ra.</p>
+                        </div>
+                      </div>
+
+                      {deferredPrompt && (
+                        <div className="pt-3 border-t border-slate-100 flex justify-center">
+                          <button
+                            onClick={() => {
+                              setShowInstallGuide(false);
+                              handleInstallClick();
+                            }}
+                            className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-bold rounded-xl text-xs shadow-md shadow-sky-500/10 hover:shadow-lg transition-all border-none cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            Cài đặt nhanh tự động ngay
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Additional advice */}
+                <div className="p-4 bg-sky-50/40 rounded-2xl border border-sky-100/50 flex gap-3 text-xs text-sky-800">
+                  <Sparkles className="w-5 h-5 text-sky-500 shrink-0" />
+                  <p className="leading-relaxed">
+                    Sau khi ghim, bạn có thể click vào biểu tượng <strong className="text-sky-900">TutorFlow</strong> trực tiếp ngoài màn hình để mở cổng quản lý ngay lập tức mà không cần nhập địa chỉ web nữa!
+                  </p>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowInstallGuide(false)}
+                  className="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl transition-all cursor-pointer border-none"
+                >
+                  Đã hiểu
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       
       {/* Version Footer */}
       <footer className="max-w-7xl mx-auto mt-16 pt-8 pb-12 border-t border-slate-200/50 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.3.2</span>
+          <span>Version v1.3.4</span>
         </div>
       </footer>
     </div>
