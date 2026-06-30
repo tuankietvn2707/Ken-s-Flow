@@ -562,13 +562,78 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         isDraft: isDraft
       };
       
+      let toastId: any = null;
       if (answerFile) {
-        submission.file = answerFile;
+        if (answerFile.data && answerFile.data.startsWith('data:')) {
+          const dataStr = answerFile.data;
+          
+          if (dataStr.length > 500000) {
+            toastId = toast.loading('Đang xử lý tải lên... (0%)');
+          }
+          
+          const chunkSize = 800000;
+          const totalChunks = Math.ceil(dataStr.length / chunkSize);
+          
+          // Clear previous chunks if any
+          try {
+            const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/studentChunks`);
+            const snapshot = await getDocs(chunksRef);
+            if (!snapshot.empty) {
+              const batch = writeBatch(db);
+              snapshot.docs.forEach(d => batch.delete(d.ref));
+              await batch.commit();
+            }
+          } catch (e) {
+            console.warn("Could not clear previous student chunks:", e);
+          }
+
+          const CHUNKS_PER_BATCH = 10;
+          const tasks = [];
+          for (let i = 0; i < totalChunks; i++) {
+            tasks.push({ index: i, data: dataStr.slice(i * chunkSize, (i + 1) * chunkSize) });
+          }
+
+          for (let i = 0; i < tasks.length; i += CHUNKS_PER_BATCH) {
+            const batchTasks = tasks.slice(i, i + CHUNKS_PER_BATCH);
+            const batch = writeBatch(db);
+            batchTasks.forEach(task => {
+              const docRef = doc(db, `users/${tutorId}/classes/${cls.id}/studentChunks`, `chunk_${task.index}`);
+              batch.set(docRef, {
+                chunkIndex: task.index,
+                data: task.data
+              });
+            });
+            
+            if (toastId) {
+              const progress = Math.min(100, Math.round(((i + batchTasks.length) / totalChunks) * 100));
+              toast.loading(`Đang tải lên... (${progress}%)`, { id: toastId });
+            }
+            
+            await batch.commit();
+          }
+
+          submission.file = { ...answerFile, data: 'chunked' };
+        } else {
+          submission.file = answerFile;
+        }
+      } else {
+        // Clear previous chunks if file was removed
+        try {
+          const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/studentChunks`);
+          const snapshot = await getDocs(chunksRef);
+          if (!snapshot.empty) {
+            const batch = writeBatch(db);
+            snapshot.docs.forEach(d => batch.delete(d.ref));
+            await batch.commit();
+          }
+        } catch (e) {}
       }
 
       await updateDoc(classRef, {
         studentSubmission: submission
       });
+      
+      if (toastId) toast.dismiss(toastId);
 
       // Send notification to tutor
       await createTutorNotification(cls, isDraft ? 'homework_draft' : 'homework_submit', !!answerFile);
@@ -1228,13 +1293,13 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         </div>
 
                         {cls.homeworkFile && (
-                          <div className="mt-6 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 overflow-hidden">
-                            <div className="flex items-center gap-4 min-w-0 w-full lg:w-auto">
+                          <div className="mt-6 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 overflow-hidden">
+                            <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 w-full">
                               <div className="p-3 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
-                                <FileText className="w-6 h-6" />
+                                <FileText className="w-5 h-5 sm:w-6 sm:h-6" />
                               </div>
                               <div className="min-w-0 flex-1">
-                                <p className="text-[10px] sm:text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-1">{student.role === 'client' ? '📁 Tệp đính kèm / Attachment' : '📚 Bài tập về nhà / Homework'}</p>
+                                <p className="text-[10px] sm:text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-1 truncate">{student.role === 'client' ? '📁 Tệp đính kèm / Attachment' : '📚 Bài tập về nhà / Homework'}</p>
                                 <p className="text-sm sm:text-base font-extrabold text-sky-950 truncate max-w-full">{cls.homeworkFile.name}</p>
                                 <p className="text-[10px] sm:text-xs font-semibold text-slate-400 mt-0.5">
                                   {(cls.homeworkFile.size / 1024).toFixed(1)} KB • {cls.homeworkFile.name.split('.').pop()?.toUpperCase()}
@@ -1245,14 +1310,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                               type="button"
                               disabled={downloadingFileId !== null}
                               onClick={() => handleDownloadHomework(cls)}
-                              className={`px-5 py-2.5 text-xs font-extrabold text-white rounded-xl shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 self-stretch lg:self-auto justify-center cursor-pointer shrink-0 border-none relative overflow-hidden ${
+                              className={`px-4 sm:px-5 py-2.5 text-xs font-extrabold text-white rounded-xl shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 self-stretch md:self-auto justify-center cursor-pointer shrink-0 border-none relative overflow-hidden ${
                                 downloadingFileId === cls.id ? 'bg-sky-700 pointer-events-none' : 'bg-sky-600 hover:bg-sky-700'
                               }`}
                             >
                               {downloadingFileId === cls.id && (
                                 <div className="absolute inset-y-0 left-0 bg-sky-500/40 transition-all duration-200" style={{ width: `${downloadProgress}%` }} />
                               )}
-                              <span className="relative flex items-center gap-1.5">
+                              <span className="relative flex items-center gap-1.5 whitespace-nowrap">
                                 {downloadingFileId === cls.id ? (
                                   <>
                                     <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />

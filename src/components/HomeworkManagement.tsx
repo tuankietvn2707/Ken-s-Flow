@@ -29,6 +29,8 @@ export default function HomeworkManagement({ students, classes, updateClass, add
   const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
   const [hasHomeworkQuiz, setHasHomeworkQuiz] = useState(false);
+  const [downloadingFileId, setDownloadingFileId] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<number>(0);
 
   const handleQuizGenFileChange = (file: File) => {
     setAssignError('');
@@ -590,6 +592,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                   {selectedClass.homeworkFile && (
                     <button
                       type="button"
+                      disabled={downloadingFileId !== null}
                       onClick={async () => {
                         if (!selectedClass.homeworkFile) return;
                         if (selectedClass.homeworkFile.data === 'chunked') {
@@ -598,20 +601,44 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                             toast.error('Không tìm thấy thông tin gia sư.');
                             return;
                           }
-                          const toastId = toast.loading('Đang chuẩn bị tải tệp về, vui lòng chờ...');
+                          setDownloadingFileId('homework_file');
+                          setDownloadProgress(0);
+                          const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
+                          let progress = 0;
+                          const interval = setInterval(() => {
+                            progress += Math.floor(Math.random() * 15) + 5;
+                            if (progress > 95) progress = 95;
+                            setDownloadProgress(progress);
+                            toast.loading(`Đang tải tệp về: ${progress}%`, { id: toastId });
+                          }, 150);
+
                           try {
                             const chunksRef = collection(db, `users/${tutorId}/classes/${selectedClass.id}/chunks`);
                             const snapshot = await getDocs(chunksRef);
+                            clearInterval(interval);
+                            
+                            setDownloadProgress(98);
+                            toast.loading(`Đang xử lý tệp: 98%`, { id: toastId });
+                            
                             let sortedChunks = snapshot.docs.map(d => d.data());
                             sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
                             const fullBase64 = sortedChunks.map(c => c.data).join('');
+                            
+                            setDownloadProgress(100);
                             downloadBase64File(fullBase64, selectedClass.homeworkFile.name);
+                            
                             toast.dismiss(toastId);
                             toast.success('Tải tệp xuống thành công!');
                           } catch (error) {
+                            clearInterval(interval);
                             console.error("Error downloading chunks:", error);
                             toast.dismiss(toastId);
                             toast.error('Lỗi khi tải tệp.');
+                          } finally {
+                            setTimeout(() => {
+                              setDownloadingFileId(null);
+                              setDownloadProgress(0);
+                            }, 500);
                           }
                         } else {
                           try {
@@ -622,9 +649,27 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                           }
                         }
                       }}
-                      className="px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                      className={`px-3.5 py-1.5 text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer relative overflow-hidden ${
+                        downloadingFileId === 'homework_file'
+                          ? 'text-sky-800 bg-sky-100 border border-sky-200 pointer-events-none'
+                          : 'text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100'
+                      }`}
                     >
-                      <Download className="w-3.5 h-3.5" /> Đề bài gốc
+                      {downloadingFileId === 'homework_file' && (
+                        <div className="absolute inset-y-0 left-0 bg-sky-200/50 transition-all duration-200" style={{ width: `${downloadProgress}%` }} />
+                      )}
+                      <span className="relative flex items-center gap-1.5">
+                        {downloadingFileId === 'homework_file' ? (
+                          <>
+                            <span className="w-3.5 h-3.5 border-2 border-sky-700 border-t-transparent rounded-full animate-spin shrink-0" />
+                            Đang tải ({downloadProgress}%)
+                          </>
+                        ) : (
+                          <>
+                            <Download className="w-3.5 h-3.5" /> Đề bài gốc
+                          </>
+                        )}
+                      </span>
                     </button>
                   )}
 
@@ -869,24 +914,86 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                   </p>
                                 </div>
                               </div>
-                               <button
+                              <button
                                 type="button"
-                                onClick={() => {
+                                disabled={downloadingFileId !== null}
+                                onClick={async () => {
                                   if (selectedClass.studentSubmission?.file) {
-                                    try {
-                                      downloadBase64File(
-                                        selectedClass.studentSubmission.file.data,
-                                        selectedClass.studentSubmission.file.name
-                                      );
-                                    } catch (error) {
-                                      console.error("Error downloading student submission file:", error);
-                                      toast.error("Lỗi khi tải bài nộp.");
+                                    if (selectedClass.studentSubmission.file.data === 'chunked') {
+                                      setDownloadingFileId('student_file');
+                                      setDownloadProgress(0);
+                                      const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
+                                      let progress = 0;
+                                      const interval = setInterval(() => {
+                                        progress += Math.floor(Math.random() * 15) + 5;
+                                        if (progress > 95) progress = 95;
+                                        setDownloadProgress(progress);
+                                        toast.loading(`Đang tải tệp về: ${progress}%`, { id: toastId });
+                                      }, 150);
+
+                                      try {
+                                        const chunksRef = collection(db, `users/${tutorId}/classes/${selectedClass.id}/studentChunks`);
+                                        const snapshot = await getDocs(chunksRef);
+                                        clearInterval(interval);
+                                        
+                                        setDownloadProgress(98);
+                                        toast.loading(`Đang xử lý tệp: 98%`, { id: toastId });
+                                        
+                                        let sortedChunks = snapshot.docs.map(d => d.data());
+                                        sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
+                                        
+                                        const fullBase64 = sortedChunks.map(c => c.data).join('');
+                                        
+                                        setDownloadProgress(100);
+                                        downloadBase64File(fullBase64, selectedClass.studentSubmission.file.name);
+                                        
+                                        toast.dismiss(toastId);
+                                        toast.success('Tải tệp xuống thành công!');
+                                      } catch (error) {
+                                        clearInterval(interval);
+                                        console.error("Error downloading chunks:", error);
+                                        toast.dismiss(toastId);
+                                        toast.error('Lỗi khi tải tệp. Vui lòng thử lại.');
+                                      } finally {
+                                        setTimeout(() => {
+                                          setDownloadingFileId(null);
+                                          setDownloadProgress(0);
+                                        }, 500);
+                                      }
+                                    } else {
+                                      try {
+                                        downloadBase64File(
+                                          selectedClass.studentSubmission.file.data,
+                                          selectedClass.studentSubmission.file.name
+                                        );
+                                      } catch (error) {
+                                        console.error("Error downloading student submission file:", error);
+                                        toast.error("Lỗi khi tải bài nộp.");
+                                      }
                                     }
                                   }
                                 }}
-                                className="px-3.5 py-1.5 text-xs font-bold text-emerald-700 bg-white border border-emerald-100 hover:bg-emerald-50/50 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                                className={`px-3.5 py-1.5 text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer relative overflow-hidden ${
+                                  downloadingFileId === 'student_file'
+                                    ? 'text-emerald-800 bg-emerald-100 border border-emerald-200 pointer-events-none'
+                                    : 'text-emerald-700 bg-white border border-emerald-100 hover:bg-emerald-50/50'
+                                }`}
                               >
-                                <Download className="w-3.5 h-3.5" /> Tải bài nộp
+                                {downloadingFileId === 'student_file' && (
+                                  <div className="absolute inset-y-0 left-0 bg-emerald-200/50 transition-all duration-200" style={{ width: `${downloadProgress}%` }} />
+                                )}
+                                <span className="relative flex items-center gap-1.5">
+                                  {downloadingFileId === 'student_file' ? (
+                                    <>
+                                      <span className="w-3.5 h-3.5 border-2 border-emerald-700 border-t-transparent rounded-full animate-spin shrink-0" />
+                                      Đang tải ({downloadProgress}%)
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Download className="w-3.5 h-3.5" /> Tải bài nộp
+                                    </>
+                                  )}
+                                </span>
                               </button>
                             </div>
                           )}

@@ -584,28 +584,35 @@ export default function App() {
         const totalChunks = Math.ceil(dataStr.length / chunkSize);
         
         let toastId: any = null;
-        if (dataStr.length > 5 * 1024 * 1024) {
-          toastId = toast.loading(`Đang tải lên tài liệu lớn (${(dataStr.length / 1024 / 1024).toFixed(1)} MB)...`);
+        if (dataStr.length > 2 * 1024 * 1024) {
+          toastId = toast.loading(`Đang xử lý tải lên... (0%)`);
         }
 
-        // Save chunks in parallel batches to prevent connection bottleneck
-        const CONCURRENCY = 15;
+        // Save chunks using writeBatch for maximum performance (max 10MB per batch)
+        const CHUNKS_PER_BATCH = 10;
         const tasks = [];
         for (let i = 0; i < totalChunks; i++) {
           const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
           tasks.push({ index: i, data: chunkData });
         }
 
-        for (let i = 0; i < tasks.length; i += CONCURRENCY) {
-          const batch = tasks.slice(i, i + CONCURRENCY);
-          await Promise.all(
-            batch.map(task => 
-              setDoc(doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`), {
-                chunkIndex: task.index,
-                data: task.data
-              })
-            )
-          );
+        for (let i = 0; i < tasks.length; i += CHUNKS_PER_BATCH) {
+          const batchTasks = tasks.slice(i, i + CHUNKS_PER_BATCH);
+          const batch = writeBatch(db);
+          batchTasks.forEach(task => {
+            const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`);
+            batch.set(docRef, {
+              chunkIndex: task.index,
+              data: task.data
+            });
+          });
+          
+          if (toastId) {
+            const progress = Math.min(100, Math.round(((i + batchTasks.length) / totalChunks) * 100));
+            toast.loading(`Đang tải lên... (${progress}%)`, { id: toastId });
+          }
+          
+          await batch.commit();
         }
 
         if (toastId) toast.dismiss(toastId);
@@ -639,8 +646,8 @@ export default function App() {
           const totalChunks = Math.ceil(dataStr.length / chunkSize);
 
           let toastId: any = null;
-          if (dataStr.length > 5 * 1024 * 1024) {
-            toastId = toast.loading(`Đang tải lên tài liệu lớn (${(dataStr.length / 1024 / 1024).toFixed(1)} MB)...`);
+          if (dataStr.length > 2 * 1024 * 1024) {
+            toastId = toast.loading(`Đang xử lý tải lên... (0%)`);
           }
 
           // Clear previous chunks
@@ -656,24 +663,31 @@ export default function App() {
             console.warn("Could not clear previous chunks:", e);
           }
 
-          // Save new chunks in parallel batches to prevent connection bottleneck
-          const CONCURRENCY = 15;
+          // Save new chunks using writeBatch for maximum performance
+          const CHUNKS_PER_BATCH = 10;
           const tasks = [];
           for (let i = 0; i < totalChunks; i++) {
             const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
             tasks.push({ index: i, data: chunkData });
           }
 
-          for (let i = 0; i < tasks.length; i += CONCURRENCY) {
-            const batch = tasks.slice(i, i + CONCURRENCY);
-            await Promise.all(
-              batch.map(task => 
-                setDoc(doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`), {
-                  chunkIndex: task.index,
-                  data: task.data
-                })
-              )
-            );
+          for (let i = 0; i < tasks.length; i += CHUNKS_PER_BATCH) {
+            const batchTasks = tasks.slice(i, i + CHUNKS_PER_BATCH);
+            const batch = writeBatch(db);
+            batchTasks.forEach(task => {
+              const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`);
+              batch.set(docRef, {
+                chunkIndex: task.index,
+                data: task.data
+              });
+            });
+            
+            if (toastId) {
+              const progress = Math.min(100, Math.round(((i + batchTasks.length) / totalChunks) * 100));
+              toast.loading(`Đang tải lên... (${progress}%)`, { id: toastId });
+            }
+            
+            await batch.commit();
           }
 
           if (toastId) toast.dismiss(toastId);
