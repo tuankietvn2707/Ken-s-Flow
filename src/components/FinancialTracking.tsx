@@ -163,6 +163,8 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
     };
   });
 
+  const hasClients = students.some(s => s.role === 'client');
+
   const getDynamicSessionStyle = (unpaid: number, total: number) => {
     if (!total || total <= 0) return {};
     const ratio = Math.min(unpaid / total, 1);
@@ -228,7 +230,11 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
       >
         <div className="flex flex-col gap-1 items-start">
           <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Financial Management</h1>
-          <p className="text-sky-700/80 font-medium text-lg">Track outstanding balances and tuition payments</p>
+          <p className="text-sky-700/80 font-medium text-lg">
+            {hasClients 
+              ? 'Track outstanding balances, tuition & service fees' 
+              : 'Track outstanding balances and tuition payments'}
+          </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto mt-2 sm:mt-0">
           <div className="px-6 py-4 bg-white/90 rounded-[24px] shadow-sm border border-sky-100 flex flex-col items-start min-w-[200px]">
@@ -251,9 +257,9 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
           <table className="min-w-full border-collapse">
             <thead className="bg-white border-b border-sky-100/50  sticky top-0 z-10">
               <tr>
-                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Student</th>
-                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Fee/Session</th>
-                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Unpaid Sessions</th>
+                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">{hasClients ? 'Student / Client' : 'Student'}</th>
+                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">{hasClients ? 'Fee/Unit' : 'Fee/Session'}</th>
+                <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">{hasClients ? 'Unpaid Sessions / Items' : 'Unpaid Sessions'}</th>
                 <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Potential Revenue</th>
                 <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Pending Payment</th>
                 <th scope="col" className="px-6 py-5 text-right text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Action</th>
@@ -281,7 +287,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                           className="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold border shadow-sm  transition-all duration-300 w-fit"
                           style={getDynamicSessionStyle(totalUnpaidSessions, student.feeCycle || 8)}
                         >
-                          {totalUnpaidSessions} / {student.feeCycle || 8} sessions
+                          {totalUnpaidSessions} / {student.feeCycle || 8} {student.role === 'client' ? 'items' : 'sessions'}
                         </span>
                         {/* Gradient Progress Bar */}
                         <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">

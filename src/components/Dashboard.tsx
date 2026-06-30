@@ -135,6 +135,7 @@ interface DashboardProps {
 }
 
 export default function Dashboard({ students, classes, salarySlips = [], setActiveTab, displayName, addClass }: DashboardProps) {
+  const hasClients = students.some(s => s.role === 'client');
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
@@ -379,7 +380,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
               <div className="bg-gradient-to-br from-sky-100 to-sky-50 p-2.5 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
                 <Users className="h-5 w-5 text-sky-500" />
               </div>
-              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1">Active Students</dt>
+              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1">{hasClients ? 'Students & Clients' : 'Active Students'}</dt>
             </div>
             <div className="mt-2 text-right">
               <dd className="text-2xl lg:text-3xl font-extrabold text-slate-800 tracking-tight">
@@ -405,7 +406,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
               <div className="bg-gradient-to-br from-emerald-100 to-emerald-50 p-2.5 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
                 <Calendar className="h-5 w-5 text-emerald-600" />
               </div>
-              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1">Classes This Week</dt>
+              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1">{hasClients ? 'Sessions / Tasks This Week' : 'Classes This Week'}</dt>
             </div>
             <div className="mt-2 text-right">
               <dd className="text-2xl lg:text-3xl font-extrabold text-slate-800 tracking-tight">
@@ -558,7 +559,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
           <div className="bg-noise rounded-[24px]"></div>
           <div className="p-8 flex-1 min-h-[500px] flex flex-col relative z-10">
             <div className="flex justify-between items-center mb-8 gap-4">
-              <h3 className="text-xl font-bold text-slate-800 tracking-tight">Tuition Recovery</h3>
+              <h3 className="text-xl font-bold text-slate-800 tracking-tight">{hasClients ? 'Revenue Recovery' : 'Tuition Recovery'}</h3>
               <div className="bg-sky-50 text-sky-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-sky-100">
                  Month {selectedMonth.split('-')[1]}, {selectedMonth.split('-')[0]}
               </div>
@@ -663,7 +664,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-                      <span className="text-slate-600 font-medium text-xs uppercase tracking-wider">Tutor (Paid)</span>
+                      <span className="text-slate-600 font-medium text-xs uppercase tracking-wider">{hasClients ? 'Tuition & Fees (Paid)' : 'Tutor (Paid)'}</span>
                     </div>
                     <span className="font-bold text-slate-700 text-sm">{formatVND(soTienThanhToan)}</span>
                   </div>

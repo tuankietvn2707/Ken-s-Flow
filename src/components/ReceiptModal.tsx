@@ -149,7 +149,9 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                       <h3 className="text-xl font-extrabold text-sky-950">{receiptData.student.name}</h3>
                       <div className="flex items-center gap-2 mt-1">
                         <BookOpen className="w-3.5 h-3.5 text-sky-600/60" />
-                        <span className="text-sm font-medium text-sky-600/80">English Speaking Class</span>
+                        <span className="text-sm font-medium text-sky-600/80">
+                          {receiptData.student.role === 'client' ? 'Exam Solving Services' : 'English Speaking Class'}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -174,7 +176,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                     <div className="bg-sky-50/50 rounded-xl p-4 border border-sky-100/50 flex flex-col gap-1 hover:bg-sky-50 transition-colors">
                       <div className="flex items-center gap-1.5 text-sky-600/70 mb-1">
                         <CalendarDays className="w-3.5 h-3.5" />
-                        <span className="text-xs font-medium uppercase">Sessions</span>
+                        <span className="text-xs font-medium uppercase">{receiptData.student.role === 'client' ? 'Items' : 'Sessions'}</span>
                       </div>
                       <div className="font-extrabold text-sky-950 text-lg">{receiptData.totalUnpaidSessions} <span className="text-sm font-bold text-sky-900/50">/ {receiptData.student.feeCycle}</span></div>
                     </div>
@@ -207,7 +209,9 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                   </div>
 
                   {/* Sessions Timeline */}
-                  <h4 className="text-sm font-extrabold text-sky-900/50 uppercase mb-4">Class Sessions ({sortedClasses.length})</h4>
+                  <h4 className="text-sm font-extrabold text-sky-900/50 uppercase mb-4">
+                    {receiptData.student.role === 'client' ? 'Tasks / Submissions' : 'Class Sessions'} ({sortedClasses.length})
+                  </h4>
                   <div className="space-y-3 mb-10">
                     {sortedClasses.map((c, index) => (
                       <div key={c.id} className="flex gap-4 p-3 rounded-xl hover:bg-sky-50/50 transition-colors">
@@ -224,7 +228,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                                 : 'Invalid Date'}
                             </span>
                             <span className="text-xs font-extrabold bg-sky-50 text-sky-600 px-2 py-0.5 rounded-full border border-sky-100/50">
-                              {c.duration} sessions
+                              {c.duration} {c.type === 'exam_solve' ? 'course' : 'sessions'}
                             </span>
                           </div>
                           <p className="text-xs font-medium text-sky-900/60">

@@ -103,7 +103,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
       <Card className="overflow-hidden border border-sky-100 shadow-[0_4px_16px_rgba(14,165,233,0.03)] bg-white/80 backdrop-blur-xl ">
           <div className={`${isPaid ? 'bg-emerald-50/50 border-emerald-100/50' : 'bg-blue-50/50 border-blue-100/50'} px-6 py-4 border-b flex justify-between items-center`}>
           <div className={`font-bold ${isPaid ? 'text-emerald-900' : 'text-blue-900'} flex items-center flex-wrap gap-2`}>
-            <span>Session {idx + 1}</span>
+            <span>{cls.type === 'exam_solve' ? 'Course' : 'Session'} {idx + 1}</span>
             <span className="opacity-70 font-medium text-sm">
               ({!isNaN(parseDateSafe(cls.date).getTime()) ? parseDateSafe(cls.date).toLocaleDateString('vi-VN') : 'Invalid date'})
             </span>
@@ -114,7 +114,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
             )}
           </div>
           <div className={`text-sm font-bold px-3 py-1 rounded-full border hidden sm:block ${isPaid ? 'text-emerald-700 bg-emerald-100/50 border-emerald-200' : 'text-blue-700 bg-blue-100/50 border-blue-200'} shadow-sm `}>
-            {cls.duration} sessions
+            {cls.duration} {cls.type === 'exam_solve' ? 'course' : 'sessions'}
           </div>
         </div>
         <CardContent className="p-6">
@@ -479,7 +479,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
             <div className="flex items-baseline gap-3">
               <p className="text-3xl font-extrabold text-sky-950 tracking-tight">{formatVND(getUnpaidAmount())}</p>
               <p className="text-[15px] font-medium text-sky-700/80 bg-white px-3 py-1 rounded-full border border-sky-100/50 ">
-                ({classes.filter(c => c.studentId === student.id && !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0)} sessions unpaid)
+                ({classes.filter(c => c.studentId === student.id && !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0)} {classes.some(c => c.studentId === student.id && c.type === 'exam_solve') ? 'items' : 'sessions'} unpaid)
               </p>
             </div>
           </div>

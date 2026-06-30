@@ -164,7 +164,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
   const [submitting, setSubmitting] = useState(false);
   const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'reviewed' | 'no_submission'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [essayGrades, setEssayGrades] = useState<{ [qId: string]: { isCorrect: boolean, comment?: string } }>({});
+  const [essayGrades, setEssayGrades] = useState<{ [qId: string]: { isCorrect: boolean, isCorrectPlus?: boolean, comment?: string } }>({});
 
   // Editing and Deleting State
   const [isEditing, setIsEditing] = useState(false);
@@ -174,8 +174,13 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const editFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Find class sessions with assigned homework
-  const homeworkSessions = classes.filter(cls => !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0));
+  // Find class sessions with assigned homework (only for students, not clients)
+  const homeworkSessions = classes.filter(cls => {
+    const student = students.find(s => s.id === cls.studentId);
+    const isClient = student?.role === 'client';
+    if (isClient) return false;
+    return !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0);
+  });
 
   const getStudentName = (id: string) => {
     const student = students.find(s => s.id === id);
@@ -230,11 +235,12 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
     return `${correctCount}/${totalPointsCount}`;
   };
 
-  const handleUpdateEssayGrade = (qId: string, isCorrect: boolean, questionComment?: string) => {
+  const handleUpdateEssayGrade = (qId: string, isCorrect: boolean, isCorrectPlus: boolean = false, questionComment?: string) => {
     const updatedGrades = {
       ...essayGrades,
       [qId]: {
         isCorrect,
+        isCorrectPlus,
         comment: questionComment !== undefined ? questionComment : (essayGrades[qId]?.comment || '')
       }
     };
@@ -920,6 +926,11 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                 onClick={async () => {
                                   if (selectedClass.studentSubmission?.file) {
                                     if (selectedClass.studentSubmission.file.data === 'chunked') {
+                                      const tutorId = auth.currentUser?.uid;
+                                      if (!tutorId) {
+                                        toast.error('Không tìm thấy thông tin gia sư.');
+                                        return;
+                                      }
                                       setDownloadingFileId('student_file');
                                       setDownloadProgress(0);
                                       const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
@@ -1149,12 +1160,15 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                 const gradeInfo = essayGrades[q.id];
                                 const hasStatus = gradeInfo !== undefined;
                                 const isCorrect = gradeInfo?.isCorrect;
+                                const isCorrectPlus = gradeInfo?.isCorrectPlus;
                                 const essayComment = gradeInfo?.comment || '';
 
                                 return (
                                   <div key={q.id} className={`p-4 rounded-2xl border transition-all duration-300 ${
                                     hasStatus 
-                                      ? (isCorrect ? 'bg-emerald-50/10 border-emerald-200 shadow-xs' : 'bg-rose-50/10 border-rose-200 shadow-xs')
+                                      ? (isCorrect 
+                                          ? (isCorrectPlus ? 'bg-amber-50/10 border-amber-200 shadow-xs' : 'bg-emerald-50/10 border-emerald-200 shadow-xs')
+                                          : 'bg-rose-50/10 border-rose-200 shadow-xs')
                                       : 'bg-sky-50/5 border-sky-100'
                                   } space-y-3`}>
                                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1165,8 +1179,8 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                       {/* Mini status badge */}
                                       {hasStatus ? (
                                         isCorrect ? (
-                                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                                            Đúng ✓
+                                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${isCorrectPlus ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                                            {isCorrectPlus ? 'Đúng + ⚠' : 'Đúng ✓'}
                                           </span>
                                         ) : (
                                           <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
@@ -1194,9 +1208,9 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                         {/* Button Correct */}
                                         <button
                                           type="button"
-                                          onClick={() => handleUpdateEssayGrade(q.id, true)}
+                                          onClick={() => handleUpdateEssayGrade(q.id, true, false)}
                                           className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 cursor-pointer border-none ${
-                                            hasStatus && isCorrect
+                                            hasStatus && isCorrect && !isCorrectPlus
                                               ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
                                               : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
                                           }`}
@@ -1204,10 +1218,23 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                           <Check className="w-3.5 h-3.5" /> Đúng
                                         </button>
 
-                                        {/* Button Incorrect */}
+                                        {/* Button Correct+ */}
+                                         <button
+                                           type="button"
+                                           onClick={() => handleUpdateEssayGrade(q.id, true, true)}
+                                           className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 cursor-pointer border-none ${
+                                             hasStatus && isCorrect && isCorrectPlus
+                                               ? 'bg-amber-500 text-white shadow-sm shadow-amber-500/20'
+                                               : 'bg-amber-50 hover:bg-amber-100 text-amber-700'
+                                           }`}
+                                         >
+                                           <Plus className="w-3.5 h-3.5" /> Đúng +
+                                         </button>
+
+                                         {/* Button Incorrect */}
                                         <button
                                           type="button"
-                                          onClick={() => handleUpdateEssayGrade(q.id, false)}
+                                          onClick={() => handleUpdateEssayGrade(q.id, false, false)}
                                           className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 cursor-pointer border-none ${
                                             hasStatus && !isCorrect
                                               ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20'
@@ -1220,21 +1247,21 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                     </div>
 
                                     {/* Custom feedback textbox specifically when marked Incorrect */}
-                                    {hasStatus && !isCorrect && (
+                                    {hasStatus && (!isCorrect || isCorrectPlus) && (
                                       <motion.div 
                                         initial={{ opacity: 0, y: -5 }}
                                         animate={{ opacity: 1, y: 0 }}
                                         className="space-y-1.5 pt-1"
                                       >
-                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                                        <label className={`text-[10px] font-black uppercase tracking-wider ${isCorrectPlus ? 'text-amber-500' : 'text-slate-400'}`}>
                                           Nhận xét / Gợi ý sửa lỗi câu này:
                                         </label>
                                         <input
                                           type="text"
-                                          placeholder="Ví dụ: Sai thì, thiếu mạo từ, hoặc câu chưa chuẩn cú pháp..."
+                                          placeholder={isCorrectPlus ? "Ví dụ: Đúng nhưng sai nhỏ lỗi mạo từ..." : "Ví dụ: Sai thì, thiếu mạo từ, hoặc câu chưa chuẩn cú pháp..."}
                                           value={essayComment}
-                                          onChange={e => handleUpdateEssayGrade(q.id, false, e.target.value)}
-                                          className="w-full px-3 py-2 bg-white rounded-xl border border-rose-200 text-xs font-semibold text-rose-950 placeholder-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-100 focus:border-rose-400 transition-all shadow-sm"
+                                          onChange={e => handleUpdateEssayGrade(q.id, isCorrect, !!isCorrectPlus, e.target.value)}
+                                          className={`w-full px-3 py-2 bg-white rounded-xl border text-xs font-semibold placeholder-opacity-50 focus:outline-none focus:ring-2 transition-all shadow-sm ${isCorrectPlus ? 'border-amber-200 text-amber-950 placeholder-amber-300 focus:ring-amber-100 focus:border-amber-400' : 'border-rose-200 text-rose-950 placeholder-rose-300 focus:ring-rose-100 focus:border-rose-400'}`}
                                         />
                                       </motion.div>
                                     )}

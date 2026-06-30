@@ -22,6 +22,12 @@ export interface Student {
   birthPlace?: string;
   major?: string;
   avatar?: string;
+  // Client portal specific optional fields
+  targetOutput?: string;
+  fixedSchedule?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
   // Legacy fields for backward compatibility
   background?: string;
 }
@@ -59,6 +65,7 @@ export interface ClassSession {
     essayGrades?: {
       [questionId: string]: {
         isCorrect: boolean;
+        isCorrectPlus?: boolean;
         comment?: string;
       }
     };
