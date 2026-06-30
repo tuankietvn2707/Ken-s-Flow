@@ -305,7 +305,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
           mistakes: formData.mistakes,
           remedies: formData.remedies,
           nextLessonPrep: formData.nextLessonPrep,
-          homeworkFile: isClientForForm ? null : (hasHomeworkFile ? (homeworkFile || null) : null),
+          homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
           homeworkQuiz: isClientForForm ? null : (hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null),
         };
         await updateClass(payload);
@@ -325,7 +325,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
           mistakes: formData.mistakes,
           remedies: formData.remedies,
           nextLessonPrep: formData.nextLessonPrep,
-          homeworkFile: isClientForForm ? null : (hasHomeworkFile ? (homeworkFile || null) : null),
+          homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
           homeworkQuiz: isClientForForm ? null : (hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null),
         };
         await addClass(payload);
@@ -405,6 +405,10 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
 
   const getStudentName = (id: string) => {
     return students.find(s => s.id === id)?.name || 'Unknown Student';
+  };
+
+  const getStudentRole = (id: string) => {
+    return students.find(s => s.id === id)?.role;
   };
 
   const sortedClasses = React.useMemo(() => {
@@ -640,6 +644,82 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                     </div>
                   </div>
                   )}
+
+                  <div className="sm:col-span-2 space-y-3 mt-4">
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
+                      {isClientForForm ? 'File đính kèm / Bàn giao' : 'File bài tập / Tài liệu'}
+                    </label>
+                    <div className="flex flex-wrap gap-4">
+                      <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
+                        hasHomeworkFile 
+                          ? 'bg-sky-50/50 border-sky-200 text-sky-900 shadow-sm' 
+                          : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
+                      }`}>
+                        <input
+                          type="checkbox"
+                          checked={hasHomeworkFile}
+                          onChange={(e) => setHasHomeworkFile(e.target.checked)}
+                          className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                        />
+                        <div className="text-left">
+                          <p className="text-xs font-bold">{isClientForForm ? 'Đính kèm file (ZIP, PDF, DOC...)' : 'Giao bài tập qua File'}</p>
+                          <p className="text-[10px] text-slate-400 font-semibold mt-0.5">{isClientForForm ? 'Hỗ trợ định dạng zip archive' : 'Tải lên PDF, Word, Ảnh hoặc Zip archive'}</p>
+                        </div>
+                      </label>
+                    </div>
+
+                    {hasHomeworkFile && (
+                      <div className="p-4 bg-sky-50/50 rounded-2xl border border-sky-100">
+                        {homeworkFile ? (
+                          <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-sky-100 shadow-sm">
+                            <div className="flex items-center gap-3 overflow-hidden">
+                              <div className="w-10 h-10 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                                <FileText className="w-5 h-5" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-slate-700 truncate">{homeworkFile.name}</p>
+                                <p className="text-xs text-slate-500">{(homeworkFile.size / 1024 / 1024).toFixed(2)} MB</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHomeworkFile(null);
+                                setFileError('');
+                              }}
+                              className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div>
+                            <input 
+                              type="file" 
+                              id="homework-file-upload" 
+                              className="hidden" 
+                              accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.zip,.rar,.7z"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handleFileChange(file);
+                              }} 
+                            />
+                            <label 
+                              htmlFor="homework-file-upload"
+                              className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-sky-200 rounded-xl cursor-pointer bg-white hover:bg-sky-50/50 hover:border-sky-400 transition-all group"
+                            >
+                              <div className="w-10 h-10 rounded-full bg-sky-50 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                                <Upload className="w-5 h-5 text-sky-500" />
+                              </div>
+                              <p className="text-sm font-bold text-sky-900">Click để chọn file</p>
+                              <p className="text-xs font-semibold text-slate-400 mt-1">PDF, Word, Ảnh, Zip Archive (Max 1GB)</p>
+                            </label>
+                          </div>
+                        )}
+                        {fileError && <p className="text-xs font-bold text-rose-500 mt-2">{fileError}</p>}
+                      </div>
+                    )}
+                  </div>
                   
                   {!isClientForForm && (
                     <>
@@ -1179,7 +1259,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                             )}
                             {cls.homeworkFile && (
                               <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-blue-50 text-blue-600 border border-blue-100 shadow-sm">
-                                📎 File bài tập
+                                📎 {getStudentRole(cls.studentId) === 'client' ? 'File đính kèm' : 'File bài tập'}
                               </span>
                             )}
                           </div>

@@ -1081,14 +1081,6 @@ export default function App() {
             </div>
             
             <div className="flex-1 flex items-center justify-end gap-2.5">
-              <button 
-                onClick={handleInstallClick}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-sky-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 border border-sky-100/60 text-sky-700 text-xs font-bold rounded-full transition-all cursor-pointer shadow-xs shrink-0"
-                title="Ghim ứng dụng này ra màn hình chính điện thoại hoặc máy tính để truy cập nhanh"
-              >
-                <Smartphone className="w-4 h-4 text-sky-500" />
-                <span className="hidden md:inline">Ghim màn hình</span>
-              </button>
               <NotificationMenu 
                 notifications={notifications} 
                 onConfirm={confirmNotificationPayment} 
@@ -1099,7 +1091,12 @@ export default function App() {
                 students={students}
                 classes={classes}
               />
-              <UserMenu user={user} handleLogout={handleLogout} onViewHistory={() => setIsGlobalHistoryOpen(true)} />
+              <UserMenu 
+                user={user} 
+                handleLogout={handleLogout} 
+                onViewHistory={() => setIsGlobalHistoryOpen(true)} 
+                onShowInstallGuide={handleInstallClick}
+              />
             </div>
           </div>
         </div>
@@ -1886,7 +1883,7 @@ function SetPasswordModal({ user, onClose }: { user: User, onClose: () => void }
   );
 }
 
-function UserMenu({ user, handleLogout, onViewHistory }: { user: User, handleLogout: () => void, onViewHistory: () => void }) {
+function UserMenu({ user, handleLogout, onViewHistory, onShowInstallGuide }: { user: User, handleLogout: () => void, onViewHistory: () => void, onShowInstallGuide?: () => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -1949,6 +1946,19 @@ function UserMenu({ user, handleLogout, onViewHistory }: { user: User, handleLog
               <History className="w-4 h-4 text-sky-500" />
               Transaction History
             </button>
+
+            {onShowInstallGuide && (
+              <button
+                onClick={() => {
+                  setIsOpen(false);
+                  onShowInstallGuide();
+                }}
+                className="flex items-center w-full px-5 py-3.5 text-sm text-sky-700 hover:bg-sky-50 transition-colors gap-3 font-medium border-b border-sky-50"
+              >
+                <Smartphone className="w-4 h-4 text-sky-500" />
+                Hướng dẫn cài đặt & sử dụng
+              </button>
+            )}
 
             <button
               onClick={() => {

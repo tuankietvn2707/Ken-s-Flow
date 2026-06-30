@@ -2,7 +2,6 @@
   "name": "TutorFlow",
   "short_name": "TutorFlow",
   "description": "Nền tảng quản lý dạy học thông minh",
-  "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#0ea5e9",

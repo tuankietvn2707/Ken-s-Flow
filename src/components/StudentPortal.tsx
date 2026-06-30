@@ -129,7 +129,17 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         setLoading(false);
         return;
       }
-      setStudent(snap.data() as Student);
+      const data = snap.data() as Student;
+      setStudent(data);
+      
+      // Update the document title so that when "Add to Home Screen" is used, it pre-fills the name
+      const title = `TutorFlow - ${data.name}`;
+      document.title = title;
+      const metaAppTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+      if (metaAppTitle) {
+        metaAppTitle.setAttribute('content', title);
+      }
+      
       setLoading(false);
     }, (err) => {
       console.error("Error watching student:", err);
@@ -701,12 +711,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         return { text: 'Bản nháp (Chưa nộp)', color: 'text-amber-700 bg-amber-50 border border-amber-100 font-extrabold animate-pulse' };
       }
       if (fileSubmitted) {
-        return { text: 'Đã nộp bài làm', color: 'text-sky-700 bg-sky-50 border border-sky-100' };
+        return { text: student.role === 'client' ? 'Đã phản hồi' : 'Đã nộp bài làm', color: 'text-sky-700 bg-sky-50 border border-sky-100' };
       }
-      return { text: 'Chưa nộp bài', color: 'text-rose-700 bg-rose-50 border border-rose-100' };
+      return { text: student.role === 'client' ? 'Chưa phản hồi' : 'Chưa nộp bài', color: 'text-rose-700 bg-rose-50 border border-rose-100' };
     }
 
-    return { text: 'Không có bài tập', color: 'text-slate-500 bg-slate-50 border border-slate-100' };
+    return { text: student.role === 'client' ? 'Không có tệp' : 'Không có bài tập', color: 'text-slate-500 bg-slate-50 border border-slate-100' };
   };
 
   const handleNavigateToHomework = (classId: string) => {
@@ -758,13 +768,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
             {/* Mobile utilities: aligned beautifully in line with logo */}
             <div className="flex items-center gap-2.5 md:hidden">
-              <button 
-                onClick={handleInstallClick}
-                className="w-9 h-9 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-600 flex items-center justify-center transition-all cursor-pointer border border-sky-100/50"
-                title="Ghim ra màn hình chính"
-              >
-                <Smartphone className="w-5 h-5" />
-              </button>
               <StudentNotificationBell tutorId={tutorId} studentId={studentId} onNavigateToHomework={handleNavigateToHomework} />
               <div 
                 onClick={() => setShowStudentDetailsModal(true)}
@@ -803,14 +806,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
           {/* Desktop Navigation Utilities & Profile */}
           <div className="hidden md:flex items-center gap-4 shrink-0">
-            <button 
-              onClick={handleInstallClick}
-              className="flex items-center gap-2 px-3.5 py-1.5 bg-gradient-to-r from-sky-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 border border-sky-100/60 text-sky-700 text-xs font-bold rounded-full transition-all cursor-pointer shadow-xs"
-              title="Ghim cổng học sinh/khách hàng này vào màn hình chính điện thoại hoặc máy tính"
-            >
-              <Smartphone className="w-4 h-4 text-sky-500" />
-              <span>Ghim màn hình chính</span>
-            </button>
             <StudentNotificationBell tutorId={tutorId} studentId={studentId} onNavigateToHomework={handleNavigateToHomework} />
             <div 
               onClick={() => setShowStudentDetailsModal(true)}
@@ -1161,7 +1156,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                 <FileText className="w-7 h-7" />
                               </div>
                               <div className="min-w-0">
-                                <p className="text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">📚 Bài tập về nhà / Homework</p>
+                                <p className="text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">{student.role === 'client' ? '📁 Tệp đính kèm / Attachment' : '📚 Bài tập về nhà / Homework'}</p>
                                 <p className="text-lg font-extrabold text-sky-950 truncate max-w-[200px] sm:max-w-md">{cls.homeworkFile.name}</p>
                                 <p className="text-sm font-semibold text-slate-400 mt-1">
                                   {(cls.homeworkFile.size / 1024).toFixed(1)} KB • {cls.homeworkFile.name.split('.').pop()?.toUpperCase()}
@@ -1173,7 +1168,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                               onClick={() => handleDownloadHomework(cls)}
                               className="px-6 py-3 text-sm font-extrabold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-sm hover:shadow-md transition-all flex items-center gap-2 self-stretch sm:self-auto justify-center cursor-pointer shrink-0 border-none"
                             >
-                              <Paperclip className="w-4 h-4" /> Tải đề bài về
+                              <Paperclip className="w-4 h-4" /> {student.role === 'client' ? 'Tải tệp đính kèm' : 'Tải đề bài về'}
                             </button>
                           </div>
                         )}
@@ -1196,9 +1191,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             {homeworkSessions.length === 0 ? (
               <div className="bg-white rounded-3xl p-12 text-center border border-sky-50 shadow-lg shadow-sky-900/5">
                 <FileText className="w-16 h-16 text-slate-200 mx-auto mb-4" />
-                <h3 className="text-lg font-bold text-slate-700 mb-1">Chưa có bài tập nào</h3>
+                <h3 className="text-lg font-bold text-slate-700 mb-1">{student.role === 'client' ? 'Chưa có tệp đính kèm nào' : 'Chưa có bài tập nào'}</h3>
                 <p className="text-sm font-medium text-slate-400 max-w-sm mx-auto">
-                  Tuyệt vời! Hiện tại bạn không có bài tập về nhà nào cần hoàn thành.
+                  {student.role === 'client' ? 'Hiện tại chưa có tài liệu/tệp đính kèm nào được giao.' : 'Tuyệt vời! Hiện tại bạn không có bài tập về nhà nào cần hoàn thành.'}
                 </p>
               </div>
             ) : (
@@ -1233,7 +1228,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                             onClick={() => handleDownloadHomework(cls)}
                             className="px-5 py-2.5 text-sm font-bold text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100 rounded-xl transition-all flex items-center gap-2 cursor-pointer"
                           >
-                            <Download className="w-4 h-4" /> Tải đề bài
+                            <Download className="w-4 h-4" /> {student.role === 'client' ? 'Tải tệp đính kèm' : 'Tải đề bài'}
                           </button>
                         )}
 
@@ -2353,7 +2348,19 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               </div>
 
               {/* Modal Footer */}
-              <div className="bg-slate-50 border-t border-slate-100 p-5 flex justify-end gap-3 rounded-b-[32px]">
+              <div className="bg-slate-50 border-t border-slate-100 p-5 flex justify-between gap-3 rounded-b-[32px] items-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowStudentDetailsModal(false);
+                    handleInstallClick();
+                  }}
+                  className="flex items-center gap-2 px-4 py-3 text-sky-600 bg-sky-50 hover:bg-sky-100 rounded-2xl transition-all cursor-pointer font-bold text-xs"
+                >
+                  <Smartphone className="w-4 h-4" />
+                  <span className="hidden sm:inline">Hướng dẫn cài đặt & sử dụng</span>
+                  <span className="sm:hidden">HD Cài đặt</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowStudentDetailsModal(false)}
@@ -2856,7 +2863,7 @@ function StudentNotificationBell({ tutorId, studentId, onNavigateToHomework }: {
 
                       {hasClassId && (
                         <div className="pl-4 text-[10px] font-bold text-sky-600 flex items-center gap-0.5 group-hover:text-sky-700 transition-colors mt-0.5">
-                          Xem bài tập này <span className="translate-x-0 group-hover:translate-x-0.5 transition-transform">→</span>
+                          Xem chi tiết <span className="translate-x-0 group-hover:translate-x-0.5 transition-transform">→</span>
                         </div>
                       )}
                     </div>

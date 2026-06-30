@@ -19,6 +19,28 @@ if (isSharedPath) {
   if (parts.length >= 4) {
     tutorId = parts[2];
     studentId = parts[3];
+    
+    // Dynamically update the manifest for the student portal so "Add to Home Screen" uses the portal URL
+    const manifestEl = document.querySelector('link[rel="manifest"]');
+    if (manifestEl) {
+      const portalManifest = {
+        name: "Cổng Học Viên",
+        short_name: "Học Viên",
+        description: "Cổng thông tin học viên TutorFlow",
+        start_url: window.location.pathname + window.location.search,
+        display: "standalone",
+        background_color: "#ffffff",
+        theme_color: "#0ea5e9",
+        icons: [
+          { src: "/icon.svg", sizes: "192x192", type: "image/svg+xml" },
+          { src: "/icon.svg", sizes: "512x512", type: "image/svg+xml" },
+          { src: "/logo.png", sizes: "512x512", type: "image/png" }
+        ]
+      };
+      
+      const blob = new Blob([JSON.stringify(portalManifest)], { type: 'application/json' });
+      manifestEl.setAttribute('href', URL.createObjectURL(blob));
+    }
   }
 }
 
