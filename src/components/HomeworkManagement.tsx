@@ -1759,9 +1759,12 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                         if (auth.currentUser) {
                           try {
                             const notificationsRef = collection(db, `users/${auth.currentUser.uid}/students/${assignStudentId}/notifications`);
+                            const isFile = !!assignFile;
                             await addDoc(notificationsRef, {
-                              title: 'Bài tập về nhà mới',
-                              message: `Gia sư đã giao bài tập mới: ${assignTopic}`,
+                              title: isFile ? 'Tệp đính kèm mới 📎' : 'Thông tin môn học vừa hoàn thành 📝',
+                              message: isFile 
+                                ? `Tuấn Kiệt vừa gởi tệp đính kèm với môn "${assignTopic || 'Không xác định'}"`
+                                : `Tuấn Kiệt vừa gởi thông tin môn học vừa hoàn thành "${assignTopic || 'Không xác định'}"`,
                               type: 'homework',
                               timestamp: new Date().toISOString(),
                               read: false,

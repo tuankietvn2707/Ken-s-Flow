@@ -267,7 +267,7 @@ export default function App() {
         user.uid,
         notification.studentId,
         'Học phí đã được xác nhận ✅',
-        `Giáo viên đã xác nhận bạn đóng thành công học phí ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(notification.amount)} cho ${notification.classesCount} buổi học.`,
+        `TutorFlow đã xác nhận bạn đóng thành công học phí ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(notification.amount)} cho ${notification.classesCount} buổi học.`,
         'payment'
       );
 
@@ -292,7 +292,7 @@ export default function App() {
         user.uid,
         notification.studentId,
         'Yêu cầu học phí bị từ chối ❌',
-        `Giáo viên từ chối xác nhận thanh toán số tiền ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(notification.amount)}. Vui lòng kiểm tra lại nội dung chuyển khoản hoặc liên hệ giáo viên.`,
+        `TutorFlow từ chối xác nhận thanh toán số tiền ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(notification.amount)}. Vui lòng kiểm tra lại nội dung chuyển khoản hoặc liên hệ TutorFlow.`,
         'payment'
       );
 
@@ -707,11 +707,16 @@ export default function App() {
                                (!prevCls.teacherFeedback || prevCls.teacherFeedback.feedbackAt !== cls.teacherFeedback.feedbackAt);
 
         if (hasNewHomework) {
+          const isFile = !!cls.homeworkFile;
+          const title = isFile ? 'Tệp đính kèm mới 📎' : 'Thông tin môn học vừa hoàn thành 📝';
+          const message = isFile 
+            ? `Tuấn Kiệt vừa gởi tệp đính kèm với môn "${cls.topic || 'Không xác định'}"`
+            : `Tuấn Kiệt vừa gởi thông tin môn học vừa hoàn thành "${cls.topic || 'Không xác định'}"`;
           await createStudentNotification(
             user.uid,
             cls.studentId,
-            'Bài tập mới được giao 📝',
-            `Giáo viên vừa giao bài tập mới cho buổi học ngày ${new Date(cls.date).toLocaleDateString('vi-VN')}.`,
+            title,
+            message,
             'homework',
             cls.id
           );
@@ -721,8 +726,8 @@ export default function App() {
           await createStudentNotification(
             user.uid,
             cls.studentId,
-            'Bài tập đã được chấm điểm ⭐',
-            `Bài tập buổi học ngày ${new Date(cls.date).toLocaleDateString('vi-VN')} đã được chấm điểm. Điểm số: ${cls.teacherFeedback?.grade || 'Đã đánh giá'}. Nhận xét: ${cls.teacherFeedback?.comment || 'Không có'}`,
+            'Môn học đã được phản hồi ⭐',
+            `Môn học ngày ${new Date(cls.date).toLocaleDateString('vi-VN')} đã được phản hồi. Đánh giá: ${cls.teacherFeedback?.grade || 'Đã đánh giá'}. Nhận xét: ${cls.teacherFeedback?.comment || 'Không có'}`,
             'grade',
             cls.id
           );
@@ -1535,7 +1540,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.3.6</span>
+            <span>Version v1.3.7</span>
           </div>
         </footer>
       </main>

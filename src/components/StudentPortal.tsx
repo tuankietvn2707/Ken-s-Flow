@@ -62,6 +62,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [showStudentDetailsModal, setShowStudentDetailsModal] = useState(false);
   const [showWeeklyScheduleModal, setShowWeeklyScheduleModal] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [downloadingFileId, setDownloadingFileId] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<number>(0);
 
   // PWA & Home screen pinning states
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -393,32 +395,80 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const handleDownloadHomework = async (cls: ClassSession) => {
     if (!cls.homeworkFile) return;
 
+    setDownloadingFileId(cls.id);
+    setDownloadProgress(0);
+
     if (cls.homeworkFile.data === 'chunked') {
-      const toastId = toast.loading('Đang chuẩn bị tải tệp về, vui lòng chờ...');
+      const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
+      let progress = 0;
+      const interval = setInterval(() => {
+        progress += Math.floor(Math.random() * 15) + 5;
+        if (progress > 95) progress = 95;
+        setDownloadProgress(progress);
+        toast.loading(`Đang tải tệp về: ${progress}%`, { id: toastId });
+      }, 150);
+
       try {
         const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/chunks`);
         const snapshot = await getDocs(chunksRef);
+        clearInterval(interval);
+        
+        setDownloadProgress(98);
+        toast.loading(`Đang xử lý tệp: 98%`, { id: toastId });
+        
         let sortedChunks = snapshot.docs.map(d => d.data());
         sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
         
         const fullBase64 = sortedChunks.map(c => c.data).join('');
         
+        setDownloadProgress(100);
         downloadBase64File(fullBase64, cls.homeworkFile.name);
         
         toast.dismiss(toastId);
         toast.success('Tải tệp xuống thành công!');
       } catch (error) {
+        clearInterval(interval);
         console.error("Error downloading chunked file:", error);
         toast.dismiss(toastId);
         toast.error('Lỗi khi tải tệp. Vui lòng thử lại.');
+      } finally {
+        setTimeout(() => {
+          setDownloadingFileId(null);
+          setDownloadProgress(0);
+        }, 500);
       }
     } else {
-      // Trigger download
+      const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
+      setDownloadProgress(20);
+      toast.loading('Đang tải tệp về: 20%', { id: toastId });
+      
       try {
-        downloadBase64File(cls.homeworkFile.data, cls.homeworkFile.name);
+        setTimeout(() => {
+          setDownloadProgress(70);
+          toast.loading('Đang tải tệp về: 70%', { id: toastId });
+          
+          setTimeout(() => {
+            setDownloadProgress(100);
+            try {
+              downloadBase64File(cls.homeworkFile!.data, cls.homeworkFile!.name);
+              toast.dismiss(toastId);
+              toast.success('Tải tệp xuống thành công!');
+            } catch (err) {
+              console.error("Download failed:", err);
+              toast.dismiss(toastId);
+              toast.error('Lỗi khi tải tệp.');
+            } finally {
+              setDownloadingFileId(null);
+              setDownloadProgress(0);
+            }
+          }, 200);
+        }, 150);
       } catch (error) {
         console.error("Error doing direct download:", error);
+        toast.dismiss(toastId);
         toast.error('Lỗi khi tải tệp.');
+        setDownloadingFileId(null);
+        setDownloadProgress(0);
       }
     }
   };
@@ -1178,25 +1228,43 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         </div>
 
                         {cls.homeworkFile && (
-                          <div className="mt-6 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
-                            <div className="flex items-center gap-5">
-                              <div className="p-4 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
-                                <FileText className="w-7 h-7" />
+                          <div className="mt-6 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 overflow-hidden">
+                            <div className="flex items-center gap-4 min-w-0 w-full lg:w-auto">
+                              <div className="p-3 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
+                                <FileText className="w-6 h-6" />
                               </div>
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">{student.role === 'client' ? '📁 Tệp đính kèm / Attachment' : '📚 Bài tập về nhà / Homework'}</p>
-                                <p className="text-lg font-extrabold text-sky-950 truncate max-w-[200px] sm:max-w-md">{cls.homeworkFile.name}</p>
-                                <p className="text-sm font-semibold text-slate-400 mt-1">
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[10px] sm:text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-1">{student.role === 'client' ? '📁 Tệp đính kèm / Attachment' : '📚 Bài tập về nhà / Homework'}</p>
+                                <p className="text-sm sm:text-base font-extrabold text-sky-950 truncate max-w-full">{cls.homeworkFile.name}</p>
+                                <p className="text-[10px] sm:text-xs font-semibold text-slate-400 mt-0.5">
                                   {(cls.homeworkFile.size / 1024).toFixed(1)} KB • {cls.homeworkFile.name.split('.').pop()?.toUpperCase()}
                                 </p>
                               </div>
                             </div>
                             <button
                               type="button"
+                              disabled={downloadingFileId !== null}
                               onClick={() => handleDownloadHomework(cls)}
-                              className="px-6 py-3 text-sm font-extrabold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-sm hover:shadow-md transition-all flex items-center gap-2 self-stretch sm:self-auto justify-center cursor-pointer shrink-0 border-none"
+                              className={`px-5 py-2.5 text-xs font-extrabold text-white rounded-xl shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 self-stretch lg:self-auto justify-center cursor-pointer shrink-0 border-none relative overflow-hidden ${
+                                downloadingFileId === cls.id ? 'bg-sky-700 pointer-events-none' : 'bg-sky-600 hover:bg-sky-700'
+                              }`}
                             >
-                              <Paperclip className="w-4 h-4" /> {student.role === 'client' ? 'Tải tệp đính kèm' : 'Tải đề bài về'}
+                              {downloadingFileId === cls.id && (
+                                <div className="absolute inset-y-0 left-0 bg-sky-500/40 transition-all duration-200" style={{ width: `${downloadProgress}%` }} />
+                              )}
+                              <span className="relative flex items-center gap-1.5">
+                                {downloadingFileId === cls.id ? (
+                                  <>
+                                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                                    Đang tải ({downloadProgress}%)
+                                  </>
+                                ) : (
+                                  <>
+                                    <Paperclip className="w-3.5 h-3.5" />
+                                    {student.role === 'client' ? 'Tải tệp đính kèm' : 'Tải đề bài về'}
+                                  </>
+                                )}
+                              </span>
                             </button>
                           </div>
                         )}
@@ -1253,10 +1321,30 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                         {cls.homeworkFile && (
                           <button
                             type="button"
+                            disabled={downloadingFileId !== null}
                             onClick={() => handleDownloadHomework(cls)}
-                            className="px-5 py-2.5 text-sm font-bold text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100 rounded-xl transition-all flex items-center gap-2 cursor-pointer"
+                            className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer border relative overflow-hidden ${
+                              downloadingFileId === cls.id 
+                                ? 'text-sky-800 bg-sky-100 border-sky-200 pointer-events-none' 
+                                : 'text-sky-700 bg-sky-50 hover:bg-sky-100/65 border-sky-100'
+                            }`}
                           >
-                            <Download className="w-4 h-4" /> {student.role === 'client' ? 'Tải tệp đính kèm' : 'Tải đề bài'}
+                            {downloadingFileId === cls.id && (
+                              <div className="absolute inset-y-0 left-0 bg-sky-200/50 transition-all duration-200" style={{ width: `${downloadProgress}%` }} />
+                            )}
+                            <span className="relative flex items-center gap-1.5">
+                              {downloadingFileId === cls.id ? (
+                                <>
+                                  <span className="w-3.5 h-3.5 border-2 border-sky-700 border-t-transparent rounded-full animate-spin shrink-0" />
+                                  Đang tải ({downloadProgress}%)
+                                </>
+                              ) : (
+                                <>
+                                  <Download className="w-3.5 h-3.5" />
+                                  {student.role === 'client' ? 'Tải tệp đính kèm' : 'Tải đề bài'}
+                                </>
+                              )}
+                            </span>
                           </button>
                         )}
 
@@ -2697,7 +2785,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.3.6</span>
+          <span>Version v1.3.7</span>
         </div>
       </footer>
     </div>
