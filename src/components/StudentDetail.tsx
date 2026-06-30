@@ -7,7 +7,10 @@ import { Card, CardContent } from './ui/Card';
 import { Modal } from './ui/Modal';
 import { motion, AnimatePresence } from 'motion/react';
 import { GoogleGenAI } from '@google/genai';
-import { auth } from '../firebase';
+import { auth, db } from '../firebase';
+import { collection, getDocs } from 'firebase/firestore';
+import { downloadBase64File } from '../lib/utils';
+import { toast } from 'sonner';
 import { QRCodeSVG } from 'qrcode.react';
 
 interface Props {
@@ -159,11 +162,37 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    const link = document.createElement('a');
-                    link.href = cls.homeworkFile!.data;
-                    link.download = cls.homeworkFile!.name;
-                    link.click();
+                  onClick={async () => {
+                    if (!cls.homeworkFile) return;
+                    if (cls.homeworkFile.data === 'chunked') {
+                      const tutorId = auth.currentUser?.uid;
+                      if (!tutorId) {
+                        toast.error('Không tìm thấy thông tin gia sư.');
+                        return;
+                      }
+                      const toastId = toast.loading('Đang chuẩn bị tải tệp về, vui lòng chờ...');
+                      try {
+                        const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/chunks`);
+                        const snapshot = await getDocs(chunksRef);
+                        let sortedChunks = snapshot.docs.map(d => d.data());
+                        sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
+                        const fullBase64 = sortedChunks.map(c => c.data).join('');
+                        downloadBase64File(fullBase64, cls.homeworkFile.name);
+                        toast.dismiss(toastId);
+                        toast.success('Tải tệp xuống thành công!');
+                      } catch (error) {
+                        console.error("Error downloading chunked file:", error);
+                        toast.dismiss(toastId);
+                        toast.error('Lỗi khi tải tệp. Vui lòng thử lại.');
+                      }
+                    } else {
+                      try {
+                        downloadBase64File(cls.homeworkFile.data, cls.homeworkFile.name);
+                      } catch (error) {
+                        console.error("Error direct download:", error);
+                        toast.error('Lỗi khi tải tệp.');
+                      }
+                    }
                   }}
                   className="px-4 py-2 text-xs font-extrabold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-sm transition-all flex items-center gap-1.5 self-stretch sm:self-auto justify-center cursor-pointer shrink-0"
                 >

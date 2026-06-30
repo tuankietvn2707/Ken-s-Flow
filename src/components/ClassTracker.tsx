@@ -4,6 +4,7 @@ import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCir
 import { db, auth } from '../firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
+import { downloadBase64File } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -286,12 +287,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
         
         const fullBase64 = sortedChunks.map(c => c.data).join('');
         
-        const link = document.createElement('a');
-        link.href = fullBase64;
-        link.download = homeworkFile.name;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        downloadBase64File(fullBase64, homeworkFile.name);
         
         toast.dismiss(toastId);
         toast.success('Tải tệp xuống thành công!');
@@ -304,12 +300,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
       }
     } else if (homeworkFile.data && homeworkFile.data !== 'chunked') {
       try {
-        const link = document.createElement('a');
-        link.href = homeworkFile.data;
-        link.download = homeworkFile.name;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        downloadBase64File(homeworkFile.data, homeworkFile.name);
       } catch (error) {
         console.error("Error direct downloading:", error);
         toast.error('Lỗi khi tải tệp.');

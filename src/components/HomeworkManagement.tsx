@@ -2,10 +2,12 @@ import React, { useState, useRef } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
 import { BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { toast } from 'sonner';
+import { downloadBase64File } from '../lib/utils';
 import { Button } from './ui/Button';
 import mammoth from 'mammoth';
 import { auth, db } from '../firebase';
-import { addDoc, collection } from 'firebase/firestore';
+import { addDoc, collection, getDocs } from 'firebase/firestore';
 
 interface Props {
   students: Student[];
@@ -258,10 +260,15 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
 
   const handleEditFileChange = (file: File) => {
     setEditFileError('');
-    const MAX_SIZE = 2 * 1024 * 1024; // 2MB
+    // Increase size limit to 1GB to align with ClassTracker
+    const MAX_SIZE = 1024 * 1024 * 1024; // 1GB
     if (file.size > MAX_SIZE) {
-      setEditFileError('File vượt quá giới hạn 2MB. Vui lòng chọn file nhỏ hơn.');
+      setEditFileError('File vượt quá giới hạn 1GB. Vui lòng chọn file nhỏ hơn.');
       return;
+    }
+    
+    if (file.size > 10 * 1024 * 1024) {
+      toast.warning('Tải lên file lớn có thể gây chậm trình duyệt.');
     }
     
     const reader = new FileReader();
@@ -583,11 +590,37 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                   {selectedClass.homeworkFile && (
                     <button
                       type="button"
-                      onClick={() => {
-                        const link = document.createElement('a');
-                        link.href = selectedClass.homeworkFile!.data;
-                        link.download = selectedClass.homeworkFile!.name;
-                        link.click();
+                      onClick={async () => {
+                        if (!selectedClass.homeworkFile) return;
+                        if (selectedClass.homeworkFile.data === 'chunked') {
+                          const tutorId = auth.currentUser?.uid;
+                          if (!tutorId) {
+                            toast.error('Không tìm thấy thông tin gia sư.');
+                            return;
+                          }
+                          const toastId = toast.loading('Đang chuẩn bị tải tệp về, vui lòng chờ...');
+                          try {
+                            const chunksRef = collection(db, `users/${tutorId}/classes/${selectedClass.id}/chunks`);
+                            const snapshot = await getDocs(chunksRef);
+                            let sortedChunks = snapshot.docs.map(d => d.data());
+                            sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
+                            const fullBase64 = sortedChunks.map(c => c.data).join('');
+                            downloadBase64File(fullBase64, selectedClass.homeworkFile.name);
+                            toast.dismiss(toastId);
+                            toast.success('Tải tệp xuống thành công!');
+                          } catch (error) {
+                            console.error("Error downloading chunks:", error);
+                            toast.dismiss(toastId);
+                            toast.error('Lỗi khi tải tệp.');
+                          }
+                        } else {
+                          try {
+                            downloadBase64File(selectedClass.homeworkFile.data, selectedClass.homeworkFile.name);
+                          } catch (error) {
+                            console.error("Error downloading file:", error);
+                            toast.error('Lỗi khi tải tệp.');
+                          }
+                        }
                       }}
                       className="px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
                     >
@@ -714,7 +747,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                           if (file) handleEditFileChange(file);
                         }}
                         className="hidden"
-                        accept=".doc,.docx,.pdf,image/*"
+                        accept=".doc,.docx,.pdf,.zip,image/*"
                       />
 
                       {editFileError && (
@@ -836,13 +869,20 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                   </p>
                                 </div>
                               </div>
-                              <button
+                               <button
                                 type="button"
                                 onClick={() => {
-                                  const link = document.createElement('a');
-                                  link.href = selectedClass.studentSubmission!.file!.data;
-                                  link.download = selectedClass.studentSubmission!.file!.name;
-                                  link.click();
+                                  if (selectedClass.studentSubmission?.file) {
+                                    try {
+                                      downloadBase64File(
+                                        selectedClass.studentSubmission.file.data,
+                                        selectedClass.studentSubmission.file.name
+                                      );
+                                    } catch (error) {
+                                      console.error("Error downloading student submission file:", error);
+                                      toast.error("Lỗi khi tải bài nộp.");
+                                    }
+                                  }
                                 }}
                                 className="px-3.5 py-1.5 text-xs font-bold text-emerald-700 bg-white border border-emerald-100 hover:bg-emerald-50/50 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
                               >
@@ -1671,7 +1711,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                           reader.readAsDataURL(file);
                         }}
                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip"
                       />
                       {assignFile ? (
                         <div className="text-sky-600 font-medium text-sm flex items-center justify-center gap-2">

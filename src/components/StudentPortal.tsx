@@ -16,7 +16,10 @@ import {
 } from 'recharts';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
+import { type ClassValue, clsx } from "clsx"
 import { toast } from 'sonner';
+import { downloadBase64File } from '../lib/utils';
+
 
 const DefaultAvatar = ({ gender }: { gender?: string }) => {
   const isFemale = gender === 'Nữ';
@@ -400,12 +403,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         
         const fullBase64 = sortedChunks.map(c => c.data).join('');
         
-        const link = document.createElement('a');
-        link.href = fullBase64;
-        link.download = cls.homeworkFile.name;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        downloadBase64File(fullBase64, cls.homeworkFile.name);
         
         toast.dismiss(toastId);
         toast.success('Tải tệp xuống thành công!');
@@ -417,12 +415,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     } else {
       // Trigger download
       try {
-        const link = document.createElement('a');
-        link.href = cls.homeworkFile.data;
-        link.download = cls.homeworkFile.name;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        downloadBase64File(cls.homeworkFile.data, cls.homeworkFile.name);
       } catch (error) {
         console.error("Error doing direct download:", error);
         toast.error('Lỗi khi tải tệp.');
@@ -483,7 +476,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     setFileError('');
   };
 
-  const createTutorNotification = async (cls: ClassSession, type: 'homework_submit' | 'homework_draft') => {
+  const createTutorNotification = async (cls: ClassSession, type: 'homework_submit' | 'homework_draft', hasFile?: boolean) => {
     try {
       const notificationData = {
         studentId,
@@ -493,7 +486,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         status: 'pending',
         read: false,
         classId: cls.id,
-        topic: cls.topic
+        topic: cls.topic,
+        hasFile: !!hasFile
       };
       const notificationsRef = collection(db, `users/${tutorId}/notifications`);
       await addDoc(notificationsRef, notificationData);
@@ -527,7 +521,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       });
 
       // Send notification to tutor
-      await createTutorNotification(cls, isDraft ? 'homework_draft' : 'homework_submit');
+      await createTutorNotification(cls, isDraft ? 'homework_draft' : 'homework_submit', !!answerFile);
 
       // Update local state
       setClasses(prev => prev.map(c => c.id === cls.id ? {
@@ -1834,16 +1828,17 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                               </div>
 
                               {/* Upload Section */}
-                              <div className="space-y-1.5">
-                                <label className="text-xs font-bold text-slate-500 flex items-center gap-1">
-                                  <Paperclip className="w-3.5 h-3.5" />
-                                  Đính kèm file lời giải (Word, PDF, ảnh... Max 2MB)
+                              <div className="space-y-2">
+                                <label className="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
+                                  <Paperclip className="w-3.5 h-3.5 text-slate-400" />
+                                  Tệp đính kèm lời giải (Word, PDF, ảnh, zip... Max 2MB)
                                 </label>
 
                                 {!answerFile ? (
-                                  <div
+                                  <button
+                                    type="button"
                                     onClick={() => fileInputRef.current?.click()}
-                                    className="border-2 border-dashed border-sky-100 hover:border-sky-300 rounded-xl p-4 bg-sky-50/10 hover:bg-sky-50/30 transition-all text-center cursor-pointer group"
+                                    className="w-full flex items-center justify-center gap-2 border border-dashed border-sky-200 hover:border-sky-400 hover:bg-sky-50/20 active:bg-sky-50/40 rounded-xl py-2.5 px-4 transition-all text-center cursor-pointer group bg-transparent focus:outline-none"
                                   >
                                     <input
                                       type="file"
@@ -1853,27 +1848,25 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                         if (file) handleFileChange(file);
                                       }}
                                       className="hidden"
-                                      accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.txt"
+                                      accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.txt,.zip"
                                     />
-                                    <div className="flex flex-col items-center justify-center gap-1">
-                                      <Upload className="w-5 h-5 text-sky-500 group-hover:scale-110 transition-transform" />
-                                      <p className="text-xs font-bold text-slate-600">Chọn file hoặc kéo thả vào đây</p>
-                                    </div>
-                                  </div>
+                                    <Upload className="w-4 h-4 text-sky-500 group-hover:scale-110 transition-transform shrink-0" />
+                                    <span className="text-xs font-bold text-slate-700">Chọn tệp bài làm đính kèm...</span>
+                                  </button>
                                 ) : (
-                                  <div className="bg-sky-50/35 border border-sky-100 rounded-xl p-3 flex items-center justify-between">
+                                  <div className="bg-sky-50/30 border border-sky-100 rounded-xl py-2 px-3 flex items-center justify-between gap-2 min-w-0">
                                     <div className="flex items-center gap-2 min-w-0">
                                       <FileText className="w-4 h-4 text-sky-600 shrink-0" />
-                                      <span className="text-xs font-bold text-slate-700 truncate max-w-[200px]">{answerFile.name}</span>
+                                      <span className="text-xs font-bold text-slate-700 truncate">{answerFile.name}</span>
                                     </div>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-1.5 shrink-0">
                                       <span className="text-[10px] font-semibold text-slate-400">
                                         {(answerFile.size / 1024).toFixed(1)} KB
                                       </span>
                                       <button
                                         type="button"
                                         onClick={() => setAnswerFile(null)}
-                                        className="text-rose-500 hover:bg-rose-50 p-1 rounded-lg transition-all cursor-pointer"
+                                        className="text-rose-500 hover:bg-rose-50 p-1.5 rounded-lg transition-all cursor-pointer border-none bg-transparent"
                                       >
                                         <X className="w-3.5 h-3.5" />
                                       </button>
@@ -2704,7 +2697,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.3.5</span>
+          <span>Version v1.3.6</span>
         </div>
       </footer>
     </div>

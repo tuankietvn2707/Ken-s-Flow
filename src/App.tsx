@@ -579,17 +579,36 @@ export default function App() {
       // Chunk file if needed to prevent 1MB Firestore limit
       if (cleanCls.homeworkFile && cleanCls.homeworkFile.data && cleanCls.homeworkFile.data.startsWith('data:')) {
         const dataStr = cleanCls.homeworkFile.data;
-        const chunkSize = 200000; // 200KB per chunk
+        // Large chunk size (800KB) is highly optimal for Firestore (1MB max document size)
+        const chunkSize = 800000; 
         const totalChunks = Math.ceil(dataStr.length / chunkSize);
+        
+        let toastId: any = null;
+        if (dataStr.length > 5 * 1024 * 1024) {
+          toastId = toast.loading(`Đang tải lên tài liệu lớn (${(dataStr.length / 1024 / 1024).toFixed(1)} MB)...`);
+        }
 
-        // Save chunks
+        // Save chunks in parallel batches to prevent connection bottleneck
+        const CONCURRENCY = 15;
+        const tasks = [];
         for (let i = 0; i < totalChunks; i++) {
           const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
-          await setDoc(doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${i}`), {
-            chunkIndex: i,
-            data: chunkData
-          });
+          tasks.push({ index: i, data: chunkData });
         }
+
+        for (let i = 0; i < tasks.length; i += CONCURRENCY) {
+          const batch = tasks.slice(i, i + CONCURRENCY);
+          await Promise.all(
+            batch.map(task => 
+              setDoc(doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`), {
+                chunkIndex: task.index,
+                data: task.data
+              })
+            )
+          );
+        }
+
+        if (toastId) toast.dismiss(toastId);
 
         // Replace with placeholder
         cleanCls.homeworkFile.data = "chunked";
@@ -615,8 +634,14 @@ export default function App() {
       if (cleanCls.homeworkFile) {
         if (cleanCls.homeworkFile.data && cleanCls.homeworkFile.data.startsWith('data:')) {
           const dataStr = cleanCls.homeworkFile.data;
-          const chunkSize = 200000; // 200KB per chunk
+          // Large chunk size (800KB) is highly optimal for Firestore (1MB max document size)
+          const chunkSize = 800000; 
           const totalChunks = Math.ceil(dataStr.length / chunkSize);
+
+          let toastId: any = null;
+          if (dataStr.length > 5 * 1024 * 1024) {
+            toastId = toast.loading(`Đang tải lên tài liệu lớn (${(dataStr.length / 1024 / 1024).toFixed(1)} MB)...`);
+          }
 
           // Clear previous chunks
           try {
@@ -631,14 +656,27 @@ export default function App() {
             console.warn("Could not clear previous chunks:", e);
           }
 
-          // Save new chunks
+          // Save new chunks in parallel batches to prevent connection bottleneck
+          const CONCURRENCY = 15;
+          const tasks = [];
           for (let i = 0; i < totalChunks; i++) {
             const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
-            await setDoc(doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${i}`), {
-              chunkIndex: i,
-              data: chunkData
-            });
+            tasks.push({ index: i, data: chunkData });
           }
+
+          for (let i = 0; i < tasks.length; i += CONCURRENCY) {
+            const batch = tasks.slice(i, i + CONCURRENCY);
+            await Promise.all(
+              batch.map(task => 
+                setDoc(doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`), {
+                  chunkIndex: task.index,
+                  data: task.data
+                })
+              )
+            );
+          }
+
+          if (toastId) toast.dismiss(toastId);
 
           cleanCls.homeworkFile.data = "chunked";
         }
@@ -1497,7 +1535,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.3.5</span>
+            <span>Version v1.3.6</span>
           </div>
         </footer>
       </main>
@@ -1764,9 +1802,23 @@ function NotificationMenu({
                           <span className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${!n.read ? 'bg-sky-500 animate-pulse' : 'bg-slate-300'}`} />
                           <div>
                             <p className="text-xs font-extrabold text-slate-800">
-                              {n.studentName} <span className="font-normal text-slate-500">
-                                {n.type === 'homework_submit' ? 'đã nộp bài tập' : n.type === 'homework_draft' ? 'đã lưu nháp bài tập' : 'đã báo đóng học phí'}
-                              </span>
+                              {n.type === 'payment' ? (
+                                <>
+                                  {n.studentName} <span className="font-normal text-slate-500">đã báo đóng học phí</span>
+                                </>
+                              ) : n.type === 'homework_draft' ? (
+                                <>
+                                  {n.studentName} <span className="font-normal text-slate-500">đã lưu nháp bài tập môn "{n.topic || 'Không xác định'}"</span>
+                                </>
+                              ) : n.hasFile ? (
+                                <>
+                                  {n.studentName} <span className="font-normal text-slate-500">vừa gởi tệp đính kèm với môn "{n.topic || 'Không xác định'}"</span>
+                                </>
+                              ) : (
+                                <>
+                                  {n.studentName} <span className="font-normal text-slate-500">vừa gởi thông tin môn học vừa hoàn thành "{n.topic || 'Không xác định'}"</span>
+                                </>
+                              )}
                             </p>
                             <p className="text-[10px] text-slate-400 font-medium mt-0.5">{dateStr}</p>
                           </div>
