@@ -71,6 +71,13 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
     
     return `${startTime} - ${pad(endHours)}:${pad(endMinutes)}`;
   };
+
+  const formatThousandSeparator = (val: string | number | undefined | null) => {
+    if (val === undefined || val === null) return '';
+    const numStr = val.toString().replace(/[^0-9]/g, '');
+    if (!numStr) return '';
+    return new Intl.NumberFormat('en-US').format(Number(numStr));
+  };
   
   const [formData, setFormData] = useState({
     studentId: '',
@@ -338,7 +345,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
           ...classes.find(c => c.id === editingId)!,
           studentId: formData.studentId,
           type: formData.type || 'class',
-          examPrice: formData.type === 'exam_solve' ? Number(formData.examPrice) : undefined,
+          examPrice: formData.type === 'exam_solve' ? Number(formData.examPrice.toString().replace(/,/g, '')) : undefined,
           date: formData.date,
           time: formData.time,
           topic: formData.topic,
@@ -357,7 +364,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
           id: crypto.randomUUID(),
           studentId: formData.studentId,
           type: formData.type || 'class',
-          examPrice: formData.type === 'exam_solve' ? Number(formData.examPrice) : undefined,
+          examPrice: formData.type === 'exam_solve' ? Number(formData.examPrice.toString().replace(/,/g, '')) : undefined,
           date: formData.date,
           time: formData.time,
           topic: formData.topic,
@@ -386,7 +393,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
     setFormData({
       studentId: cls.studentId,
       type: cls.type || 'class',
-      examPrice: cls.examPrice?.toString() || '',
+      examPrice: cls.examPrice ? formatThousandSeparator(cls.examPrice) : '',
       date: cls.date,
       time: cls.time || '',
       topic: cls.topic,
@@ -608,10 +615,10 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                     <div className="space-y-1.5">
                       <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Exam Solving Price (VND) <span className="text-rose-500">*</span></label>
                       <Input
-                        type="number"
-                        placeholder="150000"
+                        type="text"
+                        placeholder="150,000"
                         value={formData.examPrice || ''}
-                        onChange={e => setFormData({...formData, examPrice: e.target.value})}
+                        onChange={e => setFormData({...formData, examPrice: formatThousandSeparator(e.target.value)})}
                         className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                       />
                     </div>
@@ -1235,7 +1242,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
       >
         <div className="bg-noise rounded-[32px]"></div>
         <div className="flex flex-col relative z-10">
-          <div className="px-8 py-6 border-b border-sky-100/60 bg-gradient-to-b from-white/40 to-transparent flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="px-8 py-6 border-b border-sky-100/60 bg-white/45 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <h3 className="text-xl font-extrabold text-sky-950 tracking-tight">Recent Classes</h3>
             <div className="flex items-center gap-3 bg-white/80 backdrop-blur-xl  rounded-[20px] p-1.5 border border-white shadow-[0_4px_16px_rgba(14,165,233,0.03)] focus-within:ring-2 focus-within:ring-sky-200 focus-within:shadow-[0_8px_24px_rgba(14,165,233,0.08)] transition-all duration-300">
               <div className="flex items-center pl-3">
