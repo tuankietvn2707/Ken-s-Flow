@@ -183,18 +183,8 @@ export default function App() {
     });
   }, []);
 
-  const [isNavExpanded, setIsNavExpanded] = useState(false);
+  const [hoveredTabId, setHoveredTabId] = useState<string | null>(null);
   const navRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (navRef.current && !navRef.current.contains(e.target as Node)) {
-        setIsNavExpanded(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   const [isGlobalHistoryOpen, setIsGlobalHistoryOpen] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
@@ -571,7 +561,7 @@ export default function App() {
   }, [user]);
 
   // CRUD for Classes
-  const addClass = useCallback(async (cls: ClassSession) => {
+  const addClass = useCallback(async (cls: ClassSession, onUploadProgress?: (progress: number) => void) => {
     if (!user) return;
     try {
       let cleanCls = deepClean(cls);
@@ -579,49 +569,45 @@ export default function App() {
       // Chunk file if needed to prevent 1MB Firestore limit
       if (cleanCls.homeworkFile && cleanCls.homeworkFile.data && cleanCls.homeworkFile.data.startsWith('data:')) {
         const dataStr = cleanCls.homeworkFile.data;
-        // Large chunk size (900KB) is highly optimal for Firestore (1MB max document size)
-        const chunkSize = 900000; 
+        // Large chunk size (800KB) reduces total writes while staying safely within 1MB limit
+        const chunkSize = 800000; 
         const totalChunks = Math.ceil(dataStr.length / chunkSize);
         
         let toastId: any = null;
-        if (dataStr.length > 2 * 1024 * 1024) {
-          toastId = toast.loading(`Đang xử lý tải lên... (0%)`);
-        }
+        toastId = toast.loading(`Bắt đầu xử lý tải lên... (0/${totalChunks} phần)`);
 
-        // Save chunks using writeBatch for maximum performance (max 10MB per batch)
-        const CHUNKS_PER_BATCH = 10;
-        const CONCURRENT_BATCHES = 30;
+        // Save chunks in batches with a slight delay to allow Firestore stream to clear
+        const CHUNKS_PER_BATCH = 4;
         const tasks = [];
         for (let i = 0; i < totalChunks; i++) {
           const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
           tasks.push({ index: i, data: chunkData });
         }
 
-        for (let i = 0; i < tasks.length; i += (CHUNKS_PER_BATCH * CONCURRENT_BATCHES)) {
-          const batchPromises = [];
+        for (let i = 0; i < tasks.length; i += CHUNKS_PER_BATCH) {
+          const batchTasks = tasks.slice(i, i + CHUNKS_PER_BATCH);
+          const batch = writeBatch(db);
           
-          for (let j = 0; j < CONCURRENT_BATCHES && (i + j * CHUNKS_PER_BATCH) < tasks.length; j++) {
-            const batchStartIndex = i + j * CHUNKS_PER_BATCH;
-            const batchTasks = tasks.slice(batchStartIndex, batchStartIndex + CHUNKS_PER_BATCH);
-            const batch = writeBatch(db);
-            
-            batchTasks.forEach(task => {
-              const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`);
-              batch.set(docRef, {
-                chunkIndex: task.index,
-                data: task.data
-              });
+          batchTasks.forEach(task => {
+            const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`);
+            batch.set(docRef, {
+              chunkIndex: task.index,
+              data: task.data
             });
-            
-            batchPromises.push(batch.commit());
+          });
+          
+          await batch.commit();
+          
+          const processedChunks = Math.min(tasks.length, i + batchTasks.length);
+          const progress = Math.min(100, Math.round((processedChunks / totalChunks) * 100));
+          toast.loading(`Đang tải lên... ${progress}% (${processedChunks}/${totalChunks} phần)`, { id: toastId });
+          if (onUploadProgress) {
+            onUploadProgress(progress);
           }
-          
-          await Promise.all(batchPromises);
-          
-          if (toastId) {
-            const processedChunks = Math.min(tasks.length, i + CHUNKS_PER_BATCH * CONCURRENT_BATCHES);
-            const progress = Math.min(100, Math.round((processedChunks / totalChunks) * 100));
-            toast.loading(`Đang tải lên... (${progress}%)`, { id: toastId });
+
+          // 100ms pause to allow Firestore client outbound write stream buffers to drain
+          if (i + CHUNKS_PER_BATCH < tasks.length) {
+            await new Promise(resolve => setTimeout(resolve, 100));
           }
         }
 
@@ -632,7 +618,7 @@ export default function App() {
       }
 
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
-      setClasses(prev => [cls, ...prev]);
+      setClasses(prev => [cleanCls, ...prev]);
       toast.success('Class added successfully');
     } catch (error) {
       console.error("Error adding class:", error);
@@ -641,7 +627,7 @@ export default function App() {
     }
   }, [user, deepClean]);
 
-  const updateClass = useCallback(async (cls: ClassSession) => {
+  const updateClass = useCallback(async (cls: ClassSession, onUploadProgress?: (progress: number) => void) => {
     if (!user) return;
     try {
       const prevCls = classes.find(c => c.id === cls.id);
@@ -651,14 +637,12 @@ export default function App() {
       if (cleanCls.homeworkFile) {
         if (cleanCls.homeworkFile.data && cleanCls.homeworkFile.data.startsWith('data:')) {
           const dataStr = cleanCls.homeworkFile.data;
-          // Large chunk size (900KB) is highly optimal for Firestore (1MB max document size)
-          const chunkSize = 900000; 
+          // Large chunk size (800KB) reduces total writes while staying safely within 1MB limit
+          const chunkSize = 800000; 
           const totalChunks = Math.ceil(dataStr.length / chunkSize);
 
           let toastId: any = null;
-          if (dataStr.length > 2 * 1024 * 1024) {
-            toastId = toast.loading(`Đang xử lý tải lên... (0%)`);
-          }
+          toastId = toast.loading(`Bắt đầu xử lý tải lên... (0/${totalChunks} phần)`);
 
           // Clear previous chunks
           try {
@@ -673,40 +657,38 @@ export default function App() {
             console.warn("Could not clear previous chunks:", e);
           }
 
-          // Save new chunks using writeBatch for maximum performance
-          const CHUNKS_PER_BATCH = 10;
-          const CONCURRENT_BATCHES = 30;
+          // Save new chunks sequentially with a slight delay
+          const CHUNKS_PER_BATCH = 4;
           const tasks = [];
           for (let i = 0; i < totalChunks; i++) {
             const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
             tasks.push({ index: i, data: chunkData });
           }
 
-          for (let i = 0; i < tasks.length; i += (CHUNKS_PER_BATCH * CONCURRENT_BATCHES)) {
-            const batchPromises = [];
+          for (let i = 0; i < tasks.length; i += CHUNKS_PER_BATCH) {
+            const batchTasks = tasks.slice(i, i + CHUNKS_PER_BATCH);
+            const batch = writeBatch(db);
             
-            for (let j = 0; j < CONCURRENT_BATCHES && (i + j * CHUNKS_PER_BATCH) < tasks.length; j++) {
-              const batchStartIndex = i + j * CHUNKS_PER_BATCH;
-              const batchTasks = tasks.slice(batchStartIndex, batchStartIndex + CHUNKS_PER_BATCH);
-              const batch = writeBatch(db);
-              
-              batchTasks.forEach(task => {
-                const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`);
-                batch.set(docRef, {
-                  chunkIndex: task.index,
-                  data: task.data
-                });
+            batchTasks.forEach(task => {
+              const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`);
+              batch.set(docRef, {
+                chunkIndex: task.index,
+                data: task.data
               });
-              
-              batchPromises.push(batch.commit());
+            });
+            
+            await batch.commit();
+            
+            const processedChunks = Math.min(tasks.length, i + batchTasks.length);
+            const progress = Math.min(100, Math.round((processedChunks / totalChunks) * 100));
+            toast.loading(`Đang tải lên... ${progress}% (${processedChunks}/${totalChunks} phần)`, { id: toastId });
+            if (onUploadProgress) {
+              onUploadProgress(progress);
             }
-            
-            await Promise.all(batchPromises);
-            
-            if (toastId) {
-              const processedChunks = Math.min(tasks.length, i + CHUNKS_PER_BATCH * CONCURRENT_BATCHES);
-              const progress = Math.min(100, Math.round((processedChunks / totalChunks) * 100));
-              toast.loading(`Đang tải lên... (${progress}%)`, { id: toastId });
+
+            // 100ms pause to allow Firestore client outbound write stream buffers to drain
+            if (i + CHUNKS_PER_BATCH < tasks.length) {
+              await new Promise(resolve => setTimeout(resolve, 100));
             }
           }
 
@@ -730,7 +712,7 @@ export default function App() {
       }
 
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
-      setClasses(prev => prev.map(c => c.id === cls.id ? cls : c));
+      setClasses(prev => prev.map(c => c.id === cls.id ? cleanCls : c));
 
       // Trigger student notifications if homework is updated or feedback is added
       if (prevCls) {
@@ -1178,10 +1160,11 @@ export default function App() {
             </div>
             
             <div 
+              ref={navRef}
               className="flex-shrink-0 hidden sm:flex items-center justify-center pointer-events-auto z-20"
             >
               <div 
-                className="flex items-center bg-white/80 backdrop-blur-md border border-slate-200/50 rounded-full shadow-sm p-1.5 gap-1.5 lg:gap-2"
+                className="flex items-center bg-white/80 backdrop-blur-md border border-slate-200/50 rounded-full shadow-sm p-1.5 gap-1 lg:gap-1.5 transition-all duration-300"
               >
                 {(() => {
                   const tabsList = [
@@ -1196,14 +1179,21 @@ export default function App() {
 
                   return tabsList.map((tab) => {
                     const isActive = activeTab === tab.id;
+                    const isHovered = hoveredTabId === tab.id;
+                    const isExpanded = isActive || isHovered;
                     
                     return (
                       <button
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id)}
-                        className={`relative flex items-center px-4 py-2.5 rounded-full text-xs lg:text-sm font-bold transition-all duration-200 cursor-pointer outline-none border-none bg-transparent ${
+                        onMouseEnter={() => setHoveredTabId(tab.id)}
+                        onMouseLeave={() => setHoveredTabId(null)}
+                        className={`relative flex items-center rounded-full text-xs lg:text-sm font-bold transition-all duration-300 ease-out cursor-pointer outline-none border-none bg-transparent origin-center hover:scale-[1.12] hover:-translate-y-0.5 active:scale-95 ${
+                          isExpanded ? 'px-4 py-2.5' : 'px-3.5 py-2.5'
+                        } ${
                           isActive ? 'text-sky-700' : 'text-slate-500 hover:text-slate-800'
                         }`}
+                        title={tab.label}
                       >
                         {isActive && (
                           <motion.div
@@ -1212,9 +1202,17 @@ export default function App() {
                             transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                           />
                         )}
-                        <span className="relative z-10 flex items-center whitespace-nowrap gap-1.5">
+                        <span className="relative z-10 flex items-center whitespace-nowrap">
                           <tab.icon className="w-4 h-4 shrink-0" />
-                          <span>{tab.label}</span>
+                          <span 
+                            className={`transition-all duration-300 ease-in-out overflow-hidden flex items-center ${
+                              isExpanded 
+                                ? 'max-w-40 opacity-100 ml-1.5' 
+                                : 'max-w-0 opacity-0 pointer-events-none ml-0'
+                            }`}
+                          >
+                            <span>{tab.label}</span>
+                          </span>
                         </span>
                       </button>
                     );
@@ -1574,7 +1572,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.7.0</span>
+            <span>Version v1.22.0</span>
           </div>
         </footer>
       </main>

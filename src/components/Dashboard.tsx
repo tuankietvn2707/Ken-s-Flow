@@ -361,149 +361,187 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
       </div>
       
       <motion.div 
-
         initial="hidden" animate="visible"
-        variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.12 } } }}
-        className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"
+        variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.1 } } }}
+        className="grid grid-cols-1 md:grid-cols-6 gap-6"
       >
+        {/* Bento Box 1: Active Students */}
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
+          whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+          whileTap={{ scale: 0.985 }}
           onClick={() => setActiveTab && setActiveTab('students')}
-          className="bg-white/90  border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(56,189,248,0.12)] group relative"
+          className="md:col-span-2 bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(56,189,248,0.15)] overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/60 rounded-full  -mr-10 -mt-10 transition-colors group-hover:bg-sky-200/60 pointer-events-none"></div>
-          <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-             <ArrowUpRight className="w-4 h-4 text-sky-500" />
+          <div className="absolute top-0 right-0 w-36 h-36 bg-gradient-to-br from-sky-200/40 to-sky-100/10 rounded-full -mr-8 -mt-8 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
+          <div className="absolute top-4 right-4 p-2 bg-sky-50 text-sky-500 rounded-full opacity-0 group-hover:opacity-100 transition-all duration-300 z-10 scale-90 group-hover:scale-100">
+             <ArrowUpRight className="w-4 h-4" />
           </div>
-          <div className="p-5 relative z-10 flex flex-col h-full justify-between">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="bg-gradient-to-br from-sky-100 to-sky-50 p-2.5 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
-                <Users className="h-5 w-5 text-sky-500" />
+          <div className="relative z-10 flex flex-col h-full justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-gradient-to-br from-sky-400 to-sky-500 p-3 rounded-2xl shadow-md text-white group-hover:rotate-6 transition-transform duration-300">
+                <Users className="h-5 w-5" />
               </div>
-              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1">{hasClients ? 'Students & Clients' : 'Active Students'}</dt>
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{hasClients ? 'Students & Clients' : 'Active Students'}</span>
+                <span className="text-xs font-semibold text-slate-500 mt-0.5">Danh sách & thông tin</span>
+              </div>
             </div>
-            <div className="mt-2 text-right">
-              <dd className="text-2xl lg:text-3xl font-extrabold text-slate-800 tracking-tight">
+            <div className="mt-6 flex items-baseline justify-between">
+              <span className="text-xs text-sky-600/80 font-bold bg-sky-50 px-2.5 py-1 rounded-lg">Đang hoạt động</span>
+              <span className="text-4xl font-display font-black text-slate-800 tracking-tight">
                 <NumberTicker value={students.filter(s => s.status !== 'inactive').length} />
-              </dd>
+              </span>
             </div>
           </div>
-          {/* Glare effect overlay */}
-          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/40 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
+          {/* Glare overlay */}
+          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
 
+        {/* Bento Box 2: Sessions This Week */}
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
+          whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+          whileTap={{ scale: 0.985 }}
           onClick={() => setActiveTab && setActiveTab('classes')}
-          className="bg-white/90  border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(16,185,129,0.12)] group relative"
+          className="md:col-span-2 bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(16,185,129,0.15)] overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100/60 rounded-full  -mr-10 -mt-10 transition-colors group-hover:bg-emerald-200/60 pointer-events-none"></div>
-          <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-             <ArrowUpRight className="w-4 h-4 text-emerald-500" />
+          <div className="absolute top-0 right-0 w-36 h-36 bg-gradient-to-br from-emerald-200/40 to-emerald-100/10 rounded-full -mr-8 -mt-8 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
+          <div className="absolute top-4 right-4 p-2 bg-emerald-50 text-emerald-500 rounded-full opacity-0 group-hover:opacity-100 transition-all duration-300 z-10 scale-90 group-hover:scale-100">
+             <ArrowUpRight className="w-4 h-4" />
           </div>
-          <div className="p-5 relative z-10 flex flex-col h-full justify-between">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="bg-gradient-to-br from-emerald-100 to-emerald-50 p-2.5 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
-                <Calendar className="h-5 w-5 text-emerald-600" />
+          <div className="relative z-10 flex flex-col h-full justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl shadow-md text-white group-hover:rotate-6 transition-transform duration-300">
+                <Calendar className="h-5 w-5" />
               </div>
-              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1">{hasClients ? 'Sessions / Tasks This Week' : 'Classes This Week'}</dt>
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{hasClients ? 'Sessions This Week' : 'Classes This Week'}</span>
+                <span className="text-xs font-semibold text-slate-500 mt-0.5">Lịch học tuần này</span>
+              </div>
             </div>
-            <div className="mt-2 text-right">
-              <dd className="text-2xl lg:text-3xl font-extrabold text-slate-800 tracking-tight">
+            <div className="mt-6 flex items-baseline justify-between">
+              <span className="text-xs text-emerald-600/80 font-bold bg-emerald-50 px-2.5 py-1 rounded-lg flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                Trong tuần
+              </span>
+              <span className="text-4xl font-display font-black text-slate-800 tracking-tight">
                 <NumberTicker value={classesThisWeek} />
-              </dd>
+              </span>
             </div>
           </div>
-          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/40 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
+          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
 
+        {/* Bento Box 3: Pending Payments */}
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
+          whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+          whileTap={{ scale: 0.985 }}
           onClick={() => setActiveTab && setActiveTab('finances')}
-          className="bg-white/90  border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(245,158,11,0.12)] group relative"
+          className="md:col-span-2 bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(245,158,11,0.15)] overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-amber-100/60 rounded-full  -mr-10 -mt-10 transition-colors group-hover:bg-amber-200/60 pointer-events-none"></div>
-          <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-             <ArrowUpRight className="w-4 h-4 text-amber-500" />
+          <div className="absolute top-0 right-0 w-36 h-36 bg-gradient-to-br from-amber-200/40 to-amber-100/10 rounded-full -mr-8 -mt-8 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
+          <div className="absolute top-4 right-4 p-2 bg-amber-50 text-amber-500 rounded-full opacity-0 group-hover:opacity-100 transition-all duration-300 z-10 scale-90 group-hover:scale-100">
+             <ArrowUpRight className="w-4 h-4" />
           </div>
-          <div className="p-5 relative z-10 flex flex-col h-full justify-between">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="bg-gradient-to-br from-amber-100 to-amber-50 p-2.5 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
-                <Banknote className="h-5 w-5 text-amber-600" />
+          <div className="relative z-10 flex flex-col h-full justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl shadow-md text-white group-hover:rotate-6 transition-transform duration-300">
+                <Banknote className="h-5 w-5" />
               </div>
-              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1 leading-tight">Pending Payments</dt>
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Pending Payments</span>
+                <span className="text-xs font-semibold text-slate-500 mt-0.5">Học phí chờ duyệt</span>
+              </div>
             </div>
-            <div className="mt-2 text-right">
-              <dd className="text-2xl lg:text-3xl font-extrabold text-slate-800 tracking-tight truncate">
+            <div className="mt-6 flex items-baseline justify-between">
+              <span className="text-xs text-amber-600/80 font-bold bg-amber-50 px-2.5 py-1 rounded-lg">Cần thu hồi</span>
+              <span className="text-2xl lg:text-3xl font-mono font-black text-slate-800 tracking-tight truncate max-w-[140px] lg:max-w-none">
                 <NumberTicker value={choThanhToan} isCurrency />
-              </dd>
+              </span>
             </div>
           </div>
-          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/40 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
+          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
 
-         <motion.div 
-          variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
-          onClick={() => setActiveTab && setActiveTab('salary')}
-          className="bg-white/90  border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(14,165,233,0.12)] group relative"
-        >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-100/60 rounded-full  -mr-10 -mt-10 transition-colors group-hover:bg-indigo-200/60 pointer-events-none"></div>
-          <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-             <ArrowUpRight className="w-4 h-4 text-indigo-500" />
-          </div>
-          <div className="p-5 relative z-10 flex flex-col h-full justify-between">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="bg-gradient-to-br from-indigo-100 to-indigo-50 p-2.5 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
-                <CreditCard className="h-5 w-5 text-indigo-600" />
-              </div>
-              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex-1">Net Salary</dt>
-            </div>
-            <div className="mt-2 text-right">
-              <dd className="text-2xl lg:text-3xl font-extrabold text-indigo-700 tracking-tight truncate">
-                <NumberTicker value={selectedMonthNetSalary} isCurrency />
-              </dd>
-            </div>
-          </div>
-          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/40 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
-        </motion.div>
-
+        {/* Bento Box 4: Net Salary */}
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
-          className="bg-white/90  border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden rounded-[24px] relative group hover:-translate-y-1 hover:shadow-[0_8px_40px_rgba(236,72,153,0.12)] transition-all duration-300"
+          whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+          whileTap={{ scale: 0.985 }}
+          onClick={() => setActiveTab && setActiveTab('salary')}
+          className="md:col-span-3 bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(99,102,241,0.15)] overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[170px] transition-all"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-pink-100/60 rounded-full  -mr-10 -mt-10 transition-colors group-hover:bg-pink-200/60 pointer-events-none"></div>
-          <div className="p-4 relative z-10 flex flex-col h-full justify-between">
-            <div className="flex justify-between items-center mb-2">
-              <div className="flex items-center gap-2">
-                <div className="bg-gradient-to-br from-pink-100 to-pink-50 p-2 rounded-xl shadow-inner border border-white/50 group-hover:scale-110 transition-transform duration-300">
-                  <Target className="h-4 w-4 text-pink-500" />
-                </div>
-                <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">My Target</dt>
+          <div className="absolute top-0 right-0 w-44 h-44 bg-gradient-to-br from-indigo-200/40 to-indigo-100/10 rounded-full -mr-12 -mt-12 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
+          <div className="absolute top-4 right-4 p-2 bg-indigo-50 text-indigo-500 rounded-full opacity-0 group-hover:opacity-100 transition-all duration-300 z-10 scale-90 group-hover:scale-100">
+             <ArrowUpRight className="w-4 h-4" />
+          </div>
+          <div className="relative z-10 flex flex-col h-full justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-gradient-to-br from-indigo-400 to-indigo-500 p-3 rounded-2xl shadow-md text-white group-hover:rotate-6 transition-transform duration-300">
+                <CreditCard className="h-5 w-5" />
               </div>
-              <div className="text-[10px] font-extrabold text-pink-500 bg-pink-50 px-1.5 py-0.5 rounded-md inline-block">{formatVND(defaultMonthlyTarget)}</div>
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Net Salary</span>
+                <span className="text-xs font-semibold text-slate-500 mt-0.5">Thu nhập cá nhân thực tế</span>
+              </div>
+            </div>
+            <div className="mt-6 flex items-baseline justify-between">
+              <span className="text-xs text-indigo-600/80 font-bold bg-indigo-50 px-2.5 py-1 rounded-lg">Tháng này</span>
+              <span className="text-3xl lg:text-4xl font-mono font-black text-indigo-600 tracking-tight truncate max-w-[200px] lg:max-w-none">
+                <NumberTicker value={selectedMonthNetSalary} isCurrency />
+              </span>
+            </div>
+          </div>
+          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
+        </motion.div>
+
+        {/* Bento Box 5: Target Progress */}
+        <motion.div 
+          variants={{ hidden: { opacity: 0, y: 24, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
+          whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+          whileTap={{ scale: 0.985 }}
+          className="md:col-span-3 bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(236,72,153,0.15)] overflow-hidden rounded-[28px] relative group p-6 flex flex-col justify-between min-h-[170px] transition-all"
+        >
+          <div className="absolute top-0 right-0 w-44 h-44 bg-gradient-to-br from-pink-200/40 to-pink-100/10 rounded-full -mr-12 -mt-12 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
+          <div className="relative z-10 flex flex-col h-full justify-between">
+            <div className="flex justify-between items-start">
+              <div className="flex items-center gap-3">
+                <div className="bg-gradient-to-br from-pink-400 to-pink-500 p-3 rounded-2xl shadow-md text-white group-hover:rotate-6 transition-transform duration-300">
+                  <Target className="h-5 w-5" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">My Target</span>
+                  <span className="text-xs font-semibold text-slate-500 mt-0.5">Mục tiêu tài chính</span>
+                </div>
+              </div>
+              <div className="text-[11px] font-mono font-black text-pink-600 bg-pink-50 px-2.5 py-1.5 rounded-xl border border-pink-100/50">
+                Target: {formatVND(defaultMonthlyTarget)}
+              </div>
             </div>
             
-            <div className="flex items-center gap-3 mt-1">
-              <div className="shrink-0 group-hover:scale-105 transition-transform duration-500 ease-out">
+            <div className="flex items-center gap-5 mt-4">
+              <div className="shrink-0 group-hover:scale-105 transition-all duration-500 ease-out">
                 <ProgressRadial 
                   progress={targetProgressPercent} 
-                  size={42} 
+                  size={48} 
                   strokeWidth={5} 
                   color="stroke-pink-500" 
                   backgroundColor="stroke-pink-100"
                 >
-                  <span className="text-xs font-black text-slate-800">{targetProgressPercent}%</span>
+                  <span className="text-xs font-black text-slate-800 font-display">{targetProgressPercent}%</span>
                 </ProgressRadial>
               </div>
-              <div className="flex-1 text-right overflow-hidden">
-                <dt className="text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Earned</dt>
-                <dd className="text-xl lg:text-2xl font-extrabold text-slate-800 tracking-tight truncate">
+              <div className="flex-1 min-w-0">
+                <dt className="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Doanh thu hiện tại</dt>
+                <dd className="text-2xl lg:text-3xl font-mono font-black text-slate-800 tracking-tight truncate">
                   <NumberTicker value={totalMonthlyIncome} isCurrency />
                 </dd>
               </div>
             </div>
           </div>
-          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/40 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
+          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
       </motion.div>
 

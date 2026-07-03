@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Student, ClassSession } from '../types';
-import { Plus } from 'lucide-react';
+import { Student, ClassSession, formatVND } from '../types';
+import { Plus, Users, UserCheck, Wallet, Banknote, ArrowUpRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import StudentForm from './StudentForm';
 import StudentList from './StudentList';
 import StudentDetail from './StudentDetail';
 import { Button } from './ui/Button';
+import { NumberTicker } from './ui/NumberTicker';
 
 interface Props {
   students: Student[];
@@ -39,6 +40,18 @@ export default function StudentManagement({ students, addStudent, updateStudent,
   };
 
   const initialData = editingId ? students.find(s => s.id === editingId) : null;
+
+  const activeStudents = students.filter(s => s.status !== 'inactive');
+  const totalActive = activeStudents.length;
+  const totalClients = students.filter(s => s.role === 'client' && s.status !== 'inactive').length;
+  
+  const unpaidCount = students.filter(s => {
+    if (s.status === 'inactive') return false;
+    const studentClasses = classes.filter(c => c.studentId === s.id);
+    return studentClasses.some(c => !c.isPaid);
+  }).length;
+
+  const totalFeeCapacity = activeStudents.reduce((sum, s) => sum + (s.fee || 0), 0);
 
   return (
     <div className="space-y-8 pb-10">

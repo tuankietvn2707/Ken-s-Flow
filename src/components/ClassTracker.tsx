@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Student, ClassSession, parseDateSafe, QuizQuestion } from '../types';
-import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles, Download } from 'lucide-react';
+import { Student, ClassSession, parseDateSafe, QuizQuestion, formatVND } from '../types';
+import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles, Download, Banknote } from 'lucide-react';
 import { db, auth } from '../firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
@@ -13,13 +13,14 @@ import { Textarea } from './ui/Textarea';
 import { Card, CardHeader, CardTitle, CardContent } from './ui/Card';
 import { Modal } from './ui/Modal';
 import { Badge } from './ui/Badge';
+import { NumberTicker } from './ui/NumberTicker';
 import mammoth from 'mammoth';
 
 interface Props {
   students: Student[];
   classes: ClassSession[];
-  addClass: (cls: ClassSession) => Promise<void> | void;
-  updateClass: (cls: ClassSession) => Promise<void> | void;
+  addClass: (cls: ClassSession, onUploadProgress?: (progress: number) => void) => Promise<void> | void;
+  updateClass: (cls: ClassSession, onUploadProgress?: (progress: number) => void) => Promise<void> | void;
   deleteClass: (id: string) => Promise<void> | void;
 }
 
@@ -29,6 +30,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   const [filterMonth, setFilterMonth] = useState<string>('all');
   const [filterYear, setFilterYear] = useState<string>(new Date().getFullYear().toString());
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [formError, setFormError] = useState('');
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -96,6 +98,26 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
 
   const selectedStudentForForm = students.find(s => s.id === formData.studentId);
   const isClientForForm = selectedStudentForForm?.role === 'client';
+
+  // Custom time picker helpers
+  const [timeHour, timeMinute] = formData.time ? formData.time.split(':') : ['', ''];
+  const hoursList = Array.from({ length: 24 }, (_, i) => i.toString().padStart(2, '0'));
+  const minutesList = Array.from({ length: 12 }, (_, i) => (i * 5).toString().padStart(2, '0'));
+  const quickTimes = ["08:00", "09:30", "14:00", "15:30", "18:00", "19:30", "20:00"];
+
+  const handleHourChange = (h: string) => {
+    const currentMin = timeMinute || '00';
+    setFormData({ ...formData, time: h ? `${h}:${currentMin}` : '' });
+  };
+
+  const handleMinuteChange = (m: string) => {
+    const currentHour = timeHour || '08';
+    setFormData({ ...formData, time: `${currentHour}:${m}` });
+  };
+
+  const selectPresetTime = (t: string) => {
+    setFormData({ ...formData, time: t });
+  };
 
   const [homeworkFile, setHomeworkFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
   const [hasHomeworkFile, setHasHomeworkFile] = useState(false);
@@ -358,7 +380,12 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
           homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
           homeworkQuiz: isClientForForm ? null : (hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null),
         };
-        await updateClass(payload);
+        if (hasHomeworkFile && homeworkFile && homeworkFile.data && homeworkFile.data.startsWith('data:')) {
+          setUploadProgress(0);
+        }
+        await updateClass(payload, (progress) => {
+          setUploadProgress(progress);
+        });
       } else {
         const payload: any = {
           id: crypto.randomUUID(),
@@ -378,7 +405,12 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
           homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
           homeworkQuiz: isClientForForm ? null : (hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null),
         };
-        await addClass(payload);
+        if (hasHomeworkFile && homeworkFile && homeworkFile.data && homeworkFile.data.startsWith('data:')) {
+          setUploadProgress(0);
+        }
+        await addClass(payload, (progress) => {
+          setUploadProgress(progress);
+        });
       }
       closeForm();
     } catch (error) {
@@ -386,6 +418,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
       alert("An error occurred while saving. Please check your network and try again.");
     } finally {
       setIsSubmitting(false);
+      setUploadProgress(null);
     }
   };
 
@@ -451,6 +484,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
     setHasHomeworkFile(false);
     setHasHomeworkQuiz(false);
     setQuizQuestions([]);
+    setUploadProgress(null);
   };
 
   const getStudentName = (id: string) => {
@@ -504,6 +538,24 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
     availableYears.push(new Date().getFullYear().toString());
     availableYears.sort((a, b) => b.localeCompare(a));
   }
+
+  // Calculate Classes Bento Stats synced with Dashboard style
+  const totalClassesRecorded = classes.length;
+  const totalPaidClasses = classes.filter(c => c.isPaid).length;
+  const totalUnpaidClasses = classes.filter(c => !c.isPaid).length;
+
+  const totalCollectedRevenue = React.useMemo(() => {
+    return classes.reduce((sum, cls) => {
+      if (!cls.isPaid) return sum;
+      if (cls.type === 'exam_solve') {
+        return sum + (cls.examPrice || 0);
+      } else {
+        const student = students.find(s => s.id === cls.studentId);
+        const fee = student ? (student.fee || 0) : 0;
+        return sum + (cls.duration * fee);
+      }
+    }, 0);
+  }, [classes, students]);
 
   return (
     <div className="space-y-8 pb-10">
@@ -561,12 +613,21 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                     <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Student / Client <span className="text-rose-500">*</span></label>
                     <Select
                       value={formData.studentId}
-                      onChange={e => setFormData({...formData, studentId: e.target.value})}
+                      onChange={e => {
+                        const selectedId = e.target.value;
+                        const selectedStudent = students.find(s => s.id === selectedId);
+                        const autoType = selectedStudent?.role === 'client' ? 'exam_solve' : formData.type || 'class';
+                        setFormData({
+                          ...formData,
+                          studentId: selectedId,
+                          type: autoType
+                        });
+                      }}
                       className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
                     >
                       <option value="">Select Student or Client...</option>
                       {students.filter(s => s.status !== 'inactive').map(s => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
+                        <option key={s.id} value={s.id}>{s.name} {s.role === 'client' ? '(Khách giải đề)' : ''}</option>
                       ))}
                     </Select>
                   </div>
@@ -592,12 +653,62 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                   </div>
                   <div className="space-y-1.5">
                     <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Time (Optional)</label>
-                    <Input
-                      type="time"
-                      value={formData.time}
-                      onChange={e => setFormData({...formData, time: e.target.value})}
-                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
-                    />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1">
+                          <select
+                            value={timeHour}
+                            onChange={e => handleHourChange(e.target.value)}
+                            className="w-full rounded-[16px] bg-white/80 border border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 px-3 text-sm font-semibold text-slate-700"
+                          >
+                            <option value="">Giờ</option>
+                            {hoursList.map(h => (
+                              <option key={h} value={h}>{h} h</option>
+                            ))}
+                          </select>
+                        </div>
+                        <span className="text-sky-400 font-extrabold">:</span>
+                        <div className="flex-1">
+                          <select
+                            value={timeMinute}
+                            onChange={e => handleMinuteChange(e.target.value)}
+                            className="w-full rounded-[16px] bg-white/80 border border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 px-3 text-sm font-semibold text-slate-700"
+                            disabled={!timeHour}
+                          >
+                            <option value="">Phút</option>
+                            {minutesList.map(m => (
+                              <option key={m} value={m}>{m} m</option>
+                            ))}
+                          </select>
+                        </div>
+                        {formData.time && (
+                          <button
+                            type="button"
+                            onClick={() => setFormData({ ...formData, time: '' })}
+                            className="p-2.5 text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-[14px] transition-all cursor-pointer border border-slate-100 shrink-0"
+                            title="Xóa thời gian"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {quickTimes.map(qt => (
+                          <button
+                            key={qt}
+                            type="button"
+                            onClick={() => selectPresetTime(qt)}
+                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition-all cursor-pointer ${
+                              formData.time === qt
+                                ? 'bg-sky-600 text-white border-sky-600 shadow-sm shadow-sky-200'
+                                : 'bg-white hover:bg-sky-50 text-sky-700 border-sky-100 hover:border-sky-200'
+                            }`}
+                          >
+                            {qt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                   <div className="sm:col-span-2 space-y-1.5">
                     <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
@@ -721,37 +832,57 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                     {hasHomeworkFile && (
                       <div className="p-4 bg-sky-50/50 rounded-2xl border border-sky-100">
                         {homeworkFile ? (
-                          <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-sky-100 shadow-sm">
-                            <div className="flex items-center gap-3 overflow-hidden">
-                              <div className="w-10 h-10 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
-                                <FileText className="w-5 h-5" />
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-sky-100 shadow-sm">
+                              <div className="flex items-center gap-3 overflow-hidden">
+                                <div className="w-10 h-10 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                                  <FileText className="w-5 h-5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-sm font-bold text-slate-700 truncate">{homeworkFile.name}</p>
+                                  <p className="text-xs text-slate-500">{(homeworkFile.size / 1024 / 1024).toFixed(2)} MB</p>
+                                </div>
                               </div>
-                              <div className="min-w-0">
-                                <p className="text-sm font-bold text-slate-700 truncate">{homeworkFile.name}</p>
-                                <p className="text-xs text-slate-500">{(homeworkFile.size / 1024 / 1024).toFixed(2)} MB</p>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={handleDownloadFile}
+                                  className="p-2 text-sky-600 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer"
+                                  title="Tải tệp này xuống"
+                                  disabled={isDownloading}
+                                >
+                                  <Download className="w-4 h-4 animate-pulse-subtle" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHomeworkFile(null);
+                                    setFileError('');
+                                  }}
+                                  className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
                               </div>
                             </div>
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                onClick={handleDownloadFile}
-                                className="p-2 text-sky-600 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer"
-                                title="Tải tệp này xuống"
-                                disabled={isDownloading}
-                              >
-                                <Download className="w-4 h-4 animate-pulse-subtle" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setHomeworkFile(null);
-                                  setFileError('');
-                                }}
-                                className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
+
+                            {uploadProgress !== null && (
+                              <div className="space-y-1.5 p-2 bg-white rounded-xl border border-sky-100 shadow-sm">
+                                <div className="flex justify-between items-center text-xs">
+                                  <span className="font-semibold text-sky-700 flex items-center gap-1">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-ping"></span>
+                                    Đang tải lên hệ thống...
+                                  </span>
+                                  <span className="font-bold text-sky-600">{uploadProgress}%</span>
+                                </div>
+                                <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                                  <div 
+                                    className="bg-gradient-to-r from-sky-400 to-indigo-500 h-full rounded-full transition-all duration-300 ease-out"
+                                    style={{ width: `${uploadProgress}%` }}
+                                  ></div>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <div>

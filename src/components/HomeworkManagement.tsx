@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { downloadBase64File } from '../lib/utils';
 import { Button } from './ui/Button';
+import { NumberTicker } from './ui/NumberTicker';
 import mammoth from 'mammoth';
 import { auth, db } from '../firebase';
 import { addDoc, collection, getDocs } from 'firebase/firestore';
@@ -431,43 +432,6 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
           Assign Supplementary Homework
         </button>
       </motion.div>
-
-      {/* Stats Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-sky-50 text-sky-600 rounded-2xl">
-            <Paperclip className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-2xl font-black text-slate-800">{homeworkSessions.length}</div>
-            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Assigned</div>
-          </div>
-        </div>
-
-        <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-amber-50 text-amber-600 rounded-2xl">
-            <AlertCircle className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-2xl font-black text-amber-800">
-              {homeworkSessions.filter(c => getSubmissionStatus(c) === 'pending').length}
-            </div>
-            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Pending Review</div>
-          </div>
-        </div>
-
-        <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-5 border border-slate-100 shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-2xl font-black text-emerald-800">
-              {homeworkSessions.filter(c => getSubmissionStatus(c) === 'reviewed').length}
-            </div>
-            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Reviewed</div>
-          </div>
-        </div>
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left column: List of assignments */}

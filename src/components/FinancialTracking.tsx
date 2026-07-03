@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Student, ClassSession, formatVND, parseDateSafe } from '../types';
-import { CheckCircle, RotateCcw, CreditCard, QrCode, Save, Sparkles, AlertCircle, Check, ToggleLeft, Copy, GraduationCap, Briefcase } from 'lucide-react';
+import { CheckCircle, RotateCcw, CreditCard, QrCode, Save, Sparkles, AlertCircle, Check, ToggleLeft, Copy, GraduationCap, Briefcase, TrendingUp, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Button } from './ui/Button';
+import { NumberTicker } from './ui/NumberTicker';
 import ReceiptModal from './ReceiptModal';
 import SuccessAnimation from './SuccessAnimation';
 import { db, auth } from '../firebase';
@@ -118,27 +119,17 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
         transferNoteTemplate,
         enabled,
       });
-      toast.success('Cấu hình thông tin thanh toán thành công!');
+      toast.success('Tuition payment settings saved successfully!');
     } catch (err: any) {
       console.error('Error saving payment settings:', err);
-      toast.error('Lỗi khi lưu cấu hình: ' + (err?.message || 'Unknown error'));
+      toast.error('Error saving settings: ' + (err?.message || 'Unknown error'));
     } finally {
       setIsSaving(false);
     }
   };
 
   const getPronoun = (birthYear: number | '', gender?: string) => {
-    if (!birthYear) return 'bạn';
-    const year = Number(birthYear);
-    if (isNaN(year)) return 'bạn';
-    
-    if (year < 2004) {
-      return gender === 'Nam' ? 'anh' : (gender === 'Nữ' ? 'chị' : 'anh/chị');
-    } else if (year === 2004) {
-      return 'bạn';
-    } else {
-      return 'em';
-    }
+    return 'you';
   };
   
   const allFinancials = students.filter(s => s.status !== 'inactive').map(student => {
@@ -230,40 +221,98 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
     setShowSuccessAnim(true);
   };
 
-  const totalOutstanding = allFinancials.reduce((sum, f) => sum + f.totalOwed, 0);
-  const totalPotentialRevenue = allFinancials.reduce((sum, f) => sum + f.potentialRevenue, 0);
+  const totalOutstanding = studentFinancials.reduce((sum, f) => sum + f.totalOwed, 0);
+  const totalPotentialRevenue = studentFinancials.reduce((sum, f) => sum + f.potentialRevenue, 0);
+
+  const totalCollectedRevenue = React.useMemo(() => {
+    return classes.reduce((sum, cls) => {
+      if (!cls.isPaid) return sum;
+      if (cls.type === 'exam_solve') {
+        return sum + (cls.examPrice || 0);
+      } else {
+        const student = students.find(s => s.id === cls.studentId);
+        const fee = student ? (student.fee || 0) : 0;
+        return sum + (cls.duration * fee);
+      }
+    }, 0);
+  }, [classes, students]);
+
+  const unpaidStudentsCount = studentFinancials.filter(f => f.totalOwed > 0).length;
 
   return (
     <div className="space-y-8 pb-10">
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.1 }}
-        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
-      >
-        <div className="flex flex-col gap-1 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.1 }}
+          className="lg:col-span-6 flex flex-col gap-1 items-start"
+        >
           <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Financial Management</h1>
           <p className="text-sky-700/80 font-medium text-lg">
             {hasClients 
               ? 'Track outstanding balances, tuition & service fees' 
               : 'Track outstanding balances and tuition payments'}
           </p>
+        </motion.div>
+
+        {/* Finances Stats Grid - Ultra Compact for Students only */}
+        <div className="lg:col-span-6">
+          <motion.div 
+            initial="hidden" animate="visible"
+            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.08 } } }}
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+          >
+            {/* Card 1: Expected Revenue */}
+            <motion.div 
+              variants={{ hidden: { opacity: 0, y: 15, scale: 0.98 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5 } } }}
+              whileHover={{ scale: 1.02, y: -2 }}
+              whileTap={{ scale: 0.985 }}
+              className="bg-white/95 border border-white/70 shadow-[0_4px_20px_rgb(0,0,0,0.01)] hover:shadow-[0_8px_30px_rgba(16,185,129,0.12)] overflow-hidden rounded-[20px] group relative p-4 flex items-center min-h-[76px] transition-all"
+            >
+              <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-emerald-200/30 to-emerald-100/5 rounded-full -mr-6 -mt-6 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
+              <div className="relative z-10 flex items-center gap-3 w-full">
+                <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-2.5 rounded-xl shadow-sm text-white group-hover:rotate-6 transition-transform duration-300 shrink-0">
+                  <TrendingUp className="h-4.5 w-4.5" />
+                </div>
+                <div className="flex flex-col text-left">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Expected Revenue</span>
+                  <span className="text-lg font-display font-black text-slate-800 tracking-tight mt-0.5" title={formatVND(totalPotentialRevenue)}>
+                    <NumberTicker value={totalPotentialRevenue} isCurrency={true} />
+                  </span>
+                </div>
+              </div>
+              <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
+            </motion.div>
+
+            {/* Card 2: Pending Payment */}
+            <motion.div 
+              variants={{ hidden: { opacity: 0, y: 15, scale: 0.98 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5 } } }}
+              whileHover={{ scale: 1.02, y: -2 }}
+              whileTap={{ scale: 0.985 }}
+              className="bg-white/95 border border-white/70 shadow-[0_4px_20px_rgb(0,0,0,0.01)] hover:shadow-[0_8px_30px_rgba(244,63,94,0.12)] overflow-hidden rounded-[20px] group relative p-4 flex items-center min-h-[76px] transition-all"
+            >
+              <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-rose-200/30 to-rose-100/5 rounded-full -mr-6 -mt-6 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
+              <div className="relative z-10 flex items-center gap-3 w-full">
+                <div className="bg-gradient-to-br from-rose-400 to-rose-500 p-2.5 rounded-xl shadow-sm text-white group-hover:rotate-6 transition-transform duration-300 shrink-0">
+                  <AlertCircle className="h-4.5 w-4.5" />
+                </div>
+                <div className="flex flex-col text-left">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pending Payment</span>
+                  <span className="text-lg font-display font-black text-slate-800 tracking-tight mt-0.5" title={formatVND(totalOutstanding)}>
+                    <NumberTicker value={totalOutstanding} isCurrency={true} />
+                  </span>
+                </div>
+              </div>
+              <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
+            </motion.div>
+          </motion.div>
         </div>
-        <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto mt-2 sm:mt-0">
-          <div className="px-6 py-4 bg-white/90 rounded-[24px] shadow-sm border border-sky-100 flex flex-col items-start min-w-[200px]">
-            <span className="text-[11px] font-bold text-emerald-600/80 uppercase tracking-widest mb-1">Potential Revenue</span>
-            <span className="text-2xl font-extrabold text-emerald-600 tracking-tight">{formatVND(totalPotentialRevenue)}</span>
-          </div>
-          <div className="px-6 py-4 bg-white/90 rounded-[24px] shadow-sm border border-rose-100 flex flex-col items-start min-w-[200px]">
-            <span className="text-[11px] font-bold text-rose-600/80 uppercase tracking-widest mb-1">Pending Payment</span>
-            <span className="text-2xl font-extrabold text-rose-600 tracking-tight">{formatVND(totalOutstanding)}</span>
-          </div>
-        </div>
-      </motion.div>
+      </div>
 
       {/* 1. STUDENTS TABLE SECTION */}
       <div className="space-y-4">
         <div className="flex items-center gap-2 px-1">
           <GraduationCap className="w-5 h-5 text-sky-600" />
-          <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Học viên (Students)</h2>
+          <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Students</h2>
         </div>
         
         <motion.div 
@@ -386,7 +435,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
         <div className="space-y-4 pt-4">
           <div className="flex items-center gap-2 px-1">
             <Briefcase className="w-5 h-5 text-indigo-600" />
-            <h2 className="text-xl font-extrabold text-indigo-950 tracking-tight">Khách hàng giải đề & dịch vụ (Clients)</h2>
+            <h2 className="text-xl font-extrabold text-indigo-950 tracking-tight">Exam Solving & Supplementary Service Clients</h2>
           </div>
           
           <motion.div 
@@ -493,8 +542,8 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
             <CreditCard className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-xl font-bold text-slate-800">Thông tin tài khoản nhận học phí</h3>
-            <p className="text-slate-500 text-xs mt-0.5">Cấu hình tài khoản ngân hàng để học sinh thanh toán và tự động sinh mã VietQR quét nhanh.</p>
+            <h3 className="text-xl font-bold text-slate-800">Tuition Receiving Account Information</h3>
+            <p className="text-slate-500 text-xs mt-0.5">Configure your bank account so students can pay via quick VietQR scan.</p>
           </div>
         </div>
 
@@ -503,7 +552,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
           <div className="lg:col-span-7 space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Ngân hàng</label>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Bank</label>
                 <select
                   value={bankId}
                   onChange={(e) => {
@@ -514,7 +563,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                   }}
                   className="w-full px-4 py-3 bg-slate-50 rounded-2xl border border-slate-100 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all cursor-pointer"
                 >
-                  <option value="">-- Chọn ngân hàng --</option>
+                  <option value="">-- Select Bank --</option>
                   {POPULAR_BANKS.map(b => (
                     <option key={b.id} value={b.id}>{b.name}</option>
                   ))}
@@ -522,10 +571,10 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Số tài khoản</label>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Account Number</label>
                 <input
                   type="text"
-                  placeholder="Nhập số tài khoản..."
+                  placeholder="Enter account number..."
                   value={accountNo}
                   onChange={(e) => setAccountNo(e.target.value.replace(/\s+/g, ''))}
                   className="w-full px-4 py-3 bg-slate-50 rounded-2xl border border-slate-100 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
@@ -535,10 +584,10 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tên chủ tài khoản (Viết hoa không dấu)</label>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Account Holder Name (Uppercase, no accents)</label>
                 <input
                   type="text"
-                  placeholder="VD: NGUYEN VAN A"
+                  placeholder="e.g., NGUYEN VAN A"
                   value={accountName}
                   onChange={(e) => setAccountName(e.target.value.toUpperCase())}
                   className="w-full px-4 py-3 bg-slate-50 rounded-2xl border border-slate-100 text-sm font-semibold text-slate-800 uppercase focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
@@ -546,21 +595,21 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Cú pháp chuyển khoản mẫu</label>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Default Transfer Note Template</label>
                 <input
                   type="text"
-                  placeholder="VD: TTHocphi [Tên học sinh]"
+                  placeholder="e.g., Tuition [Student Name]"
                   value={transferNoteTemplate}
                   onChange={(e) => setTransferNoteTemplate(e.target.value)}
                   className="w-full px-4 py-3 bg-slate-50 rounded-2xl border border-slate-100 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                 />
-                <p className="text-[10px] text-slate-400 mt-1 font-medium">Hệ thống tự động đổi <code className="font-mono bg-slate-100 px-1 py-0.5 rounded text-sky-600">[Tên học sinh]</code> thành tên thật của học viên khi thanh toán.</p>
+                <p className="text-[10px] text-slate-400 mt-1 font-medium">The system automatically replaces <code className="font-mono bg-slate-100 px-1 py-0.5 rounded text-sky-600">[Student Name]</code> with the actual student name during payment.</p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Giao diện VietQR</label>
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">VietQR Display Template</label>
                 <div className="flex gap-2">
                   {(['qr_only', 'compact', 'compact2'] as const).map(t => (
                     <button
@@ -569,7 +618,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                       onClick={() => setQrTemplate(t)}
                       className={`flex-1 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${qrTemplate === t ? 'bg-sky-50 border-sky-200 text-sky-700 shadow-sm' : 'bg-white border-slate-100 text-slate-500 hover:bg-slate-50'}`}
                     >
-                      {t === 'qr_only' ? 'Chỉ QR' : t === 'compact' ? 'Thu gọn' : 'Đầy đủ'}
+                      {t === 'qr_only' ? 'QR Only' : t === 'compact' ? 'Compact' : 'Full'}
                     </button>
                   ))}
                 </div>
@@ -577,8 +626,8 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
 
               <div className="flex items-center justify-between bg-slate-50 rounded-2xl p-4 border border-slate-100/80">
                 <div>
-                  <p className="text-xs font-bold text-slate-700">Kích hoạt thanh toán</p>
-                  <p className="text-[10px] text-slate-400 mt-0.5 font-medium">Hiển thị thông tin & QR ở cổng học viên</p>
+                  <p className="text-xs font-bold text-slate-700">Enable Student Payments</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5 font-medium">Display payment info and QR code on student portal</p>
                 </div>
                 <button
                   type="button"
@@ -602,7 +651,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                 ) : (
                   <Save className="w-4 h-4" />
                 )}
-                Lưu cấu hình nhận tiền
+                Save Payment Settings
               </Button>
             </div>
           </div>
@@ -610,7 +659,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
           {/* Preview QR card */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center border-t lg:border-t-0 lg:border-l border-slate-100 pt-6 lg:pt-0 lg:pl-8">
             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-sky-500 animate-pulse" /> Live Preview (Mẫu quét thử 100k)
+              <Sparkles className="w-3.5 h-3.5 text-sky-500 animate-pulse" /> Live Preview (Demo Scan for 100k VND)
             </h4>
             
             {bankId && accountNo && accountName ? (
@@ -621,7 +670,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                   title="Copy Demo Link" 
                   onClick={() => {
                     navigator.clipboard.writeText(`https://img.vietqr.io/image/${getVietQrBankId(bankId)}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi&accountName=${encodeURIComponent(accountName)}`);
-                    toast.success('Đã sao chép link QR mẫu!');
+                    toast.success('Copied demo QR link!');
                   }}
                 >
                   <Copy className="w-3.5 h-3.5" />
@@ -643,7 +692,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
             ) : (
               <div className="bg-slate-50/50 p-8 rounded-3xl border border-dashed border-slate-200/80 flex flex-col items-center justify-center text-slate-400 max-w-[280px] w-full aspect-square text-center">
                 <QrCode className="w-12 h-12 text-slate-300 stroke-[1.5] mb-3" />
-                <p className="text-xs font-semibold leading-relaxed px-4">Vui lòng nhập đầy đủ Ngân hàng, STK và Tên để xem trước QR VietQR.</p>
+                <p className="text-xs font-semibold leading-relaxed px-4">Please enter Bank, Account Number, and Name to preview the VietQR code.</p>
               </div>
             )}
           </div>

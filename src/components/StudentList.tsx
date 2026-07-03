@@ -185,16 +185,21 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         layout
         variants={cardVariants}
         exit={{ opacity: 0, scale: 0.95 }}
-        className={`bg-white  border border-white shadow-[0_4px_16px_rgba(14,165,233,0.06)] rounded-2xl p-5 hover:shadow-[0_12px_32px_rgba(14,165,233,0.12)] hover:-translate-y-1 transition-all duration-300 cursor-pointer group relative overflow-hidden ${student.status === 'inactive' ? 'opacity-70' : ''}`}
+        whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+        whileTap={{ scale: 0.985 }}
+        className={`bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(14,165,233,0.12)] rounded-[28px] p-6 cursor-pointer group relative overflow-hidden transition-all duration-300 ${student.status === 'inactive' ? 'opacity-70' : ''}`}
         onClick={() => onSelect(student)}
       >
+        {/* Floating gradient circle in top-right */}
+        <div className={`absolute top-0 right-0 w-28 h-28 bg-gradient-to-br from-${themeColor}-200/40 to-${themeColor}-100/10 rounded-full -mr-6 -mt-6 transition-all group-hover:scale-110 pointer-events-none blur-sm`}></div>
+        
         {/* Left Ribbon */}
         <div className={`absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-${themeColor}-400 to-${themeColor}-600 opacity-80`}></div>
         
         <div className="flex justify-between items-start mb-4 relative z-10 pl-2">
           <div className="relative">
-            <div className={`absolute -inset-1 rounded-2xl bg-gradient-to-br from-${themeColor}-300 to-${themeColor}-100 opacity-0 group-hover:opacity-100  transition-opacity duration-300`}></div>
-            <div className={`relative w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl shadow-sm border border-white/60 ${avatarColorStr} transition-transform duration-300 group-hover:scale-105`}>
+            <div className={`absolute -inset-1 rounded-2xl bg-gradient-to-br from-${themeColor}-300 to-${themeColor}-100 opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
+            <div className={`relative w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl shadow-sm border border-white/60 ${avatarColorStr} transition-transform duration-300 group-hover:scale-105 group-hover:rotate-6`}>
               {student.firstName ? student.firstName.charAt(0).toUpperCase() : student.name.charAt(0).toUpperCase()}
             </div>
           </div>
@@ -203,7 +208,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
           </div>
         </div>
         <div className="pl-2 relative z-10">
-          <h3 className={`font-extrabold text-slate-800 text-lg line-clamp-1 group-hover:text-${themeColor}-600 transition-colors tracking-tight flex items-center gap-2`}>
+          <h3 className={`font-display font-black text-slate-800 text-lg line-clamp-1 group-hover:text-${themeColor}-600 transition-colors tracking-tight flex items-center gap-2`}>
             {student.firstName && student.lastName ? `${student.lastName} ${student.firstName}` : (student.name || '')}
           </h3>
           <p className="text-sm font-medium text-slate-500 mb-4 flex items-center gap-2">
@@ -216,7 +221,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
           </p>
           
           <div className="space-y-3 mt-4">
-            <div className="flex justify-between items-center text-sm bg-slate-50/50 p-2 rounded-xl border border-slate-100/50">
+            <div className="flex justify-between items-center text-sm bg-slate-50/50 p-2.5 rounded-xl border border-slate-100/50">
               <span className="text-slate-500 font-semibold flex items-center gap-1.5"><BookOpen className="w-4 h-4 text-slate-400"/> Goal</span>
               <span className="font-bold text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200/50 shadow-sm" style={{ backgroundColor: student.targetColor || '#f8fafc' }}>
                 {student.goal || 'N/A'}
@@ -224,7 +229,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
             </div>
             <div className="flex justify-between items-center text-sm px-2">
               <span className="text-slate-500 font-semibold flex items-center gap-1.5"><Wallet className="w-4 h-4 text-emerald-400"/> Fee</span>
-              <span className="font-extrabold text-emerald-600">{formatVND(student.fee)}</span>
+              <span className="font-display font-extrabold text-emerald-600">{formatVND(student.fee)}</span>
             </div>
           </div>
           
@@ -233,7 +238,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
               variant="secondary"
               size="sm"
               onClick={(e) => { e.stopPropagation(); onEdit(student); }}
-              className="bg-white hover:bg-white shadow-sm border-slate-200 text-slate-600 font-semibold rounded-xl"
+              className="bg-white hover:bg-slate-50 shadow-sm border-slate-200 text-slate-600 font-semibold rounded-xl"
             >
               Edit
             </Button>
@@ -247,6 +252,8 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
             </Button>
           </div>
         </div>
+        {/* Glare overlay */}
+        <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
       </motion.div>
     );
   };

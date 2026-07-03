@@ -5,36 +5,46 @@ import { Transaction } from '../types';
 import { formatNumber } from './PersonalFinance';
 import { Input } from './ui/Input';
 import { Button } from './ui/Button';
+import { NumberTicker } from './ui/NumberTicker';
 import { Wallet, Banknote, Briefcase, TrendingUp, TrendingDown, LayoutList, Activity, ArrowUpRight, ArrowDownRight, PieChart as PieChartIcon, BarChart3 as BarChartIcon, Sparkles } from 'lucide-react';
 import { GoogleGenAI } from '@google/genai';
 
 const COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#60a5fa', '#818cf8', '#f87171', '#fb923c', '#2dd4bf'];
 
-export function DashboardCard({ title, amount, mainColor, accentColor, icon: Icon, glowColor, trend, trendValue }: { title: string, amount: number, mainColor: string, accentColor: string, icon: any, glowColor: string, trend?: 'up'|'down', trendValue?: string }) {
+export function DashboardCard({ title, amount, mainColor, accentColor, icon: Icon, glowColor, trend, trendValue, hoverShadowClass = "hover:shadow-[0_12px_40px_rgba(56,189,248,0.15)]" }: { title: string, amount: number, mainColor: string, accentColor: string, icon: any, glowColor: string, trend?: 'up'|'down', trendValue?: string, hoverShadowClass?: string }) {
   return (
-    <div className="bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] p-8 rounded-[32px] flex flex-col justify-center items-start group hover:-translate-y-1.5 hover:shadow-[0_16px_48px_rgba(0,0,0,0.08)] transition-all duration-500 relative overflow-hidden">
+    <motion.div
+      whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+      whileTap={{ scale: 0.985 }}
+      className={`bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] ${hoverShadowClass} p-6 md:p-8 rounded-[28px] flex flex-col justify-between items-start group relative overflow-hidden transition-all duration-300 min-h-[180px]`}
+    >
       {/* Subtle glow effect */}
-      <div className={`absolute -right-12 -top-12 w-40 h-40 rounded-full  opacity-20 bg-current ${glowColor} transition-opacity duration-500 group-hover:opacity-30`} />
+      <div className={`absolute -right-8 -top-8 w-36 h-36 rounded-full opacity-20 bg-current ${glowColor} transition-all duration-500 group-hover:scale-110 pointer-events-none blur-sm`} />
       
-      <div className="flex justify-between items-start w-full mb-6">
-        <div className={`p-3 rounded-2xl ${accentColor} border shadow-sm `}>
+      <div className="flex justify-between items-center w-full mb-4 relative z-10">
+        <div className={`p-3 rounded-2xl ${accentColor} border shadow-sm group-hover:rotate-6 transition-transform duration-300`}>
           <Icon className={`w-6 h-6 ${mainColor}`} />
         </div>
         {trend && (
-          <div className={`flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full ${trend === 'up' ? 'text-emerald-700 bg-emerald-50 border border-emerald-100/50' : 'text-rose-700 bg-rose-50 border border-rose-100/50'}`}>
+          <div className={`flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full ${trend === 'up' ? 'text-emerald-700 bg-emerald-50 border border-emerald-100/50' : 'text-rose-700 bg-rose-50 border border-rose-100/50'}`}>
             {trend === 'up' ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
             {trendValue}
           </div>
         )}
       </div>
 
-      <h3 className="text-[12px] font-bold uppercase tracking-widest mb-2 text-sky-950/60 transition-colors group-hover:text-sky-950/80">
-        {title}
-      </h3>
-      <p className={`text-4xl font-extrabold tracking-tight ${mainColor} drop-shadow-sm`}>
-        {formatNumber(amount)} <span className="text-xl font-bold opacity-60">đ</span>
-      </p>
-    </div>
+      <div className="relative z-10 w-full mt-auto">
+        <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 transition-colors group-hover:text-slate-500">
+          {title}
+        </h3>
+        <p className={`text-2xl font-display font-black tracking-tight ${mainColor} drop-shadow-sm`}>
+          <NumberTicker value={amount} isCurrency={true} />
+        </p>
+      </div>
+
+      {/* Glare overlay */}
+      <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
+    </motion.div>
   );
 }
 
@@ -199,22 +209,22 @@ export default function FinanceOverview({
           className="grid grid-cols-1 md:grid-cols-3 gap-6"
         >
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } } }}>
-            <DashboardCard title="Total Balance" amount={currentBalance} mainColor="text-sky-600" accentColor="bg-sky-50 border-sky-100" glowColor="text-sky-500" icon={Wallet} />
+            <DashboardCard title="Total Balance" amount={currentBalance} mainColor="text-sky-600" accentColor="bg-sky-50 border-sky-100" glowColor="text-sky-500" icon={Wallet} hoverShadowClass="hover:shadow-[0_12px_40px_rgba(56,189,248,0.15)]" />
           </motion.div>
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } } }}>
-            <DashboardCard title="Cash" amount={currentCashBalance} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={Banknote} />
+            <DashboardCard title="Cash" amount={currentCashBalance} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={Banknote} hoverShadowClass="hover:shadow-[0_12px_40px_rgba(16,185,129,0.15)]" />
           </motion.div>
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } } }}>
-            <DashboardCard title="Banking" amount={currentBankingBalance} mainColor="text-blue-600" accentColor="bg-blue-50 border-blue-100" glowColor="text-blue-500" icon={Briefcase} />
+            <DashboardCard title="Banking" amount={currentBankingBalance} mainColor="text-blue-600" accentColor="bg-blue-50 border-blue-100" glowColor="text-blue-500" icon={Briefcase} hoverShadowClass="hover:shadow-[0_12px_40px_rgba(59,130,246,0.15)]" />
           </motion.div>
         </motion.div>
-
+ 
         <motion.div 
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.4 }}
           className="grid grid-cols-1 md:grid-cols-2 gap-6"
         >
-          <DashboardCard title="Total Income" amount={totalIncome} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={TrendingUp} trend="up" />
-          <DashboardCard title="Total Expenses" amount={totalExpense} mainColor="text-rose-600" accentColor="bg-rose-50 border-rose-100" glowColor="text-rose-500" icon={TrendingDown} trend="down" />
+          <DashboardCard title="Total Income" amount={totalIncome} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={TrendingUp} trend="up" hoverShadowClass="hover:shadow-[0_12px_40px_rgba(16,185,129,0.15)]" />
+          <DashboardCard title="Total Expenses" amount={totalExpense} mainColor="text-rose-600" accentColor="bg-rose-50 border-rose-100" glowColor="text-rose-500" icon={TrendingDown} trend="down" hoverShadowClass="hover:shadow-[0_12px_40px_rgba(244,63,94,0.15)]" />
         </motion.div>
       </div>
 

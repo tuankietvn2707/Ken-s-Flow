@@ -555,9 +555,9 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
           
           {/* LEFT COLUMN: Client Profile Card */}
           <div className="lg:col-span-8 bg-white rounded-[32px] p-8 md:p-10 shadow-sm border border-slate-100 text-left">
-            <h2 className="text-slate-800 font-black text-xl uppercase tracking-tight border-b border-slate-100 pb-5 mb-8 flex items-center gap-2">
-              <span className="w-2 h-7 bg-violet-500 rounded-full"></span>
-              Thông tin khách hàng
+            <h2 className="font-black text-xl uppercase tracking-tight border-b border-slate-100 pb-5 mb-8 flex items-center gap-2">
+              <span className="w-2 h-7 bg-gradient-to-b from-violet-500 to-indigo-500 rounded-full"></span>
+              <span className="bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">Thông tin khách hàng</span>
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
@@ -625,7 +625,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
 
                 <div className="space-y-1.5">
                   <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">
-                    Lịch hẹn định kỳ
+                    Lịch làm việc định kỳ
                   </p>
                   <div className="flex items-center gap-1.5">
                     <p className="text-slate-800 font-bold truncate max-w-[200px]">
@@ -647,51 +647,57 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
             </div>
           </div>
 
-          {/* RIGHT COLUMN: 3 Quick status cards */}
+          {/* RIGHT COLUMN: Quick status cards */}
           <div className="lg:col-span-4 space-y-6 w-full text-left">
-            <div className="bg-gradient-to-br from-violet-600 to-indigo-700 rounded-[28px] p-6 text-white shadow-md relative overflow-hidden">
-              <div className="absolute right-[-20px] bottom-[-20px] opacity-10 pointer-events-none">
-                <Sparkles className="w-36 h-36" />
-              </div>
-              <p className="text-violet-100 font-bold uppercase tracking-wider text-[10px] sm:text-xs mb-1">Trạng thái đối tác</p>
-              <h3 className="text-xl sm:text-2xl font-black mb-3">ĐỐI TÁC HOẠT ĐỘNG</h3>
-              <p className="text-xs text-violet-100/90 leading-relaxed font-medium">
-                Chào mừng bạn đến với cổng thông tin khách hàng TutorFlow. Bạn có thể theo dõi chi tiết lịch sử dịch vụ và thanh toán các hóa đơn tại đây.
-              </p>
-            </div>
-
-            <div className="bg-white rounded-[28px] p-6 border border-slate-100 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <motion.div 
+              whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+              whileTap={{ scale: 0.985 }}
+              className="bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(245,158,11,0.1)] rounded-[28px] p-6 flex items-center gap-5 relative overflow-hidden group transition-all"
+            >
+              <div className="absolute top-0 right-0 w-24 h-24 bg-amber-100/40 rounded-full -mr-6 -mt-6 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
+              <div className="w-14 h-14 bg-gradient-to-br from-amber-400 to-amber-500 rounded-2xl flex items-center justify-center shrink-0 shadow-md text-white group-hover:rotate-6 transition-transform">
                 <Calendar className="w-6 h-6" />
               </div>
-              <div>
-                <p className="text-slate-400 font-bold uppercase tracking-wider text-[10px] sm:text-xs">Lịch hẹn tuần này</p>
-                <p className="text-xl sm:text-2xl font-black text-slate-800 mt-0.5">{classesThisWeekCount} cuộc hẹn</p>
+              <div className="relative z-10">
+                <p className="text-slate-400 font-black uppercase tracking-widest text-[10px] sm:text-xs">Lịch làm việc tuần này</p>
+                <p className="text-xl sm:text-2xl font-display font-black text-slate-800 mt-0.5">{classesThisWeekCount} buổi làm việc</p>
               </div>
-            </div>
+              {/* Glare overlay */}
+              <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
+            </motion.div>
 
             {/* Application Pinning Info Box */}
-            <div className="bg-white rounded-[28px] p-6 border border-slate-100 shadow-sm text-left">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <motion.div 
+              whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+              whileTap={{ scale: 0.985 }}
+              className="bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(16,185,129,0.1)] rounded-[28px] p-6 relative overflow-hidden group transition-all"
+            >
+              <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-100/40 rounded-full -mr-6 -mt-6 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
+              <div className="flex items-start gap-4 relative z-10">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-500 flex items-center justify-center shrink-0 text-white shadow-md group-hover:rotate-6 transition-transform">
                   <Smartphone className="w-6 h-6" />
                 </div>
                 <div className="flex-1">
-                  <p className="text-slate-400 font-bold uppercase tracking-wider text-[10px] sm:text-xs">Trải nghiệm ứng dụng</p>
-                  <h4 className="text-base font-black text-slate-800 mt-0.5">Ghim vào màn hình chính</h4>
+                  <p className="text-slate-400 font-black uppercase tracking-widest text-[10px] sm:text-xs">Trải nghiệm ứng dụng</p>
+                  <h4 className="text-base font-display font-black text-slate-800 mt-0.5">Ghim vào màn hình chính</h4>
                   <p className="text-xs text-slate-500 mt-1.5 leading-relaxed font-medium">
                     Cài đặt phím tắt cổng khách hàng ra màn hình chính để sử dụng mượt mà không cần mở trình duyệt.
                   </p>
                   <button
                     type="button"
-                    onClick={handleInstallClick}
-                    className="mt-3.5 py-2 px-4 bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 transition-all shadow-sm cursor-pointer border-none"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleInstallClick();
+                    }}
+                    className="mt-3.5 py-2 px-4 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 transition-all shadow-sm cursor-pointer border-none"
                   >
                     Cài đặt ứng dụng ➜
                   </button>
                 </div>
               </div>
-            </div>
+              {/* Glare overlay */}
+              <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
+            </motion.div>
           </div>
 
         </div>
@@ -738,8 +744,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
             className="bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden"
           >
              <div className="p-8 border-b border-slate-100 bg-slate-50/40">
-               <h3 className="font-black text-2xl text-slate-800">Lịch sử dịch vụ</h3>
-               <p className="text-slate-500 text-base mt-2">Danh sách chi tiết các cuộc hẹn dịch vụ và tài liệu đính kèm.</p>
+               <h3 className="font-black text-2xl"><span className="bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">Lịch sử dịch vụ</span></h3>
+               <p className="text-slate-500 text-base mt-2">Danh sách chi tiết các buổi làm việc và tài liệu đính kèm.</p>
              </div>
              
              {sortedClasses.length === 0 ? (
@@ -869,10 +875,10 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
             animate={{ opacity: 1, y: 0 }}
             className="bg-white rounded-[32px] border border-slate-100 shadow-sm p-8 space-y-8 text-left"
           >
-            <div className="border-b border-slate-100 pb-5">
-              <h3 className="font-extrabold text-2xl text-slate-800">CỔNG THANH TOÁN PHÍ DỊCH VỤ</h3>
-              <p className="text-slate-500 text-base mt-1.5">Thông tin chi tiết phí dịch vụ và mã chuyển khoản tự động VietQR.</p>
-            </div>
+             <div className="border-b border-slate-100 pb-5">
+               <h3 className="font-extrabold text-2xl"><span className="bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">CỔNG THANH TOÁN PHÍ DỊCH VỤ</span></h3>
+               <p className="text-slate-500 text-base mt-1.5">Thông tin chi tiết phí dịch vụ và mã chuyển khoản tự động VietQR.</p>
+             </div>
 
             {paymentSettings && paymentSettings.bankId && paymentSettings.accountNo && paymentSettings.accountName && paymentSettings.enabled !== false ? (
               <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
@@ -1031,7 +1037,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.3.9</span>
+          <span>Version v1.22.0</span>
         </div>
       </footer>
 
@@ -1054,9 +1060,9 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                 <X className="w-6 h-6" />
               </button>
 
-              <h3 className="text-xl font-black text-slate-900 border-b border-slate-100 pb-5 mb-8 flex items-center gap-2">
-                <span className="w-1.5 h-6 bg-violet-500 rounded-full"></span>
-                HỒ SƠ KHÁCH HÀNG CHI TIẾT
+              <h3 className="text-xl font-black border-b border-slate-100 pb-5 mb-8 flex items-center gap-2">
+                <span className="w-1.5 h-6 bg-gradient-to-b from-violet-500 to-indigo-500 rounded-full"></span>
+                <span className="bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">HỒ SƠ KHÁCH HÀNG CHI TIẾT</span>
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
@@ -1089,7 +1095,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                   <p className="text-sm font-semibold text-slate-700 bg-slate-50 p-4 rounded-xl border border-slate-100 leading-relaxed whitespace-pre-wrap">{student.targetOutput || '—'}</p>
                 </div>
                 <div className="md:col-span-2">
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Lịch hẹn làm việc cố định</h4>
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Lịch làm việc cố định</h4>
                   <p className="text-sm font-bold text-slate-700 bg-slate-50 p-4 rounded-xl border border-slate-100 flex items-center gap-2"><Calendar className="w-4 h-4 text-violet-500" /> {student.fixedSchedule || '—'}</p>
                 </div>
                 <div className="md:col-span-2">
@@ -1118,9 +1124,9 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                 <X className="w-6 h-6" />
               </button>
 
-              <h3 className="text-xl font-black text-slate-900 border-b border-slate-100 pb-5 mb-8 flex items-center gap-2">
-                <span className="w-1.5 h-6 bg-violet-500 rounded-full"></span>
-                LỊCH HẸN ĐỊNH KỲ HÀNG TUẦN
+              <h3 className="text-xl font-black border-b border-slate-100 pb-5 mb-8 flex items-center gap-2">
+                <span className="w-1.5 h-6 bg-gradient-to-b from-violet-500 to-indigo-500 rounded-full"></span>
+                <span className="bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">LỊCH LÀM VIỆC ĐỊNH KỲ HÀNG TUẦN</span>
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-7 gap-4">
@@ -1141,7 +1147,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                       {hasDay ? (
                         <>
                           <div className="w-2 h-2 rounded-full bg-violet-500 mb-2 animate-pulse"></div>
-                          <p className="text-xs font-extrabold leading-relaxed">Có lịch hẹn</p>
+                          <p className="text-xs font-extrabold leading-relaxed">Có lịch làm việc</p>
                           <span className="text-[10px] opacity-70 mt-1 block">Xác nhận trực tiếp</span>
                         </>
                       ) : (
