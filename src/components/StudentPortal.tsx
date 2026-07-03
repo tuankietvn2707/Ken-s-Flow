@@ -444,35 +444,17 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         }, 500);
       }
     } else {
-      const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
-      setDownloadProgress(20);
-      toast.loading('Đang tải tệp về: 20%', { id: toastId });
+      const toastId = toast.loading('Đang chuẩn bị tải tệp về...');
       
       try {
-        setTimeout(() => {
-          setDownloadProgress(70);
-          toast.loading('Đang tải tệp về: 70%', { id: toastId });
-          
-          setTimeout(() => {
-            setDownloadProgress(100);
-            try {
-              downloadBase64File(cls.homeworkFile!.data, cls.homeworkFile!.name);
-              toast.dismiss(toastId);
-              toast.success('Tải tệp xuống thành công!');
-            } catch (err) {
-              console.error("Download failed:", err);
-              toast.dismiss(toastId);
-              toast.error('Lỗi khi tải tệp.');
-            } finally {
-              setDownloadingFileId(null);
-              setDownloadProgress(0);
-            }
-          }, 200);
-        }, 150);
+        downloadBase64File(cls.homeworkFile!.data, cls.homeworkFile!.name);
+        toast.dismiss(toastId);
+        toast.success('Tải tệp xuống thành công!');
       } catch (error) {
         console.error("Error doing direct download:", error);
         toast.dismiss(toastId);
         toast.error('Lỗi khi tải tệp.');
+      } finally {
         setDownloadingFileId(null);
         setDownloadProgress(0);
       }
@@ -577,7 +559,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             toastId = toast.loading('Đang xử lý tải lên... (0%)');
           }
           
-          const chunkSize = 800000;
+          const chunkSize = 900000;
           const totalChunks = Math.ceil(dataStr.length / chunkSize);
           
           // Clear previous chunks if any
@@ -594,28 +576,38 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           }
 
           const CHUNKS_PER_BATCH = 10;
+          const CONCURRENT_BATCHES = 30;
           const tasks = [];
           for (let i = 0; i < totalChunks; i++) {
             tasks.push({ index: i, data: dataStr.slice(i * chunkSize, (i + 1) * chunkSize) });
           }
 
-          for (let i = 0; i < tasks.length; i += CHUNKS_PER_BATCH) {
-            const batchTasks = tasks.slice(i, i + CHUNKS_PER_BATCH);
-            const batch = writeBatch(db);
-            batchTasks.forEach(task => {
-              const docRef = doc(db, `users/${tutorId}/classes/${cls.id}/studentChunks`, `chunk_${task.index}`);
-              batch.set(docRef, {
-                chunkIndex: task.index,
-                data: task.data
-              });
-            });
+          for (let i = 0; i < tasks.length; i += (CHUNKS_PER_BATCH * CONCURRENT_BATCHES)) {
+            const batchPromises = [];
             
-            if (toastId) {
-              const progress = Math.min(100, Math.round(((i + batchTasks.length) / totalChunks) * 100));
-              toast.loading(`Đang tải lên... (${progress}%)`, { id: toastId });
+            for (let j = 0; j < CONCURRENT_BATCHES && (i + j * CHUNKS_PER_BATCH) < tasks.length; j++) {
+              const batchStartIndex = i + j * CHUNKS_PER_BATCH;
+              const batchTasks = tasks.slice(batchStartIndex, batchStartIndex + CHUNKS_PER_BATCH);
+              const batch = writeBatch(db);
+              
+              batchTasks.forEach(task => {
+                const docRef = doc(db, `users/${tutorId}/classes/${cls.id}/studentChunks`, `chunk_${task.index}`);
+                batch.set(docRef, {
+                  chunkIndex: task.index,
+                  data: task.data
+                });
+              });
+              
+              batchPromises.push(batch.commit());
             }
             
-            await batch.commit();
+            await Promise.all(batchPromises);
+            
+            if (toastId) {
+              const processedChunks = Math.min(tasks.length, i + CHUNKS_PER_BATCH * CONCURRENT_BATCHES);
+              const progress = Math.min(100, Math.round((processedChunks / totalChunks) * 100));
+              toast.loading(`Đang tải lên... (${progress}%)`, { id: toastId });
+            }
           }
 
           submission.file = { ...answerFile, data: 'chunked' };
@@ -2874,7 +2866,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.6.0</span>
+          <span>Version v1.7.0</span>
         </div>
       </footer>
     </div>
