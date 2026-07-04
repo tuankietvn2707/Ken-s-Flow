@@ -27,7 +27,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
   const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
-
+  
   const toggleMonth = (monthKey: string) => {
     setExpandedMonths(prev => ({ ...prev, [monthKey]: !prev[monthKey] }));
   };
@@ -332,9 +332,21 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
                   <p className="font-bold text-sky-950">—</p>
                 )}
               </div>
-              <div className="md:col-span-4 bg-sky-50/30 p-4 rounded-2xl border border-sky-100/50">
+              <div className="md:col-span-2 bg-sky-50/30 p-4 rounded-2xl border border-sky-100/50">
                 <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">Schedule</p>
                 <p className="font-extrabold text-sky-950 text-lg tracking-tight">{student.schedule || '—'}</p>
+              </div>
+              <div className="bg-sky-50/30 p-4 rounded-2xl border border-sky-100/50">
+                <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">Phone Number</p>
+                <p className="font-extrabold text-sky-950 text-lg tracking-tight truncate" title={student.phone || undefined}>
+                  {student.phone || '—'}
+                </p>
+              </div>
+              <div className="bg-sky-50/30 p-4 rounded-2xl border border-sky-100/50">
+                <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">Email Address</p>
+                <p className="font-extrabold text-sky-950 text-lg tracking-tight truncate" title={student.email || undefined}>
+                  {student.email || '—'}
+                </p>
               </div>
             </div>
           </div>
@@ -387,6 +399,8 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
             )}
           </Card>
         )}
+
+
 
         <div>
           <h3 className="text-xl font-extrabold text-sky-950 mb-6 flex items-center tracking-tight">
@@ -503,6 +517,8 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
           )}
         </Card>
       </div>
+
+
     </Modal>
   );
 }

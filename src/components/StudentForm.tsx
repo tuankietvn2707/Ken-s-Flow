@@ -28,6 +28,8 @@ export default function StudentForm({ editingId, initialData, students, onClose,
     role: 'student' as 'student' | 'client',
     birthYear: '',
     gender: 'Nam',
+    phone: '',
+    email: '',
     occupation: '',
     currentLevel: '',
     goal: '',
@@ -56,6 +58,8 @@ export default function StudentForm({ editingId, initialData, students, onClose,
         role: initialData.role || 'student',
         birthYear: initialData.birthYear?.toString() || '',
         gender: initialData.gender || 'Nam',
+        phone: initialData.phone || '',
+        email: initialData.email || '',
         occupation: initialData.occupation || initialData.background || '',
         currentLevel: initialData.currentLevel || '',
         goal: initialData.goal || '',
@@ -125,6 +129,8 @@ export default function StudentForm({ editingId, initialData, students, onClose,
       order: editingId ? (students.find(s => s.id === editingId)?.order || 0) : students.length,
       birthYear: formData.birthYear ? Number(formData.birthYear) : '',
       gender: formData.gender,
+      phone: formData.phone,
+      email: formData.email,
       occupation: formData.occupation,
       currentLevel: formData.currentLevel,
       goal: formData.goal,
@@ -250,6 +256,24 @@ export default function StudentForm({ editingId, initialData, students, onClose,
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
               </Select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Phone Number</label>
+              <Input
+                type="tel"
+                placeholder="e.g. 0912345678"
+                value={formData.phone}
+                onChange={e => setFormData({...formData, phone: e.target.value})}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-sky-900 mb-1">Email Address</label>
+              <Input
+                type="email"
+                placeholder="e.g. email@example.com"
+                value={formData.email}
+                onChange={e => setFormData({...formData, email: e.target.value})}
+              />
             </div>
             <div>
               <label className="block text-sm font-medium text-sky-900 mb-1">Role / Service</label>

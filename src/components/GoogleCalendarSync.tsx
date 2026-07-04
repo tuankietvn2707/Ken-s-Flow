@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X } from 'lucide-react';
-import { getCachedAccessToken, auth, googleProvider, setCachedAccessToken, setSigningIn } from '../firebase';
+import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X, Check } from 'lucide-react';
+import { getCachedAccessToken, auth, googleProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
-import { Student, ClassSession } from '../types';
+import { doc, updateDoc } from 'firebase/firestore';
+import { Student, ClassSession, SyncedEvent } from '../types';
 import { getAvatarColor } from './StudentManagementUtils';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
@@ -44,6 +45,77 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
   const [recordTopic, setRecordTopic] = useState('');
   const [recordDuration, setRecordDuration] = useState(1);
 
+  // Tính năng được coi như "AI matching" - nhận diện từ khoá thông minh dựa trên danh sách sinh viên
+  const getMatchedStudent = (summary?: string) => {
+    if (!summary || !students.length) return null;
+    
+    // Normalize both strings to remove Vietnamese accents for better matching
+    const normalizeStr = (str: string) => str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/đ/g, "d");
+    
+    const lowerSummary = normalizeStr(summary);
+    
+    const matchedStudent = students.find(s => {
+      const name = normalizeStr(s.name);
+      const full = normalizeStr(`${s.lastName || ''} ${s.firstName || ''}`.trim());
+      
+      const createWordRegex = (word: string) => {
+        if (!word) return null;
+        const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`\\b${escaped}\\b`, 'i');
+      };
+
+      // Extract all possible 2+ word combinations from a string
+      // e.g. "doan thanh phat" => ["doan thanh phat", "doan thanh", "thanh phat"]
+      const getCombinations = (str: string) => {
+        const words = str.split(/\s+/).filter(Boolean);
+        const combs: string[] = [];
+        if (words.length >= 2) {
+            combs.push(words.join(' ')); // Full match
+            // Adding 2-word combinations if length >= 3
+            if (words.length >= 3) {
+               combs.push(words.slice(-2).join(' ')); // Last two words (e.g. Thanh Phat)
+               combs.push(words.slice(0, 2).join(' ')); // First two words
+            }
+        } else if (words.length === 1) {
+            combs.push(words[0]);
+        }
+        return combs;
+      };
+
+      const nameCombinations = getCombinations(name);
+      const fullCombinations = getCombinations(full);
+      
+      const allCombs = Array.from(new Set([...nameCombinations, ...fullCombinations]));
+
+      return allCombs.some(comb => {
+        const regex = createWordRegex(comb);
+        return regex && regex.test(lowerSummary);
+      });
+    });
+
+    return matchedStudent || null;
+  };
+
+  const matchEventColor = (matchedStudent: Student | null) => {
+    if (matchedStudent) {
+      const avatarColorStr = getAvatarColor(matchedStudent.id);
+      const colorMatch = avatarColorStr.match(/text-([a-z]+)-600/);
+      if (colorMatch) {
+         return colorMatch[1]; 
+      }
+    }
+    return null;
+  };
+
+  const getWeekStart = (d: Date) => {
+    const date = new Date(d);
+    const day = date.getDay();
+    const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+    const monday = new Date(date.setDate(diff));
+    monday.setHours(0, 0, 0, 0);
+    return monday.toISOString().split('T')[0];
+  };
+
   const fetchEvents = async () => {
     if (!accessToken) return;
     setLoading(true);
@@ -74,7 +146,73 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
         throw new Error('Lỗi đồng bộ dữ liệu: ' + res.status);
       }
       const data = await res.json();
-      setEvents(data.items || []);
+      const fetchedItems = data.items || [];
+      setEvents(fetchedItems);
+
+      // Synced events logic
+      if (fetchedItems.length > 0 && students.length > 0 && auth.currentUser) {
+        const currentWeekStart = getWeekStart(new Date());
+        
+        // Group matched events by student ID
+        const matchedEventsByStudentId: Record<string, CalendarEvent[]> = {};
+        fetchedItems.forEach((event: CalendarEvent) => {
+          const matchedStudent = getMatchedStudent(event.summary);
+          if (matchedStudent) {
+            if (!matchedEventsByStudentId[matchedStudent.id]) {
+              matchedEventsByStudentId[matchedStudent.id] = [];
+            }
+            matchedEventsByStudentId[matchedStudent.id].push(event);
+          }
+        });
+        
+        // For each student, construct their syncedEvents array
+        for (const s of students) {
+          const matchedEventsForThisStudent = matchedEventsByStudentId[s.id] || [];
+          const existingSyncedEvents = s.syncedEvents || [];
+          
+          // Filter out existing events that are from the current week start (to preserve confirmations)
+          const currentWeekExisting = existingSyncedEvents.filter(e => e.weekStart === currentWeekStart);
+          
+          const newSyncedEvents: SyncedEvent[] = matchedEventsForThisStudent.map(event => {
+            const startStr = event.start.dateTime || event.start.date || '';
+            const endStr = event.end.dateTime || event.end.date || '';
+            
+            const existing = currentWeekExisting.find(e => e.id === event.id);
+            return {
+              id: event.id,
+              summary: event.summary,
+              startDateTime: startStr,
+              endDateTime: endStr,
+              confirmed: existing ? (existing.confirmed || false) : false,
+              confirmedAt: existing ? (existing.confirmedAt || '') : '',
+              weekStart: currentWeekStart
+            };
+          });
+          
+          // Only update if changed
+          const hasChanged = JSON.stringify(newSyncedEvents) !== JSON.stringify(existingSyncedEvents);
+          if (hasChanged && auth.currentUser) {
+            try {
+              const studentRef = doc(db, 'users', auth.currentUser.uid, 'students', s.id);
+              await updateDoc(studentRef, { syncedEvents: newSyncedEvents });
+            } catch (fbErr) {
+              console.error(`Error writing synced events for student ${s.id}:`, fbErr);
+            }
+          }
+        }
+      } else if (fetchedItems.length === 0 && students.length > 0 && auth.currentUser) {
+        // Clear synced events for everyone since we found 0 events in calendar
+        for (const s of students) {
+          if (s.syncedEvents && s.syncedEvents.length > 0) {
+            try {
+              const studentRef = doc(db, 'users', auth.currentUser.uid, 'students', s.id);
+              await updateDoc(studentRef, { syncedEvents: [] });
+            } catch (fbErr) {
+              console.error(`Error clearing synced events for student ${s.id}:`, fbErr);
+            }
+          }
+        }
+      }
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Could not sync calendar events.');
@@ -167,68 +305,6 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
       console.error(err);
       alert('Đã xảy ra lỗi khi thêm sự kiện.');
     }
-  };
-
-  // Tính năng được coi như "AI matching" - nhận diện từ khoá thông minh dựa trên danh sách sinh viên
-  const getMatchedStudent = (summary?: string) => {
-    if (!summary || !students.length) return null;
-    
-    // Normalize both strings to remove Vietnamese accents for better matching
-    const normalizeStr = (str: string) => str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/đ/g, "d");
-    
-    const lowerSummary = normalizeStr(summary);
-    
-    const matchedStudent = students.find(s => {
-      const name = normalizeStr(s.name);
-      const full = normalizeStr(`${s.lastName || ''} ${s.firstName || ''}`.trim());
-      
-      const createWordRegex = (word: string) => {
-        if (!word) return null;
-        const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        return new RegExp(`\\b${escaped}\\b`, 'i');
-      };
-
-      // Extract all possible 2+ word combinations from a string
-      // e.g. "doan thanh phat" => ["doan thanh phat", "doan thanh", "thanh phat"]
-      const getCombinations = (str: string) => {
-        const words = str.split(/\s+/).filter(Boolean);
-        const combs: string[] = [];
-        if (words.length >= 2) {
-            combs.push(words.join(' ')); // Full match
-            // Adding 2-word combinations if length >= 3
-            if (words.length >= 3) {
-               combs.push(words.slice(-2).join(' ')); // Last two words (e.g. Thanh Phat)
-               combs.push(words.slice(0, 2).join(' ')); // First two words
-            }
-        } else if (words.length === 1) {
-            combs.push(words[0]);
-        }
-        return combs;
-      };
-
-      const nameCombinations = getCombinations(name);
-      const fullCombinations = getCombinations(full);
-      
-      const allCombs = Array.from(new Set([...nameCombinations, ...fullCombinations]));
-
-      return allCombs.some(comb => {
-        const regex = createWordRegex(comb);
-        return regex && regex.test(lowerSummary);
-      });
-    });
-
-    return matchedStudent || null;
-  };
-
-  const matchEventColor = (matchedStudent: Student | null) => {
-    if (matchedStudent) {
-      const avatarColorStr = getAvatarColor(matchedStudent.id);
-      const colorMatch = avatarColorStr.match(/text-([a-z]+)-600/);
-      if (colorMatch) {
-         return colorMatch[1]; 
-      }
-    }
-    return null;
   };
 
   const openRecordModal = (event: CalendarEvent, student: Student, dateObj: Date) => {
@@ -449,6 +525,8 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                         const endStr = event.end?.dateTime || event.end?.date;
                         const endDateObj = endStr ? new Date(endStr) : null;
                         
+                        const isConfirmed = matchedStudent?.syncedEvents?.find(se => se.id === event.id)?.confirmed;
+                        
                         return (
                           <div
                             key={event.id}
@@ -460,15 +538,23 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                               <h4 className={`font-bold ${textColor} text-sm line-clamp-2 ${hoverTextColor} transition-colors leading-tight`}>
                                 {event.summary || '(No Title)'}
                               </h4>
-                              <div className="mt-2 flex items-center justify-between">
-                                <div className="flex flex-col gap-1.5 text-[11px] text-slate-500">
-                                  <div className="flex items-center gap-1.5">
-                                    <Clock className={`w-3.5 h-3.5 ${iconColor} shrink-0`} />
-                                    <span className="font-medium truncate">
-                                      {isAllDay ? 'Cả ngày' : `${dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${endDateObj ? ` - ${endDateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : ''}`}
-                                    </span>
+                              <div className="mt-2 flex flex-col gap-1">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex flex-col gap-1.5 text-[11px] text-slate-500">
+                                    <div className="flex items-center gap-1.5">
+                                      <Clock className={`w-3.5 h-3.5 ${iconColor} shrink-0`} />
+                                      <span className="font-medium truncate">
+                                        {isAllDay ? 'Cả ngày' : `${dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${endDateObj ? ` - ${endDateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : ''}`}
+                                      </span>
+                                    </div>
                                   </div>
                                 </div>
+                                {isConfirmed && (
+                                  <div className="flex items-center gap-1 bg-emerald-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-md mt-1 w-fit shadow-xs">
+                                    <Check className="w-2.5 h-2.5 stroke-[3.5px]" />
+                                    Học viên xác nhận
+                                  </div>
+                                )}
                               </div>
                             </div>
                             <button

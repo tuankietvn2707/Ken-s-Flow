@@ -28,8 +28,24 @@ export interface Student {
   email?: string;
   phone?: string;
   address?: string;
+  reminderSettings?: {
+    enabled: boolean;
+    timeBeforeMinutes: number;
+    methods: { zalo: boolean; email: boolean; sms: boolean };
+  };
+  syncedEvents?: SyncedEvent[];
   // Legacy fields for backward compatibility
   background?: string;
+}
+
+export interface SyncedEvent {
+  id: string;
+  summary: string;
+  startDateTime: string;
+  endDateTime: string;
+  confirmed?: boolean;
+  confirmedAt?: string;
+  weekStart: string; // YYYY-MM-DD of the Monday of that week
 }
 
 export interface ClassSession {
