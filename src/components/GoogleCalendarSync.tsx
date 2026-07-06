@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X, Check } from 'lucide-react';
+import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X, Check, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { getCachedAccessToken, auth, googleProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -9,6 +9,7 @@ import { getAvatarColor } from './StudentManagementUtils';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
+import { toast } from 'sonner';
 
 interface CalendarEvent {
   id: string;
@@ -28,9 +29,10 @@ interface Props {
   students?: Student[];
   classes?: ClassSession[];
   addClass?: (cls: ClassSession) => Promise<void>;
+  updateStudent?: (student: Student) => Promise<void>;
 }
 
-export default function GoogleCalendarSync({ students = [], classes = [], addClass }: Props) {
+export default function GoogleCalendarSync({ students = [], classes = [], addClass, updateStudent }: Props) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -114,6 +116,84 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     const monday = new Date(date.setDate(diff));
     monday.setHours(0, 0, 0, 0);
     return monday.toISOString().split('T')[0];
+  };
+
+  const handleToggleConfirmEvent = async (eventId: string, studentId: string, confirmed: boolean) => {
+    const student = students.find(s => s.id === studentId);
+    if (!student) return;
+
+    const updatedEvents = (student.syncedEvents || []).map(e => {
+      if (e.id === eventId) {
+        return {
+          ...e,
+          confirmed,
+          confirmedAt: confirmed ? new Date().toISOString() : ''
+        };
+      }
+      return e;
+    });
+
+    try {
+      if (updateStudent) {
+        await updateStudent({
+          ...student,
+          syncedEvents: updatedEvents
+        });
+      } else if (auth.currentUser) {
+        const studentRef = doc(db, 'users', auth.currentUser.uid, 'students', student.id);
+        await updateDoc(studentRef, { syncedEvents: updatedEvents });
+      }
+      toast.success(confirmed ? 'Xác nhận lịch học thành công!' : 'Đã hủy xác nhận lịch học.');
+    } catch (err) {
+      console.error('Error confirming event:', err);
+      toast.error('Có lỗi xảy ra khi cập nhật trạng thái.');
+    }
+  };
+
+  const handleConfirmAllEvents = async () => {
+    if (!students || students.length === 0 || events.length === 0) return;
+    
+    let count = 0;
+    const currentWeekStart = getWeekStart(new Date());
+
+    for (const student of students) {
+      const activeSyncedEvents = student.syncedEvents || [];
+      const hasUnconfirmed = activeSyncedEvents.some(e => e.weekStart === currentWeekStart && !e.confirmed);
+      
+      if (hasUnconfirmed) {
+        const updatedEvents = activeSyncedEvents.map(e => {
+          if (e.weekStart === currentWeekStart && !e.confirmed) {
+            count++;
+            return {
+              ...e,
+              confirmed: true,
+              confirmedAt: new Date().toISOString()
+            };
+          }
+          return e;
+        });
+
+        try {
+          if (updateStudent) {
+            await updateStudent({
+              ...student,
+              syncedEvents: updatedEvents
+            });
+          } else if (auth.currentUser) {
+            const studentRef = doc(db, 'users', auth.currentUser.uid, 'students', student.id);
+            await updateDoc(studentRef, { syncedEvents: updatedEvents });
+          }
+        } catch (err) {
+          console.error(`Error confirming all events for student ${student.name}:`, err);
+        }
+      }
+    }
+
+    if (count > 0) {
+      toast.success(`Đã tự động xác nhận ${count} lịch học của tuần này!`);
+    } else {
+      toast.info('Tất cả lịch học tuần này đã được xác nhận trước đó.');
+    }
   };
 
   const fetchEvents = async () => {
@@ -437,6 +517,16 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Tải lại
           </button>
+          {events.length > 0 && (
+            <button 
+              onClick={handleConfirmAllEvents}
+              className="flex items-center gap-2 text-sm font-semibold text-white hover:bg-emerald-700 bg-emerald-600 px-3 py-1.5 rounded-lg shadow-sm transition-colors"
+              title="Xác nhận tất cả lịch học của tuần này"
+            >
+              <Check className="w-4 h-4" />
+              Xác nhận tất cả
+            </button>
+          )}
         </div>
       </div>
 
@@ -549,10 +639,40 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                                     </div>
                                   </div>
                                 </div>
-                                {isConfirmed && (
-                                  <div className="flex items-center gap-1 bg-emerald-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-md mt-1 w-fit shadow-xs">
-                                    <Check className="w-2.5 h-2.5 stroke-[3.5px]" />
-                                    Học viên xác nhận
+                                {matchedStudent ? (
+                                  <div className="mt-2 pt-2 border-t border-slate-200/40 flex items-center justify-between gap-1">
+                                    {isConfirmed ? (
+                                      <>
+                                        <div className="flex items-center gap-1 bg-emerald-500 text-white text-[10px] font-black px-2 py-0.5 rounded-md shadow-xs">
+                                          <Check className="w-2.5 h-2.5 stroke-[3.5px]" />
+                                          Đã xác nhận
+                                        </div>
+                                        <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleToggleConfirmEvent(event.id, matchedStudent.id, false);
+                                          }}
+                                          className="text-[10px] text-slate-500 hover:text-rose-500 hover:underline transition-colors font-bold cursor-pointer bg-transparent border-none"
+                                        >
+                                          Hủy
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleToggleConfirmEvent(event.id, matchedStudent.id, true);
+                                        }}
+                                        className="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold py-1 px-2 rounded-lg border-none shadow-xs transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                                      >
+                                        <Check className="w-3 h-3 stroke-[3px]" />
+                                        Xác nhận lịch
+                                      </button>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div className="mt-2 pt-1 text-[10px] text-slate-400 italic">
+                                    Không khớp học viên
                                   </div>
                                 )}
                               </div>

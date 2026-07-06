@@ -95,6 +95,13 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
 
     // Sort
     result.sort((a, b) => {
+      // Prioritize active students first, inactive students last
+      const statusA = a.status === 'inactive' ? 1 : 0;
+      const statusB = b.status === 'inactive' ? 1 : 0;
+      if (statusA !== statusB) {
+        return statusA - statusB;
+      }
+
       if (sortBy === 'nameAsc') {
         const nameA = a.firstName || a.name || '';
         const nameB = b.firstName || b.name || '';

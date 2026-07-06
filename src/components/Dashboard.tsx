@@ -132,9 +132,10 @@ interface DashboardProps {
   setActiveTab?: (tab: string) => void;
   displayName?: string;
   addClass?: (cls: ClassSession) => Promise<void>;
+  updateStudent?: (student: Student) => Promise<void>;
 }
 
-export default function Dashboard({ students, classes, salarySlips = [], setActiveTab, displayName, addClass }: DashboardProps) {
+export default function Dashboard({ students, classes, salarySlips = [], setActiveTab, displayName, addClass, updateStudent }: DashboardProps) {
   const hasClients = students.some(s => s.role === 'client');
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date();
@@ -713,7 +714,7 @@ const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
         </div>
       </motion.div>
 
-      <GoogleCalendarSync students={students} addClass={addClass} classes={classes} />
+      <GoogleCalendarSync students={students} addClass={addClass} classes={classes} updateStudent={updateStudent} />
     </div>
   );
 }

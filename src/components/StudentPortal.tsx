@@ -2729,12 +2729,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               {/* Modal Content */}
               <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto text-slate-600">
                 <div className="text-xs font-semibold bg-sky-50 border border-sky-100/60 p-3 rounded-xl text-sky-800 leading-relaxed">
-                  Lịch học của bạn được đồng bộ tự động từ Google Calendar của giáo viên. Vui lòng kiểm tra và tích chọn xác nhận tham gia để hoàn tất đồng bộ!
+                  Lịch học của bạn đã được giáo viên sắp xếp và xác nhận chính thức trên hệ thống.
                 </div>
 
                 {(() => {
                   const currentWeekStart = getWeekStart(new Date());
-                  const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === currentWeekStart);
+                  const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === currentWeekStart && e.confirmed);
                   
                   const formatEventDateTime = (startDateTimeStr: string) => {
                     if (!startDateTimeStr) return { dayName: 'Lịch học', dateStr: '', timeStr: '' };
@@ -2751,7 +2751,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       {activeSyncedEvents.length > 0 ? (
                         <div className="space-y-3">
                           <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                            Lịch học tuần này ({new Date(currentWeekStart).toLocaleDateString('vi-VN')} - reset hàng tuần)
+                            Lịch học tuần này ({new Date(currentWeekStart).toLocaleDateString('vi-VN')} - đã xác nhận)
                           </div>
                           <div className="divide-y divide-slate-100 border border-slate-200/60 rounded-2xl overflow-hidden bg-white shadow-xs">
                             {activeSyncedEvents.map((event) => {
@@ -2759,22 +2759,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                               return (
                                 <div 
                                   key={event.id} 
-                                  className={`p-4 flex items-center justify-between hover:bg-slate-50 transition-colors gap-4 ${
-                                    event.confirmed ? 'bg-emerald-50/20' : ''
-                                  }`}
+                                  className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors gap-4 bg-emerald-50/10"
                                 >
                                   <div className="flex items-center gap-3 min-w-0">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleToggleConfirmEvent(event.id, !event.confirmed)}
-                                      className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer border ${
-                                        event.confirmed 
-                                          ? 'bg-emerald-500 border-emerald-600 text-white shadow-xs hover:bg-emerald-600' 
-                                          : 'bg-white border-slate-200 text-slate-400 hover:border-slate-300 hover:bg-slate-50'
-                                      }`}
-                                    >
-                                      {event.confirmed && <Check className="w-4 h-4 stroke-[3px]" />}
-                                    </button>
+                                    <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                                      <ShieldCheck className="w-4 h-4" />
+                                    </div>
                                     <div className="min-w-0">
                                       <div className="flex items-center gap-2">
                                         <span className="font-extrabold text-slate-900 text-sm">{dayName}</span>
@@ -2787,17 +2777,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                     <span className="font-mono text-sm font-extrabold text-[#154398] bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100/50">
                                       {timeStr}
                                     </span>
-                                    {event.confirmed ? (
-                                      <span className="text-[10px] text-emerald-600 font-bold mt-1 flex items-center gap-0.5">
-                                        <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                                        Đã xác nhận
-                                      </span>
-                                    ) : (
-                                      <span className="text-[10px] text-amber-600 font-bold mt-1 flex items-center gap-0.5 animate-pulse">
-                                        <AlertTriangle className="w-3 h-3 text-amber-500" />
-                                        Chờ xác nhận
-                                      </span>
-                                    )}
+                                    <span className="text-[10px] text-emerald-600 font-bold mt-1 flex items-center gap-0.5">
+                                      <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                                      Đã xác nhận
+                                    </span>
                                   </div>
                                 </div>
                               );
@@ -2807,8 +2790,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       ) : (
                         <div className="p-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                           <Calendar className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                          <p className="text-xs font-bold text-slate-500">Chưa có lịch đồng bộ Google Calendar tuần này</p>
-                          <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">Khi giáo viên sắp lịch trên Google Calendar và đồng bộ, lịch học mới sẽ tự động hiển thị tại đây.</p>
+                          <p className="text-xs font-bold text-slate-500">Chưa có lịch học nào được chốt tuần này</p>
+                          <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">Khi giáo viên sắp xếp và xác nhận lịch học, thông tin chi tiết sẽ tự động cập nhật tại đây.</p>
                         </div>
                       )}
 
@@ -3071,7 +3054,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.26.1</span>
+          <span>Version v1.2.1</span>
         </div>
       </footer>
     </div>
