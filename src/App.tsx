@@ -1576,7 +1576,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.2.2</span>
+            <span>Version v1.2.3</span>
           </div>
         </footer>
       </main>
@@ -1835,6 +1835,8 @@ function NotificationMenu({
                 notifications.map((n) => {
                   const dateStr = n.timestamp ? new Date(n.timestamp).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) + ' ' + new Date(n.timestamp).toLocaleDateString('vi-VN') : '';
                   const isHomework = n.type === 'homework_submit' || n.type === 'homework_draft';
+                  const isSchedule = n.type === 'schedule_confirm';
+                  const isPayment = n.type === 'payment';
                   
                   return (
                     <div key={n.id} className={`p-4 transition-colors hover:bg-slate-50/60 flex flex-col gap-2 relative group ${!n.read ? 'bg-sky-50/10' : ''}`}>
@@ -1850,6 +1852,10 @@ function NotificationMenu({
                               ) : n.type === 'homework_draft' ? (
                                 <>
                                   {n.studentName} <span className="font-normal text-slate-500">đã lưu nháp bài tập môn "{n.topic || 'Không xác định'}"</span>
+                                </>
+                              ) : n.type === 'schedule_confirm' ? (
+                                <>
+                                  {n.studentName} <span className="font-normal text-slate-500">{n.confirmed ? 'đã xác nhận học' : 'đã hủy xác nhận học'}</span>
                                 </>
                               ) : n.hasFile ? (
                                 <>
@@ -1887,10 +1893,23 @@ function NotificationMenu({
                         </div>
                       </div>
 
-                      {!isHomework ? (
+                      {isPayment ? (
                         <div className="bg-white border border-slate-100 rounded-xl p-2.5 text-[11px] text-slate-600 font-medium leading-relaxed space-y-1 shadow-sm">
                           <div>Số tiền: <strong className="text-emerald-600">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n.amount)}</strong> ({n.classesCount} buổi)</div>
                           <div className="break-all font-mono text-[10px] bg-slate-50 p-1.5 rounded border border-slate-100/50"><strong>Nội dung:</strong> {n.transferNote}</div>
+                        </div>
+                      ) : isSchedule ? (
+                        <div className="bg-white border border-slate-100 rounded-xl p-2.5 text-[11px] text-slate-600 font-medium leading-relaxed space-y-1 shadow-sm">
+                          <div>Buổi học: <strong>{n.eventSummary}</strong></div>
+                          {n.eventTime && (
+                            <div className="text-slate-500 text-[10px] mt-0.5">
+                              Thời gian: <strong>{new Date(n.eventTime).toLocaleString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</strong>
+                            </div>
+                          )}
+                          <div className={`text-[10px] font-bold mt-1 inline-flex items-center gap-1 ${n.confirmed ? 'text-emerald-600' : 'text-rose-500'}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${n.confirmed ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                            Trạng thái: {n.confirmed ? 'Đã đồng ý tham gia' : 'Đã từ chối/Hủy tham gia'}
+                          </div>
                         </div>
                       ) : (
                         n.topic && (
@@ -1900,7 +1919,7 @@ function NotificationMenu({
                         )
                       )}
 
-                      {!isHomework && (
+                      {isPayment && (
                         <div className="flex items-center justify-between mt-1 gap-2">
                           <span className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide border ${
                             n.status === 'pending' 

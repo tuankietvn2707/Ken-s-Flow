@@ -149,6 +149,24 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     try {
       const studentRef = doc(db, `users/${tutorId}/students`, studentId);
       await updateDoc(studentRef, { syncedEvents: updatedEvents });
+      
+      // Create a real-time notification for the tutor
+      const matchedEvent = (student.syncedEvents || []).find(e => e.id === eventId);
+      const notificationsRef = collection(db, `users/${tutorId}/notifications`);
+      const studentName = student.lastName && student.firstName ? `${student.lastName} ${student.firstName}` : (student.name || 'Học viên');
+      await addDoc(notificationsRef, {
+        studentId,
+        studentName,
+        type: 'schedule_confirm',
+        confirmed: confirmed,
+        eventId: eventId,
+        eventSummary: matchedEvent?.summary || 'Buổi học',
+        eventTime: matchedEvent?.startDateTime || '',
+        timestamp: new Date().toISOString(),
+        status: 'pending',
+        read: false
+      });
+
       toast.success(confirmed ? 'Xác nhận tham gia buổi học thành công!' : 'Đã hủy xác nhận tham gia.');
     } catch (err) {
       console.error('Error confirming event:', err);
@@ -292,6 +310,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   }
 
   const studentFullName = student.lastName && student.firstName ? `${student.lastName} ${student.firstName}` : (student.name || '');
+
+  const currentWeekStart = getWeekStart(new Date());
+  const weeklyEvents = (student?.syncedEvents || []).filter(e => e.weekStart === currentWeekStart);
+  const confirmedWeeklyEvents = weeklyEvents.filter(e => e.confirmed);
+  const weeklyEventsCount = weeklyEvents.length;
+  const confirmedWeeklyEventsCount = confirmedWeeklyEvents.length;
 
   const sortedClasses = [...classes].filter(c => !c.isSupplementary).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   const unpaidClassesCount = classes.filter(c => !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
@@ -1183,11 +1207,16 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               </div>
               <div className="flex-1 relative z-10">
                 <p className="text-3xl font-display font-black text-slate-800 leading-none mb-1">
-                  {classesThisWeekCount}
+                  {weeklyEventsCount > 0 ? confirmedWeeklyEventsCount : classesThisWeekCount}
                 </p>
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
                   LỊCH HỌC TRONG TUẦN
                 </p>
+                {weeklyEventsCount > 0 && (
+                  <p className="text-[10px] text-indigo-600 font-extrabold mt-1">
+                    Đã xác nhận: {confirmedWeeklyEventsCount}/{weeklyEventsCount} buổi
+                  </p>
+                )}
               </div>
               <button
                 onClick={(e) => {
@@ -1236,6 +1265,141 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
           </div>
 
+        </div>
+
+        {/* DYNAMIC WEEKLY SCHEDULE CARD - DIRECTLY OUTSIDE FOR PREMIUM CONFIRMATION AND UPGRADE */}
+        <div className="bg-white rounded-[32px] p-6 md:p-8 shadow-sm border border-slate-100 text-left mt-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5 mb-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center border border-indigo-100/50">
+                <Calendar className="w-5 h-5 text-indigo-500" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-lg text-slate-800 uppercase tracking-tight">Lịch học tuần này (Google Calendar)</h3>
+                <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">
+                  Vui lòng xác nhận sự tham gia của bạn cho mỗi buổi học tuần này
+                </p>
+              </div>
+            </div>
+            {/* Week range indicator badge */}
+            <div className="px-3.5 py-1.5 bg-indigo-50 text-indigo-700 text-xs font-black rounded-full border border-indigo-100/80 w-fit shrink-0">
+              Tuần từ {new Date(currentWeekStart).toLocaleDateString('vi-VN')} - {(() => {
+                const end = new Date(currentWeekStart);
+                end.setDate(end.getDate() + 6);
+                return end.toLocaleDateString('vi-VN');
+              })()}
+            </div>
+          </div>
+
+          {/* Schedule content */}
+          {(() => {
+            const formatEventDateTime = (startDateTimeStr: string) => {
+              if (!startDateTimeStr) return { dayName: 'Lịch học', dateStr: '', timeStr: '' };
+              const d = new Date(startDateTimeStr);
+              const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+              const dayName = days[d.getDay()];
+              const dateStr = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+              const timeStr = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+              return { dayName, dateStr, timeStr };
+            };
+
+            return (
+              <div className="space-y-4">
+                {weeklyEvents.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {weeklyEvents.map((event) => {
+                      const { dayName, dateStr, timeStr } = formatEventDateTime(event.startDateTime);
+                      return (
+                        <div 
+                          key={event.id}
+                          className={`p-5 rounded-2xl border transition-all flex flex-col justify-between gap-4 relative group ${
+                            event.confirmed 
+                              ? 'bg-emerald-50/20 border-emerald-100 hover:shadow-[0_8px_30px_rgba(16,185,129,0.05)]' 
+                              : 'bg-slate-50/50 border-slate-200/60 hover:shadow-[0_8px_30px_rgba(99,102,241,0.05)] shadow-xs'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
+                                event.confirmed 
+                                  ? 'bg-emerald-100 text-emerald-600 border-emerald-200' 
+                                  : 'bg-indigo-50 text-indigo-500 border-indigo-100'
+                              }`}>
+                                {event.confirmed ? <Check className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-extrabold text-slate-900 text-sm">{dayName}</span>
+                                  <span className="text-[11px] text-slate-400 font-bold">{dateStr}</span>
+                                </div>
+                                <p className="text-xs text-slate-500 font-bold mt-1 leading-snug">{event.summary}</p>
+                              </div>
+                            </div>
+
+                            <span className="font-mono text-xs font-extrabold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100/50 shrink-0">
+                              {timeStr}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between border-t border-slate-100 pt-3 mt-1">
+                            <div>
+                              <span className={`inline-flex items-center gap-1.5 text-xs font-black ${
+                                event.confirmed ? 'text-emerald-600' : 'text-amber-600 animate-pulse'
+                              }`}>
+                                <span className={`w-1.5 h-1.5 rounded-full ${event.confirmed ? 'bg-emerald-500' : 'bg-amber-400'}`}></span>
+                                {event.confirmed ? 'Đã xác nhận học' : 'Chờ bạn xác nhận'}
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleToggleConfirmEvent(event.id, !event.confirmed)}
+                              className={`px-4 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer border flex items-center gap-1 shrink-0 ${
+                                event.confirmed
+                                  ? 'bg-slate-100 hover:bg-slate-200 text-slate-500 border-slate-200'
+                                  : 'bg-violet-600 hover:bg-violet-700 text-white border-transparent shadow-md hover:shadow-lg'
+                              }`}
+                            >
+                              {event.confirmed ? (
+                                <>Hủy xác nhận</>
+                              ) : (
+                                <><Check className="w-3.5 h-3.5" /> Xác nhận học</>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200/80">
+                    <Calendar className="w-10 h-10 text-slate-300 mx-auto mb-3 animate-bounce" />
+                    <p className="text-sm font-bold text-slate-600">Chưa có lịch học nào được sắp xếp tuần này</p>
+                    <p className="text-xs text-slate-400 mt-1.5 max-w-md mx-auto leading-relaxed">
+                      Giáo viên chưa đồng bộ lịch học từ Google Calendar của tuần này hoặc chưa ghép lịch cho bạn. Vui lòng liên hệ giáo viên để được hỗ trợ sắp xếp lịch học.
+                    </p>
+                  </div>
+                )}
+
+                {/* Fixed Schedule Reference Fallback */}
+                {student?.schedule && (
+                  <div className="bg-slate-50/60 border border-slate-100 p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs mt-2">
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-violet-500 shrink-0 animate-spin" style={{ animationDuration: '4s' }} />
+                      <span className="text-slate-500 font-medium">Khung giờ học cố định đăng ký hệ thống: <strong className="text-slate-700">{student.schedule}</strong></span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowStudentDetailsModal(true)}
+                      className="text-[11px] font-extrabold text-violet-600 hover:text-violet-700 bg-transparent border-none cursor-pointer flex items-center gap-0.5 outline-none"
+                    >
+                      Xem chi tiết hồ sơ <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* 3. CENTER BANNER: Thanh toán trực tuyến Option */}
@@ -3058,7 +3222,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.2.2</span>
+          <span>Version v1.2.3</span>
         </div>
       </footer>
     </div>
