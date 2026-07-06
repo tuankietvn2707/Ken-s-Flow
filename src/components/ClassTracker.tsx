@@ -266,10 +266,10 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
   const handleFileChange = (file: File) => {
     setFileError('');
     
-    // File size validation (limit to 1GB per user request)
-    const MAX_SIZE = 1024 * 1024 * 1024; // 1GB
+    // File size validation (limit to 50MB per user request)
+    const MAX_SIZE = 50 * 1024 * 1024; // 50MB
     if (file.size > MAX_SIZE) {
-      setFileError('File vượt quá 1GB. Vui lòng chọn file nhỏ hơn.');
+      setFileError('File vượt quá 50MB. Vui lòng chọn file nhỏ hơn.');
       return;
     }
     
@@ -904,7 +904,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                 <Upload className="w-5 h-5 text-sky-500" />
                               </div>
                               <p className="text-sm font-bold text-sky-900">Click để chọn file</p>
-                              <p className="text-xs font-semibold text-slate-400 mt-1">PDF, Word, Ảnh, Zip Archive (Max 1GB)</p>
+                              <p className="text-xs font-semibold text-slate-400 mt-1">PDF, Word, Ảnh, Zip Archive (Max 50MB)</p>
                             </label>
                           </div>
                         )}

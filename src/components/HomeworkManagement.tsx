@@ -269,10 +269,10 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
 
   const handleEditFileChange = (file: File) => {
     setEditFileError('');
-    // Increase size limit to 1GB to align with ClassTracker
-    const MAX_SIZE = 1024 * 1024 * 1024; // 1GB
+    // Increase size limit to 50MB to align with ClassTracker
+    const MAX_SIZE = 50 * 1024 * 1024; // 50MB
     if (file.size > MAX_SIZE) {
-      setEditFileError('File vượt quá giới hạn 1GB. Vui lòng chọn file nhỏ hơn.');
+      setEditFileError('File vượt quá giới hạn 50MB. Vui lòng chọn file nhỏ hơn.');
       return;
     }
     

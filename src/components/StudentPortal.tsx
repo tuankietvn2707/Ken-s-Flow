@@ -542,10 +542,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const handleFileChange = (file: File) => {
     setFileError('');
     
-    // Limit file size to 2MB due to Firestore document limits
-    const MAX_SIZE = 2 * 1024 * 1024;
+    // Limit file size to 50MB due to Firestore document limits
+    const MAX_SIZE = 50 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
-      setFileError('File vượt quá giới hạn 2MB. Vui lòng tải lên file nhỏ hơn.');
+      setFileError('File vượt quá giới hạn 50MB. Vui lòng tải lên file nhỏ hơn.');
       return;
     }
 
@@ -652,7 +652,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             console.warn("Could not clear previous student chunks:", e);
           }
 
-          const CHUNKS_PER_BATCH = 10;
+          const CHUNKS_PER_BATCH = 1;
           const tasks = [];
           for (let i = 0; i < totalChunks; i++) {
             tasks.push({ index: i, data: dataStr.slice(i * chunkSize, (i + 1) * chunkSize) });
@@ -675,6 +675,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             const processedChunks = Math.min(tasks.length, i + batchTasks.length);
             const progress = Math.min(100, Math.round((processedChunks / totalChunks) * 100));
             toast.loading(`Đang tải lên... ${progress}% (${processedChunks}/${totalChunks} phần)`, { id: toastId });
+          // 150ms pause to allow Firestore client outbound write stream buffers to drain
+          if (i + CHUNKS_PER_BATCH < tasks.length) {
+            await new Promise(resolve => setTimeout(resolve, 150));
+          }
             setUploadProgress(progress);
 
 
@@ -2315,7 +2319,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                               <div className="space-y-2">
                                 <label className="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
                                   <Paperclip className="w-3.5 h-3.5 text-slate-400" />
-                                  Tệp đính kèm lời giải (Word, PDF, ảnh, zip... Max 2MB)
+                                  Tệp đính kèm lời giải (Word, PDF, ảnh, zip... Max 50MB)
                                 </label>
 
                                 {!answerFile ? (

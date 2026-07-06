@@ -581,7 +581,7 @@ export default function App() {
         toastId = toast.loading(`Bắt đầu xử lý tải lên... (0/${totalChunks} phần)`);
 
         // Save chunks in batches with a slight delay to allow Firestore stream to clear
-        const CHUNKS_PER_BATCH = 10;
+        const CHUNKS_PER_BATCH = 1;
         const tasks = [];
         for (let i = 0; i < totalChunks; i++) {
           const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
@@ -607,6 +607,10 @@ export default function App() {
           toast.loading(`Đang tải lên... ${progress}% (${processedChunks}/${totalChunks} phần)`, { id: toastId });
           if (onUploadProgress) {
             onUploadProgress(progress);
+          }
+          // 150ms pause to allow Firestore client outbound write stream buffers to drain
+          if (i + CHUNKS_PER_BATCH < tasks.length) {
+            await new Promise(resolve => setTimeout(resolve, 150));
           }
 
 
@@ -659,7 +663,7 @@ export default function App() {
           }
 
           // Save new chunks sequentially with a slight delay
-          const CHUNKS_PER_BATCH = 10;
+          const CHUNKS_PER_BATCH = 1;
           const tasks = [];
           for (let i = 0; i < totalChunks; i++) {
             const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
@@ -685,6 +689,10 @@ export default function App() {
             toast.loading(`Đang tải lên... ${progress}% (${processedChunks}/${totalChunks} phần)`, { id: toastId });
             if (onUploadProgress) {
               onUploadProgress(progress);
+            }
+            // 150ms pause to allow Firestore client outbound write stream buffers to drain
+            if (i + CHUNKS_PER_BATCH < tasks.length) {
+              await new Promise(resolve => setTimeout(resolve, 150));
             }
 
 
