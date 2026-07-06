@@ -198,7 +198,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-sky-500"></div>
       </div>
     );
   }
@@ -212,7 +212,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
           <p className="text-slate-600 mb-6">{error}</p>
           <button 
             onClick={() => window.location.href = '/'}
-            className="px-6 py-3 bg-violet-600 hover:bg-violet-700 text-white rounded-xl font-medium transition-colors"
+            className="px-6 py-3 bg-sky-500 hover:bg-sky-600 text-white rounded-xl font-medium transition-colors"
           >
             Quay lại trang chủ
           </button>
@@ -434,21 +434,21 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   const classesThisWeekCount = classesThisWeek.length;
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] pb-16 font-sans selection:bg-violet-200 text-slate-800">
+    <div className="min-h-screen bg-[#f8fafc] pb-16 font-sans selection:bg-sky-100 text-slate-800">
       {/* 1. TUTORFLOW MODERN HEADER */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-40 px-4 py-3 shadow-xs">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
           
           <div className="flex items-center justify-between w-full md:w-auto">
             <div className="flex items-center gap-2.5">
-              <div className="bg-violet-600 text-white p-1.5 rounded-lg shadow-sm">
+              <div className="bg-sky-500 text-white p-1.5 rounded-lg shadow-sm">
                 <Wallet className="w-5 h-5" />
               </div>
               <div className="text-left flex items-center gap-2">
-                <span className="font-extrabold text-[22px] tracking-tight text-slate-900 bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">
+                <span className="font-extrabold text-[22px] tracking-tight text-slate-900 bg-gradient-to-r from-sky-500 to-teal-500 bg-clip-text text-transparent">
                   TutorFlow
                 </span>
-                <span className="text-[10px] font-bold text-violet-700 uppercase tracking-widest leading-none bg-violet-50 px-2 py-1 rounded-md hidden sm:inline-block border border-violet-100">
+                <span className="text-[10px] font-bold text-sky-700 uppercase tracking-widest leading-none bg-sky-50 px-2 py-1 rounded-md hidden sm:inline-block border border-sky-100">
                   Khách hàng
                 </span>
               </div>
@@ -458,7 +458,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
               <ClientNotificationBell tutorId={tutorId} studentId={studentId} />
               <div 
                 onClick={() => setShowStudentDetailsModal(true)}
-                className="w-9 h-9 rounded-full bg-violet-100 border border-violet-200 flex items-center justify-center overflow-hidden shadow-sm select-none cursor-pointer"
+                className="w-9 h-9 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center overflow-hidden shadow-sm select-none cursor-pointer"
                 title="Click để xem thông tin chi tiết khách hàng"
               >
                 <DefaultAvatar gender={student.gender} />
@@ -478,7 +478,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:bg-white focus:border-violet-500 transition-all text-slate-700 placeholder-slate-400 shadow-sm"
+              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:bg-white focus:border-sky-500 transition-all text-slate-700 placeholder-slate-400 shadow-sm"
             />
             {searchQuery && (
               <button 
@@ -497,7 +497,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
               className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
               title="Click để xem thông tin chi tiết khách hàng"
             >
-              <div className="w-9 h-9 rounded-full bg-violet-100 border border-violet-200 flex items-center justify-center overflow-hidden shadow-sm select-none">
+              <div className="w-9 h-9 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center overflow-hidden shadow-sm select-none">
                 <DefaultAvatar gender={student.gender} />
               </div>
             </div>
@@ -527,19 +527,19 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                   }}
                   className={`relative px-5 py-2.5 rounded-full text-sm font-bold transition-all whitespace-nowrap flex items-center gap-2 outline-none border-none cursor-pointer ${
                     isActive 
-                      ? 'text-violet-600' 
+                      ? 'text-sky-600' 
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
                   {isActive && (
                     <motion.div
                       layoutId="activeClientTabPill"
-                      className="absolute inset-0 bg-violet-50 rounded-full border border-violet-100/50 shadow-xs"
+                      className="absolute inset-0 bg-sky-50 rounded-full border border-sky-100/50 shadow-xs"
                       transition={{ type: "spring", stiffness: 380, damping: 30 }}
                     />
                   )}
                   <span className="relative z-10 flex items-center gap-1.5">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-violet-600' : 'text-slate-400'}`} />
+                    <Icon className={`w-4 h-4 ${isActive ? 'text-sky-600' : 'text-slate-400'}`} />
                     <span>{tab.label}</span>
                   </span>
                 </button>
@@ -556,14 +556,14 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
           {/* LEFT COLUMN: Client Profile Card */}
           <div className="lg:col-span-8 bg-white rounded-[32px] p-8 md:p-10 shadow-sm border border-slate-100 text-left">
             <h2 className="font-black text-xl uppercase tracking-tight border-b border-slate-100 pb-5 mb-8 flex items-center gap-2">
-              <span className="w-2 h-7 bg-gradient-to-b from-violet-500 to-indigo-500 rounded-full"></span>
-              <span className="bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">Thông tin khách hàng</span>
+              <span className="w-2 h-7 bg-gradient-to-b from-sky-400 to-teal-400 rounded-full"></span>
+              <span className="bg-gradient-to-r from-sky-500 to-teal-500 bg-clip-text text-transparent">Thông tin khách hàng</span>
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
               
               <div className="md:col-span-4 flex flex-col items-center text-center">
-                <div className="w-36 h-48 rounded-[24px] bg-gradient-to-b from-violet-50 to-white border-2 border-slate-200 overflow-hidden relative shadow-md flex flex-col items-center justify-center">
+                <div className="w-36 h-48 rounded-[24px] bg-gradient-to-b from-sky-50 to-white border-2 border-slate-200 overflow-hidden relative shadow-md flex flex-col items-center justify-center">
                   <div className="text-7xl select-none filter drop-shadow-md w-full h-full flex items-center justify-center">
                     <DefaultAvatar gender={student.gender} />
                   </div>
@@ -572,7 +572,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                   <button
                     type="button"
                     onClick={() => setShowStudentDetailsModal(true)}
-                    className="text-sm font-black text-slate-500 hover:text-violet-600 flex items-center gap-1.5 cursor-pointer transition-colors bg-transparent border-none"
+                    className="text-sm font-black text-slate-500 hover:text-sky-600 flex items-center gap-1.5 cursor-pointer transition-colors bg-transparent border-none"
                   >
                     <Eye className="w-4 h-4" /> Chi tiết đối tác
                   </button>
@@ -597,7 +597,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                 <div className="grid grid-cols-2 gap-6">
                   <div className="space-y-1.5">
                     <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Giới tính</p>
-                    <p className="text-slate-800 font-bold">{student.gender === 'Female' || student.gender === 'Nữ' ? 'Nữ' : student.gender === 'Male' || student.gender === 'Nam' ? 'Nam' : (student.gender || '—')}</p>
+                    <p className="text-slate-800 font-bold">{student.gender === 'Female' || student.gender === 'Nữ' ? 'Nữ' : student.gender === 'Nam' || student.gender === 'Nam' ? 'Nam' : (student.gender || '—')}</p>
                   </div>
                   <div className="space-y-1.5">
                     <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">Năm sinh</p>
@@ -609,7 +609,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                   <p className="text-slate-400 font-semibold uppercase tracking-wider text-[11px] md:text-xs">
                     Dịch vụ đăng ký
                   </p>
-                  <p className="text-violet-800 font-extrabold bg-violet-50 px-3 py-1 rounded-lg border border-violet-100 inline-block w-fit">
+                  <p className="text-sky-800 font-extrabold bg-sky-50 px-3 py-1 rounded-lg border border-sky-100 inline-block w-fit">
                     {student.currentLevel || 'Dịch vụ TutorFlow'}
                   </p>
                 </div>
@@ -635,7 +635,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                       <button
                         type="button"
                         onClick={() => setShowWeeklyScheduleModal(true)}
-                        className="text-xs font-bold text-violet-600 hover:text-violet-800 underline bg-transparent border-none cursor-pointer p-0 ml-1 whitespace-nowrap"
+                        className="text-xs font-bold text-sky-600 hover:text-sky-800 underline bg-transparent border-none cursor-pointer p-0 ml-1 whitespace-nowrap"
                       >
                         Xem lịch
                       </button>
@@ -689,7 +689,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                       e.stopPropagation();
                       handleInstallClick();
                     }}
-                    className="mt-3.5 py-2 px-4 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 transition-all shadow-sm cursor-pointer border-none"
+                    className="mt-3.5 py-2 px-4 bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-600 hover:to-teal-600 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 transition-all shadow-sm cursor-pointer border-none"
                   >
                     Cài đặt ứng dụng ➜
                   </button>
@@ -726,7 +726,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
               <button
                 type="button"
                 onClick={() => setActivePortalTab('payment')}
-                className="px-5 py-3 bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs md:text-sm uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shadow-md"
+                className="px-5 py-3 bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs md:text-sm uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shadow-md"
               >
                 Thanh toán ngay ➜
               </button>
@@ -744,7 +744,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
             className="bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden"
           >
              <div className="p-8 border-b border-slate-100 bg-slate-50/40">
-               <h3 className="font-black text-2xl"><span className="bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">Lịch sử dịch vụ</span></h3>
+               <h3 className="font-black text-2xl"><span className="bg-gradient-to-r from-sky-500 to-teal-500 bg-clip-text text-transparent">Lịch sử dịch vụ</span></h3>
                <p className="text-slate-500 text-base mt-2">Danh sách chi tiết các buổi làm việc và tài liệu đính kèm.</p>
              </div>
              
@@ -777,8 +777,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
 
                        <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm hover:shadow-md transition-all duration-300 p-8 text-left">
                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-                           <h4 className="font-extrabold text-xl text-slate-800 group-hover:text-violet-600 transition-colors flex items-center gap-2">
-                             {cls.type === 'exam_solve' && <span className="text-[10px] bg-violet-100 text-violet-700 px-2 py-0.5 rounded uppercase tracking-widest font-black shrink-0">Exam Solve</span>}
+                           <h4 className="font-extrabold text-xl text-slate-800 group-hover:text-sky-600 transition-colors flex items-center gap-2">
+                             {cls.type === 'exam_solve' && <span className="text-[10px] bg-sky-100 text-sky-700 px-2 py-0.5 rounded uppercase tracking-widest font-black shrink-0">Exam Solve</span>}
                              {cls.topic}
                            </h4>
                            <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -791,14 +791,14 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                          </div>
 
                          {cls.homeworkFile && (
-                           <div className="mt-6 bg-violet-50/50 border border-violet-100/60 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 overflow-hidden">
+                           <div className="mt-6 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 overflow-hidden">
                              <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 w-full">
-                               <div className="p-3 bg-white text-violet-600 rounded-xl border border-violet-100 shadow-sm shrink-0">
+                               <div className="p-3 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
                                  <FileText className="w-5 h-5 sm:w-6 sm:h-6" />
                                </div>
                                <div className="min-w-0 flex-1">
-                                 <p className="text-[10px] sm:text-xs font-bold text-violet-600/80 uppercase tracking-widest mb-1 truncate">📁 Tệp đính kèm / Attachment</p>
-                                 <p className="text-sm sm:text-base font-extrabold text-violet-950 truncate max-w-full">{cls.homeworkFile.name}</p>
+                                 <p className="text-[10px] sm:text-xs font-bold text-sky-600/80 uppercase tracking-widest mb-1 truncate">📁 Tệp đính kèm / Attachment</p>
+                                 <p className="text-sm sm:text-base font-extrabold text-sky-950 truncate max-w-full">{cls.homeworkFile.name}</p>
                                  <p className="text-[10px] sm:text-xs font-semibold text-slate-400 mt-0.5">
                                    {(cls.homeworkFile.size / 1024).toFixed(1)} KB • {cls.homeworkFile.name.split('.').pop()?.toUpperCase()}
                                  </p>
@@ -809,11 +809,11 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                                disabled={downloadingFileId !== null}
                                onClick={() => handleDownloadHomework(cls)}
                                className={`px-4 sm:px-5 py-2.5 text-xs font-extrabold text-white rounded-xl shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 self-stretch md:self-auto justify-center cursor-pointer shrink-0 border-none relative overflow-hidden ${
-                                 downloadingFileId === cls.id ? 'bg-violet-700 pointer-events-none' : 'bg-violet-600 hover:bg-violet-700'
+                                 downloadingFileId === cls.id ? 'bg-sky-700 pointer-events-none' : 'bg-sky-500 hover:bg-sky-600'
                                }`}
                              >
                                {downloadingFileId === cls.id && (
-                                 <div className="absolute inset-y-0 left-0 bg-violet-500/40 transition-all duration-200" style={{ width: `${downloadProgress}%` }} />
+                                 <div className="absolute inset-y-0 left-0 bg-sky-500/40 transition-all duration-200" style={{ width: `${downloadProgress}%` }} />
                                )}
                                <span className="relative flex items-center gap-1.5 whitespace-nowrap">
                                  {downloadingFileId === cls.id ? 'Đang tải...' : (
@@ -876,7 +876,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
             className="bg-white rounded-[32px] border border-slate-100 shadow-sm p-8 space-y-8 text-left"
           >
              <div className="border-b border-slate-100 pb-5">
-               <h3 className="font-extrabold text-2xl"><span className="bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">CỔNG THANH TOÁN PHÍ DỊCH VỤ</span></h3>
+               <h3 className="font-extrabold text-2xl"><span className="bg-gradient-to-r from-sky-500 to-teal-500 bg-clip-text text-transparent">CỔNG THANH TOÁN PHÍ DỊCH VỤ</span></h3>
                <p className="text-slate-500 text-base mt-1.5">Thông tin chi tiết phí dịch vụ và mã chuyển khoản tự động VietQR.</p>
              </div>
 
@@ -884,8 +884,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
                 
                 <div className="md:col-span-7 space-y-5">
-                  <div className="flex items-center gap-3 text-violet-700">
-                    <ShieldCheck className="w-7 h-7 text-violet-700" />
+                  <div className="flex items-center gap-3 text-sky-700">
+                    <ShieldCheck className="w-7 h-7 text-sky-600" />
                     <span className="font-extrabold text-base uppercase tracking-wider">Cổng VietQR Chuyển Khoản Trực Tuyến An Toàn</span>
                   </div>
                   <p className="text-base text-slate-500 leading-relaxed font-medium">
@@ -907,7 +907,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                             navigator.clipboard.writeText(paymentSettings.accountNo || '');
                             toast.success('Đã sao chép số tài khoản!');
                           }}
-                          className="p-2 text-violet-600 hover:bg-violet-100 rounded-lg transition-colors cursor-pointer border-none bg-transparent"
+                          className="p-2 text-sky-600 hover:bg-sky-100 rounded-lg transition-colors cursor-pointer border-none bg-transparent"
                         >
                           <Copy className="w-5 h-5" />
                         </button>
@@ -920,7 +920,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                     <div className="flex items-center justify-between text-base font-bold py-2 border-b border-slate-200">
                       <span className="text-slate-500">Số tiền phí dịch vụ</span>
                       <div className="flex items-center gap-3">
-                        <span className="text-violet-700 font-black text-xl">
+                        <span className="text-sky-700 font-black text-xl">
                           {showFee ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal) : '****** ₫'}
                         </span>
                         <button
@@ -942,7 +942,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                             navigator.clipboard.writeText(getTransferNote());
                             toast.success('Đã sao chép nội dung chuyển khoản!');
                           }}
-                          className="p-1.5 text-violet-600 hover:bg-violet-50 rounded-lg transition-colors cursor-pointer border-none bg-transparent"
+                          className="p-1.5 text-sky-600 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer border-none bg-transparent"
                         >
                           <Copy className="w-4 h-4" />
                         </button>
@@ -1037,7 +1037,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.3.1</span>
+          <span>Version v1.4.0</span>
         </div>
       </footer>
 
@@ -1061,8 +1061,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
               </button>
 
               <h3 className="text-xl font-black border-b border-slate-100 pb-5 mb-8 flex items-center gap-2">
-                <span className="w-1.5 h-6 bg-gradient-to-b from-violet-500 to-indigo-500 rounded-full"></span>
-                <span className="bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">HỒ SƠ KHÁCH HÀNG CHI TIẾT</span>
+                <span className="w-1.5 h-6 bg-gradient-to-b from-sky-400 to-teal-400 rounded-full"></span>
+                <span className="bg-gradient-to-r from-sky-500 to-teal-500 bg-clip-text text-transparent">HỒ SƠ KHÁCH HÀNG CHI TIẾT</span>
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
@@ -1088,7 +1088,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Dịch vụ đang đăng ký</h4>
-                  <p className="text-base font-extrabold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded border border-violet-100 inline-block">{student.currentLevel || 'Dịch vụ TutorFlow'}</p>
+                  <p className="text-base font-extrabold text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded border border-sky-100 inline-block">{student.currentLevel || 'Dịch vụ TutorFlow'}</p>
                 </div>
                 <div className="md:col-span-2">
                   <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Mục tiêu & Định hướng</h4>
@@ -1096,7 +1096,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                 </div>
                 <div className="md:col-span-2">
                   <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Lịch làm việc cố định</h4>
-                  <p className="text-sm font-bold text-slate-700 bg-slate-50 p-4 rounded-xl border border-slate-100 flex items-center gap-2"><Calendar className="w-4 h-4 text-violet-500" /> {student.fixedSchedule || '—'}</p>
+                  <p className="text-sm font-bold text-slate-700 bg-slate-50 p-4 rounded-xl border border-slate-100 flex items-center gap-2"><Calendar className="w-4 h-4 text-sky-500" /> {student.fixedSchedule || '—'}</p>
                 </div>
                 <div className="md:col-span-2">
                   <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Mô tả chi tiết / Ghi chú</h4>
@@ -1125,8 +1125,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
               </button>
 
               <h3 className="text-xl font-black border-b border-slate-100 pb-5 mb-8 flex items-center gap-2">
-                <span className="w-1.5 h-6 bg-gradient-to-b from-violet-500 to-indigo-500 rounded-full"></span>
-                <span className="bg-gradient-to-r from-violet-600 to-indigo-600 bg-clip-text text-transparent">LỊCH LÀM VIỆC ĐỊNH KỲ HÀNG TUẦN</span>
+                <span className="w-1.5 h-6 bg-gradient-to-b from-sky-400 to-teal-400 rounded-full"></span>
+                <span className="bg-gradient-to-r from-sky-500 to-teal-500 bg-clip-text text-transparent">LỊCH LÀM VIỆC ĐỊNH KỲ HÀNG TUẦN</span>
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-7 gap-4">
@@ -1139,14 +1139,14 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                       key={day} 
                       className={`p-4 rounded-2xl border transition-all text-center flex flex-col items-center justify-center min-h-[140px] ${
                         hasDay 
-                          ? 'bg-violet-50/50 border-violet-200 text-violet-950 shadow-xs' 
+                          ? 'bg-sky-50/50 border-sky-200 text-sky-950 shadow-xs' 
                           : 'bg-slate-50/40 border-slate-200 text-slate-400'
                       }`}
                     >
                       <span className="text-xs uppercase font-black tracking-wider block mb-2">{day}</span>
                       {hasDay ? (
                         <>
-                          <div className="w-2 h-2 rounded-full bg-violet-500 mb-2 animate-pulse"></div>
+                          <div className="w-2 h-2 rounded-full bg-sky-500 mb-2 animate-pulse"></div>
                           <p className="text-xs font-extrabold leading-relaxed">Có lịch làm việc</p>
                           <span className="text-[10px] opacity-70 mt-1 block">Xác nhận trực tiếp</span>
                         </>
@@ -1224,7 +1224,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                     onClick={() => setInstallActiveTab(tab as any)}
                     className={`pb-2.5 px-4 text-xs font-extrabold capitalize border-b-2 transition-all cursor-pointer bg-transparent ${
                       installActiveTab === tab 
-                        ? 'border-violet-600 text-violet-600' 
+                        ? 'border-sky-500 text-sky-500' 
                         : 'border-transparent text-slate-400 hover:text-slate-600'
                     }`}
                   >
@@ -1265,7 +1265,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
               <button
                 type="button"
                 onClick={() => setShowInstallGuide(false)}
-                className="mt-8 w-full py-3 bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-sm rounded-xl transition-colors shadow-xs cursor-pointer border-none text-center"
+                className="mt-8 w-full py-3 bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm rounded-xl transition-colors shadow-xs cursor-pointer border-none text-center"
               >
                 Đồng ý, tôi đã hiểu!
               </button>
@@ -1369,21 +1369,21 @@ function ClientNotificationBell({ tutorId, studentId }: { tutorId: string, stude
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 mt-2 w-[calc(100vw-32px)] max-w-[384px] bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-violet-100 overflow-hidden flex flex-col origin-top-right transform text-left"
+            className="absolute right-0 mt-2 w-[calc(100vw-32px)] max-w-[384px] bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-sky-100 overflow-hidden flex flex-col origin-top-right transform text-left"
           >
-            <div className="px-4 py-3 border-b border-violet-100 bg-violet-50/50 flex items-center justify-between">
-              <span className="font-bold text-xs text-violet-900 uppercase tracking-wider">Thông báo của bạn</span>
+            <div className="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
+              <span className="font-bold text-xs text-sky-900 uppercase tracking-wider">Thông báo của bạn</span>
               <div className="flex items-center gap-2">
                 {unreadCount > 0 && (
                   <button
                     type="button"
                     onClick={handleMarkAllAsRead}
-                    className="text-[10px] font-bold text-violet-600 hover:text-violet-800 bg-white hover:bg-violet-50 px-2.5 py-1 rounded-lg border border-violet-100 transition-all cursor-pointer outline-none"
+                    className="text-[10px] font-bold text-sky-600 hover:text-sky-800 bg-white hover:bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-100 transition-all cursor-pointer outline-none"
                   >
                     Đọc tất cả
                   </button>
                 )}
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-white px-2 py-1 rounded-full border border-violet-100/50 shrink-0">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-white px-2 py-1 rounded-full border border-sky-100/50 shrink-0">
                   {notifications.length} tổng số
                 </span>
               </div>
@@ -1400,7 +1400,7 @@ function ClientNotificationBell({ tutorId, studentId }: { tutorId: string, stude
                   <div 
                     key={n.id} 
                     className={`p-3.5 flex items-start gap-3 transition-colors relative group ${
-                      !n.read ? 'bg-violet-50/20' : 'hover:bg-slate-50/50'
+                      !n.read ? 'bg-sky-50/20' : 'hover:bg-slate-50/50'
                     }`}
                   >
                     <div className="flex-1 min-w-0">
@@ -1417,7 +1417,7 @@ function ClientNotificationBell({ tutorId, studentId }: { tutorId: string, stude
                         <button
                           type="button"
                           onClick={() => handleMarkAsRead(n.id)}
-                          className="w-4 h-4 bg-violet-100 text-violet-600 rounded-full flex items-center justify-center hover:bg-violet-200 transition-all cursor-pointer border-none"
+                          className="w-4 h-4 bg-sky-100 text-sky-600 rounded-full flex items-center justify-center hover:bg-sky-200 transition-all cursor-pointer border-none"
                           title="Đánh dấu đã đọc"
                         >
                           <Check className="w-2.5 h-2.5" />
