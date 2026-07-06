@@ -652,7 +652,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             console.warn("Could not clear previous student chunks:", e);
           }
 
-          const CHUNKS_PER_BATCH = 4;
+          const CHUNKS_PER_BATCH = 10;
           const tasks = [];
           for (let i = 0; i < totalChunks; i++) {
             tasks.push({ index: i, data: dataStr.slice(i * chunkSize, (i + 1) * chunkSize) });
@@ -677,10 +677,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             toast.loading(`Đang tải lên... ${progress}% (${processedChunks}/${totalChunks} phần)`, { id: toastId });
             setUploadProgress(progress);
 
-            // 100ms pause to allow Firestore client outbound write stream buffers to drain
-            if (i + CHUNKS_PER_BATCH < tasks.length) {
-              await new Promise(resolve => setTimeout(resolve, 100));
-            }
+
           }
 
           submission.file = { ...answerFile, data: 'chunked' };
