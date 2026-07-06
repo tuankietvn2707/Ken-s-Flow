@@ -535,16 +535,20 @@ export default function App() {
     }
   }, [user, deepClean]);
 
-  const updateStudent = useCallback(async (student: Student) => {
+  const updateStudent = useCallback(async (student: Student, quiet = false) => {
     if (!user) return;
     try {
       const cleanStudent = deepClean(student);
       await setDoc(doc(db, `users/${user.uid}/students`, student.id), cleanStudent);
       setStudents(prev => prev.map(s => s.id === student.id ? student : s));
-      toast.success('Student updated successfully');
+      if (!quiet) {
+        toast.success('Student updated successfully');
+      }
     } catch (error) {
       console.error("Error updating student:", error);
-      toast.error('An error occurred while updating student');
+      if (!quiet) {
+        toast.error('An error occurred while updating student');
+      }
     }
   }, [user, deepClean]);
 
@@ -1572,7 +1576,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.2.1</span>
+            <span>Version v1.2.2</span>
           </div>
         </footer>
       </main>

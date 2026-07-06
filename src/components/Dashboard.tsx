@@ -132,7 +132,7 @@ interface DashboardProps {
   setActiveTab?: (tab: string) => void;
   displayName?: string;
   addClass?: (cls: ClassSession) => Promise<void>;
-  updateStudent?: (student: Student) => Promise<void>;
+  updateStudent?: (student: Student, quiet?: boolean) => Promise<void>;
 }
 
 export default function Dashboard({ students, classes, salarySlips = [], setActiveTab, displayName, addClass, updateStudent }: DashboardProps) {

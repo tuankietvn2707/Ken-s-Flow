@@ -29,7 +29,7 @@ interface Props {
   students?: Student[];
   classes?: ClassSession[];
   addClass?: (cls: ClassSession) => Promise<void>;
-  updateStudent?: (student: Student) => Promise<void>;
+  updateStudent?: (student: Student, quiet?: boolean) => Promise<void>;
 }
 
 export default function GoogleCalendarSync({ students = [], classes = [], addClass, updateStudent }: Props) {
@@ -115,7 +115,11 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     const diff = date.getDate() - day + (day === 0 ? -6 : 1);
     const monday = new Date(date.setDate(diff));
     monday.setHours(0, 0, 0, 0);
-    return monday.toISOString().split('T')[0];
+    
+    const year = monday.getFullYear();
+    const month = String(monday.getMonth() + 1).padStart(2, '0');
+    const dayStr = String(monday.getDate()).padStart(2, '0');
+    return `${year}-${month}-${dayStr}`;
   };
 
   const handleToggleConfirmEvent = async (eventId: string, studentId: string, confirmed: boolean) => {
@@ -228,11 +232,10 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
       const data = await res.json();
       const fetchedItems = data.items || [];
       setEvents(fetchedItems);
+      const currentWeekStart = getWeekStart(new Date());
 
       // Synced events logic
       if (fetchedItems.length > 0 && students.length > 0 && auth.currentUser) {
-        const currentWeekStart = getWeekStart(new Date());
-        
         // Group matched events by student ID
         const matchedEventsByStudentId: Record<string, CalendarEvent[]> = {};
         fetchedItems.forEach((event: CalendarEvent) => {
@@ -252,8 +255,9 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
           
           // Filter out existing events that are from the current week start (to preserve confirmations)
           const currentWeekExisting = existingSyncedEvents.filter(e => e.weekStart === currentWeekStart);
+          const otherWeeksExisting = existingSyncedEvents.filter(e => e.weekStart !== currentWeekStart);
           
-          const newSyncedEvents: SyncedEvent[] = matchedEventsForThisStudent.map(event => {
+          const currentWeekNewSynced: SyncedEvent[] = matchedEventsForThisStudent.map(event => {
             const startStr = event.start.dateTime || event.start.date || '';
             const endStr = event.end.dateTime || event.end.date || '';
             
@@ -269,24 +273,42 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
             };
           });
           
+          const newSyncedEvents = [...otherWeeksExisting, ...currentWeekNewSynced];
+          
           // Only update if changed
           const hasChanged = JSON.stringify(newSyncedEvents) !== JSON.stringify(existingSyncedEvents);
-          if (hasChanged && auth.currentUser) {
+          if (hasChanged) {
             try {
-              const studentRef = doc(db, 'users', auth.currentUser.uid, 'students', s.id);
-              await updateDoc(studentRef, { syncedEvents: newSyncedEvents });
+              if (updateStudent) {
+                await updateStudent({
+                  ...s,
+                  syncedEvents: newSyncedEvents
+                }, true);
+              } else if (auth.currentUser) {
+                const studentRef = doc(db, 'users', auth.currentUser.uid, 'students', s.id);
+                await updateDoc(studentRef, { syncedEvents: newSyncedEvents });
+              }
             } catch (fbErr) {
               console.error(`Error writing synced events for student ${s.id}:`, fbErr);
             }
           }
         }
       } else if (fetchedItems.length === 0 && students.length > 0 && auth.currentUser) {
-        // Clear synced events for everyone since we found 0 events in calendar
+        // Clear synced events for everyone for CURRENT week only since we found 0 events in calendar
         for (const s of students) {
-          if (s.syncedEvents && s.syncedEvents.length > 0) {
+          const existingSyncedEvents = s.syncedEvents || [];
+          const otherWeeksExisting = existingSyncedEvents.filter(e => e.weekStart !== currentWeekStart);
+          if (existingSyncedEvents.length !== otherWeeksExisting.length) {
             try {
-              const studentRef = doc(db, 'users', auth.currentUser.uid, 'students', s.id);
-              await updateDoc(studentRef, { syncedEvents: [] });
+              if (updateStudent) {
+                await updateStudent({
+                  ...s,
+                  syncedEvents: otherWeeksExisting
+                }, true);
+              } else if (auth.currentUser) {
+                const studentRef = doc(db, 'users', auth.currentUser.uid, 'students', s.id);
+                await updateDoc(studentRef, { syncedEvents: otherWeeksExisting });
+              }
             } catch (fbErr) {
               console.error(`Error clearing synced events for student ${s.id}:`, fbErr);
             }
