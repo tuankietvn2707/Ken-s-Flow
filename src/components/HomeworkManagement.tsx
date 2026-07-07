@@ -345,7 +345,11 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
     try {
       const updatedClass: ClassSession = {
         ...cls,
-        homeworkFile: undefined, // setting to undefined filters it out of homework list
+        homeworkFile: undefined,
+        homeworkDownloaded: undefined,
+        homeworkDownloadedAt: undefined,
+        homeworkQuiz: undefined,
+        studentQuizSubmission: undefined,
         studentSubmission: undefined,
         teacherFeedback: undefined
       };

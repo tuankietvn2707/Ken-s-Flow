@@ -717,6 +717,21 @@ export default function App() {
         }
       }
 
+      // Clear student submission chunks if studentSubmission or studentSubmission.file is removed/falsy
+      if (!cleanCls.studentSubmission || !cleanCls.studentSubmission.file) {
+        try {
+          const studentChunksRef = collection(db, `users/${user.uid}/classes/${cls.id}/studentChunks`);
+          const snapshot = await getDocs(studentChunksRef);
+          if (!snapshot.empty) {
+            const batch = writeBatch(db);
+            snapshot.docs.forEach(doc => batch.delete(doc.ref));
+            await batch.commit();
+          }
+        } catch (e) {
+          console.warn("Could not clear student chunks on submission removal:", e);
+        }
+      }
+
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
       setClasses(prev => prev.map(c => c.id === cls.id ? cleanCls : c));
 
@@ -1578,7 +1593,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.4.0</span>
+            <span>Version v1.4.1</span>
           </div>
         </footer>
       </main>
