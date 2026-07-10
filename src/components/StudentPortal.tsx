@@ -120,7 +120,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [fileError, setFileError] = useState('');
   const [submittingAnswer, setSubmittingAnswer] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isSavingRef = useRef(false);
 
   const getWeekStart = (d: Date) => {
     const date = new Date(d);
@@ -590,6 +592,83 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     }
     setFileError('');
   };
+
+  const handleAutoSaveDraft = async (cls: ClassSession, currentText: string, currentQuizAnswers: any) => {
+    if (isSavingRef.current) return;
+    isSavingRef.current = true;
+    try {
+      const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
+      
+      if (cls.homeworkQuiz && cls.homeworkQuiz.length > 0) {
+        // Quiz auto-save
+        const quizSubmission = {
+          answers: currentQuizAnswers,
+          submittedAt: new Date().toISOString(),
+          score: 'Bản nháp',
+          isDraft: true
+        };
+        
+        await updateDoc(classRef, {
+          studentQuizSubmission: quizSubmission
+        });
+
+        setClasses(prev => prev.map(c => c.id === cls.id ? {
+          ...c,
+          studentQuizSubmission: quizSubmission
+        } : c));
+      } else {
+        // Traditional auto-save
+        const submission = {
+          text: currentText.trim(),
+          submittedAt: new Date().toISOString(),
+          isDraft: true,
+          file: answerFile
+        };
+
+        await updateDoc(classRef, {
+          studentSubmission: submission
+        });
+
+        setClasses(prev => prev.map(c => c.id === cls.id ? {
+          ...c,
+          studentSubmission: submission
+        } : c));
+      }
+      setAutoSaveStatus('saved');
+      setTimeout(() => setAutoSaveStatus('idle'), 3000);
+    } catch (err) {
+      console.error('Error auto-saving draft:', err);
+      setAutoSaveStatus('error');
+    } finally {
+      isSavingRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedHomeworkId) {
+      setAutoSaveStatus('idle');
+      return;
+    }
+    const cls = classes.find(c => c.id === selectedHomeworkId);
+    if (!cls) return;
+
+    const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
+    if (isQuiz) {
+      if (cls.studentQuizSubmission && !cls.studentQuizSubmission.isDraft) return;
+    } else {
+      if (cls.studentSubmission && !cls.studentSubmission.isDraft) return;
+    }
+
+    if (!isQuiz && !answerText.trim() && !answerFile) return;
+    if (isQuiz && Object.keys(quizAnswers).length === 0) return;
+
+    setAutoSaveStatus('saving');
+    const timer = setTimeout(() => {
+      handleAutoSaveDraft(cls, answerText, quizAnswers);
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [answerText, quizAnswers, selectedHomeworkId]);
 
   const createTutorNotification = async (cls: ClassSession, type: 'homework_submit' | 'homework_draft', hasFile?: boolean) => {
     try {
@@ -2281,24 +2360,48 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                 </p>
                               )}
 
-                              <div className="flex justify-end gap-2.5 pt-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleSubmitQuiz(cls, true)}
-                                  disabled={submittingAnswer}
-                                  className="rounded-xl px-4 py-2 bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
-                                >
-                                  <Clock className="w-3.5 h-3.5" />
-                                  Lưu nháp tạm thời
-                                </button>
-                                <Button
-                                  onClick={() => handleSubmitQuiz(cls, false)}
-                                  disabled={submittingAnswer}
-                                  className="rounded-xl px-5 bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm"
-                                >
-                                  <Check className="w-3.5 h-3.5" />
-                                  {submittingAnswer ? 'Đang nộp...' : 'Nộp bài chính thức'}
-                                </Button>
+                              <div className="flex items-center justify-between gap-2.5 pt-2">
+                                {autoSaveStatus !== 'idle' ? (
+                                  <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                                    {autoSaveStatus === 'saving' && (
+                                      <>
+                                        <span className="w-3 h-3 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+                                        <span className="text-amber-600 animate-pulse">Đang tự động lưu nháp...</span>
+                                      </>
+                                    )}
+                                    {autoSaveStatus === 'saved' && (
+                                      <>
+                                        <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                        <span className="text-emerald-500">Đã tự động lưu nháp</span>
+                                      </>
+                                    )}
+                                    {autoSaveStatus === 'error' && (
+                                      <>
+                                        <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                                        <span className="text-rose-500">Lỗi tự động lưu</span>
+                                      </>
+                                    )}
+                                  </div>
+                                ) : <div />}
+                                <div className="flex justify-end gap-2.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSubmitQuiz(cls, true)}
+                                    disabled={submittingAnswer}
+                                    className="rounded-xl px-4 py-2 bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                                  >
+                                    <Clock className="w-3.5 h-3.5" />
+                                    Lưu nháp tạm thời
+                                  </button>
+                                  <Button
+                                    onClick={() => handleSubmitQuiz(cls, false)}
+                                    disabled={submittingAnswer}
+                                    className="rounded-xl px-5 bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    {submittingAnswer ? 'Đang nộp...' : 'Nộp bài chính thức'}
+                                  </Button>
+                                </div>
                               </div>
                             </div>
                           ) : (
@@ -2433,24 +2536,48 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                 )}
                               </div>
 
-                              <div className="flex justify-end gap-2.5 pt-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleSubmitAnswer(cls, true)}
-                                  disabled={submittingAnswer}
-                                  className="rounded-xl px-4 py-2 bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
-                                >
-                                  <Clock className="w-3.5 h-3.5" />
-                                  Lưu nháp tạm thời
-                                </button>
-                                <Button
-                                  onClick={() => handleSubmitAnswer(cls, false)}
-                                  disabled={submittingAnswer}
-                                  className="rounded-xl px-5 bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm"
-                                >
-                                  <Send className="w-3.5 h-3.5" />
-                                  {submittingAnswer ? 'Đang nộp...' : 'Nộp bài chính thức'}
-                                </Button>
+                              <div className="flex items-center justify-between gap-2.5 pt-2">
+                                {autoSaveStatus !== 'idle' ? (
+                                  <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                                    {autoSaveStatus === 'saving' && (
+                                      <>
+                                        <span className="w-3 h-3 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+                                        <span className="text-amber-600 animate-pulse">Đang tự động lưu nháp...</span>
+                                      </>
+                                    )}
+                                    {autoSaveStatus === 'saved' && (
+                                      <>
+                                        <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                        <span className="text-emerald-500">Đã tự động lưu nháp</span>
+                                      </>
+                                    )}
+                                    {autoSaveStatus === 'error' && (
+                                      <>
+                                        <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                                        <span className="text-rose-500">Lỗi tự động lưu</span>
+                                      </>
+                                    )}
+                                  </div>
+                                ) : <div />}
+                                <div className="flex justify-end gap-2.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSubmitAnswer(cls, true)}
+                                    disabled={submittingAnswer}
+                                    className="rounded-xl px-4 py-2 bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                                  >
+                                    <Clock className="w-3.5 h-3.5" />
+                                    Lưu nháp tạm thời
+                                  </button>
+                                  <Button
+                                    onClick={() => handleSubmitAnswer(cls, false)}
+                                    disabled={submittingAnswer}
+                                    className="rounded-xl px-5 bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm"
+                                  >
+                                    <Send className="w-3.5 h-3.5" />
+                                    {submittingAnswer ? 'Đang nộp...' : 'Nộp bài chính thức'}
+                                  </Button>
+                                </div>
                               </div>
                             </div>
                           )}
@@ -3307,7 +3434,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.4.1</span>
+          <span>Version v1.5.0</span>
         </div>
       </footer>
     </div>

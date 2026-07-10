@@ -78,6 +78,7 @@ export interface ClassSession {
     submittedAt: string;
     score: string;
     isDraft?: boolean;
+    isForceSubmitted?: boolean;
     essayGrades?: {
       [questionId: string]: {
         isCorrect: boolean;
@@ -96,6 +97,7 @@ export interface ClassSession {
     };
     submittedAt?: string;
     isDraft?: boolean;
+    isForceSubmitted?: boolean;
   };
   teacherFeedback?: {
     comment?: string;
