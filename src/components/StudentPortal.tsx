@@ -457,6 +457,84 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     };
   }, [tutorId, studentId]);
 
+  const handleAutoSaveDraft = async (cls: ClassSession, currentText: string, currentQuizAnswers: any) => {
+    if (isSavingRef.current) return;
+    isSavingRef.current = true;
+    try {
+      const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
+      
+      if (cls.homeworkQuiz && cls.homeworkQuiz.length > 0) {
+        // Quiz auto-save
+        const quizSubmission = {
+          answers: currentQuizAnswers,
+          submittedAt: new Date().toISOString(),
+          score: 'Bản nháp',
+          isDraft: true
+        };
+        
+        await updateDoc(classRef, {
+          studentQuizSubmission: quizSubmission
+        });
+
+        setClasses(prev => prev.map(c => c.id === cls.id ? {
+          ...c,
+          studentQuizSubmission: quizSubmission
+        } : c));
+      } else {
+        // Traditional auto-save
+        const submission = {
+          text: currentText.trim(),
+          submittedAt: new Date().toISOString(),
+          isDraft: true,
+          file: answerFile,
+          audio: answerAudio
+        };
+
+        await updateDoc(classRef, {
+          studentSubmission: submission
+        });
+
+        setClasses(prev => prev.map(c => c.id === cls.id ? {
+          ...c,
+          studentSubmission: submission
+        } : c));
+      }
+      setAutoSaveStatus('saved');
+      setTimeout(() => setAutoSaveStatus('idle'), 3000);
+    } catch (err) {
+      console.error('Error auto-saving draft:', err);
+      setAutoSaveStatus('error');
+    } finally {
+      isSavingRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedHomeworkId) {
+      setAutoSaveStatus('idle');
+      return;
+    }
+    const cls = classes.find(c => c.id === selectedHomeworkId);
+    if (!cls) return;
+
+    const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
+    if (isQuiz) {
+      if (cls.studentQuizSubmission && !cls.studentQuizSubmission.isDraft) return;
+    } else {
+      if (cls.studentSubmission && !cls.studentSubmission.isDraft) return;
+    }
+
+    if (!isQuiz && !answerText.trim() && !answerFile && !answerAudio) return;
+    if (isQuiz && Object.keys(quizAnswers).length === 0) return;
+
+    setAutoSaveStatus('saving');
+    const timer = setTimeout(() => {
+      handleAutoSaveDraft(cls, answerText, quizAnswers);
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [answerText, quizAnswers, selectedHomeworkId, answerFile, answerAudio]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -766,84 +844,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     }
     setFileError('');
   };
-
-  const handleAutoSaveDraft = async (cls: ClassSession, currentText: string, currentQuizAnswers: any) => {
-    if (isSavingRef.current) return;
-    isSavingRef.current = true;
-    try {
-      const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
-      
-      if (cls.homeworkQuiz && cls.homeworkQuiz.length > 0) {
-        // Quiz auto-save
-        const quizSubmission = {
-          answers: currentQuizAnswers,
-          submittedAt: new Date().toISOString(),
-          score: 'Bản nháp',
-          isDraft: true
-        };
-        
-        await updateDoc(classRef, {
-          studentQuizSubmission: quizSubmission
-        });
-
-        setClasses(prev => prev.map(c => c.id === cls.id ? {
-          ...c,
-          studentQuizSubmission: quizSubmission
-        } : c));
-      } else {
-        // Traditional auto-save
-        const submission = {
-          text: currentText.trim(),
-          submittedAt: new Date().toISOString(),
-          isDraft: true,
-          file: answerFile,
-          audio: answerAudio
-        };
-
-        await updateDoc(classRef, {
-          studentSubmission: submission
-        });
-
-        setClasses(prev => prev.map(c => c.id === cls.id ? {
-          ...c,
-          studentSubmission: submission
-        } : c));
-      }
-      setAutoSaveStatus('saved');
-      setTimeout(() => setAutoSaveStatus('idle'), 3000);
-    } catch (err) {
-      console.error('Error auto-saving draft:', err);
-      setAutoSaveStatus('error');
-    } finally {
-      isSavingRef.current = false;
-    }
-  };
-
-  useEffect(() => {
-    if (!selectedHomeworkId) {
-      setAutoSaveStatus('idle');
-      return;
-    }
-    const cls = classes.find(c => c.id === selectedHomeworkId);
-    if (!cls) return;
-
-    const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
-    if (isQuiz) {
-      if (cls.studentQuizSubmission && !cls.studentQuizSubmission.isDraft) return;
-    } else {
-      if (cls.studentSubmission && !cls.studentSubmission.isDraft) return;
-    }
-
-    if (!isQuiz && !answerText.trim() && !answerFile && !answerAudio) return;
-    if (isQuiz && Object.keys(quizAnswers).length === 0) return;
-
-    setAutoSaveStatus('saving');
-    const timer = setTimeout(() => {
-      handleAutoSaveDraft(cls, answerText, quizAnswers);
-    }, 2000);
-
-    return () => clearTimeout(timer);
-  }, [answerText, quizAnswers, selectedHomeworkId, answerFile, answerAudio]);
 
   const createTutorNotification = async (cls: ClassSession, type: 'homework_submit' | 'homework_draft', hasFile?: boolean) => {
     try {
@@ -3733,7 +3733,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.6.0</span>
+          <span>Version v1.7.0</span>
         </div>
       </footer>
     </div>
