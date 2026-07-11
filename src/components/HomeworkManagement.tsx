@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
-import { BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock } from 'lucide-react';
+import { BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { downloadBase64File } from '../lib/utils';
@@ -1370,6 +1370,16 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                   </button>
                                 </div>
                               )}
+
+                              {selectedClass.studentSubmission.audio && (
+                                <div className="bg-white rounded-xl p-3 border border-amber-100 space-y-2">
+                                  <div className="flex items-center gap-2">
+                                    <Mic className="w-4 h-4 text-amber-600" />
+                                    <p className="text-xs font-bold text-slate-700">File ghi âm lời giải đính kèm (Nháp)</p>
+                                  </div>
+                                  <audio src={selectedClass.studentSubmission.audio.data} controls className="w-full h-8" />
+                                </div>
+                              )}
                             </div>
                           </div>
                         ) : (
@@ -1482,6 +1492,20 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                     )}
                                   </span>
                                 </button>
+                              </div>
+                            )}
+
+                            {selectedClass.studentSubmission.audio && (
+                              <div className="bg-emerald-50/30 rounded-2xl p-4 border border-emerald-100/60 space-y-2">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="p-2 bg-white text-emerald-600 rounded-xl border border-emerald-100 shadow-sm">
+                                    <Mic className="w-4 h-4" />
+                                  </div>
+                                  <div>
+                                    <p className="text-sm font-bold text-slate-800">File ghi âm lời giải của học sinh</p>
+                                  </div>
+                                </div>
+                                <audio src={selectedClass.studentSubmission.audio.data} controls className="w-full h-8" />
                               </div>
                             )}
 
@@ -1699,6 +1723,123 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                         return <span key={partIdx}>{part}</span>;
                                       })}
                                     </div>
+                                  </div>
+                                );
+                              } else if (qType === 'audio') {
+                                // Audio Question
+                                const gradeInfo = essayGrades[q.id];
+                                const hasStatus = gradeInfo !== undefined;
+                                const isCorrect = gradeInfo?.isCorrect;
+                                const isCorrectPlus = gradeInfo?.isCorrectPlus;
+                                const essayComment = gradeInfo?.comment || '';
+
+                                return (
+                                  <div key={q.id} className={`p-4 rounded-2xl border transition-all duration-300 ${
+                                    hasStatus 
+                                      ? (isCorrect 
+                                          ? (isCorrectPlus ? 'bg-amber-50/10 border-amber-200 shadow-xs' : 'bg-emerald-50/10 border-emerald-200 shadow-xs')
+                                          : 'bg-rose-50/10 border-rose-200 shadow-xs')
+                                      : 'bg-sky-50/5 border-sky-100'
+                                  } space-y-3`}>
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <p className="font-bold text-slate-800 text-xs sm:text-sm">
+                                        Câu {qIndex + 1} (Ghi âm nói): {q.questionText}
+                                      </p>
+                                      
+                                      {/* Mini status badge */}
+                                      {hasStatus ? (
+                                        isCorrect ? (
+                                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${isCorrectPlus ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                                            {isCorrectPlus ? 'Đúng + ⚠' : 'Đúng ✓'}
+                                          </span>
+                                        ) : (
+                                          <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                                            Sai ✗
+                                          </span>
+                                        )
+                                      ) : (
+                                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                                          Chưa chấm
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    <div className="p-3 bg-white rounded-xl border border-slate-100 text-slate-700 text-xs sm:text-sm flex flex-col gap-2 shadow-xs">
+                                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Bản ghi âm bài nói của học sinh:</p>
+                                      {studentAnswer ? (
+                                        <audio src={String(studentAnswer)} controls className="w-full h-8" />
+                                      ) : (
+                                        <span className="text-slate-400 italic">Học sinh chưa ghi âm câu trả lời.</span>
+                                      )}
+                                    </div>
+
+                                    {/* Interactive Grading Buttons */}
+                                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
+                                      <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest self-center">
+                                        Chấm điểm câu này:
+                                      </span>
+                                      
+                                      <div className="flex items-center gap-2">
+                                        {/* Button Correct */}
+                                        <button
+                                          type="button"
+                                          onClick={() => handleUpdateEssayGrade(q.id, true, false)}
+                                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 cursor-pointer border-none ${
+                                            hasStatus && isCorrect && !isCorrectPlus
+                                              ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
+                                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                                          }`}
+                                        >
+                                          <Check className="w-3.5 h-3.5" /> Đúng
+                                        </button>
+
+                                        {/* Button Correct+ */}
+                                         <button
+                                           type="button"
+                                           onClick={() => handleUpdateEssayGrade(q.id, true, true)}
+                                           className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 cursor-pointer border-none ${
+                                             hasStatus && isCorrect && isCorrectPlus
+                                               ? 'bg-amber-500 text-white shadow-sm shadow-amber-500/20'
+                                               : 'bg-amber-50 hover:bg-amber-100 text-amber-700'
+                                           }`}
+                                         >
+                                           <Plus className="w-3.5 h-3.5" /> Đúng +
+                                         </button>
+
+                                         {/* Button Incorrect */}
+                                        <button
+                                          type="button"
+                                          onClick={() => handleUpdateEssayGrade(q.id, false, false)}
+                                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 cursor-pointer border-none ${
+                                            hasStatus && !isCorrect
+                                              ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20'
+                                              : 'bg-rose-50 hover:bg-rose-100 text-rose-700'
+                                          }`}
+                                        >
+                                          <X className="w-3.5 h-3.5" /> Sai & Thêm nhận xét
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    {/* Custom feedback textbox specifically when marked Incorrect */}
+                                    {hasStatus && (!isCorrect || isCorrectPlus) && (
+                                      <motion.div 
+                                        initial={{ opacity: 0, y: -5 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        className="space-y-1.5 pt-1"
+                                      >
+                                        <label className={`text-[10px] font-black uppercase tracking-wider ${isCorrectPlus ? 'text-amber-500' : 'text-slate-400'}`}>
+                                          Nhận xét / Gợi ý sửa lỗi câu này:
+                                        </label>
+                                        <input
+                                          type="text"
+                                          placeholder={isCorrectPlus ? "Ví dụ: Đúng nhưng phát âm chưa chuẩn..." : "Ví dụ: Sai phát âm từ khóa, ngắt nghỉ chưa tự nhiên..."}
+                                          value={essayComment}
+                                          onChange={e => handleUpdateEssayGrade(q.id, isCorrect, !!isCorrectPlus, e.target.value)}
+                                          className={`w-full px-3 py-2 bg-white rounded-xl border text-xs font-semibold placeholder-opacity-50 focus:outline-none focus:ring-2 transition-all shadow-sm ${isCorrectPlus ? 'border-amber-200 text-amber-950 placeholder-amber-300 focus:ring-amber-100 focus:border-amber-400' : 'border-rose-200 text-rose-950 placeholder-rose-300 focus:ring-rose-100 focus:border-rose-400'}`}
+                                        />
+                                      </motion.div>
+                                    )}
                                   </div>
                                 );
                               } else {

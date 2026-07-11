@@ -8,7 +8,7 @@ import {
   X, Send, Star, MessageSquare, Clock, AlertTriangle, Download, Check,
   QrCode, CreditCard, Copy, ExternalLink, ShieldCheck, Maximize2, Bell, BellOff,
   Eye, EyeOff, Search, Award, Home, ChevronDown, User, MapPin, GraduationCap, Briefcase,
-  Camera, Smile, Sparkles, Smartphone, Plus, ArrowUpFromLine, MoreVertical
+  Camera, Smile, Sparkles, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Mic, Square
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -34,6 +34,178 @@ const DefaultAvatar = ({ gender }: { gender?: string }) => {
     </svg>
   );
 };
+
+function AudioRecorder({ 
+  onAudioSave, 
+  savedAudioBase64, 
+  onClearAudio 
+}: { 
+  onAudioSave: (base64Data: string) => void; 
+  savedAudioBase64?: string; 
+  onClearAudio?: () => void; 
+}) {
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingTime, setRecordingTime] = useState(0);
+  const [audioUrl, setAudioUrl] = useState<string | null>(savedAudioBase64 || null);
+  const [error, setError] = useState<string>('');
+  
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (savedAudioBase64) {
+      setAudioUrl(savedAudioBase64);
+    } else if (!isRecording) {
+      setAudioUrl(null);
+    }
+  }, [savedAudioBase64]);
+
+  const startRecording = async () => {
+    setError('');
+    audioChunksRef.current = [];
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      mediaRecorderRef.current = mediaRecorder;
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const url = URL.createObjectURL(audioBlob);
+        setAudioUrl(url);
+
+        const reader = new FileReader();
+        reader.readAsDataURL(audioBlob);
+        reader.onloadend = () => {
+          const base64Data = reader.result as string;
+          onAudioSave(base64Data);
+        };
+
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+      setRecordingTime(0);
+      timerRef.current = setInterval(() => {
+        setRecordingTime(prev => prev + 1);
+      }, 1000);
+    } catch (err: any) {
+      console.error('Lỗi khi truy cập microphone:', err);
+      setError('Không thể truy cập microphone. Vui lòng cấp quyền sử dụng microphone trong trình duyệt.');
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    }
+  };
+
+  const formatTime = (secs: number) => {
+    const m = Math.floor(secs / 60).toString().padStart(2, '0');
+    const s = (secs % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  };
+
+  const handleClear = () => {
+    setAudioUrl(null);
+    setError('');
+    if (onClearAudio) {
+      onClearAudio();
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+    };
+  }, []);
+
+  return (
+    <div className="bg-slate-50 border border-slate-150 rounded-2xl p-4 space-y-3 shadow-xs">
+      {error && (
+        <div className="flex items-center gap-2 p-2.5 bg-rose-50 border border-rose-100 text-rose-700 text-xs font-semibold rounded-xl">
+          <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-slate-100 p-3 rounded-xl">
+        <div className="flex items-center gap-2.5">
+          <div className={`p-2.5 rounded-xl ${isRecording ? 'bg-rose-500 animate-pulse text-white' : 'bg-slate-100 text-slate-500'}`}>
+            <Mic className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-800">Ghi âm câu trả lời</p>
+            <p className="text-[10px] text-slate-400 font-semibold mt-0.5">
+              {isRecording ? 'Đang ghi âm...' : audioUrl ? 'Đã lưu bản ghi' : 'Sẵn sàng ghi âm'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {isRecording && (
+            <span className="text-sm font-black text-rose-500 font-mono tracking-wider mr-2">
+              {formatTime(recordingTime)}
+            </span>
+          )}
+
+          {!isRecording ? (
+            <button
+              type="button"
+              onClick={startRecording}
+              className="px-3.5 py-1.5 text-xs font-bold bg-sky-500 hover:bg-sky-600 text-white rounded-lg shadow-sm transition-all flex items-center gap-1 cursor-pointer"
+            >
+              <Mic className="w-3.5 h-3.5" /> Ghi âm mới
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={stopRecording}
+              className="px-3.5 py-1.5 text-xs font-bold bg-rose-500 hover:bg-rose-600 text-white rounded-lg shadow-sm transition-all flex items-center gap-1 cursor-pointer"
+            >
+              <Square className="w-3.5 h-3.5" /> Dừng lại
+            </button>
+          )}
+
+          {audioUrl && !isRecording && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 rounded-lg transition-all cursor-pointer border border-slate-200"
+            >
+              Xóa bản ghi
+            </button>
+          )}
+        </div>
+      </div>
+
+      {audioUrl && (
+        <div className="bg-sky-50/40 border border-sky-100/60 p-2.5 rounded-xl flex items-center justify-between gap-3">
+          <div className="flex-1">
+            <audio src={audioUrl} controls className="w-full h-8 custom-audio-player" />
+          </div>
+          <span className="text-[10px] font-black text-sky-600 uppercase tracking-wide bg-sky-50 px-2 py-1 rounded-md">Bản ghi của bạn</span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface Props {
   tutorId: string;
@@ -115,6 +287,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [activeHomeworkFormType, setActiveHomeworkFormType] = useState<'file' | 'quiz' | null>(null);
   const [answerText, setAnswerText] = useState('');
   const [answerFile, setAnswerFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
+  const [answerAudio, setAnswerAudio] = useState<{ name: string, size: number, data: string } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [quizAnswers, setQuizAnswers] = useState<{ [questionId: string]: number | string }>({});
   const [fileError, setFileError] = useState('');
@@ -579,7 +752,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         const qType = q.type || 'multiple-choice';
         if (qType === 'cloze') {
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? '{}';
-        } else if (qType === 'fill-blank' || qType === 'essay') {
+        } else if (qType === 'fill-blank' || qType === 'essay' || qType === 'audio') {
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? '';
         } else {
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? -1;
@@ -589,6 +762,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     } else {
       setAnswerText(cls.studentSubmission?.text || '');
       setAnswerFile(cls.studentSubmission?.file || null);
+      setAnswerAudio(cls.studentSubmission?.audio || null);
     }
     setFileError('');
   };
@@ -622,7 +796,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           text: currentText.trim(),
           submittedAt: new Date().toISOString(),
           isDraft: true,
-          file: answerFile
+          file: answerFile,
+          audio: answerAudio
         };
 
         await updateDoc(classRef, {
@@ -659,7 +834,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       if (cls.studentSubmission && !cls.studentSubmission.isDraft) return;
     }
 
-    if (!isQuiz && !answerText.trim() && !answerFile) return;
+    if (!isQuiz && !answerText.trim() && !answerFile && !answerAudio) return;
     if (isQuiz && Object.keys(quizAnswers).length === 0) return;
 
     setAutoSaveStatus('saving');
@@ -668,7 +843,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     }, 2000);
 
     return () => clearTimeout(timer);
-  }, [answerText, quizAnswers, selectedHomeworkId]);
+  }, [answerText, quizAnswers, selectedHomeworkId, answerFile, answerAudio]);
 
   const createTutorNotification = async (cls: ClassSession, type: 'homework_submit' | 'homework_draft', hasFile?: boolean) => {
     try {
@@ -691,8 +866,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   };
 
   const handleSubmitAnswer = async (cls: ClassSession, isDraft: boolean = false) => {
-    if (!isDraft && !answerText.trim() && !answerFile) {
-      setFileError('Vui lòng điền câu trả lời hoặc đính kèm file bài làm.');
+    if (!isDraft && !answerText.trim() && !answerFile && !answerAudio) {
+      setFileError('Vui lòng điền câu trả lời, ghi âm hoặc đính kèm file bài làm.');
       return;
     }
 
@@ -703,7 +878,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       const submission: any = {
         text: answerText.trim(),
         submittedAt: new Date().toISOString(),
-        isDraft: isDraft
+        isDraft: isDraft,
+        audio: answerAudio
       };
       
       let toastId: any = null;
@@ -799,6 +975,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       setActiveHomeworkFormType(null);
       setAnswerText('');
       setAnswerFile(null);
+      setAnswerAudio(null);
       toast.success(isDraft ? 'Đã lưu bản nháp thành công!' : 'Đã nộp bài thành công!');
     } catch (err: any) {
       console.error('Error submitting answer:', err);
@@ -1899,6 +2076,16 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                             </div>
                           )}
 
+                          {cls.studentSubmission.audio && (
+                            <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 space-y-1.5">
+                              <div className="flex items-center gap-2">
+                                <Mic className="w-4 h-4 text-sky-500" />
+                                <span className="text-xs font-bold text-slate-700">File ghi âm lời giải đính kèm</span>
+                              </div>
+                              <audio src={cls.studentSubmission.audio.data} controls className="w-full h-8" />
+                            </div>
+                          )}
+
                           <div className="text-[10px] font-bold text-slate-400">
                             Nộp lúc {new Date(cls.studentSubmission.submittedAt || '').toLocaleString('vi-VN')}
                           </div>
@@ -1933,6 +2120,16 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                             </div>
                           )}
 
+                          {cls.studentSubmission.audio && (
+                            <div className="bg-white/80 p-3 rounded-xl border border-amber-100 space-y-1.5">
+                              <div className="flex items-center gap-2">
+                                <Mic className="w-4 h-4 text-amber-600" />
+                                <span className="text-xs font-bold text-slate-700">File ghi âm lời giải đính kèm (Nháp)</span>
+                              </div>
+                              <audio src={cls.studentSubmission.audio.data} controls className="w-full h-8" />
+                            </div>
+                          )}
+
                           <div className="flex justify-between items-center">
                             <div className="text-[10px] font-bold text-amber-600">
                               Lưu tạm lúc {new Date(cls.studentSubmission.submittedAt || '').toLocaleString('vi-VN')}
@@ -1963,7 +2160,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                           <div className="space-y-4">
                             {cls.homeworkQuiz!.map((q, qIndex) => {
                               const rawType = q.type || 'multiple-choice';
-                              const qType = ['multiple-choice', 'fill-blank', 'cloze', 'essay'].includes(rawType) ? rawType : 'multiple-choice';
+                              const qType = ['multiple-choice', 'fill-blank', 'cloze', 'essay', 'audio'].includes(rawType) ? rawType : 'multiple-choice';
                               const studentAnswer = cls.studentQuizSubmission?.answers?.[q.id];
                               
                               if (qType === 'multiple-choice') {
@@ -2068,6 +2265,73 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                         return <span key={partIdx}>{part}</span>;
                                       })}
                                     </div>
+                                  </div>
+                                );
+                              } else if (qType === 'audio') {
+                                const gradeInfo = cls.studentQuizSubmission?.essayGrades?.[q.id];
+                                const hasStatus = gradeInfo !== undefined;
+                                const isCorrect = gradeInfo?.isCorrect;
+                                const isCorrectPlus = gradeInfo?.isCorrectPlus;
+                                const essayComment = gradeInfo?.comment || '';
+
+                                return (
+                                  <div key={q.id} className={`p-4 rounded-xl border transition-all duration-300 ${
+                                    hasStatus 
+                                      ? (isCorrect 
+                                          ? (isCorrectPlus ? 'bg-amber-50/10 border-amber-200' : 'bg-emerald-50/10 border-emerald-100')
+                                          : 'bg-rose-50/10 border-rose-100')
+                                      : 'bg-sky-50/5 border-sky-100'
+                                  } space-y-2`}>
+                                    <div className="flex items-center justify-between gap-2">
+                                      <p className="text-sm font-bold text-slate-800 flex gap-1.5">
+                                        <span className="text-slate-400 font-extrabold">Câu {qIndex + 1} (Ghi âm nói):</span>
+                                        <span>{q.questionText}</span>
+                                      </p>
+                                      {hasStatus ? (
+                                        isCorrect ? (
+                                          isCorrectPlus ? (
+                                            <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[9px] font-black uppercase tracking-wider">
+                                              Đúng + ⚠
+                                            </span>
+                                          ) : (
+                                            <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase tracking-wider">
+                                              Đúng ✓
+                                            </span>
+                                          )
+                                        ) : (
+                                          <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[9px] font-black uppercase tracking-wider">
+                                            Sai ✗
+                                          </span>
+                                        )
+                                      ) : (
+                                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-bold uppercase tracking-wider">
+                                          Chờ chấm
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="p-3 bg-white rounded-lg border border-slate-100 text-xs font-medium text-slate-700 flex flex-col gap-2">
+                                      {studentAnswer ? (
+                                        <audio src={String(studentAnswer)} controls className="w-full h-8" />
+                                      ) : (
+                                        <span className="text-slate-400 italic">Chưa ghi âm câu trả lời</span>
+                                      )}
+                                    </div>
+                                    
+                                    {hasStatus ? (
+                                      <div className={`mt-2 p-2.5 rounded-lg text-xs leading-relaxed ${
+                                        isCorrect 
+                                          ? (isCorrectPlus ? 'bg-amber-50 text-amber-800 border border-amber-100' : 'bg-emerald-50 text-emerald-800 border border-emerald-100')
+                                          : 'bg-rose-50 text-rose-800 border border-rose-100'
+                                      }`}>
+                                        <span className="font-bold block mb-0.5">Nhận xét của giáo viên:</span>
+                                        <span className="italic">{essayComment || (isCorrect ? (isCorrectPlus ? 'Câu trả lời đúng, có một vài lưu ý nhỏ cần khắc phục.' : 'Tuyệt vời! Câu trả lời hoàn toàn chính xác.') : 'Chưa chính xác. Cần chú ý sửa lại bài.')}</span>
+                                      </div>
+                                    ) : (
+                                      <div className="mt-2 text-[10px] font-bold text-sky-500 flex items-center gap-1 bg-sky-50 px-2 py-1 rounded-md w-fit">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>
+                                        Đang chờ giáo viên chấm điểm trực tiếp và nhận xét
+                                      </div>
+                                    )}
                                   </div>
                                 );
                               } else {
@@ -2199,7 +2463,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                             <div className="space-y-4">
                               {cls.homeworkQuiz!.map((q, qIndex) => {
                                 const rawType = q.type || 'multiple-choice';
-                                const currentType = ['multiple-choice', 'fill-blank', 'cloze', 'essay'].includes(rawType) ? rawType : 'multiple-choice';
+                                const currentType = ['multiple-choice', 'fill-blank', 'cloze', 'essay', 'audio'].includes(rawType) ? rawType : 'multiple-choice';
                                 const selectedOpt = quizAnswers[q.id];
                                 const currentTextValue = quizAnswers[q.id] || '';
                                 return (
@@ -2350,6 +2614,20 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                         />
                                       </div>
                                     )}
+
+                                    {currentType === 'audio' && (
+                                      <div className="space-y-1">
+                                        <AudioRecorder
+                                          onAudioSave={(base64Data) => {
+                                            setQuizAnswers(prev => ({ ...prev, [q.id]: base64Data }));
+                                          }}
+                                          savedAudioBase64={String(currentTextValue)}
+                                          onClearAudio={() => {
+                                            setQuizAnswers(prev => ({ ...prev, [q.id]: '' }));
+                                          }}
+                                        />
+                                      </div>
+                                    )}
                                   </div>
                                 );
                               })}
@@ -2415,6 +2693,27 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                   value={answerText}
                                   onChange={e => setAnswerText(e.target.value)}
                                   className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all resize-none"
+                                />
+                              </div>
+
+                              {/* Audio Recorder Section */}
+                              <div className="space-y-1.5">
+                                <label className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+                                  <Mic className="w-3.5 h-3.5 text-sky-500" />
+                                  Ghi âm lời giải trực tiếp (Tùy chọn)
+                                </label>
+                                <AudioRecorder
+                                  onAudioSave={(base64Data) => {
+                                    setAnswerAudio({
+                                      name: `ghi_am_${Date.now()}.webm`,
+                                      size: Math.round(base64Data.length * 0.75),
+                                      data: base64Data
+                                    });
+                                  }}
+                                  savedAudioBase64={answerAudio?.data || ''}
+                                  onClearAudio={() => {
+                                    setAnswerAudio(null);
+                                  }}
                                 />
                               </div>
 
@@ -3434,7 +3733,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.5.0</span>
+          <span>Version v1.6.0</span>
         </div>
       </footer>
     </div>

@@ -95,6 +95,11 @@ export interface ClassSession {
       size: number;
       data: string; // Base64 Data URL
     };
+    audio?: {
+      name: string;
+      size: number;
+      data: string; // Base64 Data URL
+    };
     submittedAt?: string;
     isDraft?: boolean;
     isForceSubmitted?: boolean;
@@ -112,7 +117,7 @@ export interface ClassSession {
 export interface QuizQuestion {
   id: string;
   questionText: string;
-  type?: 'multiple-choice' | 'fill-blank' | 'essay' | 'cloze';
+  type?: 'multiple-choice' | 'fill-blank' | 'essay' | 'cloze' | 'audio';
   options?: string[];
   correctOptionIndex?: number; // 0, 1, 2, 3
   correctText?: string;
