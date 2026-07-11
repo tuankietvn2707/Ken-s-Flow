@@ -1,0 +1,173 @@
+import React from 'react';
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip } from 'recharts';
+import { motion } from 'motion/react';
+import { TrendingUp } from 'lucide-react';
+import { formatVND } from '../../types';
+
+interface TuitionRecoveryChartProps {
+  selectedMonth: string;
+  hasClients: boolean;
+  tongTienCoTheThu: number;
+  soTienThanhToan: number;
+  choThanhToan: number;
+  soTienCoTheThuConLai: number;
+  totalMonthlyIncome: number;
+  selectedMonthNetSalary: number;
+}
+
+export default function TuitionRecoveryChart({
+  selectedMonth,
+  hasClients,
+  tongTienCoTheThu,
+  soTienThanhToan,
+  choThanhToan,
+  soTienCoTheThuConLai,
+  totalMonthlyIncome,
+  selectedMonthNetSalary
+}: TuitionRecoveryChartProps) {
+  const donutData = [
+    { name: 'Paid Amount', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: '#10b981' }, // Emerald 500
+    { name: 'Pending Payment', value: choThanhToan > 0 ? choThanhToan : 0, fill: '#f59e0b' }, // Amber 500
+    { name: 'Remaining Collectible', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: '#38bdf8' } // Sky 400
+  ];
+
+  const monthNum = selectedMonth.split('-')[1];
+  const yearNum = selectedMonth.split('-')[0];
+
+  return (
+    <div className="bg-white/90 border border-white/60 shadow-sm rounded-[24px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:shadow-lg transition-all duration-300 relative overflow-hidden">
+      <div className="bg-noise rounded-[24px]"></div>
+      <div className="p-8 flex-1 min-h-[500px] flex flex-col relative z-10">
+        <div className="flex justify-between items-center mb-8 gap-4">
+          <h3 className="text-xl font-bold text-slate-800 tracking-tight">
+            {hasClients ? 'Revenue Recovery' : 'Tuition Recovery'}
+          </h3>
+          <div className="bg-sky-50 text-sky-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-sky-100">
+            Month {monthNum}, {yearNum}
+          </div>
+        </div>
+        
+        <div className="flex-1 relative flex justify-center items-center py-6 min-h-[260px]">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={{ scale: 1.02 }}
+            className="w-[220px] h-[220px] relative cursor-pointer"
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={donutData}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius="72%"
+                  outerRadius="100%"
+                  paddingAngle={4}
+                  dataKey="value"
+                  stroke="none"
+                  cornerRadius={6}
+                  className="drop-shadow-sm"
+                  isAnimationActive={true}
+                  animationBegin={200}
+                  animationDuration={900}
+                  animationEasing="ease-out"
+                >
+                  {donutData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.fill} />
+                  ))}
+                </Pie>
+                <RechartsTooltip 
+                  formatter={(value: number) => formatVND(value)}
+                  contentStyle={{ 
+                    borderRadius: '20px', 
+                    border: '1px solid rgba(255,255,255,0.6)', 
+                    backgroundColor: 'rgba(255,255,255,0.9)', 
+                    backdropFilter: 'blur(10px)', 
+                    boxShadow: '0 12px 40px rgba(14,165,233,0.15)', 
+                    padding: '12px 16px', 
+                    fontWeight: 600 
+                  }}
+                  itemStyle={{ color: '#0c4a6e' }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span className="text-5xl leading-none font-extrabold text-slate-800 tracking-tighter drop-shadow-sm">
+                {(tongTienCoTheThu > 0 ? (soTienThanhToan / tongTienCoTheThu) * 100 : 0).toFixed(0)}%
+              </span>
+              <span className="text-[0.65rem] font-bold text-slate-500 uppercase tracking-[0.25em] mt-3 opacity-60">
+                Completed
+              </span>
+            </div>
+          </motion.div>
+        </div>
+        
+        <div className="mt-8 bg-white/80 backdrop-blur-xl rounded-[24px] p-6 ring-1 ring-white/60 shadow-sm border border-slate-100/50">
+          <div className="flex justify-between items-center pb-5 border-b border-slate-100/60 mb-5">
+            <span className="text-[0.8rem] font-bold text-slate-600 uppercase tracking-widest">Expected Revenue</span>
+            <span className="font-extrabold text-xl text-slate-800 tracking-tight">{formatVND(tongTienCoTheThu)}</span>
+          </div>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between group/item">
+              <div className="flex items-center gap-3 w-1/2">
+                <div className="w-3 h-3 rounded-full bg-[#10b981] shadow-[0_0_8px_rgba(16,185,129,0.4)]"></div>
+                <span className="text-sm font-semibold text-slate-700 truncate">Paid</span>
+              </div>
+              <span className="font-bold text-slate-800 text-right w-1/2">{formatVND(soTienThanhToan)}</span>
+            </div>
+            <div className="flex items-center justify-between group/item">
+              <div className="flex items-center gap-3 w-1/2">
+                <div className="w-3 h-3 rounded-full bg-[#f59e0b] shadow-[0_0_8px_rgba(245,158,11,0.4)]"></div>
+                <span className="text-sm font-semibold text-slate-700 truncate">Pending</span>
+              </div>
+              <span className="font-bold text-slate-800 text-right w-1/2">{formatVND(choThanhToan)}</span>
+            </div>
+            <div className="flex items-center justify-between group/item">
+              <div className="flex items-center gap-3 w-1/2">
+                <div className="w-3 h-3 rounded-full bg-[#38bdf8] shadow-[0_0_8px_rgba(56,189,248,0.4)]"></div>
+                <span className="text-sm font-semibold text-slate-700 truncate">Collectible</span>
+              </div>
+              <span className="font-bold text-slate-800 text-right w-1/2">{formatVND(soTienCoTheThuConLai)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 bg-gradient-to-br from-emerald-50/50 to-emerald-100/50 rounded-[24px] p-6 ring-1 ring-emerald-200/50 shadow-sm border border-emerald-100 border-t-white relative overflow-hidden group/income">
+          <div className="absolute -right-6 -top-6 text-emerald-200/50 w-24 h-24 transform rotate-12 transition-transform group-hover/income:scale-110 duration-700 pointer-events-none">
+            <TrendingUp className="w-full h-full" />
+          </div>
+          <div className="relative z-10">
+            <div className="flex justify-between items-center pb-4 border-b border-white/60 mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 bg-emerald-100/80 rounded-lg shadow-inner">
+                  <TrendingUp className="w-4 h-4 text-emerald-600" />
+                </div>
+                <span className="text-[0.8rem] font-bold text-emerald-700 uppercase tracking-widest">Total Income</span>
+              </div>
+              <span className="font-extrabold text-2xl text-emerald-600 tracking-tight">{formatVND(totalMonthlyIncome)}</span>
+            </div>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+                  <span className="text-slate-600 font-medium text-xs uppercase tracking-wider">Net Salary</span>
+                </div>
+                <span className="font-bold text-slate-700 text-sm">{formatVND(selectedMonthNetSalary)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                  <span className="text-slate-600 font-medium text-xs uppercase tracking-wider">
+                    {hasClients ? 'Tuition & Fees (Paid)' : 'Tutor (Paid)'}
+                  </span>
+                </div>
+                <span className="font-bold text-slate-700 text-sm">{formatVND(soTienThanhToan)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
