@@ -225,7 +225,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
             correctCount++;
           }
         });
-      } else if (qType === 'essay') {
+      } else if (qType === 'essay' || qType === 'audio') {
         totalPointsCount++;
         const gradeInfo = currentEssayGrades[q.id];
         if (gradeInfo?.isCorrect) {
@@ -390,14 +390,14 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
             } catch (e) {
               gradableCount += (q.clozeAnswers || []).length;
             }
-          } else if (qType === 'essay') {
+          } else if (qType === 'essay' || qType === 'audio') {
             hasEssay = true;
           }
         });
 
         const scoreStr = gradableCount > 0 ? `${correctCount}/${gradableCount}` : '0/0';
         const commentStr = hasEssay
-          ? `Hệ thống tự động chấm: Đúng ${correctCount}/${gradableCount} câu (trắc nghiệm & điền từ). Phần tự luận đang chờ giáo viên chấm.`
+          ? `Hệ thống tự động chấm: Đúng ${correctCount}/${gradableCount} câu (trắc nghiệm & điền từ). Phần tự luận & ghi âm đang chờ giáo viên chấm.`
           : `Hệ thống tự động chấm: Đúng ${correctCount}/${gradableCount} câu. (Gia sư yêu cầu nộp bài)`;
 
         updatedClass.studentQuizSubmission = {
@@ -488,7 +488,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
     const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
     if (isQuiz) {
       if (!cls.studentQuizSubmission || cls.studentQuizSubmission.isDraft) return 'no_submission';
-      const hasEssay = cls.homeworkQuiz.some(q => q.type === 'essay');
+      const hasEssay = cls.homeworkQuiz.some(q => q.type === 'essay' || q.type === 'audio');
       if (hasEssay && cls.teacherFeedback?.isAutoGraded) {
         return 'pending';
       }
@@ -1017,12 +1017,13 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
 
                                   <div className="space-y-1">
                                     <label className="text-[10px] font-bold text-slate-400">Loại câu hỏi</label>
-                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                                       {[
                                         { id: 'multiple-choice', label: 'Trắc nghiệm' },
                                         { id: 'fill-blank', label: 'Điền từ' },
                                         { id: 'cloze', label: 'Đoạn văn' },
-                                        { id: 'essay', label: 'Tự luận' }
+                                        { id: 'essay', label: 'Tự luận' },
+                                        { id: 'audio', label: 'Ghi âm' }
                                       ].map(type => {
                                         const isSelected = currentType === type.id;
                                         return (
@@ -1308,6 +1309,12 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                   Câu hỏi tự luận (Học sinh trả lời bằng văn bản)
                                 </div>
                               )}
+
+                              {qType === 'audio' && (
+                                <div className="text-[10px] text-amber-800 bg-amber-50 border border-amber-100 px-2 py-1 rounded w-fit font-bold mt-1">
+                                  Câu hỏi ghi âm nói (Học sinh thu âm trực tiếp)
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -1584,6 +1591,14 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                       <div className="p-2 rounded-lg bg-amber-50/20 border border-amber-100 font-bold text-amber-950">
                                         Đáp án nháp: "{studentAnswer || ''}"
                                       </div>
+                                    ) : qType === 'audio' ? (
+                                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-100 text-slate-600">
+                                        {studentAnswer ? (
+                                          <audio src={String(studentAnswer)} controls className="w-full h-8" />
+                                        ) : (
+                                          <span className="italic text-slate-400">(Chưa có file ghi âm nháp)</span>
+                                        )}
+                                      </div>
                                     ) : (
                                       <div className="p-2 rounded-lg bg-slate-50 border border-slate-100 text-slate-600 whitespace-pre-wrap font-medium">
                                         {studentAnswer || '(Chưa điền câu trả lời)'}
@@ -1606,10 +1621,10 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                 <p className="text-xs font-semibold text-emerald-600/80">
                                   Kết quả tự động (Trắc nghiệm & Điền từ): <span className="font-extrabold text-base text-emerald-700 bg-emerald-100/50 px-1.5 py-0.5 rounded">{selectedClass.studentQuizSubmission.score}</span>
                                 </p>
-                                {selectedClass.homeworkQuiz.some(q => q.type === 'essay') && (
+                                {selectedClass.homeworkQuiz.some(q => q.type === 'essay' || q.type === 'audio') && (
                                   <p className="text-[11px] font-bold text-sky-700 flex items-center gap-1 bg-sky-50 border border-sky-100 px-2 py-1 rounded-lg w-fit mt-1.5 shadow-sm">
                                     <AlertCircle className="w-3.5 h-3.5 text-sky-500" />
-                                    Có câu hỏi tự luận cần bạn chấm điểm trực tiếp ở phía dưới.
+                                    Có câu hỏi tự luận hoặc ghi âm cần bạn chấm điểm trực tiếp ở phía dưới.
                                   </p>
                                 )}
                               </div>
@@ -2226,12 +2241,13 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
 
                               <div className="space-y-1.5">
                                 <label className="text-[11px] font-bold text-slate-400">Loại câu hỏi</label>
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                                   {[
                                     { id: 'multiple-choice', label: 'Trắc nghiệm' },
                                     { id: 'fill-blank', label: 'Điền từ' },
                                     { id: 'cloze', label: 'Đoạn văn điền từ' },
-                                    { id: 'essay', label: 'Tự luận' }
+                                    { id: 'essay', label: 'Tự luận' },
+                                    { id: 'audio', label: 'Ghi âm' }
                                   ].map(type => {
                                     const isSelected = currentType === type.id;
                                     return (
