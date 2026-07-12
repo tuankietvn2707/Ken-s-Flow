@@ -186,6 +186,39 @@ export default function App() {
   const [hoveredTabId, setHoveredTabId] = useState<string | null>(null);
   const navRef = useRef<HTMLDivElement>(null);
 
+  // Keyboard navigation for active tabs
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) {
+        return;
+      }
+
+      const activeEl = document.activeElement;
+      if (activeEl) {
+        const tagName = activeEl.tagName.toLowerCase();
+        const isEditable = activeEl.getAttribute('contenteditable') === 'true' || 
+                           activeEl.closest('[contenteditable="true"]') !== null;
+        if (tagName === 'input' || tagName === 'textarea' || isEditable) {
+          return;
+        }
+      }
+
+      const keyNum = parseInt(e.key, 10);
+      if (!isNaN(keyNum) && keyNum >= 1 && keyNum <= tabOrder.length) {
+        const targetTab = tabOrder[keyNum - 1];
+        if (targetTab) {
+          e.preventDefault();
+          setActiveTab(targetTab);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [setActiveTab]);
+
   const [isGlobalHistoryOpen, setIsGlobalHistoryOpen] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -1593,7 +1626,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.11.0</span>
+            <span>Version v1.13.0</span>
           </div>
         </footer>
       </main>

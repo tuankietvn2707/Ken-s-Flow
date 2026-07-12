@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { downloadBase64File } from '../lib/utils';
 import { Button } from './ui/Button';
 import { NumberTicker } from './ui/NumberTicker';
+import RichTextEditor from './ui/RichTextEditor';
 import mammoth from 'mammoth';
 import { auth, db } from '../firebase';
 import { addDoc, collection, getDocs } from 'firebase/firestore';
@@ -1349,8 +1350,15 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                               {selectedClass.studentSubmission.text && (
                                 <div className="bg-white rounded-xl p-3 border border-amber-100 space-y-1">
                                   <p className="text-[10px] font-black text-slate-400">Nội dung câu trả lời nháp:</p>
-                                  <div className="text-sm font-medium text-slate-600 whitespace-pre-wrap leading-relaxed">
-                                    {selectedClass.studentSubmission.text}
+                                  <div className="text-sm font-medium text-slate-600 leading-relaxed">
+                                    {(() => {
+                                      const htmlStr = String(selectedClass.studentSubmission.text);
+                                      const hasHTML = /<[a-z][\s\S]*>/i.test(htmlStr) || htmlStr.includes('&nbsp;') || htmlStr.includes('<br>');
+                                      if (hasHTML) {
+                                        return <div className="rich-text-content" dangerouslySetInnerHTML={{ __html: htmlStr }} />;
+                                      }
+                                      return <div className="whitespace-pre-wrap">{htmlStr}</div>;
+                                    })()}
                                   </div>
                                 </div>
                               )}
@@ -1394,8 +1402,15 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                             {selectedClass.studentSubmission.text && (
                               <div className="bg-slate-50/50 rounded-2xl p-4 border border-slate-100 space-y-1">
                                 <p className="text-xs font-bold text-slate-400">Câu trả lời / Trình bày bài làm:</p>
-                                <div className="text-sm font-medium text-slate-700 whitespace-pre-wrap leading-relaxed">
-                                  {selectedClass.studentSubmission.text}
+                                <div className="text-sm font-medium text-slate-700 leading-relaxed">
+                                  {(() => {
+                                    const htmlStr = String(selectedClass.studentSubmission.text);
+                                    const hasHTML = /<[a-z][\s\S]*>/i.test(htmlStr) || htmlStr.includes('&nbsp;') || htmlStr.includes('<br>');
+                                    if (hasHTML) {
+                                      return <div className="rich-text-content" dangerouslySetInnerHTML={{ __html: htmlStr }} />;
+                                    }
+                                    return <div className="whitespace-pre-wrap">{htmlStr}</div>;
+                                  })()}
                                 </div>
                               </div>
                             )}
@@ -1846,12 +1861,13 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                         <label className={`text-[10px] font-black uppercase tracking-wider ${isCorrectPlus ? 'text-amber-500' : 'text-slate-400'}`}>
                                           Nhận xét / Gợi ý sửa lỗi câu này:
                                         </label>
-                                        <input
-                                          type="text"
+                                        <RichTextEditor
+                                          fontCompact
                                           placeholder={isCorrectPlus ? "Ví dụ: Đúng nhưng phát âm chưa chuẩn..." : "Ví dụ: Sai phát âm từ khóa, ngắt nghỉ chưa tự nhiên..."}
                                           value={essayComment}
-                                          onChange={e => handleUpdateEssayGrade(q.id, isCorrect, !!isCorrectPlus, e.target.value)}
-                                          className={`w-full px-3 py-2 bg-white rounded-xl border text-xs font-semibold placeholder-opacity-50 focus:outline-none focus:ring-2 transition-all shadow-sm ${isCorrectPlus ? 'border-amber-200 text-amber-950 placeholder-amber-300 focus:ring-amber-100 focus:border-amber-400' : 'border-rose-200 text-rose-950 placeholder-rose-300 focus:ring-rose-100 focus:border-rose-400'}`}
+                                          onChange={val => handleUpdateEssayGrade(q.id, isCorrect, !!isCorrectPlus, val)}
+                                          className={`w-full ${isCorrectPlus ? 'border-amber-200' : 'border-rose-200'}`}
+                                          minHeight="60px"
                                         />
                                       </motion.div>
                                     )}
@@ -1896,8 +1912,16 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                       )}
                                     </div>
 
-                                    <div className="p-3 bg-white rounded-xl border border-slate-100 text-slate-700 text-xs sm:text-sm whitespace-pre-wrap leading-relaxed font-semibold shadow-xs">
-                                      {String(studentAnswer || 'Học sinh chưa điền câu trả lời.')}
+                                    <div className="p-3 bg-white rounded-xl border border-slate-100 text-slate-700 text-xs sm:text-sm leading-relaxed font-semibold shadow-xs">
+                                      {(() => {
+                                        if (!studentAnswer) return <span className="text-slate-400 italic">Học sinh chưa điền câu trả lời.</span>;
+                                        const htmlStr = String(studentAnswer);
+                                        const hasHTML = /<[a-z][\s\S]*>/i.test(htmlStr) || htmlStr.includes('&nbsp;') || htmlStr.includes('<br>');
+                                        if (hasHTML) {
+                                          return <div className="rich-text-content" dangerouslySetInnerHTML={{ __html: htmlStr }} />;
+                                        }
+                                        return <div className="whitespace-pre-wrap">{htmlStr}</div>;
+                                      })()}
                                     </div>
 
                                     {/* Interactive Grading Buttons */}
@@ -1958,12 +1982,13 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                         <label className={`text-[10px] font-black uppercase tracking-wider ${isCorrectPlus ? 'text-amber-500' : 'text-slate-400'}`}>
                                           Nhận xét / Gợi ý sửa lỗi câu này:
                                         </label>
-                                        <input
-                                          type="text"
+                                        <RichTextEditor
+                                          fontCompact
                                           placeholder={isCorrectPlus ? "Ví dụ: Đúng nhưng sai nhỏ lỗi mạo từ..." : "Ví dụ: Sai thì, thiếu mạo từ, hoặc câu chưa chuẩn cú pháp..."}
                                           value={essayComment}
-                                          onChange={e => handleUpdateEssayGrade(q.id, isCorrect, !!isCorrectPlus, e.target.value)}
-                                          className={`w-full px-3 py-2 bg-white rounded-xl border text-xs font-semibold placeholder-opacity-50 focus:outline-none focus:ring-2 transition-all shadow-sm ${isCorrectPlus ? 'border-amber-200 text-amber-950 placeholder-amber-300 focus:ring-amber-100 focus:border-amber-400' : 'border-rose-200 text-rose-950 placeholder-rose-300 focus:ring-rose-100 focus:border-rose-400'}`}
+                                          onChange={val => handleUpdateEssayGrade(q.id, isCorrect, !!isCorrectPlus, val)}
+                                          className={`w-full ${isCorrectPlus ? 'border-amber-200' : 'border-rose-200'}`}
+                                          minHeight="60px"
                                         />
                                       </motion.div>
                                     )}
@@ -1989,13 +2014,12 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                     
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                       <div className="sm:col-span-3 space-y-1.5">
-                        <label className="text-xs font-bold text-slate-500">Nhận xét chi tiết</label>
-                        <textarea
-                          rows={3}
-                          placeholder="Viết nhận xét, hướng dẫn hoặc lời khuyên cho học sinh..."
+                        <label className="text-xs font-bold text-slate-500">Nhận xét chi tiết (Hỗ trợ xuống dòng, in đậm, nghiêng, cỡ chữ,...)</label>
+                        <RichTextEditor
                           value={comment}
-                          onChange={e => setComment(e.target.value)}
-                          className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all resize-none"
+                          onChange={setComment}
+                          placeholder="Viết nhận xét, hướng dẫn hoặc lời khuyên cho học sinh..."
+                          minHeight="110px"
                         />
                       </div>
                       <div className="space-y-1.5">

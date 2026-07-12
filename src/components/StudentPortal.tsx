@@ -113,6 +113,42 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     }
   };
 
+  // Keyboard navigation for active portal tabs
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) {
+        return;
+      }
+
+      const activeEl = document.activeElement;
+      if (activeEl) {
+        const tagName = activeEl.tagName.toLowerCase();
+        const isEditable = activeEl.getAttribute('contenteditable') === 'true' || 
+                           activeEl.closest('[contenteditable="true"]') !== null;
+        if (tagName === 'input' || tagName === 'textarea' || isEditable) {
+          return;
+        }
+      }
+
+      const key = e.key;
+      if (key === '1') {
+        e.preventDefault();
+        setActivePortalTab('history');
+      } else if (key === '2') {
+        e.preventDefault();
+        setActivePortalTab('homework');
+      } else if (key === '3') {
+        e.preventDefault();
+        setActivePortalTab('payment');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
   // Homework submission states
   const [selectedHomeworkId, setSelectedHomeworkId] = useState<string | null>(null);
   const [activeHomeworkFormType, setActiveHomeworkFormType] = useState<'file' | 'quiz' | null>(null);
@@ -2229,7 +2265,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.11.0</span>
+          <span>Version v1.13.0</span>
         </div>
       </footer>
     </div>

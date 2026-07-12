@@ -352,3 +352,51 @@ body::before {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
   animation: progress-shimmer-anim 2s linear infinite;
 }
+
+/* Rich Text Content Rendering Styles */
+.rich-text-content {
+  word-break: break-word;
+}
+.rich-text-content p {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+  min-height: 1.25rem;
+}
+.rich-text-content font[size="1"], .rich-text-content span[style*="font-size: xx-small"] { font-size: 0.75rem !important; }
+.rich-text-content font[size="2"], .rich-text-content span[style*="font-size: small"] { font-size: 0.875rem !important; }
+.rich-text-content font[size="3"], .rich-text-content span[style*="font-size: medium"] { font-size: 1rem !important; }
+.rich-text-content font[size="4"], .rich-text-content span[style*="font-size: large"] { font-size: 1.125rem !important; }
+.rich-text-content font[size="5"], .rich-text-content span[style*="font-size: x-large"] { font-size: 1.25rem !important; }
+.rich-text-content font[size="6"], .rich-text-content span[style*="font-size: xx-large"] { font-size: 1.5rem !important; }
+.rich-text-content font[face="Inter"], .rich-text-content font[face="Inter, sans-serif"] { font-family: "Inter", sans-serif !important; }
+.rich-text-content font[face="Playfair Display"], .rich-text-content font[face*="Playfair"] { font-family: "Playfair Display", serif !important; }
+.rich-text-content font[face="JetBrains Mono"], .rich-text-content font[face*="JetBrains"] { font-family: "JetBrains Mono", monospace !important; }
+.rich-text-content ul { 
+  list-style-type: disc !important; 
+  padding-left: 1.5rem !important; 
+  margin-top: 0.5rem !important; 
+  margin-bottom: 0.5rem !important; 
+}
+.rich-text-content ol { 
+  list-style-type: decimal !important; 
+  padding-left: 1.5rem !important; 
+  margin-top: 0.5rem !important; 
+  margin-bottom: 0.5rem !important; 
+}
+.rich-text-content b, .rich-text-content strong {
+  font-weight: 800 !important;
+}
+.rich-text-content i, .rich-text-content em {
+  font-style: italic !important;
+}
+.rich-text-content u {
+  text-decoration: underline !important;
+}
+.rich-text-content blockquote {
+  border-left: 4px solid #e2e8f0;
+  padding-left: 1rem;
+  color: #64748b;
+  font-style: italic;
+  margin: 0.5rem 0;
+}
+

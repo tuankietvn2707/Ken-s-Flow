@@ -7,6 +7,7 @@ import {
 import { ClassSession } from '../../types';
 import { AudioRecorder } from './AudioRecorder';
 import { Button } from '../ui/Button';
+import RichTextEditor from '../ui/RichTextEditor';
 
 interface HomeworkTabProps {
   homeworkSessions: ClassSession[];
@@ -271,9 +272,16 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                     </div>
                     
                     {cls.teacherFeedback.comment && (
-                      <p className="text-base font-medium text-slate-700 whitespace-pre-wrap pl-2 leading-relaxed text-left">
-                        "{cls.teacherFeedback.comment}"
-                      </p>
+                      <div className="text-base font-medium text-slate-700 pl-2 leading-relaxed text-left">
+                        {(() => {
+                          const htmlStr = cls.teacherFeedback.comment;
+                          const hasHTML = /<[a-z][\s\S]*>/i.test(htmlStr) || htmlStr.includes('&nbsp;') || htmlStr.includes('<br>');
+                          if (hasHTML) {
+                            return <div className="rich-text-content" dangerouslySetInnerHTML={{ __html: htmlStr }} />;
+                          }
+                          return <div className="whitespace-pre-wrap">"{htmlStr}"</div>;
+                        })()}
+                      </div>
                     )}
                     
                     <div className="text-xs font-bold text-emerald-600/80 pl-2">
@@ -291,8 +299,15 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                     </h5>
 
                     {cls.studentSubmission.text && (
-                      <div className="text-sm font-medium text-slate-700 whitespace-pre-wrap bg-slate-50 p-3.5 rounded-xl border border-slate-100 leading-relaxed text-left">
-                        {cls.studentSubmission.text}
+                      <div className="text-sm font-medium text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-100 leading-relaxed text-left">
+                        {(() => {
+                          const htmlStr = cls.studentSubmission.text;
+                          const hasHTML = /<[a-z][\s\S]*>/i.test(htmlStr) || htmlStr.includes('&nbsp;') || htmlStr.includes('<br>');
+                          if (hasHTML) {
+                            return <div className="rich-text-content" dangerouslySetInnerHTML={{ __html: htmlStr }} />;
+                          }
+                          return <div className="whitespace-pre-wrap">{htmlStr}</div>;
+                        })()}
                       </div>
                     )}
 
@@ -558,7 +573,11 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                     : 'bg-rose-50 text-rose-800 border border-rose-100'
                                 }`}>
                                   <span className="font-bold block mb-0.5">Nhận xét của giáo viên:</span>
-                                  <span className="italic">{essayComment || (isCorrect ? (isCorrectPlus ? 'Câu trả lời đúng, có một vài lưu ý nhỏ cần khắc phục.' : 'Tuyệt vời! Câu trả lời hoàn toàn chính xác.') : 'Chưa chính xác. Cần chú ý sửa lại bài.')}</span>
+                                  {essayComment ? (
+                                    <div className="rich-text-content font-medium" dangerouslySetInnerHTML={{ __html: essayComment }} />
+                                  ) : (
+                                    <span className="italic">{isCorrect ? (isCorrectPlus ? 'Câu trả lời đúng, có một vài lưu ý nhỏ cần khắc phục.' : 'Tuyệt vời! Câu trả lời hoàn toàn chính xác.') : 'Chưa chính xác. Cần chú ý sửa lại bài.'}</span>
+                                  )}
                                 </div>
                               ) : (
                                 <div className="mt-2 text-[10px] font-bold text-sky-500 flex items-center gap-1 bg-sky-50 px-2 py-1 rounded-md w-fit">
@@ -611,8 +630,16 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <div className="p-3 bg-white rounded-lg border border-slate-100 text-xs font-medium text-slate-700 whitespace-pre-wrap leading-relaxed text-left">
-                                {String(studentAnswer || 'Chưa có câu trả lời')}
+                              <div className="p-3 bg-white rounded-lg border border-slate-100 text-xs font-medium text-slate-700 leading-relaxed text-left">
+                                {(() => {
+                                  const htmlStr = String(studentAnswer || '');
+                                  if (!htmlStr) return <span className="text-slate-400 italic">Chưa có câu trả lời</span>;
+                                  const hasHTML = /<[a-z][\s\S]*>/i.test(htmlStr) || htmlStr.includes('&nbsp;') || htmlStr.includes('<br>');
+                                  if (hasHTML) {
+                                    return <div className="rich-text-content" dangerouslySetInnerHTML={{ __html: htmlStr }} />;
+                                  }
+                                  return <div className="whitespace-pre-wrap">{htmlStr}</div>;
+                                })()}
                               </div>
                               
                               {hasStatus ? (
@@ -622,7 +649,11 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                     : 'bg-rose-50 text-rose-800 border border-rose-100'
                                 }`}>
                                   <span className="font-bold block mb-0.5">Nhận xét của giáo viên:</span>
-                                  <span className="italic">{essayComment || (isCorrect ? (isCorrectPlus ? 'Câu trả lời đúng, có một vài lưu ý nhỏ cần khắc phục.' : 'Tuyệt vời! Câu trả lời hoàn toàn chính xác.') : 'Chưa chính xác. Cần chú ý sửa lại bài.')}</span>
+                                  {essayComment ? (
+                                    <div className="rich-text-content font-medium" dangerouslySetInnerHTML={{ __html: essayComment }} />
+                                  ) : (
+                                    <span className="italic">{isCorrect ? (isCorrectPlus ? 'Câu trả lời đúng, có một vài lưu ý nhỏ cần khắc phục.' : 'Tuyệt vời! Câu trả lời hoàn toàn chính xác.') : 'Chưa chính xác. Cần chú ý sửa lại bài.'}</span>
+                                  )}
                                 </div>
                               ) : (
                                 <div className="mt-2 text-[10px] font-bold text-sky-500 flex items-center gap-1 bg-sky-50 px-2 py-1 rounded-md w-fit">
@@ -836,15 +867,13 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
 
                               {currentType === 'essay' && (
                                 <div className="space-y-1">
-                                  <textarea
-                                    placeholder="Nhập bài làm tự luận chi tiết của bạn tại đây..."
+                                  <RichTextEditor
                                     value={String(currentTextValue)}
-                                    onChange={(e) => {
-                                      const text = e.target.value;
-                                      setQuizAnswers(prev => ({ ...prev, [q.id]: text }));
+                                    onChange={(val) => {
+                                      setQuizAnswers(prev => ({ ...prev, [q.id]: val }));
                                     }}
-                                    rows={4}
-                                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-white font-medium resize-y text-left"
+                                    placeholder="Nhập bài làm tự luận chi tiết của bạn tại đây... (Hỗ trợ xuống dòng, định dạng in đậm, nghiêng, chọn phông chữ và kích thước)"
+                                    minHeight="140px"
                                   />
                                 </div>
                               )}
@@ -921,12 +950,11 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                       <div className="space-y-4 text-left">
                         <div className="space-y-1.5 text-left">
                           <label className="text-xs font-bold text-slate-500 block text-left">Lời giải / Câu trả lời</label>
-                          <textarea
-                            rows={4}
-                            placeholder="Nhập nội dung bài làm hoặc ghi chú lời giải của bạn vào đây..."
+                          <RichTextEditor
                             value={answerText}
-                            onChange={e => setAnswerText(e.target.value)}
-                            className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all resize-none text-left"
+                            onChange={setAnswerText}
+                            placeholder="Nhập nội dung bài làm hoặc ghi chú lời giải của bạn vào đây... (Hỗ trợ định dạng văn bản)"
+                            minHeight="140px"
                           />
                         </div>
 
