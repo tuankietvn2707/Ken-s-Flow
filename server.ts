@@ -42,7 +42,7 @@ async function startServer() {
         try {
           const ai = new GoogleGenAI({ apiKey });
           const response = await ai.models.generateContent({
-            model: 'gemini-3.1-flash-lite',
+            model: 'gemini-3.5-flash',
             contents: geminiContents,
             config: {
               ...(systemInstruction ? { systemInstruction } : {}),

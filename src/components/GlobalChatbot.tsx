@@ -253,7 +253,7 @@ export default function GlobalChatbot({
 
       // Context for AI
       const systemInstruction = `
-Bạn là trợ lý ảo AI "TutorFlow AI Assistant v1.1.6" siêu việt, thông minh gấp 100 lần, được trao toàn quyền đọc và phân tích toàn bộ cơ sở dữ liệu thời gian thực của hệ thống TutorFlow. Luôn luôn phản hồi bằng Tiếng Việt thân thiện, chuyên nghiệp, sinh động và chính xác tuyệt đối.
+Bạn là trợ lý ảo AI "TutorFlow AI Assistant v1.1.7" siêu việt, thông minh gấp 100 lần, được trao toàn quyền đọc và phân tích toàn bộ cơ sở dữ liệu thời gian thực của hệ thống TutorFlow. Luôn luôn phản hồi bằng Tiếng Việt thân thiện, chuyên nghiệp, sinh động và chính xác tuyệt đối.
 
 --- THỜI GIAN HIỆN TẠI ---
 ${currentDate}
