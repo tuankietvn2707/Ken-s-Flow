@@ -1064,11 +1064,12 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
 
                                     <div className="space-y-1.5">
                                       <label className="text-[11px] font-bold text-slate-400">Question Type</label>
-                                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                                         {[
                                           { id: 'multiple-choice', label: 'Multiple Choice' },
                                           { id: 'fill-blank', label: 'Fill in Blank' },
                                           { id: 'cloze', label: 'Cloze Test' },
+                                          { id: 'audio', label: 'Audio/Speaking' },
                                           { id: 'essay', label: 'Essay' }
                                         ].map(type => {
                                           const isSelected = currentType === type.id;
@@ -1331,6 +1332,15 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                                         <p className="text-xs font-bold text-slate-600">Dạng câu hỏi Tự luận</p>
                                         <p className="text-[10px] text-slate-400 font-semibold mt-0.5">
                                           Học sinh sẽ viết câu trả lời trực tiếp trong ô nhập văn bản. Giáo viên xem bài làm và tự cho điểm/nhận xét sau.
+                                        </p>
+                                      </div>
+                                    )}
+
+                                    {currentType === 'audio' && (
+                                      <div className="bg-purple-50 border border-purple-100 p-3 rounded-xl text-center">
+                                        <p className="text-xs font-bold text-purple-700">Dạng câu hỏi Ghi âm (Speaking/Listening)</p>
+                                        <p className="text-[10px] text-purple-500 font-semibold mt-0.5">
+                                          Học sinh sẽ nhìn đề bài, tự ghi âm giọng nói của mình để làm bài tập. Giáo viên sẽ nghe lại file ghi âm và nhận xét, chấm điểm.
                                         </p>
                                       </div>
                                     )}
