@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { ClassSession } from '../../types';
 import { AudioRecorder } from './AudioRecorder';
+import { DuolingoQuiz } from './DuolingoQuiz';
 import { Button } from '../ui/Button';
 import RichTextEditor from '../ui/RichTextEditor';
 
@@ -701,252 +702,45 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
 
                 {/* Interactive submission form */}
                 {isSelectedForSubmit && (
-                  <motion.div 
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    className="bg-white/80 backdrop-blur-xl border border-sky-100 rounded-2xl p-5 space-y-4 shadow-sm text-left"
-                  >
-                    <div className="flex items-center justify-between">
-                      <h5 className="text-sm font-black text-slate-800 flex items-center gap-1.5">
-                        <Send className="w-4 h-4 text-sky-500" />
-                        {activeHomeworkFormType === 'quiz' ? 'Làm bài thi Trắc nghiệm' : 'Trình bày bài làm của bạn'}
-                      </h5>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedHomeworkId(null);
-                          setActiveHomeworkFormType(null);
-                        }}
-                        className="w-7 h-7 bg-slate-50 border border-slate-100 text-slate-400 hover:text-slate-600 rounded-lg flex items-center justify-center transition-all cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    {activeHomeworkFormType === 'quiz' ? (
-                      /* Multiple-choice quiz answering form */
-                      <div className="space-y-4 text-left">
-                        {cls.homeworkQuiz!.map((q, qIndex) => {
-                          const rawType = q.type || 'multiple-choice';
-                          const currentType = ['multiple-choice', 'fill-blank', 'cloze', 'essay', 'audio'].includes(rawType) ? rawType : 'multiple-choice';
-                          const selectedOpt = quizAnswers[q.id];
-                          const currentTextValue = quizAnswers[q.id] || '';
-                          return (
-                            <div key={q.id} className="border border-slate-100 bg-slate-50/20 p-4 rounded-xl space-y-3 text-left">
-                              <p className="text-sm font-bold text-slate-800 flex gap-1.5">
-                                <span className="text-sky-500 font-extrabold">Câu {qIndex + 1}:</span>
-                                <span>{q.questionText}</span>
-                              </p>
-
-                              {currentType === 'multiple-choice' && (
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                  {(q.options || ['', '', '', '']).map((opt, oIndex) => {
-                                    const label = String.fromCharCode(65 + oIndex);
-                                    const isActive = selectedOpt === oIndex;
-                                    return (
-                                      <button
-                                        key={oIndex}
-                                        type="button"
-                                        onClick={() => {
-                                          setQuizAnswers(prev => ({ ...prev, [q.id]: oIndex }));
-                                        }}
-                                        className={`px-3 py-2 rounded-xl border text-xs flex items-center gap-2 transition-all cursor-pointer text-left ${
-                                          isActive
-                                            ? 'border-sky-500 bg-sky-50 text-sky-950 font-bold shadow-sm'
-                                            : 'border-slate-100 bg-white text-slate-700 hover:border-slate-200 hover:bg-slate-50/50'
-                                        }`}
-                                      >
-                                        <span className={`w-5 h-5 flex items-center justify-center text-[10px] font-black rounded-md shrink-0 ${
-                                          isActive ? 'bg-sky-500 text-white' : 'bg-slate-100 text-slate-500'
-                                        }`}>
-                                          {label}
-                                        </span>
-                                        <span className="truncate">{opt}</span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              )}
-
-                              {currentType === 'fill-blank' && (
-                                <div className="space-y-1">
-                                  <input
-                                    type="text"
-                                    placeholder="Nhập câu trả lời của bạn..."
-                                    value={String(currentTextValue)}
-                                    onChange={(e) => {
-                                      const text = e.target.value;
-                                      setQuizAnswers(prev => ({ ...prev, [q.id]: text }));
-                                    }}
-                                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-white font-medium text-left"
-                                  />
-                                </div>
-                              )}
-
-                              {currentType === 'cloze' && (
-                                <div className="space-y-3 text-left">
-                                  {/* Cloze Text Parser */}
-                                  <div className="text-sm font-semibold text-slate-700 leading-loose whitespace-pre-wrap bg-slate-50 border border-slate-100 p-4 rounded-xl text-left">
-                                    {(() => {
-                                      const text = q.questionText || '';
-                                      const parts = text.split(/(\[\d+\])/g);
-                                      let answersObj: { [key: string]: string } = {};
-                                      try {
-                                        answersObj = JSON.parse(String(currentTextValue || '{}'));
-                                      } catch (e) {}
-
-                                      return parts.map((part, partIdx) => {
-                                        const match = part.match(/^\[(\d+)\]$/);
-                                        if (match) {
-                                          const blankNum = parseInt(match[1]);
-                                          const blankIdx = blankNum - 1;
-                                          const selectedWord = answersObj[blankIdx] || '';
-                                          
-                                          return (
-                                            <span key={partIdx} className="inline-block mx-1.5 my-1 align-middle">
-                                              <select
-                                                value={selectedWord}
-                                                onChange={(e) => {
-                                                  const word = e.target.value;
-                                                  const newObj = { ...answersObj, [blankIdx]: word };
-                                                  setQuizAnswers(prev => ({ ...prev, [q.id]: JSON.stringify(newObj) }));
-                                                }}
-                                                className={`h-8 px-2 rounded-lg border text-xs font-black focus:outline-none transition-all cursor-pointer ${
-                                                  selectedWord
-                                                    ? 'border-sky-300 bg-sky-50 text-sky-950 font-extrabold'
-                                                    : 'border-slate-300 bg-white text-slate-400 font-bold'
-                                                }`}
-                                              >
-                                                <option value="">Chọn từ [{blankNum}]...</option>
-                                                {(q.options || []).map((word, wIdx) => (
-                                                  <option key={wIdx} value={word}>
-                                                    {word}
-                                                  </option>
-                                                ))}
-                                              </select>
-                                            </span>
-                                          );
-                                        }
-                                        return <span key={partIdx}>{part}</span>;
-                                      });
-                                    })()}
-                                  </div>
-
-                                  {/* Word Bank Display */}
-                                  <div className="space-y-1.5 mt-2 text-left">
-                                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hộp từ vựng gợi ý (Word Bank)</div>
-                                    <div className="flex flex-wrap gap-1.5 p-3 bg-white border border-slate-100 rounded-xl shadow-sm">
-                                      {(q.options || []).length === 0 ? (
-                                        <span className="text-xs text-slate-400 font-semibold italic">Không có từ gợi ý trong hộp</span>
-                                      ) : (
-                                        (q.options || []).map((word, wIdx) => {
-                                          let answersObj: { [key: string]: string } = {};
-                                          try {
-                                            answersObj = JSON.parse(String(currentTextValue || '{}'));
-                                          } catch (e) {}
-                                          const isUsed = Object.values(answersObj).includes(word);
-                                          
-                                          return (
-                                            <span 
-                                              key={wIdx} 
-                                              className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all ${
-                                                isUsed 
-                                                  ? 'bg-slate-50 text-slate-300 border-slate-100 line-through' 
-                                                  : 'bg-sky-50/70 text-sky-600 border-sky-100/60 font-extrabold'
-                                              }`}
-                                            >
-                                              {word}
-                                            </span>
-                                          );
-                                        })
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              )}
-
-                              {currentType === 'essay' && (
-                                <div className="space-y-1">
-                                  <RichTextEditor
-                                    value={String(currentTextValue)}
-                                    onChange={(val) => {
-                                      setQuizAnswers(prev => ({ ...prev, [q.id]: val }));
-                                    }}
-                                    placeholder="Nhập bài làm tự luận chi tiết của bạn tại đây... (Hỗ trợ xuống dòng, định dạng in đậm, nghiêng, chọn phông chữ và kích thước)"
-                                    minHeight="140px"
-                                  />
-                                </div>
-                              )}
-
-                              {currentType === 'audio' && (
-                                <div className="space-y-1">
-                                  <AudioRecorder
-                                    onAudioSave={(base64Data) => {
-                                      setQuizAnswers(prev => ({ ...prev, [q.id]: base64Data }));
-                                    }}
-                                    savedAudioBase64={String(currentTextValue)}
-                                    onClearAudio={() => {
-                                      setQuizAnswers(prev => ({ ...prev, [q.id]: '' }));
-                                    }}
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-
-                        {fileError && (
-                          <p className="text-xs font-bold text-rose-500 flex items-center gap-1 text-left">
-                            <AlertTriangle className="w-3.5 h-3.5" /> {fileError}
-                          </p>
-                        )}
-
-                        <div className="flex items-center justify-between gap-2.5 pt-2 flex-wrap text-left">
-                          {autoSaveStatus !== 'idle' ? (
-                            <div className="flex items-center gap-1.5 text-[11px] font-bold">
-                              {autoSaveStatus === 'saving' && (
-                                <>
-                                  <span className="w-3 h-3 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
-                                  <span className="text-amber-600 animate-pulse">Đang tự động lưu nháp...</span>
-                                </>
-                              )}
-                              {autoSaveStatus === 'saved' && (
-                                <>
-                                  <Check className="w-3.5 h-3.5 text-emerald-500" />
-                                  <span className="text-emerald-500">Đã tự động lưu nháp</span>
-                                </>
-                              )}
-                              {autoSaveStatus === 'error' && (
-                                <>
-                                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-                                  <span className="text-rose-500">Lỗi tự động lưu</span>
-                                </>
-                              )}
-                            </div>
-                          ) : <div />}
-                          <div className="flex justify-end gap-2.5 ml-auto">
-                            <button
-                              type="button"
-                              onClick={() => handleSubmitQuiz(cls, true)}
-                              disabled={submittingAnswer}
-                              className="rounded-xl px-4 py-2 bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
-                            >
-                              <Clock className="w-3.5 h-3.5" />
-                              Lưu nháp tạm thời
-                            </button>
-                            <Button
-                              onClick={() => handleSubmitQuiz(cls, false)}
-                              disabled={submittingAnswer}
-                              className="rounded-xl px-5 bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              {submittingAnswer ? 'Đang nộp...' : 'Nộp bài chính thức'}
-                            </Button>
-                          </div>
-                        </div>
+                  activeHomeworkFormType === 'quiz' ? (
+                    <DuolingoQuiz
+                      cls={cls}
+                      quizAnswers={quizAnswers}
+                      setQuizAnswers={setQuizAnswers}
+                      handleSubmitQuiz={handleSubmitQuiz}
+                      submittingAnswer={submittingAnswer}
+                      autoSaveStatus={autoSaveStatus}
+                      fileError={fileError}
+                      setFileError={setFileError}
+                      onClose={() => {
+                        setSelectedHomeworkId(null);
+                        setActiveHomeworkFormType(null);
+                      }}
+                    />
+                  ) : (
+                    <motion.div 
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      className="bg-white/80 backdrop-blur-xl border border-sky-100 rounded-2xl p-5 space-y-4 shadow-sm text-left"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h5 className="text-sm font-black text-slate-800 flex items-center gap-1.5">
+                          <Send className="w-4 h-4 text-sky-500" />
+                          Trình bày bài làm của bạn
+                        </h5>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedHomeworkId(null);
+                            setActiveHomeworkFormType(null);
+                          }}
+                          className="w-7 h-7 bg-slate-50 border border-slate-100 text-slate-400 hover:text-slate-600 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
                       </div>
-                    ) : (
-                      /* Traditional file & textarea homework submission */
+
+                      {/* Traditional file & textarea homework submission */}
                       <div className="space-y-4 text-left">
                         <div className="space-y-1.5 text-left">
                           <label className="text-xs font-bold text-slate-500 block text-left">Lời giải / Câu trả lời</label>
@@ -1145,8 +939,8 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                           </div>
                         </div>
                       </div>
-                    )}
-                  </motion.div>
+                    </motion.div>
+                  )
                 )}
               </div>
             </div>
