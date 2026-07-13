@@ -109,8 +109,6 @@ export default function App() {
     }
   }, [fontLoaded, loadingAuth, minTimeElapsed]);
   
-  const { sendNotification } = useSystemNotifications();
-  
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<ClassSession[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -286,7 +284,6 @@ export default function App() {
         read: false,
         route: 'personal_finance'
       });
-      sendNotification('TutorFlow - Nhắc nhở chi tiêu 💳', 'Đã đến giờ cập nhật chi tiêu của bạn! Nhấn vào đây để mở trang Quản lý chi tiêu.');
     } catch (err) {
       console.error("Error sending immediate expense reminder:", err);
     }
@@ -364,12 +361,6 @@ export default function App() {
             read: false,
             route: 'personal_finance'
           });
-
-          // Also trigger standard browser system notification
-          sendNotification(
-            'TutorFlow - Nhắc nhở chi tiêu 💳',
-            `Đã đến lúc (${currentHour}h) cập nhật chi tiêu hôm nay của bạn! Nhấn vào đây để cập nhật ngay.`
-          );
         }
       } catch (error) {
         console.error("Error checking/triggering background notification:", error);
@@ -382,7 +373,7 @@ export default function App() {
     // Then run every 60 seconds
     const interval = setInterval(checkAndTriggerNotification, 60000);
     return () => clearInterval(interval);
-  }, [user, notificationConfig, sendNotification]);
+  }, [user, notificationConfig]);
 
   const confirmNotificationPayment = async (notification: any) => {
     if (!user) return;
@@ -1751,7 +1742,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.1.3</span>
+            <span>Version v1.1.4</span>
           </div>
         </footer>
       </main>
@@ -1980,6 +1971,9 @@ function NotificationMenu({
             } else if (n.type === 'schedule_confirm') {
               title = 'TutorFlow - Trạng thái buổi học 📆';
               msg = `${n.studentName || 'Học viên'} đã phản hồi lời mời buổi học.`;
+            } else if (n.type === 'expense_reminder') {
+              title = 'TutorFlow - Nhắc nhở chi tiêu 💳';
+              msg = n.message || 'Đã đến giờ cập nhật chi tiêu của bạn! Nhấn vào đây để mở trang Quản lý chi tiêu.';
             }
             sendNotification(title, msg);
           }
