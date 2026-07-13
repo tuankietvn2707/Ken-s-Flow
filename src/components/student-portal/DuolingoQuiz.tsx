@@ -158,16 +158,6 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     return (localStorage.getItem('TF_MASCOT_SPECIES') as MascotSpecies) || 'owl';
   });
 
-  const changeMascot = (species: MascotSpecies) => {
-    playSynthSound('click');
-    setMascotSpecies(species);
-    localStorage.setItem('TF_MASCOT_SPECIES', species);
-    setMascotState('excited');
-    setTimeout(() => {
-      setMascotState('idle');
-    }, 1200);
-  };
-
   // Shuffled questions generated ONCE on mount and stable for this session
   const shuffledQuestions = useMemo(() => {
     if (!cls.homeworkQuiz || cls.homeworkQuiz.length === 0) return [];
@@ -420,51 +410,12 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
               {/* MASCOT/BUBBLE INSPIRATIONAL TIPS */}
               <div className="flex flex-col gap-3 bg-emerald-50/50 border border-emerald-100/60 p-4 rounded-3xl w-full">
                 <div className="flex items-center gap-4">
-                  <MascotOwl species={mascotSpecies} state={mascotState} size={88} className="shrink-0" />
+                  <MascotOwl species={mascotSpecies} state={mascotState} size={110} className="shrink-0" />
                   <div className="text-left flex-1">
                     <p className="text-xs font-black text-emerald-800 uppercase tracking-widest mb-0.5">Lời khuyên phản xạ</p>
                     <p className="text-xs font-bold text-slate-600 leading-relaxed">
                       {currentMascotMessage}
                     </p>
-                  </div>
-                </div>
-                {/* Mascot Selector Bar */}
-                <div className="flex flex-col xs:flex-row xs:items-center justify-between border-t border-emerald-100/40 pt-2.5 gap-2">
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Chọn bạn đồng hành học tập:</span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => changeMascot('owl')}
-                      className={`px-2.5 py-1 rounded-full font-black text-[10px] transition-all cursor-pointer border ${
-                        mascotSpecies === 'owl'
-                          ? 'bg-gradient-to-r from-sky-500 to-sky-600 text-white border-sky-500 shadow-sm'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-700'
-                      }`}
-                    >
-                      🦉 Cú Thông Thái
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => changeMascot('dolphin')}
-                      className={`px-2.5 py-1 rounded-full font-black text-[10px] transition-all cursor-pointer border ${
-                        mascotSpecies === 'dolphin'
-                          ? 'bg-gradient-to-r from-cyan-500 to-sky-500 text-white border-sky-500 shadow-sm'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-700'
-                      }`}
-                    >
-                      🐬 Cá Heo Vui Vẻ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => changeMascot('parrot')}
-                      className={`px-2.5 py-1 rounded-full font-black text-[10px] transition-all cursor-pointer border ${
-                        mascotSpecies === 'parrot'
-                          ? 'bg-gradient-to-r from-rose-500 to-orange-500 text-white border-rose-500 shadow-sm'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-700'
-                      }`}
-                    >
-                      🦜 Vẹt Sắc Màu
-                    </button>
                   </div>
                 </div>
               </div>
@@ -672,7 +623,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
               className="w-full bg-white border border-slate-200 rounded-[36px] p-8 md:p-12 text-center space-y-6 shadow-xl shadow-slate-100 max-w-xl mx-auto"
             >
               <div className="flex flex-col items-center justify-center gap-1">
-                <MascotOwl species={mascotSpecies} state="victory" size={150} />
+                <MascotOwl species={mascotSpecies} state="victory" size={180} />
                 <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center shadow-xs -mt-6 z-10 border-4 border-white">
                   <Award className="w-6 h-6 stroke-[2.5]" />
                 </div>
