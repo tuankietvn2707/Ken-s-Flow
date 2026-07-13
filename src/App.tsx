@@ -6,6 +6,7 @@ import { onAuthStateChanged, signOut, User, updatePassword } from 'firebase/auth
 import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, orderBy, addDoc } from 'firebase/firestore';
 import { Toaster, toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
+import { useSystemNotifications } from './hooks/useSystemNotifications';
 
 // Eagerly loaded components for better performance
 import Dashboard from './components/Dashboard';
@@ -1626,7 +1627,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.14.0</span>
+            <span>Version v1.23.0</span>
           </div>
         </footer>
       </main>
@@ -1821,6 +1822,43 @@ function NotificationMenu({
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  // System notifications state and hook
+  const { permission, isSupported, isPwa, requestPermission, sendNotification, sendTestNotification } = useSystemNotifications();
+  const [bellTab, setBellTab] = useState<'list' | 'settings'>('list');
+  const [countdown, setCountdown] = useState<number | null>(null);
+
+  const prevIdsRef = useRef<Set<string>>(new Set());
+  const isFirstLoadRef = useRef(true);
+
+  // Listen to incoming teacher notifications to fire real system notifications
+  useEffect(() => {
+    if (!isFirstLoadRef.current) {
+      notifications.forEach(n => {
+        if (!n.read && !prevIdsRef.current.has(n.id)) {
+          const isRecent = n.timestamp && (Date.now() - new Date(n.timestamp).getTime() < 120000); // within last 2 mins
+          if (isRecent) {
+            let title = 'TutorFlow - Cập nhật mới 🔔';
+            let msg = n.message || 'Bạn nhận được một thông báo mới.';
+            if (n.type === 'payment') {
+              title = 'TutorFlow - Báo học phí 💳';
+              msg = `${n.studentName || 'Học viên'} đã báo hoàn tất học phí.`;
+            } else if (n.type === 'homework_submit') {
+              title = 'TutorFlow - Đã nộp bài tập 📚';
+              msg = `${n.studentName || 'Học viên'} vừa tải lên một bài nộp mới.`;
+            } else if (n.type === 'schedule_confirm') {
+              title = 'TutorFlow - Trạng thái buổi học 📆';
+              msg = `${n.studentName || 'Học viên'} đã phản hồi lời mời buổi học.`;
+            }
+            sendNotification(title, msg);
+          }
+        }
+      });
+    } else if (notifications.length > 0) {
+      isFirstLoadRef.current = false;
+    }
+    prevIdsRef.current = new Set(notifications.map(n => n.id));
+  }, [notifications, sendNotification]);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -1830,6 +1868,22 @@ function NotificationMenu({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const handleTriggerTest = () => {
+    setCountdown(5);
+    toast.success('Đang lên lịch! Hãy khóa màn hình hoặc tắt app để nhận thông báo sau 5 giây.');
+    
+    let currentCount = 5;
+    const timer = setInterval(() => {
+      currentCount--;
+      setCountdown(currentCount);
+      if (currentCount <= 0) {
+        clearInterval(timer);
+        setCountdown(null);
+        sendTestNotification(0);
+      }
+    }, 1000);
+  };
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -1860,7 +1914,7 @@ function NotificationMenu({
             <div className="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
               <span className="font-bold text-xs text-sky-900 uppercase tracking-wider">Thông báo</span>
               <div className="flex items-center gap-2">
-                {unreadCount > 0 && (
+                {unreadCount > 0 && bellTab === 'list' && (
                   <button
                     type="button"
                     onClick={onMarkAllAsRead}
@@ -1875,7 +1929,143 @@ function NotificationMenu({
               </div>
             </div>
 
-            <div className="max-h-96 overflow-y-auto divide-y divide-slate-50">
+            {/* Tab Selection Row */}
+            <div className="grid grid-cols-2 border-b border-slate-100 bg-slate-50/40">
+              <button
+                type="button"
+                onClick={() => setBellTab('list')}
+                className={`py-2.5 px-3 text-center text-xs font-bold transition-all cursor-pointer border-none flex items-center justify-center gap-1.5 ${
+                  bellTab === 'list' 
+                    ? 'border-b-2 border-sky-500 text-sky-600 bg-white' 
+                    : 'text-slate-500 hover:text-slate-800 bg-transparent'
+                }`}
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>Trong ứng dụng ({unreadCount})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setBellTab('settings')}
+                className={`py-2.5 px-3 text-center text-xs font-bold transition-all cursor-pointer border-none flex items-center justify-center gap-1.5 ${
+                  bellTab === 'settings' 
+                    ? 'border-b-2 border-sky-500 text-sky-600 bg-white' 
+                    : 'text-slate-500 hover:text-slate-800 bg-transparent'
+                }`}
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                <span>Nhận thông báo đẩy</span>
+                {permission !== 'granted' && isSupported && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                )}
+              </button>
+            </div>
+
+            {bellTab === 'settings' ? (
+              <div className="p-4 space-y-4 max-h-[380px] overflow-y-auto bg-white">
+                <div className="text-center space-y-1">
+                  <p className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">Nhận thông báo ngoài màn hình khóa</p>
+                  <p className="text-[11px] text-slate-500 font-medium">Bật thông báo đẩy hệ thống giống như ứng dụng di động thông thường</p>
+                </div>
+
+                {/* Status Indicator */}
+                <div className="p-3.5 rounded-2xl border flex items-center gap-3 bg-slate-50 border-slate-200">
+                  <div className={`p-2 rounded-xl shrink-0 ${
+                    permission === 'granted' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' :
+                    permission === 'denied' ? 'bg-rose-50 text-rose-600 border border-rose-100' :
+                    'bg-amber-50 text-amber-600 border border-amber-100'
+                  }`}>
+                    <Bell className="w-4 h-4" />
+                  </div>
+                  <div className="text-left space-y-0.5">
+                    <p className="text-xs font-bold text-slate-800">Trạng thái thông báo đẩy</p>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                        permission === 'granted' ? 'bg-emerald-100 text-emerald-800' :
+                        permission === 'denied' ? 'bg-rose-100 text-rose-800' :
+                        'bg-amber-100 text-amber-800'
+                      }`}>
+                        {permission === 'granted' ? 'Đã cho phép' :
+                         permission === 'denied' ? 'Đã chặn' :
+                         'Chưa cấu hình'}
+                      </span>
+                      {isPwa && (
+                        <span className="bg-sky-100 text-sky-800 text-[9px] font-black px-1.5 py-0.5 rounded-full">
+                          PWA Mode
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="space-y-2">
+                  {permission !== 'granted' ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await requestPermission();
+                        if (res === 'granted') {
+                          toast.success('Bật thông báo hệ thống thành công!');
+                        } else if (res === 'denied') {
+                          toast.error('Bạn đã chặn thông báo. Vui lòng đặt lại quyền trên trình duyệt để tiếp tục.');
+                        }
+                      }}
+                      className="w-full py-2.5 px-4 bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-600 hover:to-teal-600 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-md shadow-sky-500/10 cursor-pointer border-none transition-all active:scale-95"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      BẬT THÔNG BÁO NGAY
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={countdown !== null}
+                      onClick={handleTriggerTest}
+                      className={`w-full py-2.5 px-4 font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 border cursor-pointer transition-all active:scale-95 ${
+                        countdown !== null 
+                          ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                          : 'bg-white hover:bg-slate-50 text-sky-600 border-sky-100 hover:border-sky-200'
+                      }`}
+                    >
+                      <Bell className={`w-3.5 h-3.5 ${countdown !== null ? 'animate-bounce text-slate-400' : 'text-sky-500'}`} />
+                      {countdown !== null ? `Gửi thử sau ${countdown}giây...` : 'GỬI THỬ THÔNG BÁO ĐẨY'}
+                    </button>
+                  )}
+                </div>
+
+                {/* Warning message for lockscreen test */}
+                {countdown !== null && (
+                  <p className="text-[10px] text-amber-600 font-bold bg-amber-50 p-2 rounded-lg border border-amber-100 text-center animate-pulse">
+                    ⚠️ KHÓA MÀN HÌNH HOẶC THOÁT APP NGAY để xem thông báo tự động xuất hiện trên trung tâm thông báo điện thoại!
+                  </p>
+                )}
+
+                {/* Mini guide inside settings */}
+                <div className="space-y-2.5 pt-2.5 border-t border-slate-100 text-left">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <Smartphone className="w-3.5 h-3.5 text-sky-500" /> HƯỚNG DẪN THIẾT BỊ
+                  </p>
+                  
+                  <div className="space-y-1 bg-sky-50/50 p-2.5 rounded-xl border border-sky-100/30">
+                    <p className="text-[11px] font-bold text-slate-800 flex items-center gap-1">
+                      📱 Thiết bị Apple (iOS 16.4+):
+                    </p>
+                    <p className="text-[10px] text-slate-600 leading-normal font-medium">
+                      Bắt buộc phải ghim ứng dụng ra <strong className="text-sky-600">Màn hình chính</strong> trước, sau đó mở app từ MH chính và nhấn <strong className="text-slate-800">Bật thông báo</strong> mới có thể nhận thông báo hệ thống ngoài màn hình khóa.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1 bg-teal-50/30 p-2.5 rounded-xl border border-teal-100/20">
+                    <p className="text-[11px] font-bold text-slate-800 flex items-center gap-1">
+                      🤖 Android:
+                    </p>
+                    <p className="text-[10px] text-slate-600 leading-normal font-medium">
+                      Chỉ cần bấm <strong className="text-teal-600">"Cho phép"</strong>. Khuyến khích cài đặt phím tắt PWA ngoài màn hình chính để hệ thống định tuyến thông báo ổn định nhất.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="max-h-96 overflow-y-auto divide-y divide-slate-50 bg-white">
               {notifications.length === 0 ? (
                 <div className="p-8 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
                   <BellOff className="w-8 h-8 text-slate-300 animate-pulse" />
@@ -2005,7 +2195,8 @@ function NotificationMenu({
                   );
                 })
               )}
-            </div>
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

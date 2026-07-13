@@ -23,6 +23,7 @@ import ClientPortal from './ClientPortal';
 import { HistoryTab } from './student-portal/HistoryTab';
 import { PaymentTab } from './student-portal/PaymentTab';
 import { HomeworkTab } from './student-portal/HomeworkTab';
+import { useSystemNotifications } from '../hooks/useSystemNotifications';
 
 
 const DefaultAvatar = ({ gender }: { gender?: string }) => {
@@ -2265,7 +2266,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.14.0</span>
+          <span>Version v1.23.0</span>
         </div>
       </footer>
     </div>
@@ -2276,6 +2277,14 @@ function StudentNotificationBell({ tutorId, studentId, onNavigateToHomework }: {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // System notification integrations
+  const { permission, isSupported, isPwa, requestPermission, sendNotification, sendTestNotification } = useSystemNotifications();
+  const [bellTab, setBellTab] = useState<'list' | 'settings'>('list');
+  const [countdown, setCountdown] = useState<number | null>(null);
+  
+  const prevIdsRef = useRef<Set<string>>(new Set());
+  const isFirstLoadRef = useRef(true);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -2297,13 +2306,49 @@ function StudentNotificationBell({ tutorId, studentId, onNavigateToHomework }: {
       const data = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
-      }));
+      })) as any[];
+
+      // Fire real system notifications for new unread notifications on the fly!
+      if (!isFirstLoadRef.current) {
+        data.forEach(n => {
+          if (!n.read && !prevIdsRef.current.has(n.id)) {
+            const isRecent = n.timestamp && (Date.now() - new Date(n.timestamp).getTime() < 120000); // within last 2 mins
+            if (isRecent) {
+              sendNotification(
+                n.title || 'TutorFlow - Thông báo mới 🔔',
+                n.message || 'Bạn vừa nhận được một cập nhật mới từ giáo viên.'
+              );
+            }
+          }
+        });
+      } else {
+        isFirstLoadRef.current = false;
+      }
+
+      prevIdsRef.current = new Set(data.map(n => n.id));
       setNotifications(data);
     }, (error) => {
       console.error("Error watching student notifications:", error);
     });
     return () => unsubscribe();
-  }, [tutorId, studentId]);
+  }, [tutorId, studentId, sendNotification]);
+
+  // Test notification scheduler with state feedback
+  const handleTriggerTest = () => {
+    setCountdown(5);
+    toast.success('Đang lên lịch! Hãy khóa màn hình hoặc tắt app để nhận thông báo sau 5 giây.');
+    
+    let currentCount = 5;
+    const timer = setInterval(() => {
+      currentCount--;
+      setCountdown(currentCount);
+      if (currentCount <= 0) {
+        clearInterval(timer);
+        setCountdown(null);
+        sendTestNotification(0);
+      }
+    }, 1000);
+  };
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -2366,10 +2411,11 @@ function StudentNotificationBell({ tutorId, studentId, onNavigateToHomework }: {
             transition={{ duration: 0.15 }}
             className="absolute right-0 mt-2 w-[calc(100vw-32px)] max-w-[384px] bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-sky-100 overflow-hidden flex flex-col origin-top-right transform text-left"
           >
+            {/* Header */}
             <div className="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
               <span className="font-bold text-xs text-sky-900 uppercase tracking-wider">Thông báo của bạn</span>
               <div className="flex items-center gap-2">
-                {unreadCount > 0 && (
+                {unreadCount > 0 && bellTab === 'list' && (
                   <button
                     type="button"
                     onClick={handleMarkAllAsRead}
@@ -2384,88 +2430,225 @@ function StudentNotificationBell({ tutorId, studentId, onNavigateToHomework }: {
               </div>
             </div>
 
-            <div className="max-h-96 overflow-y-auto divide-y divide-slate-50 relative">
-              {notifications.length === 0 ? (
-                <div className="p-8 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
-                  <BellOff className="w-8 h-8 text-slate-300 animate-pulse" />
-                  <p className="text-xs font-medium">Chưa có thông báo nào!</p>
+            {/* Tab Selection Row */}
+            <div className="grid grid-cols-2 border-b border-slate-100 bg-slate-50/40">
+              <button
+                type="button"
+                onClick={() => setBellTab('list')}
+                className={`py-2 px-3 text-center text-xs font-bold transition-all cursor-pointer border-none flex items-center justify-center gap-1.5 ${
+                  bellTab === 'list' 
+                    ? 'border-b-2 border-sky-500 text-sky-600 bg-white' 
+                    : 'text-slate-500 hover:text-slate-800 bg-transparent'
+                }`}
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>Trong ứng dụng ({unreadCount})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setBellTab('settings')}
+                className={`py-2 px-3 text-center text-xs font-bold transition-all cursor-pointer border-none flex items-center justify-center gap-1.5 ${
+                  bellTab === 'settings' 
+                    ? 'border-b-2 border-sky-500 text-sky-600 bg-white' 
+                    : 'text-slate-500 hover:text-slate-800 bg-transparent'
+                }`}
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                <span>Thông báo điện thoại</span>
+                {permission !== 'granted' && isSupported && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                )}
+              </button>
+            </div>
+
+            {bellTab === 'settings' ? (
+              <div className="p-4 space-y-4 max-h-[380px] overflow-y-auto">
+                <div className="text-center space-y-1">
+                  <p className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">Nhận thông báo ngoài màn hình khóa</p>
+                  <p className="text-[11px] text-slate-500 font-medium">Bật thông báo đẩy hệ thống giống như ứng dụng di động thông thường</p>
                 </div>
-              ) : (
-                notifications.map((n) => {
-                  const dateStr = n.timestamp ? new Date(n.timestamp).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) + ' ' + new Date(n.timestamp).toLocaleDateString('vi-VN') : '';
-                  const hasClassId = !!n.classId;
 
-                  const handleNotificationClick = () => {
-                    if (hasClassId && onNavigateToHomework) {
-                      if (!n.read) {
-                        handleMarkAsRead(n.id);
-                      }
-                      onNavigateToHomework(n.classId);
-                      setIsOpen(false);
-                    }
-                  };
+                {/* Status Indicator */}
+                <div className="p-3.5 rounded-2xl border flex items-center gap-3 bg-slate-50 border-slate-200">
+                  <div className={`p-2 rounded-xl shrink-0 ${
+                    permission === 'granted' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' :
+                    permission === 'denied' ? 'bg-rose-50 text-rose-600 border border-rose-100' :
+                    'bg-amber-50 text-amber-600 border border-amber-100'
+                  }`}>
+                    <Bell className="w-4 h-4" />
+                  </div>
+                  <div className="text-left space-y-0.5">
+                    <p className="text-xs font-bold text-slate-800">Trạng thái thông báo đẩy</p>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                        permission === 'granted' ? 'bg-emerald-100 text-emerald-800' :
+                        permission === 'denied' ? 'bg-rose-100 text-rose-800' :
+                        'bg-amber-100 text-amber-800'
+                      }`}>
+                        {permission === 'granted' ? 'Đã cho phép' :
+                         permission === 'denied' ? 'Đã chặn' :
+                         'Chưa cấu hình'}
+                      </span>
+                      {isPwa && (
+                        <span className="bg-sky-100 text-sky-800 text-[9px] font-black px-1.5 py-0.5 rounded-full">
+                          PWA Mode
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
 
-                  return (
-                    <div 
-                      key={n.id} 
-                      onClick={handleNotificationClick}
-                      className={`p-4 transition-all duration-200 flex flex-col gap-1.5 relative group ${
-                        !n.read ? 'bg-sky-50/10' : ''
-                      } ${hasClassId ? 'cursor-pointer hover:bg-sky-50/30' : 'hover:bg-slate-50/60'}`}
+                {/* Actions */}
+                <div className="space-y-2">
+                  {permission !== 'granted' ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await requestPermission();
+                        if (res === 'granted') {
+                          toast.success('Bật thông báo hệ thống thành công!');
+                        } else if (res === 'denied') {
+                          toast.error('Bạn đã chặn thông báo. Vui lòng đặt lại quyền trên trình duyệt để tiếp tục.');
+                        }
+                      }}
+                      className="w-full py-2.5 px-4 bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-600 hover:to-teal-600 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-md shadow-sky-500/10 cursor-pointer border-none transition-all active:scale-95"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2">
-                          <span className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${!n.read ? 'bg-sky-500 animate-pulse shadow-sm shadow-sky-500/50' : 'bg-slate-300'}`} />
-                          <div>
-                            <p className="text-xs font-extrabold text-slate-800">
-                              {n.title}
-                            </p>
-                            <p className="text-[10px] text-slate-400 font-medium mt-0.5">{dateStr}</p>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      BẬT THÔNG BÁO NGAY
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={countdown !== null}
+                      onClick={handleTriggerTest}
+                      className={`w-full py-2.5 px-4 font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 border cursor-pointer transition-all active:scale-95 ${
+                        countdown !== null 
+                          ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                          : 'bg-white hover:bg-slate-50 text-sky-600 border-sky-100 hover:border-sky-200'
+                      }`}
+                    >
+                      <Bell className={`w-3.5 h-3.5 ${countdown !== null ? 'animate-bounce text-slate-400' : 'text-sky-500'}`} />
+                      {countdown !== null ? `Gửi thử sau ${countdown}giây...` : 'GỬI THỬ THÔNG BÁO ĐẨY'}
+                    </button>
+                  )}
+                </div>
+
+                {/* Warning message for lockscreen test */}
+                {countdown !== null && (
+                  <p className="text-[10px] text-amber-600 font-bold bg-amber-50 p-2 rounded-lg border border-amber-100 text-center animate-pulse">
+                    ⚠️ KHÓA MÀN HÌNH HOẶC THOÁT APP NGAY để xem thông báo tự động xuất hiện trên trung tâm thông báo điện thoại!
+                  </p>
+                )}
+
+                {/* Mini guide inside settings */}
+                <div className="space-y-2.5 pt-2.5 border-t border-slate-100 text-left">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <Smartphone className="w-3.5 h-3.5 text-sky-500" /> HƯỚNG DẪN THIẾT BỊ
+                  </p>
+                  
+                  <div className="space-y-1 bg-sky-50/50 p-2.5 rounded-xl border border-sky-100/30">
+                    <p className="text-[11px] font-bold text-slate-800 flex items-center gap-1">
+                      📱 Thiết bị Apple (iOS 16.4+):
+                    </p>
+                    <p className="text-[10px] text-slate-600 leading-normal font-medium">
+                      Bắt buộc phải ghim ứng dụng ra <strong className="text-sky-600">Màn hình chính</strong> trước, sau đó mở app từ MH chính và nhấn <strong className="text-slate-800">Bật thông báo</strong> mới có thể nhận thông báo hệ thống ngoài màn hình khóa.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1 bg-teal-50/30 p-2.5 rounded-xl border border-teal-100/20">
+                    <p className="text-[11px] font-bold text-slate-800 flex items-center gap-1">
+                      🤖 Android:
+                    </p>
+                    <p className="text-[10px] text-slate-600 leading-normal font-medium">
+                      Chỉ cần bấm <strong className="text-teal-600">"Cho phép"</strong>. Khuyến khích cài đặt phím tắt PWA ngoài màn hình chính để hệ thống định tuyến thông báo ổn định nhất.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="max-h-96 overflow-y-auto divide-y divide-slate-50 relative">
+                {notifications.length === 0 ? (
+                  <div className="p-8 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
+                    <BellOff className="w-8 h-8 text-slate-300 animate-pulse" />
+                    <p className="text-xs font-medium">Chưa có thông báo nào!</p>
+                  </div>
+                ) : (
+                  notifications.map((n) => {
+                    const dateStr = n.timestamp ? new Date(n.timestamp).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) + ' ' + new Date(n.timestamp).toLocaleDateString('vi-VN') : '';
+                    const hasClassId = !!n.classId;
+
+                    const handleNotificationClick = () => {
+                      if (hasClassId && onNavigateToHomework) {
+                        if (!n.read) {
+                          handleMarkAsRead(n.id);
+                        }
+                        onNavigateToHomework(n.classId);
+                        setIsOpen(false);
+                      }
+                    };
+
+                    return (
+                      <div 
+                        key={n.id} 
+                        onClick={handleNotificationClick}
+                        className={`p-4 transition-all duration-200 flex flex-col gap-1.5 relative group ${
+                          !n.read ? 'bg-sky-50/10' : ''
+                        } ${hasClassId ? 'cursor-pointer hover:bg-sky-50/30' : 'hover:bg-slate-50/60'}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2">
+                            <span className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${!n.read ? 'bg-sky-500 animate-pulse shadow-sm shadow-sky-500/50' : 'bg-slate-300'}`} />
+                            <div>
+                              <p className="text-xs font-extrabold text-slate-800">
+                                {n.title}
+                              </p>
+                              <p className="text-[10px] text-slate-400 font-medium mt-0.5">{dateStr}</p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            {!n.read && (
+                              <button
+                                type="button"
+                                title="Đánh dấu đã đọc"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleMarkAsRead(n.id);
+                                }}
+                                className="p-1 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              title="Xóa thông báo"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteNotification(n.id);
+                              }}
+                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0">
-                          {!n.read && (
-                            <button
-                              type="button"
-                              title="Đánh dấu đã đọc"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleMarkAsRead(n.id);
-                              }}
-                              className="p-1 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            title="Xóa thông báo"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteNotification(n.id);
-                            }}
-                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
+                        <div className="text-[11px] text-slate-600 font-medium leading-relaxed pl-4">
+                          {n.message}
                         </div>
-                      </div>
 
-                      <div className="text-[11px] text-slate-600 font-medium leading-relaxed pl-4">
-                        {n.message}
+                        {hasClassId && (
+                          <div className="pl-4 text-[10px] font-bold text-sky-600 flex items-center gap-0.5 group-hover:text-sky-700 transition-colors mt-0.5">
+                            Xem chi tiết <span className="translate-x-0 group-hover:translate-x-0.5 transition-transform">→</span>
+                          </div>
+                        )}
                       </div>
-
-                      {hasClassId && (
-                        <div className="pl-4 text-[10px] font-bold text-sky-600 flex items-center gap-0.5 group-hover:text-sky-700 transition-colors mt-0.5">
-                          Xem chi tiết <span className="translate-x-0 group-hover:translate-x-0.5 transition-transform">→</span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
