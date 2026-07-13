@@ -27,6 +27,7 @@ import { Button } from './components/ui/Button';
 import { Input } from './components/ui/Input';
 import { Modal } from './components/ui/Modal';
 import FinanceHistory from './components/FinanceHistory';
+import NotificationSettingsModal from './components/NotificationSettingsModal';
 
 
 
@@ -107,6 +108,8 @@ export default function App() {
       setShowSplash(false);
     }
   }, [fontLoaded, loadingAuth, minTimeElapsed]);
+  
+  const { sendNotification } = useSystemNotifications();
   
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<ClassSession[]>([]);
@@ -221,6 +224,7 @@ export default function App() {
   }, [setActiveTab]);
 
   const [isGlobalHistoryOpen, setIsGlobalHistoryOpen] = useState(false);
+  const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -268,6 +272,117 @@ export default function App() {
     });
     return () => unsubscribe();
   }, [user]);
+
+  const sendImmediateExpenseReminder = async () => {
+    if (!user) return;
+    try {
+      const timestampStr = new Date().toISOString();
+      const uniqueId = `expense_remind_immediate_${Date.now()}`;
+      await setDoc(doc(db, `users/${user.uid}/notifications`, uniqueId), {
+        type: 'expense_reminder',
+        studentName: 'Hệ thống',
+        message: 'Đã đến giờ cập nhật chi tiêu của bạn! Nhấn vào đây để mở trang Quản lý chi tiêu.',
+        timestamp: timestampStr,
+        read: false,
+        route: 'personal_finance'
+      });
+      sendNotification('TutorFlow - Nhắc nhở chi tiêu 💳', 'Đã đến giờ cập nhật chi tiêu của bạn! Nhấn vào đây để mở trang Quản lý chi tiêu.');
+    } catch (err) {
+      console.error("Error sending immediate expense reminder:", err);
+    }
+  };
+
+  // Load & listen to notification settings configuration
+  const [notificationConfig, setNotificationConfig] = useState<{
+    expenseNotificationEnabled: boolean;
+    selectedDays: number[];
+    selectedHours: number[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setNotificationConfig(null);
+      return;
+    }
+    const docRef = doc(db, 'users', user.uid, 'settings', 'notification_config');
+    const unsubscribe = onSnapshot(docRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setNotificationConfig({
+          expenseNotificationEnabled: data.expenseNotificationEnabled ?? true,
+          selectedDays: data.selectedDays || [1, 2, 3, 4, 5, 6, 0],
+          selectedHours: data.selectedHours || [10, 15, 20],
+        });
+      } else {
+        // Default configuration if none exists
+        setNotificationConfig({
+          expenseNotificationEnabled: true,
+          selectedDays: [1, 2, 3, 4, 5, 6, 0],
+          selectedHours: [10, 15, 20],
+        });
+      }
+    }, (error) => {
+      console.error("Error loading notification config:", error);
+    });
+    return () => unsubscribe();
+  }, [user]);
+
+  // Background check for triggering scheduled reminders
+  useEffect(() => {
+    if (!user || !notificationConfig || !notificationConfig.expenseNotificationEnabled) return;
+
+    const checkAndTriggerNotification = async () => {
+      const now = new Date();
+      const currentDay = now.getDay(); // 0 = Sunday, 1 = Monday, etc.
+      const currentHour = now.getHours();
+
+      // Check if current day of week is configured
+      if (!notificationConfig.selectedDays.includes(currentDay)) return;
+
+      // Check if current hour is configured
+      if (!notificationConfig.selectedHours.includes(currentHour)) return;
+
+      // Construct a unique deterministic ID for today's hour reminder
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const date = String(now.getDate()).padStart(2, '0');
+      const hourStr = String(currentHour).padStart(2, '0');
+      const uniqueId = `expense_remind_${year}_${month}_${date}_${hourStr}`;
+
+      try {
+        // Let's check if this notification already exists
+        const notifRef = doc(db, `users/${user.uid}/notifications`, uniqueId);
+        const notifSnap = await getDoc(notifRef);
+
+        if (!notifSnap.exists()) {
+          // It doesn't exist, so create it!
+          await setDoc(notifRef, {
+            type: 'expense_reminder',
+            studentName: 'Hệ thống',
+            message: `Đã đến lúc (${currentHour}h) cập nhật chi tiêu hôm nay của bạn! Nhấn vào đây để cập nhật ngay.`,
+            timestamp: now.toISOString(),
+            read: false,
+            route: 'personal_finance'
+          });
+
+          // Also trigger standard browser system notification
+          sendNotification(
+            'TutorFlow - Nhắc nhở chi tiêu 💳',
+            `Đã đến lúc (${currentHour}h) cập nhật chi tiêu hôm nay của bạn! Nhấn vào đây để cập nhật ngay.`
+          );
+        }
+      } catch (error) {
+        console.error("Error checking/triggering background notification:", error);
+      }
+    };
+
+    // Run once immediately on mount/config-load
+    checkAndTriggerNotification();
+
+    // Then run every 60 seconds
+    const interval = setInterval(checkAndTriggerNotification, 60000);
+    return () => clearInterval(interval);
+  }, [user, notificationConfig, sendNotification]);
 
   const confirmNotificationPayment = async (notification: any) => {
     if (!user) return;
@@ -1286,12 +1401,21 @@ export default function App() {
                 onDeleteNotificationDoc={deleteNotificationDoc}
                 students={students}
                 classes={classes}
+                onNotificationClick={async (n) => {
+                  if (!n.read) {
+                    await markNotificationAsRead(n.id);
+                  }
+                  if (n.route === 'personal_finance') {
+                    setActiveTab('personal_finance');
+                  }
+                }}
               />
               <UserMenu 
                 user={user} 
                 handleLogout={handleLogout} 
                 onViewHistory={() => setIsGlobalHistoryOpen(true)} 
                 onShowInstallGuide={handleInstallClick}
+                onOpenNotificationSettings={() => setIsNotificationSettingsOpen(true)}
               />
             </div>
           </div>
@@ -1627,7 +1751,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.1.2</span>
+            <span>Version v1.1.3</span>
           </div>
         </footer>
       </main>
@@ -1652,6 +1776,12 @@ export default function App() {
           )}
         </div>
       </Modal>
+
+      <NotificationSettingsModal
+        isOpen={isNotificationSettingsOpen}
+        onClose={() => setIsNotificationSettingsOpen(false)}
+        onSendImmediateTest={sendImmediateExpenseReminder}
+      />
 
 
       
@@ -1808,7 +1938,8 @@ function NotificationMenu({
   onMarkAllAsRead,
   onDeleteNotificationDoc,
   students, 
-  classes 
+  classes,
+  onNotificationClick
 }: { 
   notifications: any[], 
   onConfirm: (notification: any) => Promise<void>, 
@@ -1817,7 +1948,8 @@ function NotificationMenu({
   onMarkAllAsRead: () => Promise<void>,
   onDeleteNotificationDoc: (id: string) => Promise<void>,
   students: Student[], 
-  classes: ClassSession[] 
+  classes: ClassSession[],
+  onNotificationClick?: (notification: any) => void
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -2077,17 +2209,31 @@ function NotificationMenu({
                   const isHomework = n.type === 'homework_submit' || n.type === 'homework_draft';
                   const isSchedule = n.type === 'schedule_confirm';
                   const isPayment = n.type === 'payment';
+                  const isExpenseReminder = n.type === 'expense_reminder';
+                  const isClickable = isExpenseReminder || n.route;
                   
                   return (
-                    <div key={n.id} className={`p-4 transition-colors hover:bg-slate-50/60 flex flex-col gap-2 relative group ${!n.read ? 'bg-sky-50/10' : ''}`}>
+                    <div 
+                      key={n.id} 
+                      onClick={() => {
+                        if (isClickable) {
+                          onNotificationClick?.(n);
+                        }
+                      }}
+                      className={`p-4 transition-all flex flex-col gap-2 relative group ${!n.read ? 'bg-sky-50/10' : ''} ${isClickable ? 'cursor-pointer hover:bg-slate-50/80 active:bg-slate-100/80' : 'hover:bg-slate-50/60'}`}
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-start gap-2">
                           <span className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${!n.read ? 'bg-sky-500 animate-pulse' : 'bg-slate-300'}`} />
-                          <div>
+                          <div className="text-left">
                             <p className="text-xs font-extrabold text-slate-800">
                               {n.type === 'payment' ? (
                                 <>
                                   {n.studentName} <span className="font-normal text-slate-500">đã báo đóng học phí</span>
+                                </>
+                              ) : n.type === 'expense_reminder' ? (
+                                <>
+                                  <span className="text-indigo-600 font-bold">Nhắc nhở chi tiêu 💳</span>
                                 </>
                               ) : n.type === 'homework_draft' ? (
                                 <>
@@ -2116,7 +2262,7 @@ function NotificationMenu({
                             <button
                               type="button"
                               title="Đánh dấu đã đọc"
-                              onClick={() => onMarkAsRead(n.id)}
+                              onClick={(e) => { e.stopPropagation(); onMarkAsRead(n.id); }}
                               className="p-1 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
                             >
                               <Check className="w-3.5 h-3.5" />
@@ -2125,7 +2271,7 @@ function NotificationMenu({
                           <button
                             type="button"
                             title="Xóa thông báo"
-                            onClick={() => onDeleteNotificationDoc(n.id)}
+                            onClick={(e) => { e.stopPropagation(); onDeleteNotificationDoc(n.id); }}
                             className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer border-none bg-transparent outline-none flex items-center justify-center"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -2150,6 +2296,11 @@ function NotificationMenu({
                             <span className={`w-1.5 h-1.5 rounded-full ${n.confirmed ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                             Trạng thái: {n.confirmed ? 'Đã đồng ý tham gia' : 'Đã từ chối/Hủy tham gia'}
                           </div>
+                        </div>
+                      ) : isExpenseReminder ? (
+                        <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-2.5 text-[11px] text-indigo-900 font-medium leading-relaxed space-y-1 shadow-xs flex items-center gap-2">
+                          <Wallet className="w-4 h-4 text-indigo-500 shrink-0" />
+                          <span className="text-left">{n.message || 'Nhấn vào đây để cập nhật danh sách thu chi của bạn.'}</span>
                         </div>
                       ) : (
                         n.topic && (
@@ -2302,7 +2453,7 @@ function SetPasswordModal({ user, onClose }: { user: User, onClose: () => void }
   );
 }
 
-function UserMenu({ user, handleLogout, onViewHistory, onShowInstallGuide }: { user: User, handleLogout: () => void, onViewHistory: () => void, onShowInstallGuide?: () => void }) {
+function UserMenu({ user, handleLogout, onViewHistory, onShowInstallGuide, onOpenNotificationSettings }: { user: User, handleLogout: () => void, onViewHistory: () => void, onShowInstallGuide?: () => void, onOpenNotificationSettings?: () => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -2376,6 +2527,19 @@ function UserMenu({ user, handleLogout, onViewHistory, onShowInstallGuide }: { u
               >
                 <Smartphone className="w-4 h-4 text-sky-500" />
                 Hướng dẫn cài đặt & sử dụng
+              </button>
+            )}
+
+            {onOpenNotificationSettings && (
+              <button
+                onClick={() => {
+                  setIsOpen(false);
+                  onOpenNotificationSettings();
+                }}
+                className="flex items-center w-full px-5 py-3.5 text-sm text-sky-700 hover:bg-sky-50 transition-colors gap-3 font-medium border-b border-sky-50"
+              >
+                <Bell className="w-4 h-4 text-sky-500" />
+                Cài đặt thông báo nhắc nhở
               </button>
             )}
 
