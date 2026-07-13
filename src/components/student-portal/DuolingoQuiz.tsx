@@ -9,6 +9,7 @@ import { ClassSession } from '../../types';
 import { AudioRecorder } from './AudioRecorder';
 import { Button } from '../ui/Button';
 import RichTextEditor from '../ui/RichTextEditor';
+import { MascotOwl } from './MascotOwl';
 
 interface DuolingoQuizProps {
   cls: ClassSession;
@@ -133,6 +134,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward');
   const [showScoreCard, setShowScoreCard] = useState(false);
   const [currentMascotMessage, setCurrentMascotMessage] = useState(MOTIVATIONAL_MESSAGES[0]);
+  const [mascotState, setMascotState] = useState<'idle' | 'excited' | 'thinking' | 'victory'>('idle');
 
   // Shuffled questions generated ONCE on mount and stable for this session
   const shuffledQuestions = useMemo(() => {
@@ -143,14 +145,28 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   const totalQuestions = shuffledQuestions.length;
   const currentQuestion = shuffledQuestions[currentIndex];
 
-  // Rotate mascot message when question changes
+  // Rotate mascot message and change mascot animation state when question changes
   useEffect(() => {
     if (currentIndex > 0) {
       const idx = currentIndex % MOTIVATIONAL_MESSAGES.length;
       setCurrentMascotMessage(MOTIVATIONAL_MESSAGES[idx]);
       playSynthSound('popup');
+      setMascotState('thinking');
+      const timer = setTimeout(() => {
+        setMascotState('idle');
+      }, 1500);
+      return () => clearTimeout(timer);
+    } else {
+      setMascotState('idle');
     }
   }, [currentIndex]);
+
+  // Set mascot to victory mode when success scorecard shows
+  useEffect(() => {
+    if (showScoreCard) {
+      setMascotState('victory');
+    }
+  }, [showScoreCard]);
 
   if (totalQuestions === 0) {
     return (
@@ -186,11 +202,8 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     return ['multiple-choice', 'fill-blank', 'cloze', 'essay', 'audio'].includes(rawType) ? rawType : 'multiple-choice';
   }, [currentQuestion]);
 
-  const selectedOpt = quizAnswers[currentQuestion?.id];
-  const currentTextValue = quizAnswers[currentQuestion?.id] || '';
-
-  // Calculate completeness progress
-  const answeredCount = shuffledQuestions.filter(q => {
+  const isQuestionAnswered = (q: any) => {
+    if (!q) return false;
     const qType = q.type || 'multiple-choice';
     if (qType === 'multiple-choice') {
       return quizAnswers[q.id] !== undefined && quizAnswers[q.id] !== -1;
@@ -205,7 +218,15 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     } else {
       return quizAnswers[q.id] !== undefined && String(quizAnswers[q.id]).trim() !== '';
     }
-  }).length;
+  };
+
+  const selectedOpt = quizAnswers[currentQuestion?.id];
+  const currentTextValue = quizAnswers[currentQuestion?.id] || '';
+
+  // Calculate completeness progress
+  const answeredCount = useMemo(() => {
+    return shuffledQuestions.filter(isQuestionAnswered).length;
+  }, [shuffledQuestions, quizAnswers]);
 
   const progressPercentage = Math.round((currentIndex / totalQuestions) * 100);
 
@@ -272,15 +293,83 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
           </span>
         </div>
 
-        {/* answered streak stats */}
-        <div className="flex items-center gap-1.5 bg-amber-50 text-amber-600 px-3 py-1 rounded-full border border-amber-200/80">
-          <Flame className="w-5 h-5 text-amber-500 fill-amber-500 animate-pulse" />
-          <span className="font-black text-xs">{answeredCount} / {totalQuestions}</span>
+        {/* Answered & Unanswered count stats */}
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200/50" title="Số câu đã làm">
+            <Check className="w-3.5 h-3.5 text-emerald-500 stroke-[3]" />
+            <span className="font-black text-[11px] whitespace-nowrap">{answeredCount} Đã làm</span>
+          </div>
+          <div className="flex items-center gap-1 bg-rose-50 text-rose-600 px-2.5 py-1 rounded-full border border-rose-200/50" title="Số câu chưa làm / đã bỏ qua">
+            <HelpCircle className="w-3.5 h-3.5 text-rose-400" />
+            <span className="font-black text-[11px] whitespace-nowrap">{totalQuestions - answeredCount} Chưa làm</span>
+          </div>
         </div>
       </header>
 
       {/* 2. MAIN WORKSPACE */}
-      <main className="flex-1 max-w-3xl mx-auto w-full px-6 py-8 flex flex-col justify-center items-center">
+      <main className="flex-1 max-w-3xl mx-auto w-full px-6 py-8 flex flex-col justify-start items-center gap-6">
+        
+        {/* QUESTION NAVIGATION PANEL - STATIC (NOT SLIDING) */}
+        {!showScoreCard && (
+          <div className="w-full bg-white border border-slate-200 p-5 rounded-[24px] shadow-xs space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 border border-sky-100">
+                  <ListPlus className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wide">Bản đồ câu hỏi (Nhấn để chọn nhanh)</h4>
+                  <p className="text-[10px] font-bold text-slate-400">Có thể skip câu hỏi bất kỳ và quay lại bất cứ lúc nào</p>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-2 text-xs font-bold shrink-0">
+                <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded-md border border-emerald-100 text-[10px]">
+                  Đã làm: <strong className="font-extrabold">{answeredCount}</strong>
+                </span>
+                <span className="px-2 py-0.5 bg-rose-50 text-rose-500 rounded-md border border-rose-100 text-[10px]">
+                  Chưa làm: <strong className="font-extrabold">{totalQuestions - answeredCount}</strong>
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 justify-start max-h-[100px] overflow-y-auto pt-1 scrollbar-thin">
+              {shuffledQuestions.map((q, idx) => {
+                const isCurrent = idx === currentIndex;
+                const isAnswered = isQuestionAnswered(q);
+                
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => {
+                      if (idx === currentIndex) return;
+                      playSynthSound('click');
+                      setDirection(idx > currentIndex ? 'forward' : 'backward');
+                      setCurrentIndex(idx);
+                    }}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs transition-all cursor-pointer relative border-2 ${
+                      isCurrent
+                        ? 'border-sky-500 bg-sky-50 text-sky-600 shadow-sm ring-2 ring-sky-200/50 scale-105'
+                        : isAnswered
+                          ? 'border-emerald-400 bg-emerald-50 text-emerald-700 hover:bg-emerald-100/40'
+                          : 'border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:bg-slate-50'
+                    }`}
+                    title={`Câu số ${idx + 1}: ${isAnswered ? 'Đã điền đáp án' : 'Chưa trả lời'}`}
+                  >
+                    <span>{idx + 1}</span>
+                    {isAnswered && (
+                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-emerald-500 text-white rounded-full flex items-center justify-center shadow-xs border border-white">
+                        <Check className="w-2 h-2 stroke-[4]" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <AnimatePresence custom={direction} mode="wait">
           {!showScoreCard ? (
             <motion.div
@@ -294,11 +383,9 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
             >
               
               {/* MASCOT/BUBBLE INSPIRATIONAL TIPS */}
-              <div className="flex items-start gap-4 bg-emerald-50/50 border border-emerald-100/60 p-4 rounded-3xl">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-green-500 flex items-center justify-center shadow-md text-white shrink-0">
-                  <GraduationCap className="w-6 h-6 stroke-[2]" />
-                </div>
-                <div className="text-left">
+              <div className="flex items-center gap-4 bg-emerald-50/50 border border-emerald-100/60 p-4 rounded-3xl">
+                <MascotOwl state={mascotState} size={88} className="shrink-0" />
+                <div className="text-left flex-1">
                   <p className="text-xs font-black text-emerald-800 uppercase tracking-widest mb-0.5">Lời khuyên phản xạ</p>
                   <p className="text-xs font-bold text-slate-600 leading-relaxed">
                     {currentMascotMessage}
@@ -338,6 +425,8 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                           onClick={() => {
                             playSynthSound('click');
                             setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: oIndex }));
+                            setMascotState('excited');
+                            setTimeout(() => setMascotState('idle'), 1200);
                           }}
                           className={`w-full p-5 rounded-2xl border-2 text-left flex items-center gap-4 transition-all cursor-pointer relative overflow-hidden group ${
                             isActive
@@ -506,8 +595,11 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               className="w-full bg-white border border-slate-200 rounded-[36px] p-8 md:p-12 text-center space-y-6 shadow-xl shadow-slate-100 max-w-xl mx-auto"
             >
-              <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-[28px] flex items-center justify-center mx-auto shadow-md">
-                <Award className="w-10 h-10 stroke-[2.5] animate-bounce" />
+              <div className="flex flex-col items-center justify-center gap-1">
+                <MascotOwl state="victory" size={150} />
+                <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center shadow-xs -mt-6 z-10 border-4 border-white">
+                  <Award className="w-6 h-6 stroke-[2.5]" />
+                </div>
               </div>
 
               <div className="space-y-2">
