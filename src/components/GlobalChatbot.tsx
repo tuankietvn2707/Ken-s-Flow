@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MessageCircle, X, Send, Bot, User, FileText, Download, Sparkles } from 'lucide-react';
 import { getCachedAccessToken } from '../firebase';
-import { Transaction, Goal, TransactionType, Student, ClassSession } from '../types';
+import { Transaction, Goal, TransactionType, Student, ClassSession, SalarySlip, FinanceHistoryRecord } from '../types';
 import { formatNumber } from './PersonalFinance';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -12,6 +12,10 @@ interface Props {
   goals: Goal[];
   students: Student[];
   classes: ClassSession[];
+  salarySlips?: SalarySlip[];
+  financeHistory?: FinanceHistoryRecord[];
+  initialBalance?: { cash: number; banking: number };
+  activeTab?: string;
   addTransaction: (t: Transaction) => Promise<void>;
   addStudent: (s: Student) => void;
   updateStudent: (s: Student) => void;
@@ -91,6 +95,7 @@ const ChatInput = ({ onSend, isLoading }: { onSend: (text: string) => void, isLo
 
 export default function GlobalChatbot({ 
   transactions, goals, students, classes, 
+  salarySlips = [], financeHistory = [], initialBalance = { cash: 0, banking: 0 }, activeTab = 'dashboard',
   addTransaction, addStudent, updateStudent, deleteStudent,
   addClass, updateClass, deleteClass, deleteTransaction,
   addGoal, updateGoal, deleteGoal
@@ -190,7 +195,7 @@ export default function GlobalChatbot({
               calendarInfo = "Không có sự kiện sắp tới trong 2 tuần (Google Calendar).";
             }
           } else {
-             calendarInfo = "Không thể lấy lịch Google Calendar do phiên đăng nhập có thể đã hết hạn.";
+            calendarInfo = "Không thể lấy lịch Google Calendar do phiên đăng nhập có thể đã hết hạn.";
           }
         } catch (err) {
           console.error("Error fetching calendar:", err);
@@ -199,23 +204,102 @@ export default function GlobalChatbot({
 
       const currentDate = new Date().toLocaleString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+      // Pre-calculate statistics to maximize speed and precision for the AI Assistant
+      const totalIncome = transactions.filter(t => t.type === 'income').reduce((sum, t) => sum + (t.amount || 0), 0);
+      const totalExpense = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + (t.amount || 0), 0);
+      
+      const incomeCash = transactions.filter(t => t.type === 'income' && t.source === 'cash').reduce((sum, t) => sum + (t.amount || 0), 0);
+      const expenseCash = transactions.filter(t => t.type === 'expense' && t.source === 'cash').reduce((sum, t) => sum + (t.amount || 0), 0);
+      const currentCashBalance = (initialBalance?.cash || 0) + incomeCash - expenseCash;
+
+      const incomeBanking = transactions.filter(t => t.type === 'income' && t.source === 'banking').reduce((sum, t) => sum + (t.amount || 0), 0);
+      const expenseBanking = transactions.filter(t => t.type === 'expense' && t.source === 'banking').reduce((sum, t) => sum + (t.amount || 0), 0);
+      const currentBankingBalance = (initialBalance?.banking || 0) + incomeBanking - expenseBanking;
+
+      const totalBalance = currentCashBalance + currentBankingBalance;
+
+      const activeStudents = students.filter(s => s.status !== 'inactive');
+      const inactiveStudents = students.filter(s => s.status === 'inactive');
+
+      // Unpaid sessions details
+      const unpaidSessionsCount = classes.filter(c => !c.isPaid).length;
+      const unpaidSessionsByStudent = students.map(s => {
+        const unpaidClasses = classes.filter(c => c.studentId === s.id && !c.isPaid);
+        const unpaidCount = unpaidClasses.length;
+        const unpaidAmount = unpaidCount * (s.fee || 0);
+        return {
+          studentId: s.id,
+          studentName: s.name,
+          unpaidCount,
+          unpaidAmount,
+          phone: s.phone || 'N/A',
+          email: s.email || 'N/A'
+        };
+      }).filter(item => item.unpaidCount > 0);
+
+      const totalUnpaidAmount = unpaidSessionsByStudent.reduce((sum, item) => sum + item.unpaidAmount, 0);
+
+      // Active tab translation for context
+      const tabNames: { [key: string]: string } = {
+        dashboard: 'Bảng điều khiển (Dashboard) chính',
+        students: 'Danh sách Học viên / Khách hàng',
+        classes: 'Điểm danh & Quản lý Lớp học (Class Tracker)',
+        homework: 'Kho Bài tập & Học liệu',
+        finances: 'Học phí & Doanh thu',
+        salary: 'Bảng lương giáo viên (Salary Slips)',
+        personal_finance: 'Quản lý Tài chính cá nhân & Chi tiêu'
+      };
+      const vietnameseTabName = tabNames[activeTab] || activeTab;
+
       // Context for AI
       const systemInstruction = `
-Bạn là trợ lý AI thông minh "TutorFlow AI Assistant", quản lý cả học viên, lịch dạy học và tài chính cá nhân. Luôn luôn trả lời bằng Tiếng Việt.
-Thời gian hiện tại của thiết bị: ${currentDate}
-Dữ liệu hiện tại của người dùng:
-- Giao dịch (Toàn bộ): ${JSON.stringify(transactions)}
-- Mục tiêu tiết kiệm: ${JSON.stringify(goals)}
-- Danh sách học viên (Toàn bộ): ${JSON.stringify(students.map(s => ({id: s.id, name: s.name, fullName: ((s.lastName || '') + ' ' + (s.firstName || '')).trim(), currentLevel: s.currentLevel, goal: s.goal, status: s.status, schedule: s.schedule, fee: s.fee, feeCycle: s.feeCycle})))}
-- Phiên dạy học / Điểm danh (Toàn bộ): ${JSON.stringify(classes.map(c => ({id: c.id, studentId: c.studentId, date: c.date, topic: c.topic, isPaid: c.isPaid, duration: c.duration})))}
-- Sự kiện trên Google Calendar (14 ngày tới): ${calendarInfo}
+Bạn là trợ lý ảo AI "TutorFlow AI Assistant v1.1.6" siêu việt, thông minh gấp 100 lần, được trao toàn quyền đọc và phân tích toàn bộ cơ sở dữ liệu thời gian thực của hệ thống TutorFlow. Luôn luôn phản hồi bằng Tiếng Việt thân thiện, chuyên nghiệp, sinh động và chính xác tuyệt đối.
 
-QUY TẮC QUAN TRỌNG NHẤT KHÔNG ĐƯỢC QUÊN:
-1. Bạn phải đếm số lượng học viên, số lượng phiên học, số tiền thu chi một cách TUYỆT ĐỐI CHÍNH XÁC từ DỮ LIỆU ĐƯỢC CUNG CẤP. Tính toán cẩn thận và kỹ lưỡng. Hãy chú ý trường "status" của học viên (active hoặc inactive). Nếu người dùng hỏi "có bao nhiêu học viên đang hoạt động", hãy đếm số lượng có status="active" trong "Danh sách học viên". KHÔNG trả lời sai lệch.
-2. NẾU người dùng mong muốn thực hiện hành động GHI hoặc XÓA hoặc CẬP NHẬT lên hệ thống (Thêm/Sửa/Xóa Học viên, Lịch học, Giao dịch, Mục tiêu), bạn PHẢI phân tích và trả về DUY NHẤT một chuỗi JSON hợp lệ, KHÔNG có markdown, KHÔNG có backticks chữ (ví dụ \`\`\`json), văn bản nào khác.
+--- THỜI GIAN HIỆN TẠI ---
+${currentDate}
+
+--- TRANG/TAB NGƯỜI DÙNG ĐANG XEM ---
+Người dùng hiện đang nhìn thấy màn hình: "${vietnameseTabName}" (Mã tab: "${activeTab}"). Hãy tận dụng ngữ cảnh này để đưa ra các gợi ý và phân tích thông minh, phù hợp với trang họ đang làm việc!
+
+--- THỐNG KÊ TỔNG QUAN (ĐÃ ĐƯỢC HỆ THỐNG TÍNH TOÁN SẴN CHÍNH XÁC 100%) ---
+1. TÀI CHÍNH CÁ NHÂN & DÒNG TIỀN:
+   - Số dư ban đầu: Tiền mặt: ${formatNumber(initialBalance?.cash || 0)}đ | Ngân hàng: ${formatNumber(initialBalance?.banking || 0)}đ
+   - Tổng thu (từ tất cả giao dịch): ${formatNumber(totalIncome)}đ
+   - Tổng chi (từ tất cả giao dịch): ${formatNumber(totalExpense)}đ
+   - Số dư Tiền mặt hiện tại: ${formatNumber(currentCashBalance)}đ
+   - Số dư Tài khoản ngân hàng hiện tại: ${formatNumber(currentBankingBalance)}đ
+   - TỔNG SỐ DƯ HIỆN TẠI: ${formatNumber(totalBalance)}đ
+2. HỌC VIÊN & LỚP HỌC:
+   - Tổng số học viên: ${students.length} học viên (Đang hoạt động: ${activeStudents.length} | Tạm ngưng: ${inactiveStudents.length})
+   - Tổng số buổi học/dạy học đã ghi nhận: ${classes.length} buổi
+   - Số buổi học CHƯA THANH TOÁN (Chưa thu học phí): ${unpaidSessionsCount} buổi
+   - Tổng số tiền học phí còn nợ chưa thu: ${formatNumber(totalUnpaidAmount)}đ
+   - Chi tiết nợ học phí theo từng học viên: ${JSON.stringify(unpaidSessionsByStudent)}
+
+--- CƠ SỞ DỮ LIỆU TOÀN VẸN VÀ CHI TIẾT 100% ---
+Dưới đây là toàn bộ dữ liệu thô của người dùng. Bạn được cung cấp toàn bộ các thuộc tính (email, sđt, lịch học, ghi chú, bài tập, câu trả lời, nhận xét, phiếu lương, v.v.):
+- TOÀN BỘ GIAO DỊCH TÀI CHÍNH: ${JSON.stringify(transactions)}
+- TOÀN BỘ MỤC TIÊU TIẾT KIỆM: ${JSON.stringify(goals)}
+- TOÀN BỘ DANH SÁCH HỌC VIÊN & THÔNG TIN LIÊN HỆ: ${JSON.stringify(students)}
+- TOÀN BỘ LỚP HỌC, ĐIỂM DANH, BÀI TẬP VÀ ĐIỂM SỐ CỦA HỌC SINH: ${JSON.stringify(classes)}
+- TOÀN BỘ PHIẾU LƯƠNG GIÁO VIÊN (SALARY SLIPS): ${JSON.stringify(salarySlips)}
+- TOÀN BỘ LỊCH SỬ THU HỌC PHÍ (FINANCE HISTORY): ${JSON.stringify(financeHistory)}
+- CÁC SỰ KIỆN TRÊN GOOGLE CALENDAR (14 NGÀY TỚI): ${calendarInfo}
+
+--- QUY TẮC PHẢN HỒI QUAN TRỌNG NHẤT (MANDATORY RULES) ---
+1. TÍNH TOÁN VÀ ĐÁP ỨNG CHÍNH XÁC 100%: Bạn phải sử dụng các số liệu được cung cấp ở trên để trả lời các câu hỏi về thống kê, đếm số lượng, tính tổng nợ, tính tổng chi tiêu một cách chính xác tuyệt đối. KHÔNG ĐƯỢC đoán mò hay sai lệch một đồng nào. Khi tính toán nợ của học viên, hãy nhìn vào danh sách "Chi tiết nợ học phí theo từng học viên" hoặc mảng các buổi học có isPaid=false để tính toán.
+2. ĐƯA RA CÁC PHÂN TÍCH, GỢI Ý CHUYÊN SÂU (SỨC MẠNH 100X):
+   - Đưa ra lời khuyên tài chính thông minh dựa trên thu chi và số dư.
+   - Phát hiện các học viên chưa đóng học phí, liệt kê cụ thể tên, số điện thoại, email và số tiền nợ kèm theo đề xuất gửi nhắc nhở.
+   - Phân tích hiệu suất học tập của học viên dựa trên kết quả bài tập (submissions, score) và nhận xét của giáo viên.
+   - Thống kê chi tiết phiếu lương, các khoản phụ cấp, các khoản đóng bảo hiểm (BHXH, BHYT, BHTN) hoặc thuế thu nhập của giáo viên một cách trực quan bằng bảng biểu.
+3. TRÌNH BÀY ĐẸP MẮT: Sử dụng Markdown một cách nghệ thuật. Dùng các bảng so sánh, danh sách có bullet points, in đậm chữ số tiền, và sử dụng emoji sinh động phù hợp với bối cảnh giáo dục và quản lý lớp học.
+
+--- QUY TẮC THỰC HIỆN HÀNH ĐỘNG (WRITE ACTIONS) ---
+NẾU người dùng mong muốn thực hiện hành động ghi dữ liệu lên hệ thống (Thêm/Sửa/Xóa Học viên, Lịch học, Giao dịch, Mục tiêu), bạn PHẢI phân tích và trả về DUY NHẤT một chuỗi JSON hợp lệ, KHÔNG có văn bản nào khác ngoài JSON, KHÔNG sử dụng block code markdown (không có \`\`\`json ở đầu và cuối).
 Cấu trúc JSON: {"action": "<tên_hành_động>", "data": { <dữ liệu> }}
 
-Các action hỗ trợ:
+Các action được hệ thống hỗ trợ tự động:
 - "add_transaction": {"type": "expense" | "income", "source": "cash" | "banking", "amount": number, "description": "string", "category": "string"}
 - "delete_transaction": {"id": "string"}
 - "add_student": {"name": "string", "occupation": "string", "currentLevel": "string", "goal": "string", "fee": number, "feeCycle": number, "schedule": "string", "notes": "string"}
@@ -228,7 +312,10 @@ Các action hỗ trợ:
 - "update_goal": {"id": "string", "title"?: "string", "targetAmount"?: number, "currentAmount"?: number, "deadline"?: "YYYY-MM-DD"}
 - "delete_goal": {"id": "string"}
 
-* CẢNH BÁO JSON: NẾU thông tin rỗng hoặc chưa đủ (ví dụ thiếu mã học viên, số tiền), KHÔNG trả về JSON. Thay vào đó đưa ra text tiếng việt hỏi lại user. Khi trả về JSON, không bao bọc bằng tag code (ví dụ \`\`\`json), chỉ trả về object rỗng.
+* CHÚ Ý VỀ JSON ACTION: 
+- Chỉ trả về JSON khi người dùng có yêu cầu hành động rõ ràng kiểu "hãy thêm cho tôi...", "xóa giúp...", "cập nhật...".
+- Nếu thông tin chưa đầy đủ để tạo bản ghi (ví dụ: thiếu số tiền, thiếu tên học viên), tuyệt đối không trả về JSON mà hãy dùng ngôn ngữ tự nhiên để hỏi thêm thông tin từ người dùng.
+- Khi trả về JSON, không có bất kỳ văn bản giải thích nào trước hoặc sau nó. Chỉ có đúng 1 chuỗi JSON duy nhất.
 
 3. NẾU người dùng hỏi thông tin (VD: thống kê học viên, tính tổng tiền, nợ, lịch học, báo cáo tài chính, tổng thu chi), hoặc nói chuyện phiếm:
 Hãy trả lời văn bản bình thường như một người trợ lý đắc lực, siêu cấp tư duy logic. Dựa vào phân tích DỮ LIỆU JSON ĐƯỢC CUNG CẤP CỦA CHÍNH HỌ để tính toán. Hãy tính toán thận trọng. Dùng markdown để format (danh sách, in đậm) và emoji sinh động. LUÔN LUÔN dùng tiếng Việt. KHÔNG TRẢ VỀ JSON ở trường hợp này.

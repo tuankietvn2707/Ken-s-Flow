@@ -1781,6 +1781,10 @@ export default function App() {
         goals={goals} 
         students={students}
         classes={classes}
+        salarySlips={salarySlips}
+        financeHistory={financeHistory}
+        initialBalance={initialBalance}
+        activeTab={activeTab}
         addTransaction={addTransaction}
         addStudent={addStudent}
         updateStudent={updateStudent}
