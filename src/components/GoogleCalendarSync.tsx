@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X, Check, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { getCachedAccessToken, auth, googleProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, getDoc, setDoc } from 'firebase/firestore';
 import { Student, ClassSession, SyncedEvent } from '../types';
 import { getAvatarColor } from './StudentManagementUtils';
 import { Modal } from './ui/Modal';
@@ -34,6 +34,8 @@ interface Props {
 
 export default function GoogleCalendarSync({ students = [], classes = [], addClass, updateStudent }: Props) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [firestoreLoading, setFirestoreLoading] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [accessToken, setAccessToken] = useState<string | null>(getCachedAccessToken());
@@ -232,6 +234,22 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
       const data = await res.json();
       const fetchedItems = data.items || [];
       setEvents(fetchedItems);
+
+      // Save fetched events to Firestore for offline persistence across devices
+      if (auth.currentUser) {
+        try {
+          const docRef = doc(db, 'users', auth.currentUser.uid, 'settings', 'googleCalendar');
+          const syncedAt = new Date().toISOString();
+          await setDoc(docRef, {
+            events: fetchedItems,
+            syncedAt
+          }, { merge: true });
+          setLastSyncedAt(syncedAt);
+        } catch (dbErr) {
+          console.error('Error saving events to Firestore:', dbErr);
+        }
+      }
+
       const currentWeekStart = getWeekStart(new Date());
 
       // Synced events logic
@@ -452,6 +470,52 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     }
   };
 
+  const formatSyncedTime = (isoString: string | null) => {
+    if (!isoString) return '';
+    try {
+      const date = new Date(isoString);
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      return `${hours}:${minutes} ngày ${day}/${month}`;
+    } catch {
+      return '';
+    }
+  };
+
+  useEffect(() => {
+    const loadSavedEvents = async (uid: string) => {
+      try {
+        const docRef = doc(db, 'users', uid, 'settings', 'googleCalendar');
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          if (data && Array.isArray(data.events)) {
+            setEvents(data.events);
+            if (data.syncedAt) {
+              setLastSyncedAt(data.syncedAt);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error loading saved calendar events from Firestore:', err);
+      } finally {
+        setFirestoreLoading(false);
+      }
+    };
+
+    const unsubscribe = auth.onAuthStateChanged((user) => {
+      if (user) {
+        loadSavedEvents(user.uid);
+      } else {
+        setFirestoreLoading(false);
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
   useEffect(() => {
     const checkToken = () => {
       const token = getCachedAccessToken();
@@ -469,7 +533,15 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     }
   }, [accessToken]);
 
-  if (!accessToken) {
+  if (firestoreLoading) {
+    return (
+      <div className="flex justify-center py-12">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+      </div>
+    );
+  }
+
+  if (!accessToken && events.length === 0) {
     return (
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
@@ -515,34 +587,50 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
       animate={{ opacity: 1, y: 0 }}
       className="mt-8 bg-white/80 backdrop-blur-xl  border border-indigo-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[24px] overflow-hidden"
     >
-      <div className="p-6 border-b border-indigo-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/50 to-transparent">
-        <div className="flex items-center gap-3">
-          <div className="bg-indigo-100 text-indigo-600 p-2 rounded-xl">
-            <CalendarIcon className="w-5 h-5" />
+      <div className="p-6 border-b border-indigo-50 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/50 to-transparent">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-3">
+            <div className="bg-indigo-100 text-indigo-600 p-2 rounded-xl">
+              <CalendarIcon className="w-5 h-5" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-800 tracking-tight">Lịch tuần này</h3>
           </div>
-          <h3 className="text-lg font-bold text-slate-800 tracking-tight">Lịch tuần này</h3>
+          {!accessToken && lastSyncedAt && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-100 mt-1 sm:mt-0 select-none">
+              <Clock className="w-3.5 h-3.5 shrink-0 text-amber-500 animate-pulse" />
+              <span>Xem ngoại tuyến (Đồng bộ: {formatSyncedTime(lastSyncedAt)})</span>
+            </span>
+          )}
+          {accessToken && lastSyncedAt && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-100 mt-1 sm:mt-0 select-none">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+              <span>Đã đồng bộ ({formatSyncedTime(lastSyncedAt)})</span>
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center flex-wrap gap-2">
+          {accessToken && (
+            <button 
+              onClick={() => setIsAddModalOpen(true)}
+              className="flex items-center gap-2 text-sm font-semibold text-white hover:bg-indigo-700 bg-indigo-600 px-3 py-1.5 rounded-lg shadow-sm transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Thêm
+            </button>
+          )}
           <button 
-            onClick={() => setIsAddModalOpen(true)}
-            className="flex items-center gap-2 text-sm font-semibold text-white hover:bg-indigo-700 bg-indigo-600 px-3 py-1.5 rounded-lg shadow-sm transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            Thêm
-          </button>
-          <button 
-            onClick={fetchEvents}
+            onClick={accessToken ? fetchEvents : handleConnectGoogle}
             disabled={loading}
-            className="flex items-center gap-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700 bg-white px-3 py-1.5 rounded-lg border border-indigo-100 shadow-sm transition-colors disabled:opacity-50"
-            title="Đồng bộ thủ công"
+            className="flex items-center gap-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700 bg-white px-3 py-1.5 rounded-lg border border-indigo-100 shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
+            title={accessToken ? "Đồng bộ thủ công" : "Nhấn để đăng nhập Google và đồng bộ lịch học mới"}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Tải lại
+            {accessToken ? 'Đồng bộ mới' : 'Đăng nhập & Đồng bộ'}
           </button>
           {events.length > 0 && (
             <button 
               onClick={handleConfirmAllEvents}
-              className="flex items-center gap-2 text-sm font-semibold text-white hover:bg-emerald-700 bg-emerald-600 px-3 py-1.5 rounded-lg shadow-sm transition-colors"
+              className="flex items-center gap-2 text-sm font-semibold text-white hover:bg-emerald-700 bg-emerald-600 px-3 py-1.5 rounded-lg shadow-sm transition-colors cursor-pointer"
               title="Xác nhận tất cả lịch học của tuần này"
             >
               <Check className="w-4 h-4" />
@@ -699,13 +787,15 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                                 )}
                               </div>
                             </div>
-                            <button
-                              onClick={(e) => { e.stopPropagation(); deleteEvent(e, event.id); }}
-                              className="absolute top-2 right-2 p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg opacity-0 group-hover:opacity-100 transition-all z-20"
-                              title="Xóa sự kiện"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {accessToken && (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); deleteEvent(e, event.id); }}
+                                className="absolute top-2 right-2 p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg opacity-0 group-hover:opacity-100 transition-all z-20"
+                                title="Xóa sự kiện"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <a 
                               href={event.htmlLink}
                               onClick={(e) => e.stopPropagation()}
