@@ -201,31 +201,26 @@ export const MascotDolphin: React.FC<MascotDolphinProps> = ({ state, size }) => 
             fill="#0284c7"
           />
 
-          {/* dolphin sleek rounded main torso */}
+          {/* DOLPHIN INTEGRATED MAIN BODY & SNOUT (Không ghép mảnh rời!) */}
           <path
-            d="M 46 112 C 40 85, 144 75, 134 118 C 126 150, 96 160, 72 148 C 55 140, 48 126, 46 112 Z"
+            d="M 24 122 C 16 122, 16 128, 28 131 C 42 135, 52 135, 62 130 C 72 148, 105 156, 134 142 C 148 135, 154 115, 148 95 C 144 80, 128 72, 110 72 C 92 72, 72 78, 62 86 C 50 94, 40 106, 32 118 C 28 120, 26 122, 24 122 Z"
             fill="url(#dolphinGradient)"
           />
 
-          {/* white soft chest & belly underbelly */}
+          {/* white soft chest & belly underbelly (Khớp dải mịn dọc bụng) */}
           <path
-            d="M 52 120 C 52 110, 115 106, 118 128 C 108 150, 92 152, 72 144 C 62 139, 54 130, 52 120 Z"
+            d="M 42 131 C 52 135, 65 142, 85 145 C 108 148, 125 138, 132 124 C 135 118, 128 112, 120 115 C 105 120, 85 125, 65 125 C 52 125, 45 128, 42 131 Z"
             fill="#f8fafc"
           />
 
-          {/* LONG SLENDER SNOUT (Mỏ cá heo đặc trưng, không bị tròn xoe) */}
-          <path
-            d="M 48 114 C 24 114, 20 125, 42 128 C 52 128, 52 120, 48 114 Z"
-            fill="url(#dolphinGradient)"
-          />
           {/* Blowhole on head (Lỗ thở đặc trưng) */}
           <ellipse cx="94" cy="74" rx="4" ry="1.5" fill="#0369a1" opacity="0.8" />
 
-          {/* cute happy dolphin smile line */}
+          {/* cute happy dolphin smile line (Dọc mỏ thon) */}
           <path
-            d="M 28 119 Q 38 123, 44 119"
+            d="M 22 125 Q 32 129, 40 124"
             stroke="#0369a1"
-            strokeWidth="2.8"
+            strokeWidth="3"
             strokeLinecap="round"
             fill="none"
           />
@@ -307,3 +302,4 @@ export const MascotDolphin: React.FC<MascotDolphinProps> = ({ state, size }) => 
     </div>
   );
 };
+

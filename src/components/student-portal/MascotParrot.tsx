@@ -161,21 +161,21 @@ export const MascotParrot: React.FC<MascotParrotProps> = ({ state, size }) => {
             {/* Red central tail layer */}
             <path d="M 94 155 L 100 235 L 106 235 L 106 155 Z" fill="#ef4444" />
             {/* Yellow accent tail layer */}
-            <path d="M 100 155 L 125 212 L 100 225 L 100 155 Z" fill="#f59e0b" />
+            <path d="M 100 155 L 125 212 L 100 225 L 100 155 Z" fill="#eab308" />
           </motion.g>
 
-          {/* DYNAMIC FEATHER CREST (Mào vẹt dài vuốt ngược - điểm phân biệt tuyệt đối với cú) */}
+          {/* DYNAMIC FEATHER CREST (Mào vẹt dài dựng đứng dính CHẶT vào đỉnh đầu!) */}
           <motion.g
             variants={crestVariants}
             animate={state}
-            style={{ transformOrigin: '90px 48px' }}
+            style={{ transformOrigin: '100px 72px' }}
           >
-            {/* Red main crest feather */}
-            <path d="M 72 48 C 50 20, 105 10, 100 42 Z" fill="#ef4444" />
+            {/* Red main crest feather - Lowered down to y=65 to attach perfectly to head */}
+            <path d="M 85 70 C 65 35, 115 25, 105 65 Z" fill="#ef4444" />
             {/* Yellow middle crest feather */}
-            <path d="M 85 45 C 75 25, 120 18, 110 45 Z" fill="#eab308" />
+            <path d="M 96 68 C 88 43, 128 35, 115 68 Z" fill="#eab308" />
             {/* Blue small crest feather */}
-            <path d="M 64 54 C 52 35, 88 30, 85 54 Z" fill="#3b82f6" />
+            <path d="M 76 75 C 66 52, 98 48, 92 75 Z" fill="#3b82f6" />
           </motion.g>
 
           {/* main parrot rounded chest & torso */}
@@ -186,71 +186,71 @@ export const MascotParrot: React.FC<MascotParrotProps> = ({ state, size }) => {
 
           {/* Golden Yellow Parrot Breast (Ngực vẹt màu vàng tươi đặc trưng) */}
           <path
-            d="M 74 100 C 74 88, 126 88, 126 100 C 126 134, 115 158, 100 158 C 85 158, 74 134, 74 100 Z"
+            d="M 74 102 C 74 90, 126 90, 126 102 C 126 134, 115 158, 100 158 C 85 158, 74 134, 74 102 Z"
             fill="#eab308"
           />
 
-          {/* DISTINCT MACAW WHITE EYE PATCH (Mảng da mặt trắng của vẹt, loại bỏ vòng kính đồng tâm của cú) */}
+          {/* ELEGANT WHITE CHEEK PATCH (Vùng da má trắng quanh mắt của vẹt - KHÔNG dùng mặt nạ kính kiểu cú) */}
           <path
-            d="M 68 76 C 68 64, 112 64, 112 76 C 112 86, 95 90, 82 86 C 74 84, 68 81, 68 76 Z"
-            fill="#f1f5f9"
+            d="M 68 76 C 68 66, 92 66, 92 76 C 92 84, 82 86, 68 76 Z"
+            fill="#f8fafc"
           />
 
-          {/* LARGE CURVED HOOK BEAK (Mỏ vẹt vát cong khoằm xuống, cực to, không giống cú) */}
-          {/* Upper beak: large, overlapping hook */}
+          {/* LARGE CURVED HOOK BEAK (Mỏ khoằm to bản cực kỳ đặc trưng của loài vẹt) */}
+          {/* Upper large beak: yellow ivory */}
           <path
-            d="M 96 74 C 96 64, 130 65, 126 90 C 118 90, 110 82, 96 74 Z"
+            d="M 90 73 C 94 65, 128 66, 126 94 C 114 96, 102 84, 90 73 Z"
             fill="#fef08a"
             stroke="#eab308"
             strokeWidth="1.5"
           />
-          {/* Lower beak: dark small base */}
+          {/* Lower beak: dark slate */}
           <path
-            d="M 104 84 C 104 80, 118 80, 114 90 C 108 90, 104 86, 104 84 Z"
-            fill="#475569"
+            d="M 98 84 C 98 80, 114 80, 112 92 C 106 92, 102 88, 98 84 Z"
+            fill="#334155"
           />
 
-          {/* EXPRESSIVE PARROT ROUND EYE (Mắt vẹt sâu tròn sáng trong) */}
+          {/* EXPRESSIVE PARROT ROUND EYE (Mắt vẹt tròn sáng lấp lánh tinh nghịch) */}
           <motion.g
             variants={eyeVariants}
             animate={state}
-            style={{ transformOrigin: '84px 76px' }}
+            style={{ transformOrigin: '80px 75px' }}
           >
             {state === 'excited' ? (
-              <path d="M 76 76 Q 84 66, 92 76" stroke="#0f172a" strokeWidth="5.5" strokeLinecap="round" fill="none" />
+              <path d="M 74 75 Q 80 67, 86 75" stroke="#0f172a" strokeWidth="4.5" strokeLinecap="round" fill="none" />
             ) : state === 'victory' ? (
               <g>
-                <path d="M 76 76 Q 84 84, 92 76" stroke="#0f172a" strokeWidth="5.5" strokeLinecap="round" fill="none" />
-                <circle cx="84" cy="76" r="9" fill="#ef4444" />
-                <circle cx="84" cy="76" r="5.5" fill="#0f172a" />
-                <circle cx="81" cy="73" r="2.5" fill="#ffffff" />
+                <path d="M 74 75 Q 80 81, 86 75" stroke="#0f172a" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+                <circle cx="80" cy="75" r="7.5" fill="#ef4444" />
+                <circle cx="80" cy="75" r="4.5" fill="#0f172a" />
+                <circle cx="78" cy="73" r="2" fill="#ffffff" />
               </g>
             ) : (
               <g>
                 {/* Yellow-orange iris */}
-                <circle cx="84" cy="76" r="10.5" fill="#f97316" />
-                <circle cx="84" cy="76" r="6" fill="#0f172a" />
-                {/* Catchlight */}
-                <circle cx="81" cy="73" r="2.8" fill="#ffffff" />
-                <circle cx="86" cy="79" r="1.0" fill="#ffffff" />
+                <circle cx="80" cy="75" r="8.5" fill="#f97316" />
+                <circle cx="80" cy="75" r="5" fill="#0f172a" />
+                {/* Catchlights */}
+                <circle cx="78" cy="72" r="2.2" fill="#ffffff" />
+                <circle cx="82" cy="77" r="0.8" fill="#ffffff" />
               </g>
             )}
           </motion.g>
 
-          {/* Cute blush */}
-          <circle cx="74" cy="91" r="5.5" fill="#fda4af" opacity="0.8" />
+          {/* Cute pink cheek blush */}
+          <circle cx="70" cy="90" r="5" fill="#fda4af" opacity="0.85" />
 
-          {/* LEFT MULTI-COLOR WING (Cánh vẹt xếp lớp sắc màu) */}
+          {/* LEFT MULTI-COLOR WING (Cánh vẹt sắc màu rực rỡ) */}
           <motion.g
             variants={leftWingVariants}
             animate={state}
             style={{ transformOrigin: '70px 105px' }}
           >
-            {/* Red outer primary feathers */}
+            {/* Red outer wing */}
             <path d="M 70 100 C 42 108, 48 145, 72 152 C 78 138, 78 114, 70 100 Z" fill="#ef4444" />
-            {/* Yellow middle feathers */}
+            {/* Yellow middle */}
             <path d="M 68 105 C 52 110, 56 136, 72 140 Z" fill="#eab308" />
-            {/* Blue inner feathers */}
+            {/* Blue tip */}
             <path d="M 66 112 C 58 115, 60 128, 70 130 Z" fill="#3b82f6" />
           </motion.g>
 
@@ -260,11 +260,11 @@ export const MascotParrot: React.FC<MascotParrotProps> = ({ state, size }) => {
             animate={state}
             style={{ transformOrigin: '130px 105px' }}
           >
-            {/* Red outer primary feathers */}
+            {/* Red outer wing */}
             <path d="M 130 100 C 158 108, 152 145, 128 152 C 122 138, 122 114, 130 100 Z" fill="#ef4444" />
-            {/* Yellow middle feathers */}
+            {/* Yellow middle */}
             <path d="M 132 105 C 148 110, 144 136, 128 140 Z" fill="#eab308" />
-            {/* Blue inner feathers */}
+            {/* Blue tip */}
             <path d="M 134 112 C 142 115, 140 128, 130 130 Z" fill="#3b82f6" />
           </motion.g>
 
@@ -274,7 +274,7 @@ export const MascotParrot: React.FC<MascotParrotProps> = ({ state, size }) => {
             <ellipse cx="112" cy="173" rx="5" ry="3.5" fill="#f59e0b" />
           </g>
 
-          {/* Victory Cap */}
+          {/* Victory Graduation Cap */}
           {state === 'victory' && (
             <g id="parrot-victory-cap">
               <polygon points="100,28 135,35 100,42 65,35" fill="#1e293b" />
@@ -296,3 +296,4 @@ export const MascotParrot: React.FC<MascotParrotProps> = ({ state, size }) => {
     </div>
   );
 };
+
