@@ -519,6 +519,11 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
 
   const selectedClass = classes.find(c => c.id === selectedClassId);
 
+  const totalHomeworks = homeworkSessions.length;
+  const pendingHomeworks = homeworkSessions.filter(cls => getSubmissionStatus(cls) === 'pending').length;
+  const reviewedHomeworks = homeworkSessions.filter(cls => getSubmissionStatus(cls) === 'reviewed').length;
+  const noSubmissionHomeworks = homeworkSessions.filter(cls => getSubmissionStatus(cls) === 'no_submission').length;
+
   return (
     <div className="space-y-6">
       <motion.div 
@@ -526,7 +531,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
         className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
       >
         <div className="flex flex-col gap-1 items-start">
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight drop-shadow-sm pb-1 animate-rainbow-text">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 animate-rainbow-text text-3d-premium">
             Homework Management
           </h1>
           <p className="text-slate-600 font-medium text-lg">Assign and grade homework directly</p>
@@ -541,17 +546,108 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
             setAssignError('');
             setShowAssignModal(true);
           }}
-          className="px-4 py-2 bg-sky-600 text-white rounded-xl font-bold flex items-center gap-2 hover:bg-sky-700 transition-all shadow-md shadow-sky-600/20"
+          className="px-4 py-2 bg-sky-600 text-white rounded-xl font-bold flex items-center gap-2 hover:bg-sky-700 transition-all shadow-md shadow-sky-600/20 border-b-4 border-sky-800 active:border-b-0 active:translate-y-1"
         >
           <BookOpen className="w-5 h-5" />
           Assign Supplementary Homework
         </button>
       </motion.div>
 
+      {/* 3D KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {/* Card 1: Total Homeworks */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-sky-400 to-sky-500 p-3 rounded-2xl text-white border-2 border-sky-300/40">
+              <BookOpen className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-sky-600 uppercase tracking-widest font-mono">TOTAL ASSIGNED</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Tổng số bài tập đã giao</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-sky-700 font-extrabold bg-sky-50 px-2.5 py-1 rounded-xl border-2 border-sky-100">Đã giao</span>
+            <span className="text-4xl font-black text-slate-800 tracking-tight">
+              <NumberTicker value={totalHomeworks} />
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Card 2: Pending Review */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40">
+              <Clock className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-amber-600 uppercase tracking-widest font-mono">PENDING GRADING</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Bài tập đang chờ chấm</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-amber-700 font-extrabold bg-amber-50 px-2.5 py-1 rounded-xl border-2 border-amber-100">Chờ chấm</span>
+            <span className="text-4xl font-black text-slate-800 tracking-tight">
+              <NumberTicker value={pendingHomeworks} />
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Card 3: Graded */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40">
+              <CheckCircle2 className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-emerald-600 uppercase tracking-widest font-mono">GRADED HOMEWORKS</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Bài tập đã hoàn thành chấm</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 px-2.5 py-1 rounded-xl border-2 border-emerald-100">Đã chấm</span>
+            <span className="text-4xl font-black text-slate-800 tracking-tight">
+              <NumberTicker value={reviewedHomeworks} />
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Card 4: Not Submitted */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-rose-400 to-rose-500 p-3 rounded-2xl text-white border-2 border-rose-300/40">
+              <AlertCircle className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-rose-600 uppercase tracking-widest font-mono">NOT SUBMITTED</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Chưa nộp / quá hạn</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-rose-700 font-extrabold bg-rose-50 px-2.5 py-1 rounded-xl border-2 border-rose-100">Chưa nộp</span>
+            <span className="text-4xl font-black text-slate-800 tracking-tight">
+              <NumberTicker value={noSubmissionHomeworks} />
+            </span>
+          </div>
+        </motion.div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left column: List of assignments */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-white/80 backdrop-blur-xl rounded-3xl border border-slate-100 shadow-sm p-4 space-y-4">
+          <div className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] p-5 space-y-4">
             {/* Search and Filters */}
             <div className="space-y-3">
               <input
@@ -661,9 +757,11 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
           {selectedClass ? (
             <motion.div
               layoutId={`detail-${selectedClass.id}`}
-              className="bg-white/80 backdrop-blur-xl rounded-3xl border border-slate-100 shadow-sm p-6 space-y-6"
+              className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] p-6 space-y-6 relative overflow-hidden"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+              <div className="bg-noise rounded-[32px]"></div>
+              <div className="relative z-10 flex flex-col gap-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-slate-100 pb-5">
                 <div>
                   <span className="text-xs font-black text-sky-600 uppercase tracking-widest">Chi tiết bài tập</span>
                   <h3 className="text-xl font-extrabold text-slate-800 mt-0.5">{getStudentName(selectedClass.studentId)}</h3>
@@ -2052,14 +2150,18 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                   </div>
                 </div>
               )}
+              </div>
             </motion.div>
           ) : (
-            <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-12 text-center text-slate-400">
-              <FileText className="w-16 h-16 text-slate-200 mx-auto mb-4" />
-              <h3 className="text-lg font-bold text-slate-700 mb-1">Chưa chọn bài tập</h3>
-              <p className="text-sm font-medium text-slate-400 max-w-sm mx-auto">
-                Hãy chọn một bài tập từ danh sách bên trái để xem câu trả lời và chấm điểm cho học sinh.
-              </p>
+            <div className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] p-12 text-center text-slate-400 relative overflow-hidden">
+              <div className="bg-noise rounded-[32px]"></div>
+              <div className="relative z-10">
+                <FileText className="w-16 h-16 text-slate-200 mx-auto mb-4" />
+                <h3 className="text-lg font-bold text-slate-700 mb-1">Chưa chọn bài tập</h3>
+                <p className="text-sm font-medium text-slate-400 max-w-sm mx-auto">
+                  Hãy chọn một bài tập từ danh sách bên trái để xem câu trả lời và chấm điểm cho học sinh.
+                </p>
+              </div>
             </div>
           )}
         </div>
@@ -2602,14 +2704,46 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                     className="flex-1 bg-sky-600 hover:bg-sky-700 text-white"
                     disabled={submitting}
                     onClick={async () => {
-                      if (!assignStudentId) { setAssignError('Please select a student'); return; }
-                      if (!assignTopic.trim()) { setAssignError('Please enter a topic'); return; }
-                      if (!addClass) { setAssignError('System error: addClass missing'); return; }
-                      if (hasHomeworkQuiz && quizQuestions.length === 0) { setAssignError('Vui lòng thêm ít nhất một câu hỏi hoặc chuyển sang đính kèm file.'); return; }
+                      if (!assignStudentId) {
+                        const msg = 'Please select a student';
+                        setAssignError(msg);
+                        toast.error(msg);
+                        return;
+                      }
+                      if (!assignTopic.trim()) {
+                        const msg = 'Please enter a topic';
+                        setAssignError(msg);
+                        toast.error(msg);
+                        return;
+                      }
+                      if (!addClass) {
+                        const msg = 'System error: addClass missing';
+                        setAssignError(msg);
+                        toast.error(msg);
+                        return;
+                      }
+                      if (hasHomeworkQuiz && quizQuestions.length === 0) {
+                        const msg = 'Vui lòng thêm ít nhất một câu hỏi hoặc chuyển sang đính kèm file.';
+                        setAssignError(msg);
+                        toast.error(msg);
+                        return;
+                      }
+                      if (!hasHomeworkQuiz && !assignFile) {
+                        const msg = 'Vui lòng tải lên tệp đính kèm bài tập (PDF, Word, Ảnh) hoặc chọn hình thức Trắc nghiệm trực tuyến.';
+                        setAssignError(msg);
+                        toast.error(msg);
+                        return;
+                      }
                       
                       setSubmitting(true);
                       try {
-                        const newHomeworkId = crypto.randomUUID();
+                        const generateUUID = () => {
+                          if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+                            return crypto.randomUUID();
+                          }
+                          return 'hw_' + Math.random().toString(36).substring(2, 15) + '_' + Date.now().toString(36);
+                        };
+                        const newHomeworkId = generateUUID();
                         await addClass({
                           id: newHomeworkId,
                           studentId: assignStudentId,
@@ -2649,8 +2783,10 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                         setQuizQuestions([]);
                         setHasHomeworkQuiz(false);
                         setQuizGenFile(null);
-                      } catch (err) {
-                        setAssignError('Error creating homework');
+                      } catch (err: any) {
+                        const msg = err?.message || 'Error creating homework';
+                        setAssignError(msg);
+                        toast.error(msg);
                       } finally {
                         setSubmitting(false);
                       }

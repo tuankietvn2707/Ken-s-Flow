@@ -36,15 +36,17 @@ export default function MonthPicker({ selectedMonth, onMonthChange }: MonthPicke
         initial={{ opacity: 0, x: 20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ delay: 0.4, duration: 0.8, ease: [0.32, 0.72, 0, 1] }}
+        whileHover={{ y: -3 }}
+        whileTap={{ y: 1 }}
         type="button"
         onClick={() => setIsMonthPickerOpen(!isMonthPickerOpen)}
-        className={`flex items-center gap-3 border transition-all duration-300 rounded-2xl px-5 py-3.5 shadow-sm hover:shadow-md ${
+        className={`flex items-center gap-3 border-2 rounded-2xl px-5 py-3.5 transition-all duration-100 shadow-xs ${
           isMonthPickerOpen 
-            ? 'bg-indigo-600 border-indigo-600 text-white shadow-indigo-500/20' 
-            : 'bg-white border-slate-200 hover:border-indigo-200 text-slate-700'
+            ? 'bg-indigo-600 border-indigo-700 border-b-[5px] border-b-indigo-800 text-white' 
+            : 'bg-white border-slate-200 border-b-[5px] border-b-slate-300/90 text-slate-700 hover:border-indigo-300 hover:border-b-indigo-500'
         }`}
       >
-        <div className={`p-1.5 rounded-lg ${isMonthPickerOpen ? 'bg-white/20' : 'bg-indigo-50'}`}>
+        <div className={`p-1.5 rounded-xl border ${isMonthPickerOpen ? 'bg-white/20 border-white/20' : 'bg-indigo-50 border-indigo-100/60'}`}>
           <Calendar className={`w-5 h-5 ${isMonthPickerOpen ? 'text-white' : 'text-indigo-600'}`} />
         </div>
         <div className="flex flex-col text-left">
@@ -59,20 +61,20 @@ export default function MonthPicker({ selectedMonth, onMonthChange }: MonthPicke
       </motion.button>
 
       {isMonthPickerOpen && (
-        <div className="absolute right-0 top-[calc(100%+0.5rem)] w-[300px] bg-white rounded-3xl shadow-[0_24px_80px_-12px_rgba(0,0,0,0.2)] border border-slate-100/80 p-5 origin-top-right animate-in fade-in zoom-in-95 duration-200">
-          <div className="flex items-center justify-between mb-5 bg-slate-50 rounded-2xl p-2 border border-slate-100">
+        <div className="absolute left-0 md:left-auto md:right-0 top-[calc(100%+0.5rem)] w-[300px] max-w-[calc(100vw-32px)] bg-white rounded-3xl shadow-[0_24px_80px_-12px_rgba(0,0,0,0.2)] border-2 border-slate-200/80 p-5 origin-top-left md:origin-top-right animate-in fade-in zoom-in-95 duration-200">
+          <div className="flex items-center justify-between mb-5 bg-slate-50 rounded-2xl p-2 border-2 border-slate-200/60">
             <button 
               type="button"
               onClick={() => setPickerYear(y => y - 1)} 
-              className="p-2 hover:bg-white rounded-xl text-slate-500 transition-all hover:shadow-sm"
+              className="p-2 hover:bg-white rounded-xl text-slate-500 border border-transparent hover:border-slate-200 active:translate-y-[1px] transition-all hover:shadow-xs"
             >
               <ChevronDown className="w-5 h-5 rotate-90" />
             </button>
-            <span className="font-extrabold text-slate-800 tracking-tight text-xl">{pickerYear}</span>
+            <span className="font-black text-slate-800 tracking-tight text-xl">{pickerYear}</span>
             <button 
               type="button"
               onClick={() => setPickerYear(y => y + 1)} 
-              className="p-2 hover:bg-white rounded-xl text-slate-500 transition-all hover:shadow-sm"
+              className="p-2 hover:bg-white rounded-xl text-slate-500 border border-transparent hover:border-slate-200 active:translate-y-[1px] transition-all hover:shadow-xs"
             >
               <ChevronDown className="w-5 h-5 -rotate-90" />
             </button>
@@ -90,10 +92,10 @@ export default function MonthPicker({ selectedMonth, onMonthChange }: MonthPicke
                     onMonthChange(value);
                     setIsMonthPickerOpen(false);
                   }}
-                  className={`py-3 text-sm font-bold rounded-2xl transition-all ${
+                  className={`py-2.5 text-sm font-black rounded-xl border-2 transition-all duration-75 active:translate-y-[2px] ${
                     isSelected 
-                      ? 'bg-gradient-to-br from-indigo-500 to-indigo-600 text-white shadow-lg shadow-indigo-500/30 ring-2 ring-indigo-500 ring-offset-2 ring-offset-white' 
-                      : 'text-slate-600 bg-white hover:bg-indigo-50 hover:text-indigo-700 border border-slate-100 hover:border-indigo-200'
+                      ? 'bg-indigo-600 border-indigo-700 border-b-[4px] border-b-indigo-800 text-white active:border-b-[2px]' 
+                      : 'text-slate-700 bg-white hover:bg-indigo-50 hover:text-indigo-700 border-slate-200 border-b-[4px] border-b-slate-300 active:border-b-[2px]'
                   }`}
                 >
                   {name}
@@ -109,7 +111,7 @@ export default function MonthPicker({ selectedMonth, onMonthChange }: MonthPicke
                 onMonthChange(`${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`);
                 setIsMonthPickerOpen(false);
               }}
-              className="flex items-center gap-2 text-sm font-bold text-indigo-600 bg-indigo-50 px-6 py-2.5 rounded-full hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
+              className="flex items-center gap-2 text-sm font-black text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 border-b-[4px] border-b-indigo-300 active:border-b-[2px] active:translate-y-[1px] px-6 py-2.5 rounded-full transition-colors"
             >
               Current Month Data
             </button>

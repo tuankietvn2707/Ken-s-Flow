@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { 
   FileText, Calendar, Download, Send, ChevronDown, Star, Check, Mic, 
-  X, AlertTriangle, Upload, Clock, Paperclip 
+  X, AlertTriangle, Upload, Clock, Paperclip, Award, BookOpen
 } from 'lucide-react';
 import { ClassSession } from '../../types';
 import { AudioRecorder } from './AudioRecorder';
@@ -133,131 +133,202 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
     <motion.div 
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-4"
+      className="space-y-4 text-left"
     >
       {homeworkSessions.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center border border-sky-50 shadow-lg shadow-sky-800/5">
+        <div className="bg-white rounded-3xl p-12 text-center border-2 border-slate-200 shadow-[0_6px_0_0_#cbd5e1]">
           <FileText className="w-16 h-16 text-slate-200 mx-auto mb-4" />
-          <h3 className="text-lg font-bold text-slate-700 mb-1">Chưa có bài tập nào</h3>
+          <h3 className="text-lg font-black text-slate-700 mb-1">Chưa có bài tập nào</h3>
           <p className="text-sm font-medium text-slate-400 max-w-sm mx-auto">
             Tuyệt vời! Hiện tại bạn không có bài tập về nhà nào cần hoàn thành.
           </p>
         </div>
       ) : (
-        paginatedHomework.map(cls => {
-          const isSelectedForSubmit = selectedHomeworkId === cls.id;
-          const status = getHomeworkStatusText(cls);
-          const hasQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
-          const hasFile = !!cls.homeworkFile;
-          const hasFeedback = !!cls.teacherFeedback;
-          const isExpanded = expandedHomeworkIds[cls.id] !== undefined
-            ? expandedHomeworkIds[cls.id]
-            : !hasFeedback;
-          
-          return (
-            <div key={cls.id} id={`homework-card-${cls.id}`} className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition-shadow">
-              {/* Header of homework card */}
-              <div 
-                onClick={() => {
-                  setExpandedHomeworkIds(prev => ({
-                    ...prev,
-                    [cls.id]: !isExpanded
-                  }));
-                }}
-                className="p-8 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-6 cursor-pointer hover:bg-slate-50/40 transition-colors select-none group"
-              >
-                <div className="text-left">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider ${status.color}`}>
-                      {status.text}
-                    </span>
-                    {hasFeedback && (
-                      <span className="px-2 py-1 bg-amber-50 text-amber-700 text-[10px] font-black rounded border border-amber-100 flex items-center gap-1">
-                        {isExpanded ? 'Đang mở rộng' : 'Đã chấm • Click để xem chi tiết ⬇'}
-                      </span>
-                    )}
-                  </div>
-                  <h4 className="font-extrabold text-xl text-slate-800 mt-3 flex items-center gap-2 flex-wrap text-left">
-                    {cls.type === 'exam_solve' && <span className="text-[10px] bg-sky-100 text-sky-600 px-2 py-0.5 rounded uppercase tracking-widest font-black shrink-0">Exam Solve</span>}
-                    {hasQuiz && hasFile ? '📝📎' : hasQuiz ? '📝' : '📎'} {cls.topic}
-                  </h4>
-                  <p className="text-sm font-bold text-slate-400 flex items-center gap-1.5 mt-2">
-                    <Calendar className="w-4 h-4" />
-                    Học ngày: {new Date(cls.date).toLocaleDateString('vi-VN')} {cls.time ? `• ${cls.time}` : ''}
-                  </p>
-                </div>
+        <div className="space-y-6">
 
-                <div className="flex flex-wrap items-center gap-3">
-                  {cls.homeworkFile && (
-                    <button
-                      type="button"
-                      disabled={downloadingFileId !== null}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDownloadHomework(cls);
-                      }}
-                      className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer border relative overflow-hidden ${
-                        downloadingFileId === cls.id 
-                          ? 'text-sky-700 bg-sky-100 border-sky-200 pointer-events-none' 
-                          : 'text-sky-600 bg-sky-50 hover:bg-sky-100/65 border-sky-100'
-                      }`}
-                    >
-                      {downloadingFileId === cls.id && (
-                        <div className="absolute inset-y-0 left-0 bg-sky-200/50 transition-all duration-200" style={{ width: `${downloadProgress}%` }} />
-                      )}
-                      <span className="relative flex items-center gap-1.5">
-                        {downloadingFileId === cls.id ? (
-                          <>
-                            <span className="w-3.5 h-3.5 border-2 border-sky-700 border-t-transparent rounded-full animate-spin shrink-0" />
-                            Đang tải ({downloadProgress}%)
-                          </>
+          {paginatedHomework.map((cls, idx) => {
+            const isSelectedForSubmit = selectedHomeworkId === cls.id;
+            const status = getHomeworkStatusText(cls);
+            const hasQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
+            const hasFile = !!cls.homeworkFile;
+            const hasFeedback = !!cls.teacherFeedback;
+            const isExpanded = expandedHomeworkIds[cls.id] !== undefined
+              ? expandedHomeworkIds[cls.id]
+              : !hasFeedback;
+
+            const quizSubmitted = !!cls.studentQuizSubmission && !cls.studentQuizSubmission.isDraft;
+            const fileSubmitted = !!cls.studentSubmission && !cls.studentSubmission.isDraft;
+            
+            const quizDraft = !!cls.studentQuizSubmission && cls.studentQuizSubmission.isDraft;
+            const fileDraft = !!cls.studentSubmission && cls.studentSubmission.isDraft;
+
+            let isDone = false;
+            if (hasQuiz && hasFile) {
+              isDone = quizSubmitted && fileSubmitted;
+            } else if (hasQuiz) {
+              isDone = quizSubmitted;
+            } else if (hasFile) {
+              isDone = fileSubmitted;
+            }
+
+            let isDraft = false;
+            if (hasQuiz && hasFile) {
+              isDraft = quizDraft || fileDraft;
+            } else if (hasQuiz) {
+              isDraft = quizDraft;
+            } else if (hasFile) {
+              isDraft = fileDraft;
+            }
+
+            const isActive = !isDone && !isDraft;
+            const mascotIdx = idx % 3;
+            
+            return (
+              <div key={cls.id} id={`homework-card-${cls.id}`} className="relative group/item text-left">
+                
+                {/* UPGRADED PREMIUM LIGHT CARD WITH TACTILE COLORED LEFT ACCENT BORDER */}
+                <div className={`relative flex flex-col w-full rounded-[28px] overflow-hidden border-2 transition-all duration-200 text-left bg-white ${
+                  isDone 
+                    ? 'border-slate-200/90 border-l-8 border-l-emerald-500 shadow-[0_6px_0_0_#cbd5e1] hover:translate-y-[1px] hover:shadow-[0_5px_0_0_#cbd5e1]'
+                    : isDraft
+                      ? 'border-slate-200/90 border-l-8 border-l-amber-500 shadow-[0_6px_0_0_#fde68a] hover:translate-y-[1px] hover:shadow-[0_5px_0_0_#fde68a]'
+                      : 'border-slate-200/95 border-l-8 border-l-sky-500 shadow-[0_6px_0_0_#cbd5e1] hover:translate-y-[1px] hover:shadow-[0_5px_0_0_#cbd5e1]'
+                }`}>
+                  {/* Card Header Content */}
+                  <div 
+                    onClick={() => {
+                      setExpandedHomeworkIds(prev => ({
+                        ...prev,
+                        [cls.id]: !isExpanded
+                      }));
+                    }}
+                    className="p-6 md:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 cursor-pointer select-none group"
+                  >
+                    <div className="flex items-start gap-4 flex-1 min-w-0 text-left">
+                      
+                      {/* Elegant Minimalist Task Badge instead of mascot */}
+                      <div className={`w-14 h-14 rounded-2xl border flex items-center justify-center shrink-0 relative shadow-sm transition-colors duration-200 ${
+                        isDone 
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-600' 
+                          : isDraft 
+                            ? 'border-amber-200 bg-amber-50 text-amber-600' 
+                            : 'border-sky-200 bg-sky-50 text-sky-600'
+                      }`}>
+                        {isDone ? (
+                          <Award className="w-7 h-7 stroke-[2]" />
+                        ) : isDraft ? (
+                          <Clock className="w-7 h-7 stroke-[2] animate-pulse" />
                         ) : (
-                          <>
-                            <Download className="w-3.5 h-3.5" />
-                            Tải đề bài
-                          </>
+                          <BookOpen className="w-7 h-7 stroke-[2]" />
                         )}
-                      </span>
-                    </button>
-                  )}
+                        
+                        <div className={`absolute -bottom-1.5 px-2 py-0.5 rounded-md text-[8px] font-black uppercase text-white shadow-xs leading-none border ${
+                          isDone ? 'bg-emerald-500 border-emerald-600' : isDraft ? 'bg-amber-500 border-amber-600' : 'bg-sky-500 border-sky-600'
+                        }`}>
+                          Bài {idx + 1}
+                        </div>
+                      </div>
 
-                  {hasQuiz && (!cls.studentQuizSubmission || cls.studentQuizSubmission.isDraft) && (!isSelectedForSubmit || activeHomeworkFormType !== 'quiz') && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSelectHomeworkForSubmission(cls, 'quiz');
-                      }}
-                      className="px-5 py-2.5 text-sm font-bold text-white bg-teal-500 hover:bg-teal-600 rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-sm"
-                    >
-                      <Send className="w-4 h-4" />
-                      {cls.studentQuizSubmission?.isDraft ? 'Tiếp tục làm bài' : 'Làm bài Online'}
-                    </button>
-                  )}
+                      <div className="text-left flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {isActive ? (
+                            <span className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-sky-100 text-sky-700 border border-sky-200 shadow-xs animate-pulse">
+                              Nhiệm vụ mới! Đang học
+                            </span>
+                          ) : (
+                            <span className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider ${status.color}`}>
+                              {status.text}
+                            </span>
+                          )}
+                          {hasFeedback && (
+                            <span className="px-2 py-1 text-[10px] font-black rounded border flex items-center gap-1 bg-amber-50 border-amber-100 text-amber-700">
+                              {isExpanded ? 'Đang mở rộng' : 'Đã chấm • Click để xem nhận xét ⬇'}
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="font-black text-lg md:text-xl mt-3 flex items-center gap-2 flex-wrap text-left leading-snug text-slate-800">
+                          {cls.type === 'exam_solve' && (
+                            <span className="text-[10px] bg-red-500 text-white px-2 py-0.5 rounded-md uppercase tracking-wider font-black shrink-0">
+                              Khảo Sát
+                            </span>
+                          )}
+                          {hasQuiz && hasFile ? '📚📁' : hasQuiz ? '📚' : '📁'} {cls.topic}
+                        </h4>
+                        <p className="text-xs md:text-sm font-bold flex items-center gap-1.5 mt-2 text-slate-400">
+                          <Calendar className="w-4 h-4" />
+                          Lớp học ngày: {new Date(cls.date).toLocaleDateString('vi-VN')} {cls.time ? `• ${cls.time}` : ''}
+                        </p>
+                      </div>
+                    </div>
 
-                  {hasFile && (!cls.studentSubmission || cls.studentSubmission.isDraft) && (!isSelectedForSubmit || activeHomeworkFormType !== 'file') && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSelectHomeworkForSubmission(cls, 'file');
-                      }}
-                      className="px-5 py-2.5 text-sm font-bold text-white bg-sky-500 hover:bg-sky-600 rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-sm"
-                    >
-                      <Send className="w-4 h-4" />
-                      {cls.studentSubmission?.isDraft ? 'Tiếp tục làm/nộp bài' : 'Nộp bài tự luận/file'}
-                    </button>
-                  )}
+                    {/* Desktop Right Side Action Group */}
+                    <div className="flex flex-wrap items-center gap-3 shrink-0">
+                      {cls.homeworkFile && (
+                        <button
+                          type="button"
+                          disabled={downloadingFileId !== null}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDownloadHomework(cls);
+                          }}
+                          className="px-4 py-2.5 text-xs font-black rounded-xl transition-all flex items-center gap-1.5 cursor-pointer border relative overflow-hidden shadow-xs text-sky-600 bg-sky-50 hover:bg-sky-100/65 border-sky-100"
+                        >
+                          {downloadingFileId === cls.id && (
+                            <div className="absolute inset-y-0 left-0 bg-sky-200/50 transition-all duration-200" style={{ width: `${downloadProgress}%` }} />
+                          )}
+                          <span className="relative flex items-center gap-1.5">
+                            {downloadingFileId === cls.id ? (
+                              <>
+                                <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin shrink-0" />
+                                Đang tải ({downloadProgress}%)
+                              </>
+                            ) : (
+                              <>
+                                <Download className="w-3.5 h-3.5" />
+                                Tải đề bài
+                              </>
+                            )}
+                          </span>
+                        </button>
+                      )}
 
-                  <div className="p-2 rounded-xl bg-slate-50 border border-slate-100 text-slate-400 group-hover:text-slate-600 transition-colors shrink-0">
-                    <ChevronDown className={`w-5 h-5 transform transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`} />
+                      {hasQuiz && (!cls.studentQuizSubmission || cls.studentQuizSubmission.isDraft) && (!isSelectedForSubmit || activeHomeworkFormType !== 'quiz') && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectHomeworkForSubmission(cls, 'quiz');
+                          }}
+                          className="px-5 py-2.5 text-sm font-black rounded-xl transition-all flex items-center gap-2 cursor-pointer border-2 bg-teal-500 hover:bg-teal-600 text-white border-teal-600 shadow-[0_3px_0_0_#0f766e] active:translate-y-[2px] active:shadow-none"
+                        >
+                          <Send className="w-4 h-4" />
+                          {cls.studentQuizSubmission?.isDraft ? 'Tiếp tục làm bài' : 'Làm bài Online'}
+                        </button>
+                      )}
+
+                      {hasFile && (!cls.studentSubmission || cls.studentSubmission.isDraft) && (!isSelectedForSubmit || activeHomeworkFormType !== 'file') && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectHomeworkForSubmission(cls, 'file');
+                          }}
+                          className="px-5 py-2.5 text-sm font-black rounded-xl transition-all flex items-center gap-2 cursor-pointer border-2 bg-sky-500 hover:bg-sky-600 text-white border-sky-600 shadow-[0_3px_0_0_#0369a1] active:translate-y-[2px] active:shadow-none"
+                        >
+                          <Send className="w-4 h-4" />
+                          {cls.studentSubmission?.isDraft ? 'Tiếp tục làm/nộp bài' : 'Nộp bài tự luận/file'}
+                        </button>
+                      )}
+
+                      <div className="p-2 rounded-xl border transition-colors shrink-0 bg-slate-50 border-slate-100 text-slate-400 group-hover:text-slate-600 group-hover:bg-slate-100">
+                        <ChevronDown className={`w-4.5 h-4.5 transform transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`} />
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
 
-              {/* Content / Submission Detail / Feedback */}
-              <div className={`p-8 bg-slate-50/20 space-y-6 ${isExpanded ? 'block' : 'hidden'}`}>
-                {/* Teacher Feedback if graded */}
+                  {/* Content / Submission Detail / Feedback */}
+                  <div className={`p-8 bg-slate-50/25 border-t border-slate-100 space-y-6 ${isExpanded ? 'block' : 'hidden'}`}>
+                    {/* Teacher Feedback if graded */}
                 {cls.teacherFeedback && (
                   <div className="bg-emerald-50/40 border border-emerald-100/50 rounded-2xl p-6 space-y-4 text-left">
                     <div className="flex items-center justify-between">
@@ -701,28 +772,12 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                 )}
 
                 {/* Interactive submission form */}
-                {isSelectedForSubmit && (
-                  activeHomeworkFormType === 'quiz' ? (
-                    <DuolingoQuiz
-                      cls={cls}
-                      quizAnswers={quizAnswers}
-                      setQuizAnswers={setQuizAnswers}
-                      handleSubmitQuiz={handleSubmitQuiz}
-                      submittingAnswer={submittingAnswer}
-                      autoSaveStatus={autoSaveStatus}
-                      fileError={fileError}
-                      setFileError={setFileError}
-                      onClose={() => {
-                        setSelectedHomeworkId(null);
-                        setActiveHomeworkFormType(null);
-                      }}
-                    />
-                  ) : (
-                    <motion.div 
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      className="bg-white/80 backdrop-blur-xl border border-sky-100 rounded-2xl p-5 space-y-4 shadow-sm text-left"
-                    >
+                {isSelectedForSubmit && activeHomeworkFormType === 'file' && (
+                  <motion.div 
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    className="bg-white/80 backdrop-blur-xl border border-sky-100 rounded-2xl p-5 space-y-4 shadow-sm text-left"
+                  >
                       <div className="flex items-center justify-between">
                         <h5 className="text-sm font-black text-slate-800 flex items-center gap-1.5">
                           <Send className="w-4 h-4 text-sky-500" />
@@ -940,13 +995,14 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                         </div>
                       </div>
                     </motion.div>
-                  )
                 )}
               </div>
             </div>
-          );
-        })
-      )}
+          </div>
+        );
+      })}
+    </div>
+  )}
     </motion.div>
   );
 };

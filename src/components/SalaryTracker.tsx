@@ -211,12 +211,15 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
     <div className="space-y-8 pb-10">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex flex-col gap-1 items-start">
-          <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Salary Management</h1>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 animate-rainbow-text text-3d-premium">Salary Management</h1>
           <p className="text-slate-600 font-medium text-lg">Track fixed income and deductions</p>
         </div>
-        <Button onClick={openAddModal} className="flex items-center gap-2 whitespace-nowrap shadow-md">
-          <Plus className="w-5 h-5" />
-          Add Salary Slip
+        <Button 
+          onClick={openAddModal} 
+          className="flex items-center gap-2 whitespace-nowrap text-white font-black h-12 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-2 border-emerald-600 border-b-[6px] border-b-emerald-700 active:border-b-[2px] active:translate-y-[4px] shadow-[0_4px_12px_rgba(16,185,129,0.15)] hover:shadow-[0_8px_20px_rgba(16,185,129,0.3)] transition-all duration-75 select-none shrink-0"
+        >
+          <Plus className="w-5 h-5 shrink-0" />
+          <span>Add Salary Slip</span>
         </Button>
       </div>
 
@@ -229,116 +232,113 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
         {/* Card 1: Latest Net Income */}
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
-          whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
-          whileTap={{ scale: 0.985 }}
-          className="bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(56,189,248,0.15)] overflow-hidden rounded-[28px] group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-sky-200/40 to-sky-100/10 rounded-full -mr-6 -mt-6 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
-          <div className="relative z-10 flex flex-col h-full justify-between">
+          <div className="bg-noise rounded-[24px]"></div>
+          <div className="relative z-10 flex flex-col h-full justify-between w-full">
             <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-br from-sky-400 to-sky-50 p-3 rounded-2xl shadow-md text-white group-hover:rotate-6 transition-transform duration-300">
+              <div className="p-2.5 rounded-xl bg-sky-50 border-2 border-slate-100 text-sky-600">
                 <Banknote className="h-5 w-5" />
               </div>
               <div className="flex flex-col text-left">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Latest Net Income</span>
-                <span className="text-xs font-semibold text-slate-500 mt-0.5">Thu nhập ròng gần nhất</span>
+                <span className="text-xs font-black text-slate-500 uppercase tracking-widest font-mono">Latest Net Income</span>
+                <span className="text-[13px] font-semibold text-slate-400 mt-0.5">Thu nhập ròng gần nhất</span>
               </div>
             </div>
             <div className="mt-6 flex items-baseline justify-between">
               {latestSlip ? (
-                <span className="text-xs text-sky-600/80 font-bold bg-sky-50 px-2.5 py-1 rounded-lg flex items-center gap-1">
+                <span className="text-xs text-sky-600/80 font-bold bg-sky-50 px-2.5 py-1 rounded-lg flex items-center gap-1 border border-sky-100">
                   <Calendar className="w-3 h-3" /> Tháng {latestSlip.month}
                 </span>
               ) : (
-                <span className="text-xs text-sky-600/80 font-bold bg-sky-50 px-2.5 py-1 rounded-lg">Chưa có dữ liệu</span>
+                <span className="text-xs text-sky-600/80 font-bold bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-100">Chưa có dữ liệu</span>
               )}
-              <span className="text-2xl font-display font-black text-slate-800 tracking-tight">
+              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
                 <NumberTicker value={latestNet} isCurrency={true} />
               </span>
             </div>
           </div>
-          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
 
         {/* Card 2: 6-Month Average */}
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
-          whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
-          whileTap={{ scale: 0.985 }}
-          className="bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(16,185,129,0.15)] overflow-hidden rounded-[28px] group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-emerald-200/40 to-emerald-100/10 rounded-full -mr-6 -mt-6 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
-          <div className="relative z-10 flex flex-col h-full justify-between">
+          <div className="bg-noise rounded-[24px]"></div>
+          <div className="relative z-10 flex flex-col h-full justify-between w-full">
             <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-br from-emerald-400 to-emerald-50 p-3 rounded-2xl shadow-md text-white group-hover:rotate-6 transition-transform duration-300">
+              <div className="p-2.5 rounded-xl bg-emerald-50 border-2 border-slate-100 text-emerald-600">
                 <TrendingUp className="h-5 w-5" />
               </div>
               <div className="flex flex-col text-left">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">6-Month Average</span>
-                <span className="text-xs font-semibold text-slate-500 mt-0.5">Trung bình 6 tháng</span>
+                <span className="text-xs font-black text-slate-500 uppercase tracking-widest font-mono">6-Month Average</span>
+                <span className="text-[13px] font-semibold text-slate-400 mt-0.5">Trung bình 6 tháng</span>
               </div>
             </div>
             <div className="mt-6 flex items-baseline justify-between">
-              <span className="text-xs text-emerald-600/80 font-bold bg-emerald-50 px-2.5 py-1 rounded-lg">Định kỳ</span>
-              <span className="text-2xl font-display font-black text-slate-800 tracking-tight">
+              <span className="text-xs text-emerald-600/80 font-bold bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">Định kỳ</span>
+              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
                 <NumberTicker value={averageNet} isCurrency={true} />
               </span>
             </div>
           </div>
-          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
 
         {/* Card 3: Personal Income Tax */}
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
-          whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
-          whileTap={{ scale: 0.985 }}
-          className="bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(244,63,94,0.15)] overflow-hidden rounded-[28px] group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
         >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-rose-200/40 to-rose-100/10 rounded-full -mr-6 -mt-6 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
-          <div className="relative z-10 flex flex-col h-full justify-between">
+          <div className="bg-noise rounded-[24px]"></div>
+          <div className="relative z-10 flex flex-col h-full justify-between w-full">
             <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-br from-rose-400 to-rose-50 p-3 rounded-2xl shadow-md text-white group-hover:rotate-6 transition-transform duration-300">
+              <div className="p-2.5 rounded-xl bg-rose-50 border-2 border-slate-100 text-rose-600">
                 <Receipt className="h-5 w-5" />
               </div>
               <div className="flex flex-col text-left">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Personal Income Tax</span>
-                <span className="text-xs font-semibold text-slate-500 mt-0.5">Thuế TNCN năm {currentYearStr}</span>
+                <span className="text-xs font-black text-slate-500 uppercase tracking-widest font-mono">Personal Income Tax</span>
+                <span className="text-[13px] font-semibold text-slate-400 mt-0.5">Thuế TNCN năm {currentYearStr}</span>
               </div>
             </div>
             <div className="mt-6 flex items-baseline justify-between">
-              <span className="text-xs text-rose-600/80 font-bold bg-rose-50 px-2.5 py-1 rounded-lg">Tổng lũy kế</span>
-              <span className="text-2xl font-display font-black text-slate-800 tracking-tight">
+              <span className="text-xs text-rose-600/80 font-bold bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-100">Tổng lũy kế</span>
+              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
                 <NumberTicker value={currentYearTax} isCurrency={true} />
               </span>
             </div>
           </div>
-          <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
         </motion.div>
       </motion.div>
 
       {chartData.length > 0 && (
-        <div className="bg-white/90  border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-6 md:p-8 rounded-[24px]">
-          <h2 className="text-xl font-extrabold text-sky-950 mb-6 tracking-tight">Net Income Trend (12 Months)</h2>
-          <div className="h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorNet" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} dy={10} />
-                <YAxis axisLine={false} tickLine={false} tickFormatter={(val) => `${(val / 1000000).toFixed(0)}M`} tick={{ fontSize: 12, fill: '#64748b' }} dx={-10} />
-                <Tooltip 
-                  formatter={(value: number) => formatVND(value)}
-                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}
-                />
-                <Area type="monotone" dataKey="net" stroke="#0ea5e9" strokeWidth={3} fillOpacity={1} fill="url(#colorNet)" />
-              </AreaChart>
-            </ResponsiveContainer>
+        <div className="bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300 shadow-[0_8px_24px_rgba(0,0,0,0.02)] p-6 md:p-8 rounded-[32px] relative overflow-hidden group">
+          <div className="bg-noise rounded-[32px]"></div>
+          <div className="relative z-10">
+            <h2 className="text-xl font-extrabold text-sky-950 mb-6 tracking-tight">Net Income Trend (12 Months)</h2>
+            <div className="h-[300px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="colorNet" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tickFormatter={(val) => `${(val / 1000000).toFixed(0)}M`} tick={{ fontSize: 12, fill: '#64748b' }} dx={-10} />
+                  <Tooltip 
+                    formatter={(value: number) => formatVND(value)}
+                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}
+                  />
+                  <Area type="monotone" dataKey="net" stroke="#0ea5e9" strokeWidth={3} fillOpacity={1} fill="url(#colorNet)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       )}
@@ -363,83 +363,85 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                 const net = gross - deducts;
                 
                 return (
-                  <motion.div key={slip.id} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} className="bg-white/90  p-6 md:p-8 rounded-[24px] border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_8px_40px_rgb(14,165,233,0.08)] transition-all duration-300 flex flex-col relative group overflow-hidden">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/50 rounded-full  -mr-10 -mt-10 opacity-50 group-hover:bg-sky-200/50 transition-colors pointer-events-none"></div>
-                    <div className="absolute bottom-0 left-0 w-32 h-32 bg-indigo-100/50 rounded-full  -ml-10 -mb-10 opacity-50 group-hover:bg-indigo-200/50 transition-colors pointer-events-none"></div>
-                    
-                    <div className="flex justify-between items-start mb-6 relative z-10 border-b border-slate-100 pb-5">
-                      <div>
-                        {slip.companyName && (
-                          <div className="flex items-center gap-1.5 text-sm font-bold text-indigo-600 mb-2">
-                             <Building className="w-4 h-4" />
-                             {slip.companyName}
+                  <motion.div key={slip.id} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} 
+                    className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] p-6 md:p-8 rounded-[24px] flex flex-col relative group overflow-hidden"
+                  >
+                    <div className="bg-noise rounded-[24px]"></div>
+                    <div className="relative z-10 flex flex-col h-full flex-1">
+                      <div className="flex justify-between items-start mb-6 border-b border-slate-100 pb-5">
+                        <div>
+                          {slip.companyName && (
+                            <div className="flex items-center gap-1.5 text-sm font-bold text-indigo-600 mb-2">
+                               <Building className="w-4 h-4" />
+                               {slip.companyName}
+                            </div>
+                          )}
+                          <div className="flex items-center gap-3 mb-1">
+                            <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">Month {slip.month}</h3>
+                            {slip.status === 'received' ? (
+                              <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full border border-emerald-200 shadow-sm">
+                                <CheckCircle2 className="w-3.5 h-3.5" /> Received
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2 py-1 rounded-full border border-amber-200 shadow-sm">
+                                <CircleDashed className="w-3.5 h-3.5" /> Pending
+                              </span>
+                            )}
                           </div>
-                        )}
-                        <div className="flex items-center gap-3 mb-1">
-                          <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">Month {slip.month}</h3>
-                          {slip.status === 'received' ? (
-                            <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full border border-emerald-200 shadow-sm">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Received
-                            </span>
-                          ) : (
-                            <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2 py-1 rounded-full border border-amber-200 shadow-sm">
-                              <CircleDashed className="w-3.5 h-3.5" /> Pending
-                            </span>
+                          <p className="text-sm font-medium text-slate-500 flex items-center gap-2 mt-2">
+                            <Calendar className="w-4 h-4" />
+                            Date: {parseDateSafe(slip.receivedDate).toLocaleDateString('vi-VN')}
+                            <span className="text-slate-300">|</span>
+                            {slip.paymentMethod === 'banking' ? 'Banking' : 'Cash'}
+                          </p>
+                        </div>
+                        
+                        <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button onClick={() => openEditModal(slip)} className="p-2 bg-slate-50 text-slate-600 rounded-xl hover:bg-sky-50 hover:text-sky-600 transition-colors shadow-sm border border-slate-100">
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => {
+                            if (window.confirm('Are you sure you want to delete this slip?')) deleteSalarySlip(slip.id);
+                          }} className="p-2 bg-slate-50 text-slate-600 rounded-xl hover:bg-rose-50 hover:text-rose-600 transition-colors shadow-sm border border-slate-100">
+                            <Trash className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-2 text-sm text-slate-600 flex-1">
+                        <div className="space-y-3 p-4 bg-emerald-50/40 rounded-2xl border border-emerald-100/50 hover:border-emerald-200/60 transition-colors shadow-sm">
+                          <p className="font-bold text-emerald-700 border-b border-emerald-100/60 pb-2 mb-3 tracking-tight uppercase text-xs flex items-center gap-1.5">
+                             <Plus className="w-3.5 h-3.5" /> Incomes
+                          </p>
+                          <div className="flex justify-between items-center bg-white border border-slate-100 px-3 py-2 rounded-lg"><span>Base Salary:</span> <span className="font-bold text-emerald-800">{formatVND(slip.baseSalary)}</span></div>
+                          {slip.allowances?.map((a, i) => (
+                             <div key={i} className="flex justify-between items-center px-3 py-1"><span>{a.label}:</span> <span className="font-semibold text-emerald-800">{formatVND(a.amount)}</span></div>
+                          ))}
+                          {slip.bonus > 0 && (
+                            <div className="flex justify-between items-center px-3 py-1 mt-1 border-t border-emerald-100/50 pt-2">
+                              <span title={slip.bonusNote} className="truncate max-w-[120px]">Bonus {slip.bonusNote ? `(${slip.bonusNote})` : ''}:</span> 
+                              <span className="font-bold text-emerald-800">+{formatVND(slip.bonus)}</span>
+                            </div>
                           )}
                         </div>
-                        <p className="text-sm font-medium text-slate-500 flex items-center gap-2 mt-2">
-                          <Calendar className="w-4 h-4" />
-                          Date: {parseDateSafe(slip.receivedDate).toLocaleDateString('vi-VN')}
-                          <span className="text-slate-300">|</span>
-                          {slip.paymentMethod === 'banking' ? 'Banking' : 'Cash'}
-                        </p>
+                        <div className="space-y-3 p-4 bg-rose-50/40 rounded-2xl border border-rose-100/50 hover:border-rose-200/60 transition-colors shadow-sm">
+                           <p className="font-bold text-rose-700 border-b border-rose-100/60 pb-2 mb-3 tracking-tight uppercase text-xs flex items-center gap-1.5">
+                              <DollarSign className="w-3.5 h-3.5" /> Deductions
+                           </p>
+                          {slip.bhxh > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Social Ins (8%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhxh)}</span></div>}
+                          {slip.bhyt > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Health Ins (1.5%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhyt)}</span></div>}
+                          {slip.bhtn > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Unemployment (1%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhtn)}</span></div>}
+                          {slip.incomeTax > 0 && <div className="flex justify-between items-center bg-white border border-slate-100 px-3 py-2 rounded-lg mt-1"><span>Income Tax:</span> <span className="font-bold text-rose-800">-{formatVND(slip.incomeTax)}</span></div>}
+                          {slip.otherDeductions?.map((d, i) => (
+                             <div key={i} className="flex justify-between items-center px-3 py-1"><span className="truncate max-w-[100px]">{d.label}:</span> <span className="font-semibold text-rose-800">-{formatVND(d.amount)}</span></div>
+                          ))}
+                        </div>
                       </div>
-                      
-                      <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => openEditModal(slip)} className="p-2 bg-slate-50 text-slate-600 rounded-xl hover:bg-sky-50 hover:text-sky-600 transition-colors shadow-sm">
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button onClick={() => {
-                          if (window.confirm('Are you sure you want to delete this slip?')) deleteSalarySlip(slip.id);
-                        }} className="p-2 bg-slate-50 text-slate-600 rounded-xl hover:bg-rose-50 hover:text-rose-600 transition-colors shadow-sm">
-                          <Trash className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-2 text-sm text-slate-600 relative z-10 flex-1">
-                      <div className="space-y-3 p-4 bg-emerald-50/40 rounded-2xl border border-emerald-100/50 hover:border-emerald-200/60 transition-colors shadow-sm">
-                        <p className="font-bold text-emerald-700 border-b border-emerald-100/60 pb-2 mb-3 tracking-tight uppercase text-xs flex items-center gap-1.5">
-                           <Plus className="w-3.5 h-3.5" /> Incomes
-                        </p>
-                        <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl px-3 py-2 rounded-lg"><span>Base Salary:</span> <span className="font-bold text-emerald-800">{formatVND(slip.baseSalary)}</span></div>
-                        {slip.allowances?.map((a, i) => (
-                           <div key={i} className="flex justify-between items-center px-3 py-1"><span>{a.label}:</span> <span className="font-semibold text-emerald-800">{formatVND(a.amount)}</span></div>
-                        ))}
-                        {slip.bonus > 0 && (
-                          <div className="flex justify-between items-center px-3 py-1 mt-1 border-t border-emerald-100/50 pt-2">
-                            <span title={slip.bonusNote} className="truncate max-w-[120px]">Bonus {slip.bonusNote ? `(${slip.bonusNote})` : ''}:</span> 
-                            <span className="font-bold text-emerald-800">+{formatVND(slip.bonus)}</span>
-                          </div>
-                        )}
+                      <div className="mt-6 pt-5 flex items-center justify-between border-t border-slate-100 rounded-b-2xl bg-gradient-to-r from-sky-50 to-indigo-50/30 -mx-6 md:-mx-8 -mb-6 md:-mb-8 px-6 md:px-8 pb-6 md:pb-8">
+                        <span className="text-slate-600 font-bold uppercase tracking-wider text-xs">Net Pay</span>
+                        <span className="text-3xl font-extrabold text-indigo-600 drop-shadow-sm">{formatVND(net)}</span>
                       </div>
-                      <div className="space-y-3 p-4 bg-rose-50/40 rounded-2xl border border-rose-100/50 hover:border-rose-200/60 transition-colors shadow-sm">
-                         <p className="font-bold text-rose-700 border-b border-rose-100/60 pb-2 mb-3 tracking-tight uppercase text-xs flex items-center gap-1.5">
-                            <DollarSign className="w-3.5 h-3.5" /> Deductions
-                         </p>
-                        {slip.bhxh > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Social Ins (8%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhxh)}</span></div>}
-                        {slip.bhyt > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Health Ins (1.5%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhyt)}</span></div>}
-                        {slip.bhtn > 0 && <div className="flex justify-between items-center px-3 py-1"><span>Unemployment (1%):</span> <span className="font-semibold text-rose-800">-{formatVND(slip.bhtn)}</span></div>}
-                        {slip.incomeTax > 0 && <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl px-3 py-2 rounded-lg mt-1"><span>Income Tax:</span> <span className="font-bold text-rose-800">-{formatVND(slip.incomeTax)}</span></div>}
-                        {slip.otherDeductions?.map((d, i) => (
-                           <div key={i} className="flex justify-between items-center px-3 py-1"><span className="truncate max-w-[100px]">{d.label}:</span> <span className="font-semibold text-rose-800">-{formatVND(d.amount)}</span></div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="mt-6 pt-5 flex items-center justify-between border-t border-slate-100 relative z-10 rounded-b-2xl bg-gradient-to-r from-sky-50 to-indigo-50/30 -mx-6 md:-mx-8 -mb-6 md:-mb-8 px-6 md:px-8 pb-6 md:pb-8">
-                      <span className="text-slate-600 font-bold uppercase tracking-wider text-xs">Net Pay</span>
-                      <span className="text-3xl font-extrabold text-indigo-600 drop-shadow-sm">{formatVND(net)}</span>
                     </div>
                   </motion.div>
                 );

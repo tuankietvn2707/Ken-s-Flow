@@ -3,13 +3,14 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   X, Check, ChevronLeft, ChevronRight, Sparkles, Award, Play, 
   HelpCircle, Volume2, Mic, CheckCircle2, Clock, AlertTriangle, 
-  Send, ListPlus, Flame, Smile, GraduationCap
+  Send, ListPlus, Flame, Smile, GraduationCap, Trophy
 } from 'lucide-react';
 import { ClassSession } from '../../types';
 import { AudioRecorder } from './AudioRecorder';
 import { Button } from '../ui/Button';
 import RichTextEditor from '../ui/RichTextEditor';
-import { MascotOwl, MascotSpecies } from './MascotOwl';
+
+type MascotSpecies = 'owl' | 'dolphin' | 'parrot';
 
 interface DuolingoQuizProps {
   cls: ClassSession;
@@ -135,7 +136,12 @@ const MOTIVATIONAL_MESSAGES = [
   "Tuyệt đỉnh cú mèo! Sự kiên nhẫn của bạn đúng là không có đối thủ! 🦉",
   "Cá heo nhảy múa chúc mừng bước tiến vượt bậc của bạn hôm nay! 🐬",
   "Chú vẹt sắc màu đang reo hò cổ vũ cho tinh thần học tập của bạn đó! 🦜",
-  "Hãy tin vào quá trình tự học nhé! Bạn đang giỏi lên từng giây! 📈"
+  "Hãy tin vào quá trình tự học nhé! Bạn đang giỏi lên từng giây! 📈",
+  "Không có khó khăn nào có thể cản bước bạn, bạn quả là một chiến binh học tập cừ khôi! ⚔️",
+  "Hãy nhớ rằng: 'Thiên tài chỉ có 1% năng khiếu bẩm sinh, 99% còn lại là nhờ nỗ lực'! Bạn chính là minh chứng! 💡",
+  "Mỗi khi bạn vượt qua một câu hỏi, thế giới lại có thêm một người thông thái! 🌍",
+  "Tuyệt vời ông mặt trời! Hãy tỏa sáng rực rỡ như ánh bình minh hôm nay nhé! ☀️",
+  "TutorFlow đồng hành cùng sự bứt phá vượt bậc của bạn! Cố lên nào! 🚀"
 ];
 
 export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
@@ -407,16 +413,18 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
               className="w-full space-y-6 text-left"
             >
               
-              {/* MASCOT/BUBBLE INSPIRATIONAL TIPS */}
-              <div className="flex flex-col gap-3 bg-emerald-50/50 border border-emerald-100/60 p-4 rounded-3xl w-full">
-                <div className="flex items-center gap-4">
-                  <MascotOwl species={mascotSpecies} state={mascotState} size={110} className="shrink-0" />
-                  <div className="text-left flex-1">
-                    <p className="text-xs font-black text-emerald-800 uppercase tracking-widest mb-0.5">Lời khuyên phản xạ</p>
-                    <p className="text-xs font-bold text-slate-600 leading-relaxed">
-                      {currentMascotMessage}
-                    </p>
-                  </div>
+               {/* COMPACT FLOATING ASSISTANT TIPS */}
+              <div className="relative overflow-hidden bg-gradient-to-r from-emerald-50/70 to-teal-50/50 border border-emerald-100/60 p-5 rounded-3xl w-full flex items-start gap-4">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0 text-emerald-600 shadow-sm">
+                  <Sparkles className="w-5 h-5 animate-pulse" />
+                </div>
+                <div className="text-left flex-1">
+                  <p className="text-xs font-black text-emerald-800 uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                    Trợ lý phản xạ
+                  </p>
+                  <p className="text-sm font-semibold text-slate-600 leading-relaxed">
+                    {currentMascotMessage}
+                  </p>
                 </div>
               </div>
 
@@ -615,17 +623,19 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
 
             </motion.div>
           ) : (
-            /* DYNAMIC PRE-SUBMISSION CONFIRMATION / SUMMARY CARD */
+             /* DYNAMIC PRE-SUBMISSION CONFIRMATION / SUMMARY CARD */
             <motion.div
               key="score-card"
               initial={{ opacity: 0, scale: 0.95, y: 30 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               className="w-full bg-white border border-slate-200 rounded-[36px] p-8 md:p-12 text-center space-y-6 shadow-xl shadow-slate-100 max-w-xl mx-auto"
             >
-              <div className="flex flex-col items-center justify-center gap-1">
-                <MascotOwl species={mascotSpecies} state="victory" size={180} />
-                <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center shadow-xs -mt-6 z-10 border-4 border-white">
-                  <Award className="w-6 h-6 stroke-[2.5]" />
+               <div className="flex flex-col items-center justify-center gap-1 py-4">
+                <div className="relative w-24 h-24 rounded-full bg-emerald-50 border-4 border-emerald-500/20 flex items-center justify-center text-emerald-500 shadow-lg shadow-emerald-100 animate-bounce">
+                  <Trophy className="w-12 h-12 stroke-[2]" />
+                  <div className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-amber-400 border-2 border-white flex items-center justify-center text-white text-[10px] font-black">
+                    ★
+                  </div>
                 </div>
               </div>
 

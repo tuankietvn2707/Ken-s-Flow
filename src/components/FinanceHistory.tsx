@@ -35,8 +35,10 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
     <>
       <motion.div 
         initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1], delay: 0.5 }}
-        className="bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[40px] overflow-hidden"
+        className="bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300/90 shadow-[0_8px_24px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden relative"
       >
+        <div className="bg-noise rounded-[32px]"></div>
+        <div className="relative z-10 flex flex-col h-full">
         <div className="px-10 py-8 border-b border-white/50 bg-white/30 flex items-center gap-4">
           <div className="p-3 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-sm relative overflow-hidden">
             <div className="absolute inset-0 bg-gradient-to-br from-white/60 to-transparent"></div>
@@ -112,6 +114,7 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
             ))}
           </div>
         </div>
+      </div>
       </motion.div>
 
       <Modal

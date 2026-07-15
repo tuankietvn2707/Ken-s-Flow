@@ -548,20 +548,20 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
         animate={{ opacity: 1, y: 0 }}
         className="mt-8 flex flex-col gap-4"
       >
-        <div className="bg-gradient-to-br from-indigo-50/70 to-purple-50/70  rounded-[24px] p-6 lg:p-8 border border-white shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="bg-gradient-to-br from-indigo-50/40 via-purple-50/20 to-indigo-50/5 rounded-[32px] p-6 lg:p-8 border-2 border-indigo-100 border-b-[8px] border-b-indigo-200 shadow-[0_4px_12px_rgba(99,102,241,0.04)] flex flex-col md:flex-row items-center justify-between gap-6 hover:shadow-[0_16px_32px_rgba(99,102,241,0.08)] hover:border-indigo-300 hover:border-b-indigo-400 transition-all duration-300">
           <div className="flex items-center gap-4">
-            <div className="bg-white/80 backdrop-blur-xl p-3 rounded-2xl shadow-sm">
+            <div className="bg-white border-2 border-slate-100 p-3.5 rounded-2xl shadow-xs">
               <CalendarIcon className="w-6 h-6 text-indigo-500" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-800">Đồng bộ Google Calendar</h3>
-              <p className="text-slate-500 text-sm mt-1">Kết nối tài khoản Google để tự động đồng bộ lịch học của bạn.</p>
+              <h3 className="text-lg font-black text-slate-800 tracking-tight">Đồng bộ Google Calendar</h3>
+              <p className="text-slate-500 text-sm mt-1 font-medium">Kết nối tài khoản Google để tự động đồng bộ lịch học của bạn.</p>
             </div>
           </div>
           <button
             onClick={handleConnectGoogle}
             disabled={loading}
-            className="shrink-0 flex items-center justify-center gap-2.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold px-6 py-3 rounded-2xl border border-slate-200/80 shadow-[0_4px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_16px_rgba(14,165,233,0.1)] transition-all disabled:opacity-50"
+            className="shrink-0 flex items-center justify-center gap-2.5 bg-white hover:bg-slate-50 text-slate-700 font-black px-6 py-3.5 rounded-2xl border-2 border-slate-200 border-b-[5px] border-b-slate-300 active:border-b-[2px] active:translate-y-[2px] shadow-sm transition-all disabled:opacity-50 disabled:pointer-events-none"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -573,7 +573,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
           </button>
         </div>
         {error && (
-          <div className="bg-rose-50 text-rose-600 px-4 py-3 rounded-xl text-sm border border-rose-100">
+          <div className="bg-rose-50 text-rose-600 px-4 py-3 rounded-xl text-sm border-2 border-rose-100 font-bold">
             {error}
           </div>
         )}
@@ -585,7 +585,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     <motion.div 
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mt-8 bg-white/80 backdrop-blur-xl  border border-indigo-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[24px] overflow-hidden"
+      className="mt-8 bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden hover:shadow-[0_16px_36px_rgba(0,0,0,0.04)] hover:border-slate-300 hover:border-b-slate-400 transition-all duration-300"
     >
       <div className="p-6 border-b border-indigo-50 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/50 to-transparent">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">

@@ -29,41 +29,82 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Missing messages or prompt" });
     }
 
-    const apiKey = "AQ.Ab8RN6L0e_di0iAtWDDe5RomwthRLLB1N7QAmA2xn-OEOSWSkg";
-    if (apiKey) {
+    const envApiKey = process.env.GEMINI_API_KEY;
+    const fallbackApiKey = "AQ.Ab8RN6L0e_di0iAtWDDe5RomwthRLLB1N7QAmA2xn-OEOSWSkg";
+    
+    let geminiSuccess = false;
+    let geminiReply = '';
+
+    // 1. Try process.env.GEMINI_API_KEY
+    if (envApiKey) {
       try {
-        const ai = new GoogleGenAI({ apiKey });
+        const ai = new GoogleGenAI({
+          apiKey: envApiKey,
+          httpOptions: {
+            headers: {
+              'User-Agent': 'aistudio-build',
+            }
+          }
+        });
         const response = await ai.models.generateContent({
-          model: 'gemini-3.1-flash-lite',
+          model: 'gemini-2.5-flash',
           contents: geminiContents,
           config: {
             ...(systemInstruction ? { systemInstruction } : {}),
             temperature: 0.7,
           }
         });
-        return res.status(200).json({ reply: response.text || '', model: 'Gemini' });
+        geminiReply = response.text || '';
+        geminiSuccess = true;
+        return res.status(200).json({ reply: geminiReply, model: 'Gemini' });
       } catch (geminiError: any) {
-        const errStr = geminiError?.message || String(geminiError);
-        const isQuotaOrMissing = errStr.includes('429') || errStr.includes('Quota') || errStr.includes('RESOURCE_EXHAUSTED') || errStr.includes('503');
-        if (!isQuotaOrMissing) {
-          console.error('Gemini error:', errStr);
-          return res.status(400).json({ error: "Lỗi Gemini API: " + errStr });
-        }
-        console.warn('Gemini failed or missing, falling back to OpenAI...', errStr);
+        console.warn('Gemini with process.env.GEMINI_API_KEY failed, trying fallback key. Error:', geminiError?.message || String(geminiError));
       }
     }
 
-    if (process.env.OPENAI_API_KEY) {
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-      const response = await openai.chat.completions.create({
-        model: 'gpt-4o',
-        messages: openaiMessages as any,
-        temperature: 0.7,
-      });
-      return res.status(200).json({ reply: response.choices[0].message.content || '', model: 'ChatGPT' });
+    // 2. Try hardcoded fallbackApiKey
+    if (!geminiSuccess && fallbackApiKey && fallbackApiKey !== envApiKey) {
+      try {
+        const ai = new GoogleGenAI({
+          apiKey: fallbackApiKey,
+          httpOptions: {
+            headers: {
+              'User-Agent': 'aistudio-build',
+            }
+          }
+        });
+        const response = await ai.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: geminiContents,
+          config: {
+            ...(systemInstruction ? { systemInstruction } : {}),
+            temperature: 0.7,
+          }
+        });
+        geminiReply = response.text || '';
+        geminiSuccess = true;
+        return res.status(200).json({ reply: geminiReply, model: 'Gemini' });
+      } catch (geminiError: any) {
+        console.warn('Gemini with fallback key failed. Error:', geminiError?.message || String(geminiError));
+      }
     }
 
-    return res.status(500).json({ error: "Chưa cấu hình GEMINI_API_KEY hoặc OPENAI_API_KEY trên máy chủ(Vercel)." });
+    // 3. Fallback to OpenAI if Gemini failed
+    if (!geminiSuccess && process.env.OPENAI_API_KEY) {
+      try {
+        const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+        const response = await openai.chat.completions.create({
+          model: 'gpt-4o',
+          messages: openaiMessages as any,
+          temperature: 0.7,
+        });
+        return res.status(200).json({ reply: response.choices[0].message.content || '', model: 'ChatGPT' });
+      } catch (openaiError: any) {
+        console.error('OpenAI failed too. Error:', openaiError?.message || String(openaiError));
+      }
+    }
+
+    return res.status(500).json({ error: "Tất cả các dịch vụ AI (Gemini, OpenAI) đều không thể kết nối hoặc chưa được cấu hình đúng trên máy chủ (Vercel)." });
   } catch (error) {
     console.error("Chat API error:", error);
     return res.status(500).json({ error: error.message || String(error) });

@@ -60,16 +60,15 @@ export default function StudentManagement({ students, addStudent, updateStudent,
         className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
       >
         <div className="flex flex-col gap-1 items-start">
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight drop-shadow-sm pb-1 animate-rainbow-text">Students Management</h1>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 animate-rainbow-text text-3d-premium">Students Management</h1>
           <p className="text-slate-600 font-medium text-lg">Track information, goals, and status</p>
         </div>
         <Button
           onClick={() => setIsFormOpen(true)}
-          className="bg-sky-600 hover:bg-sky-700 text-white shadow-md hover:shadow-[0_0_20px_rgba(2,132,199,0.4)] transition-all duration-300 rounded-[16px] h-12 px-6 group border border-sky-500/50 relative overflow-hidden btn-magnetic"
+          className="flex items-center gap-2 text-white font-black h-12 px-6 rounded-2xl bg-sky-500 hover:bg-sky-400 border-2 border-sky-600 border-b-[6px] border-b-sky-700 active:border-b-[2px] active:translate-y-[4px] shadow-[0_4px_12px_rgba(14,165,233,0.15)] hover:shadow-[0_8px_20px_rgba(14,165,233,0.3)] transition-all duration-75 select-none shrink-0"
         >
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
-          <Plus className="w-5 h-5 mr-2 group-hover:scale-110 group-hover:rotate-90 transition-all duration-300 relative z-10" />
-          <span className="font-semibold text-[15px] relative z-10">Add Student</span>
+          <Plus className="w-5 h-5 shrink-0" />
+          <span>Add Student</span>
         </Button>
       </motion.div>
 
@@ -83,6 +82,97 @@ export default function StudentManagement({ students, addStudent, updateStudent,
           onUpdate={updateStudent}
         />
       )}
+
+      {/* 3D KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {/* Card 1: Active Students */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-sky-400 to-sky-500 p-3 rounded-2xl text-white border-2 border-sky-300/40">
+              <Users className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-sky-600 uppercase tracking-widest font-mono">ACTIVE STUDENTS</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Học sinh hoạt động</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-sky-700 font-extrabold bg-sky-50 px-2.5 py-1 rounded-xl border-2 border-sky-100">Đang hoạt động</span>
+            <span className="text-4xl font-black text-slate-800 tracking-tight">
+              <NumberTicker value={totalActive} />
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Card 2: Total Clients */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-violet-400 to-violet-500 p-3 rounded-2xl text-white border-2 border-violet-300/40">
+              <UserCheck className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-violet-600 uppercase tracking-widest font-mono">CLIENTS</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Khách hàng / Đối tác</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-violet-700 font-extrabold bg-violet-50 px-2.5 py-1 rounded-xl border-2 border-violet-100">Hợp tác</span>
+            <span className="text-4xl font-black text-slate-800 tracking-tight">
+              <NumberTicker value={totalClients} />
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Card 3: Unpaid Accounts */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40">
+              <Wallet className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-amber-600 uppercase tracking-widest font-mono">UNPAID STATS</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Chưa đóng học phí</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-amber-700 font-extrabold bg-amber-50 px-2.5 py-1 rounded-xl border-2 border-amber-100">Cần thu</span>
+            <span className="text-4xl font-black text-slate-800 tracking-tight">
+              <NumberTicker value={unpaidCount} />
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Card 4: Total Capacity */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40">
+              <Banknote className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-emerald-600 uppercase tracking-widest font-mono">FEE CAPACITY</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Tổng phí / buổi học</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 px-2.5 py-1 rounded-xl border-2 border-emerald-100">Ước tính</span>
+            <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+              <NumberTicker value={totalFeeCapacity} isCurrency />
+            </span>
+          </div>
+        </motion.div>
+      </div>
 
       <StudentList 
         students={students}

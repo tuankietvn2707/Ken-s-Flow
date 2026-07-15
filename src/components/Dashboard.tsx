@@ -153,7 +153,7 @@ export default function Dashboard({
             initial={{ opacity: 0, y: -20 }} 
             animate={{ opacity: 1, y: 0 }} 
             transition={{ delay: 0.1, duration: 0.8, ease: [0.32, 0.72, 0, 1] }}
-            className="text-3xl sm:text-4xl font-extrabold tracking-tight drop-shadow-sm pb-1 animate-rainbow-text"
+            className="text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 animate-rainbow-text text-3d-premium"
           >
             {getGreeting()}
           </motion.h1>

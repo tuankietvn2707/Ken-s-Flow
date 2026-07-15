@@ -112,6 +112,51 @@ export const MascotParrot: React.FC<MascotParrotProps> = ({ state, size }) => {
     }
   };
 
+  const leftLegVariants: any = {
+    idle: {
+      y: [0, 1, 0],
+      rotate: [0, -3, 0],
+      transition: { repeat: Infinity, duration: 3.0, ease: 'easeInOut' }
+    },
+    excited: {
+      y: [0, -15, 2, 0],
+      rotate: [0, -25, 5, 0],
+      transition: { duration: 1.0, times: [0, 0.3, 0.7, 1] }
+    },
+    thinking: {
+      y: [0, -1, 0],
+      rotate: [0, -4, 0],
+      transition: { repeat: Infinity, duration: 2.2, ease: 'easeInOut' }
+    },
+    victory: {
+      y: [0, -8, 0],
+      rotate: [0, -12, 0],
+      transition: { repeat: Infinity, duration: 0.8, ease: 'easeInOut' }
+    }
+  };
+
+  const rightLegVariants: any = {
+    idle: {
+      y: [0, 1, 0],
+      rotate: [0, 3, 0],
+      transition: { repeat: Infinity, duration: 3.0, ease: 'easeInOut', delay: 0.3 }
+    },
+    excited: {
+      y: [0, -15, 2, 0],
+      rotate: [0, 25, -5, 0],
+      transition: { duration: 1.0, times: [0, 0.3, 0.7, 1], delay: 0.15 }
+    },
+    thinking: {
+      y: [0, 0, 0],
+      transition: { duration: 2.2 }
+    },
+    victory: {
+      y: [0, -8, 0],
+      rotate: [0, 12, 0],
+      transition: { repeat: Infinity, duration: 0.8, ease: 'easeInOut', delay: 0.1 }
+    }
+  };
+
   const eyeVariants: any = {
     idle: {
       scaleY: [1, 1, 0.05, 1, 1],
@@ -246,10 +291,12 @@ export const MascotParrot: React.FC<MascotParrotProps> = ({ state, size }) => {
             animate={state}
             style={{ transformOrigin: '70px 105px' }}
           >
-            {/* Red outer wing */}
+            {/* Red outer wing with gloss highlight */}
             <path d="M 70 100 C 42 108, 48 145, 72 152 C 78 138, 78 114, 70 100 Z" fill="#ef4444" />
+            <path d="M 66 104 C 48 111, 52 135, 68 140" stroke="#fca5a5" strokeWidth="2.5" strokeLinecap="round" opacity="0.5" fill="none" />
             {/* Yellow middle */}
             <path d="M 68 105 C 52 110, 56 136, 72 140 Z" fill="#eab308" />
+            <path d="M 64 109 Q 55 113 67 128" stroke="#fef08a" strokeWidth="1.8" strokeLinecap="round" opacity="0.5" fill="none" />
             {/* Blue tip */}
             <path d="M 66 112 C 58 115, 60 128, 70 130 Z" fill="#3b82f6" />
           </motion.g>
@@ -260,19 +307,44 @@ export const MascotParrot: React.FC<MascotParrotProps> = ({ state, size }) => {
             animate={state}
             style={{ transformOrigin: '130px 105px' }}
           >
-            {/* Red outer wing */}
+            {/* Red outer wing with gloss highlight */}
             <path d="M 130 100 C 158 108, 152 145, 128 152 C 122 138, 122 114, 130 100 Z" fill="#ef4444" />
+            <path d="M 134 104 C 152 111, 148 135, 132 140" stroke="#fca5a5" strokeWidth="2.5" strokeLinecap="round" opacity="0.5" fill="none" />
             {/* Yellow middle */}
             <path d="M 132 105 C 148 110, 144 136, 128 140 Z" fill="#eab308" />
+            <path d="M 136 109 Q 145 113 133 128" stroke="#fef08a" strokeWidth="1.8" strokeLinecap="round" opacity="0.5" fill="none" />
             {/* Blue tip */}
             <path d="M 134 112 C 142 115, 140 128, 130 130 Z" fill="#3b82f6" />
           </motion.g>
 
-          {/* Cute feet grasping branch */}
-          <g id="parrot-feet">
-            <ellipse cx="88" cy="173" rx="5" ry="3.5" fill="#f59e0b" />
-            <ellipse cx="112" cy="173" rx="5" ry="3.5" fill="#f59e0b" />
-          </g>
+          {/* Cute jointed feet grasping branch */}
+          {/* LEFT LEG & GRASPING CLAW */}
+          <motion.g
+            variants={leftLegVariants}
+            animate={state}
+            style={{ transformOrigin: '88px 165px' }}
+          >
+            {/* leg bone */}
+            <line x1="88" y1="162" x2="88" y2="171" stroke="#f59e0b" strokeWidth="5.5" strokeLinecap="round" />
+            {/* 3 grasping toes wrapping around the branch */}
+            <path d="M 83 171 Q 83 182 87 182" stroke="#d97706" strokeWidth="3" strokeLinecap="round" fill="none" />
+            <path d="M 88 171 Q 88 184 91 184" stroke="#d97706" strokeWidth="3" strokeLinecap="round" fill="none" />
+            <path d="M 93 171 Q 93 182 89 182" stroke="#d97706" strokeWidth="3" strokeLinecap="round" fill="none" />
+          </motion.g>
+
+          {/* RIGHT LEG & GRASPING CLAW */}
+          <motion.g
+            variants={rightLegVariants}
+            animate={state}
+            style={{ transformOrigin: '112px 165px' }}
+          >
+            {/* leg bone */}
+            <line x1="112" y1="162" x2="112" y2="171" stroke="#f59e0b" strokeWidth="5.5" strokeLinecap="round" />
+            {/* 3 grasping toes wrapping around the branch */}
+            <path d="M 107 171 Q 107 182 111 182" stroke="#d97706" strokeWidth="3" strokeLinecap="round" fill="none" />
+            <path d="M 112 171 Q 112 184 115 184" stroke="#d97706" strokeWidth="3" strokeLinecap="round" fill="none" />
+            <path d="M 117 171 Q 117 182 113 182" stroke="#d97706" strokeWidth="3" strokeLinecap="round" fill="none" />
+          </motion.g>
 
           {/* Victory Graduation Cap */}
           {state === 'victory' && (

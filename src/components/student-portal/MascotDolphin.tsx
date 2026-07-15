@@ -231,10 +231,27 @@ export const MascotDolphin: React.FC<MascotDolphinProps> = ({ state, size }) => 
             animate={state}
             style={{ transformOrigin: '65px 132px' }}
           >
+            {/* Base flipper shoulder */}
             <path
-              d="M 64 130 C 42 134, 30 162, 58 156 C 68 146, 68 136, 64 130 Z"
+              d="M 64 130 C 46 133, 35 152, 54 154 C 62 146, 66 136, 64 130 Z"
               fill="#0284c7"
             />
+            {/* Upper detailed layer */}
+            <path
+              d="M 62 131 C 48 134, 40 148, 52 148 C 58 142, 62 136, 62 131 Z"
+              fill="#38bdf8"
+            />
+            {/* Soft tip highlight */}
+            <path
+              d="M 54 133 C 44 136, 36 142, 44 144"
+              stroke="#bae6fd"
+              strokeWidth="2"
+              strokeLinecap="round"
+              opacity="0.6"
+            />
+            {/* Detailed Ridge Lines (Gân vây tăng tính động học chi tiết) */}
+            <path d="M 58 134 Q 48 142 54 146" stroke="#0284c7" strokeWidth="1.5" strokeLinecap="round" opacity="0.5" />
+            <path d="M 60 138 Q 52 144 56 146" stroke="#0284c7" strokeWidth="1.5" strokeLinecap="round" opacity="0.5" />
           </motion.g>
 
           {/* RIGHT PECTORAL FLIPPER (Vây bơi phải) */}
@@ -243,10 +260,27 @@ export const MascotDolphin: React.FC<MascotDolphinProps> = ({ state, size }) => 
             animate={state}
             style={{ transformOrigin: '112px 132px' }}
           >
+            {/* Base flipper shoulder */}
             <path
-              d="M 112 130 C 134 134, 146 162, 118 156 C 108 146, 108 136, 112 130 Z"
+              d="M 112 130 C 130 133, 141 152, 122 154 C 114 146, 110 136, 112 130 Z"
               fill="#0284c7"
             />
+            {/* Upper detailed layer */}
+            <path
+              d="M 114 131 C 128 134, 136 148, 124 148 C 118 142, 114 136, 114 131 Z"
+              fill="#38bdf8"
+            />
+            {/* Soft tip highlight */}
+            <path
+              d="M 122 133 C 132 133, 140 142, 132 144"
+              stroke="#bae6fd"
+              strokeWidth="2"
+              strokeLinecap="round"
+              opacity="0.6"
+            />
+            {/* Detailed Ridge Lines */}
+            <path d="M 118 134 Q 128 142 122 146" stroke="#0284c7" strokeWidth="1.5" strokeLinecap="round" opacity="0.5" />
+            <path d="M 116 138 Q 124 144 120 146" stroke="#0284c7" strokeWidth="1.5" strokeLinecap="round" opacity="0.5" />
           </motion.g>
 
           {/* CUTE GLASSY DOLPHIN EYE */}

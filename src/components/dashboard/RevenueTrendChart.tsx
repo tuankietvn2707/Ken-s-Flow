@@ -37,7 +37,7 @@ const CustomAreaTooltip = ({ active, payload, label }: any) => {
     const remaining = potential - actual;
 
     return (
-      <div className="bg-white/90 p-5 border border-white/60 shadow-[0_12px_40px_rgba(14,165,233,0.18)] rounded-2xl min-w-[220px]">
+      <div className="bg-white p-5 border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.08)] ring-1 ring-slate-100/50 rounded-2xl min-w-[220px]">
         <p className="font-extrabold text-slate-800 mb-4 tracking-tight">{label}</p>
         <div className="space-y-3">
           <div className="flex justify-between items-center gap-6">
@@ -70,10 +70,13 @@ const CustomAreaTooltip = ({ active, payload, label }: any) => {
 
 export default function RevenueTrendChart({ data }: RevenueTrendChartProps) {
   return (
-    <div className="bg-white/90 border border-white/60 shadow-sm rounded-[24px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:shadow-lg transition-all duration-300 relative overflow-hidden">
-      <div className="bg-noise rounded-[24px]"></div>
+    <div className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:border-slate-300 hover:border-b-slate-400 hover:shadow-[0_16px_36px_rgba(0,0,0,0.04)] transition-all duration-300 relative overflow-hidden">
+      <div className="bg-noise rounded-[32px]"></div>
       <div className="p-8 flex flex-col h-full min-h-[500px] relative z-10">
-        <h3 className="text-xl font-bold text-slate-800 tracking-tight mb-8">Revenue Trend</h3>
+        <h3 className="text-xl font-black text-slate-800 tracking-tight mb-8 flex items-center gap-2">
+          <span className="p-2 bg-sky-50 border-2 border-sky-100 rounded-xl text-sky-500 text-sm">📈</span>
+          Revenue Trend
+        </h3>
         <div className="flex-1 w-full min-h-0">
           <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
             <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>

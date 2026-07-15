@@ -73,8 +73,10 @@ export default function TransactionForm({ addTransaction }: Props) {
   return (
     <motion.div 
       initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
-      className="lg:col-span-1 bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px] overflow-hidden"
+      className="lg:col-span-1 bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300/90 shadow-[0_8px_24px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden relative"
     >
+      <div className="bg-noise rounded-[32px]"></div>
+      <div className="relative z-10 flex flex-col h-full">
       <div className="px-8 py-6 border-b border-white/40 bg-white">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-sm">
@@ -195,6 +197,7 @@ export default function TransactionForm({ addTransaction }: Props) {
             Save Transaction
           </Button>
         </form>
+      </div>
       </div>
     </motion.div>
   );

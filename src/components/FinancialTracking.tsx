@@ -241,71 +241,104 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
 
   return (
     <div className="space-y-8 pb-10">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.1 }}
-          className="lg:col-span-6 flex flex-col gap-1 items-start"
+      <div className="flex flex-col gap-1 items-start">
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 animate-rainbow-text text-3d-premium">Financial Management</h1>
+        <p className="text-slate-600 font-medium text-lg">
+          {hasClients 
+            ? 'Track outstanding balances, tuition & service fees' 
+            : 'Track outstanding balances and tuition payments'}
+        </p>
+      </div>
+
+      {/* 3D KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {/* Card 1: Expected Revenue */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
         >
-          <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Financial Management</h1>
-          <p className="text-sky-700/80 font-medium text-lg">
-            {hasClients 
-              ? 'Track outstanding balances, tuition & service fees' 
-              : 'Track outstanding balances and tuition payments'}
-          </p>
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-indigo-400 to-indigo-500 p-3 rounded-2xl text-white border-2 border-indigo-300/40">
+              <TrendingUp className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-indigo-600 uppercase tracking-widest font-mono">EXPECTED REVENUE</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Doanh thu dự kiến</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-indigo-700 font-extrabold bg-indigo-50 px-2.5 py-1 rounded-xl border-2 border-indigo-100">Chu kỳ</span>
+            <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+              <NumberTicker value={totalPotentialRevenue} isCurrency />
+            </span>
+          </div>
         </motion.div>
 
-        {/* Finances Stats Grid - Ultra Compact for Students only */}
-        <div className="lg:col-span-6">
-          <motion.div 
-            initial="hidden" animate="visible"
-            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.08 } } }}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-3"
-          >
-            {/* Card 1: Expected Revenue */}
-            <motion.div 
-              variants={{ hidden: { opacity: 0, y: 15, scale: 0.98 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5 } } }}
-              whileHover={{ scale: 1.02, y: -2 }}
-              whileTap={{ scale: 0.985 }}
-              className="bg-white/95 border border-white/70 shadow-[0_4px_20px_rgb(0,0,0,0.01)] hover:shadow-[0_8px_30px_rgba(16,185,129,0.12)] overflow-hidden rounded-[20px] group relative p-4 flex items-center min-h-[76px] transition-all"
-            >
-              <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-emerald-200/30 to-emerald-100/5 rounded-full -mr-6 -mt-6 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
-              <div className="relative z-10 flex items-center gap-3 w-full">
-                <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-2.5 rounded-xl shadow-sm text-white group-hover:rotate-6 transition-transform duration-300 shrink-0">
-                  <TrendingUp className="h-4.5 w-4.5" />
-                </div>
-                <div className="flex flex-col text-left">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Expected Revenue</span>
-                  <span className="text-lg font-display font-black text-slate-800 tracking-tight mt-0.5" title={formatVND(totalPotentialRevenue)}>
-                    <NumberTicker value={totalPotentialRevenue} isCurrency={true} />
-                  </span>
-                </div>
-              </div>
-              <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
-            </motion.div>
+        {/* Card 2: Revenue Collected */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40">
+              <CheckCircle className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-emerald-600 uppercase tracking-widest font-mono">REVENUE COLLECTED</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Thực thu học phí</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 px-2.5 py-1 rounded-xl border-2 border-emerald-100">Đã thu</span>
+            <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+              <NumberTicker value={totalCollectedRevenue} isCurrency />
+            </span>
+          </div>
+        </motion.div>
 
-            {/* Card 2: Pending Payment */}
-            <motion.div 
-              variants={{ hidden: { opacity: 0, y: 15, scale: 0.98 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5 } } }}
-              whileHover={{ scale: 1.02, y: -2 }}
-              whileTap={{ scale: 0.985 }}
-              className="bg-white/95 border border-white/70 shadow-[0_4px_20px_rgb(0,0,0,0.01)] hover:shadow-[0_8px_30px_rgba(244,63,94,0.12)] overflow-hidden rounded-[20px] group relative p-4 flex items-center min-h-[76px] transition-all"
-            >
-              <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-rose-200/30 to-rose-100/5 rounded-full -mr-6 -mt-6 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
-              <div className="relative z-10 flex items-center gap-3 w-full">
-                <div className="bg-gradient-to-br from-rose-400 to-rose-500 p-2.5 rounded-xl shadow-sm text-white group-hover:rotate-6 transition-transform duration-300 shrink-0">
-                  <AlertCircle className="h-4.5 w-4.5" />
-                </div>
-                <div className="flex flex-col text-left">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pending Payment</span>
-                  <span className="text-lg font-display font-black text-slate-800 tracking-tight mt-0.5" title={formatVND(totalOutstanding)}>
-                    <NumberTicker value={totalOutstanding} isCurrency={true} />
-                  </span>
-                </div>
-              </div>
-              <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/30 to-white/0 opacity-0 group-hover:opacity-100 group-hover:translate-x-full duration-1000 -skew-x-12 translate-x-[-150%] transition-all pointer-events-none z-20"></div>
-            </motion.div>
-          </motion.div>
-        </div>
+        {/* Card 3: Outstanding Tuition */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40">
+              <AlertCircle className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-amber-600 uppercase tracking-widest font-mono">OUTSTANDING FEES</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Dư nợ học phí</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-amber-700 font-extrabold bg-amber-50 px-2.5 py-1 rounded-xl border-2 border-amber-100">Đang chờ thu</span>
+            <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+              <NumberTicker value={totalOutstanding} isCurrency />
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Card 4: Unpaid Students Count */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-rose-400 to-rose-500 p-3 rounded-2xl text-white border-2 border-rose-300/40">
+              <Users className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-rose-600 uppercase tracking-widest font-mono">UNPAID STUDENTS</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Học sinh chưa nộp</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-rose-700 font-extrabold bg-rose-50 px-2.5 py-1 rounded-xl border-2 border-rose-100">Học sinh</span>
+            <span className="text-4xl font-black text-slate-800 tracking-tight">
+              <NumberTicker value={unpaidStudentsCount} />
+            </span>
+          </div>
+        </motion.div>
       </div>
 
       {/* 1. STUDENTS TABLE SECTION */}
@@ -317,7 +350,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
         
         <motion.div 
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.2 }}
-          className="bg-white/80 backdrop-blur-xl rounded-[32px] shadow-[0_8px_32px_rgba(0,0,0,0.06)] border border-white/60 overflow-hidden relative"
+          className="bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300/90 shadow-[0_8px_24px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden relative"
         >
           <div className="bg-noise rounded-[32px]"></div>
           <div className="overflow-x-auto relative z-10">
@@ -440,7 +473,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
           
           <motion.div 
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.25 }}
-            className="bg-white/80 backdrop-blur-xl rounded-[32px] shadow-[0_8px_32px_rgba(0,0,0,0.06)] border border-white/60 overflow-hidden relative"
+            className="bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300/90 shadow-[0_8px_24px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden relative"
           >
             <div className="bg-noise rounded-[32px]"></div>
             <div className="overflow-x-auto relative z-10">
@@ -535,17 +568,19 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.3 }}
-        className="bg-white/80 backdrop-blur-xl rounded-[32px] p-8 shadow-[0_8px_32px_rgba(0,0,0,0.04)] border border-sky-100"
+        className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] p-8 relative overflow-hidden"
       >
-        <div className="flex items-center gap-3 mb-6">
-          <div className="p-3 bg-sky-50 text-sky-600 rounded-2xl border border-sky-100">
-            <CreditCard className="w-6 h-6" />
+        <div className="bg-noise rounded-[32px]"></div>
+        <div className="relative z-10">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-3 bg-sky-50 text-sky-600 rounded-2xl border border-sky-100">
+              <CreditCard className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Tuition Receiving Account Information</h3>
+              <p className="text-slate-500 text-xs mt-0.5">Configure your bank account so students can pay via quick VietQR scan.</p>
+            </div>
           </div>
-          <div>
-            <h3 className="text-xl font-bold text-slate-800">Tuition Receiving Account Information</h3>
-            <p className="text-slate-500 text-xs mt-0.5">Configure your bank account so students can pay via quick VietQR scan.</p>
-          </div>
-        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Inputs */}
@@ -696,6 +731,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
               </div>
             )}
           </div>
+        </div>
         </div>
       </motion.div>
 

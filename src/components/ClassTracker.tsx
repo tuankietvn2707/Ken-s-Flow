@@ -569,25 +569,115 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
         className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
       >
         <div className="flex flex-col gap-1 items-start">
-          <h1 className="text-3xl sm:text-4xl font-extrabold animate-rainbow-text tracking-tight drop-shadow-sm pb-1">Classes Tracker</h1>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 animate-rainbow-text text-3d-premium">Classes Tracker</h1>
           <p className="text-slate-600 font-medium text-lg">Manage schedule and payment status</p>
         </div>
         <Button
           onClick={() => setIsFormOpen(true)}
-          className="bg-sky-600 hover:bg-sky-700 text-white shadow-md hover:shadow-[0_0_20px_rgba(2,132,199,0.4)] transition-all duration-300 rounded-[16px] h-12 px-6 group border border-sky-500/50 relative overflow-hidden btn-magnetic"
+          className="flex items-center gap-2 text-white font-black h-12 px-6 rounded-2xl bg-sky-500 hover:bg-sky-400 border-2 border-sky-600 border-b-[6px] border-b-sky-700 active:border-b-[2px] active:translate-y-[4px] shadow-[0_4px_12px_rgba(14,165,233,0.15)] hover:shadow-[0_8px_20px_rgba(14,165,233,0.3)] transition-all duration-75 select-none shrink-0"
         >
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
-          <Plus className="w-5 h-5 mr-2 group-hover:scale-110 group-hover:rotate-90 transition-all duration-300 relative z-10" />
-          <span className="font-semibold text-[15px] relative z-10">Add Class Record</span>
+          <Plus className="w-5 h-5 shrink-0" />
+          <span>Add Class Record</span>
         </Button>
       </motion.div>
+
+      {/* 3D KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {/* Card 1: Total Classes */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-sky-400 to-sky-500 p-3 rounded-2xl text-white border-2 border-sky-300/40">
+              <Calendar className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-sky-600 uppercase tracking-widest font-mono">TOTAL SESSIONS</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Tổng số buổi dạy</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-sky-700 font-extrabold bg-sky-50 px-2.5 py-1 rounded-xl border-2 border-sky-100">Ghi nhận</span>
+            <span className="text-4xl font-black text-slate-800 tracking-tight">
+              <NumberTicker value={totalClassesRecorded} />
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Card 2: Paid Sessions */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40">
+              <CheckCircle2 className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-emerald-600 uppercase tracking-widest font-mono">PAID SESSIONS</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Đã hoàn thành thu</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 px-2.5 py-1 rounded-xl border-2 border-emerald-100">Đã thanh toán</span>
+            <span className="text-4xl font-black text-slate-800 tracking-tight">
+              <NumberTicker value={totalPaidClasses} />
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Card 3: Unpaid Sessions */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40">
+              <AlertCircle className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-amber-600 uppercase tracking-widest font-mono">UNPAID SESSIONS</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Chưa thanh toán</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-amber-700 font-extrabold bg-amber-50 px-2.5 py-1 rounded-xl border-2 border-amber-100">Đang chờ thu</span>
+            <span className="text-4xl font-black text-slate-800 tracking-tight">
+              <NumberTicker value={totalUnpaidClasses} />
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Card 4: Total Revenue */}
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-gradient-to-br from-indigo-400 to-indigo-500 p-3 rounded-2xl text-white border-2 border-indigo-300/40">
+              <Banknote className="h-5 w-5 stroke-[2.5]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-indigo-600 uppercase tracking-widest font-mono">COLLECTED FEES</span>
+              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Thực thu dạy & giải đề</span>
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-xs text-indigo-700 font-extrabold bg-indigo-50 px-2.5 py-1 rounded-xl border-2 border-indigo-100">Đã thu</span>
+            <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+              <NumberTicker value={totalCollectedRevenue} isCurrency />
+            </span>
+          </div>
+        </motion.div>
+      </div>
 
       {isFormOpen && (
         <motion.div 
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.15 }}
           className="mb-8 relative"
         >
-          <div className="bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.06)] rounded-[32px] overflow-hidden p-8 relative">
+          <div className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden p-8 relative">
             <Button 
               variant="ghost"
               size="icon"
@@ -1384,7 +1474,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
 
       <motion.div 
         initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.2 }}
-        className="bg-white/80 backdrop-blur-xl  border border-white shadow-[0_8px_32px_rgba(0,0,0,0.04)] rounded-[32px] overflow-hidden relative"
+        className="bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300/90 shadow-[0_8px_24px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden relative"
       >
         <div className="bg-noise rounded-[32px]"></div>
         <div className="flex flex-col relative z-10">

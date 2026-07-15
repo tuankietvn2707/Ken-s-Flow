@@ -101,6 +101,43 @@ export default function GlobalChatbot({
   addGoal, updateGoal, deleteGoal
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  const chatbotRef = useRef<HTMLDivElement>(null);
+  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleMouseEnter = () => {
+    const isHoverSupported = window.matchMedia('(hover: hover)').matches;
+    if (!isHoverSupported) return;
+    
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+      hoverTimeoutRef.current = null;
+    }
+    setIsOpen(true);
+  };
+
+  const handleMouseLeave = () => {
+    const isHoverSupported = window.matchMedia('(hover: hover)').matches;
+    if (!isHoverSupported) return;
+    
+    hoverTimeoutRef.current = setTimeout(() => {
+      setIsOpen(false);
+    }, 250);
+  };
+
+  const handleButtonClick = () => {
+    setIsOpen(prev => !prev);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (chatbotRef.current && !chatbotRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const [messages, setMessages] = useState<Message[]>([
     { id: '1', sender: 'ai', text: 'Xin chào! Mình là TutorFlow AI Assistant. Mình có thể giúp gì cho bạn hôm nay (quản lý học viên, xếp lịch học, thống kê tài chính...)?' }
   ]);
@@ -253,7 +290,7 @@ export default function GlobalChatbot({
 
       // Context for AI
       const systemInstruction = `
-Bạn là trợ lý ảo AI "TutorFlow AI Assistant v1.2.2" siêu việt, thông minh gấp 100 lần, được trao toàn quyền đọc và phân tích toàn bộ cơ sở dữ liệu thời gian thực của hệ thống TutorFlow. Luôn luôn phản hồi bằng Tiếng Việt thân thiện, chuyên nghiệp, sinh động và chính xác tuyệt đối.
+Bạn là trợ lý ảo AI "TutorFlow AI Assistant v1.4.1" siêu việt, thông minh gấp 100 lần, được trao toàn quyền đọc và phân tích toàn bộ cơ sở dữ liệu thời gian thực của hệ thống TutorFlow. Luôn luôn phản hồi bằng Tiếng Việt thân thiện, chuyên nghiệp, sinh động và chính xác tuyệt đối.
 
 --- THỜI GIAN HIỆN TẠI ---
 ${currentDate}
@@ -493,7 +530,6 @@ Hãy trả lời văn bản bình thường như một người trợ lý đắc
         id: Date.now().toString(), 
         sender: 'ai', 
         text: errorMessage,
-
         isTyping: true
       }]);
     } finally {
@@ -511,16 +547,44 @@ Hãy trả lời văn bản bình thường như một người trợ lý đắc
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div 
+      className="relative z-50 flex items-center" 
+      ref={chatbotRef}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
+      <button
+        type="button"
+        onClick={handleButtonClick}
+        className="w-10 h-10 rounded-full bg-slate-50 border border-slate-100 text-slate-600 hover:text-sky-600 font-bold flex items-center justify-center hover:bg-sky-50 transition-colors focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 relative cursor-pointer outline-none"
+        title="TutorFlow AI Assistant"
+      >
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={isOpen ? "close" : "open"}
+            initial={{ rotate: -90, opacity: 0, scale: 0.8 }}
+            animate={{ rotate: 0, opacity: 1, scale: 1 }}
+            exit={{ rotate: 90, opacity: 0, scale: 0.8 }}
+            transition={{ duration: 0.15 }}
+            className="flex items-center justify-center"
+          >
+            {isOpen ? <X className="w-5 h-5" /> : <Bot className="w-5.5 h-5.5 text-sky-500" />}
+          </motion.div>
+        </AnimatePresence>
+        {!isOpen && (
+           <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full animate-pulse"></span>
+        )}
+      </button>
+
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            initial={{ opacity: 0, y: 15, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            className="absolute bottom-20 right-0 w-[340px] sm:w-[400px] bg-white/80 backdrop-blur-xl  rounded-[32px] shadow-[0_12px_40px_rgba(14,165,233,0.15)] border border-white overflow-hidden flex flex-col"
-            style={{ height: '560px', maxHeight: '85vh' }}
+            exit={{ opacity: 0, y: 15, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 380, damping: 28 }}
+            className="fixed right-4 top-[72px] sm:absolute sm:right-0 sm:top-full sm:mt-3 w-[320px] sm:w-[400px] max-w-[calc(100vw-32px)] bg-white/95 backdrop-blur-xl rounded-[24px] shadow-[0_24px_60px_-12px_rgba(14,165,233,0.18)] border border-sky-100/80 overflow-hidden flex flex-col origin-top-right sm:z-50 z-[100]"
+            style={{ height: '520px', maxHeight: '75vh' }}
           >
             {/* Header */}
             <div className="bg-sky-500/80  p-5 flex justify-between items-center text-white relative overflow-hidden">
@@ -612,29 +676,6 @@ Hãy trả lời văn bản bình thường như một người trợ lý đắc
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* FAB Button */}
-      <motion.button
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-16 h-16 rounded-[24px] bg-gradient-to-tr from-sky-400 to-sky-300 text-white shadow-[0_8px_24px_rgba(56,189,248,0.4)] hover:shadow-[0_12px_32px_rgba(56,189,248,0.5)] flex items-center justify-center transition-all relative"
-      >
-        {!isOpen && (
-           <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-rose-500 border-[2.5px] border-white rounded-full shadow-sm"></span>
-        )}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={isOpen ? "close" : "open"}
-            initial={{ rotate: -90, opacity: 0 }}
-            animate={{ rotate: 0, opacity: 1 }}
-            exit={{ rotate: 90, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            {isOpen ? <X className="w-7 h-7 drop-shadow-sm" /> : <Sparkles className="w-7 h-7 drop-shadow-sm" />}
-          </motion.div>
-        </AnimatePresence>
-      </motion.button>
     </div>
   );
 }

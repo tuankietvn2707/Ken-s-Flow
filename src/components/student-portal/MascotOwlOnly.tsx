@@ -89,6 +89,51 @@ export const MascotOwlOnly: React.FC<MascotOwlOnlyProps> = ({ state, size }) => 
     }
   };
 
+  const leftLegVariants: any = {
+    idle: {
+      y: [0, 1.5, 0],
+      rotate: [0, -4, 0],
+      transition: { repeat: Infinity, duration: 3.0, ease: 'easeInOut' }
+    },
+    excited: {
+      y: [0, -14, 2, 0],
+      rotate: [0, -20, 5, 0],
+      transition: { duration: 0.6, times: [0, 0.3, 0.7, 1] }
+    },
+    thinking: {
+      y: [0, -2, 0],
+      rotate: [0, -6, 0],
+      transition: { repeat: Infinity, duration: 1.5, ease: 'easeInOut' }
+    },
+    victory: {
+      y: [0, -10, 0],
+      rotate: [0, -12, 0],
+      transition: { repeat: Infinity, duration: 0.8, ease: 'easeInOut' }
+    }
+  };
+
+  const rightLegVariants: any = {
+    idle: {
+      y: [0, 1.5, 0],
+      rotate: [0, 4, 0],
+      transition: { repeat: Infinity, duration: 3.0, ease: 'easeInOut', delay: 0.25 }
+    },
+    excited: {
+      y: [0, -14, 2, 0],
+      rotate: [0, 20, -5, 0],
+      transition: { duration: 0.6, times: [0, 0.3, 0.7, 1], delay: 0.12 }
+    },
+    thinking: {
+      y: [0, 0, 0],
+      transition: { duration: 3.0 }
+    },
+    victory: {
+      y: [0, -10, 0],
+      rotate: [0, 12, 0],
+      transition: { repeat: Infinity, duration: 0.8, ease: 'easeInOut', delay: 0.1 }
+    }
+  };
+
   const eyeVariants: any = {
     idle: {
       scaleY: [1, 1, 0.08, 1, 1],
@@ -129,16 +174,7 @@ export const MascotOwlOnly: React.FC<MascotOwlOnlyProps> = ({ state, size }) => 
           transition={{ duration: 0.6 }}
         />
 
-        {/* OWL FEET */}
-        <g id="feet">
-          <path d="M 74 180 C 69 180, 59 190, 67 196 C 74 200, 84 190, 81 182 Z" fill="#f59e0b" />
-          <circle cx="67" cy="192" r="3.5" fill="#d97706" />
-          <circle cx="74" cy="194" r="3.5" fill="#d97706" />
-
-          <path d="M 126 180 C 131 180, 141 190, 133 196 C 126 200, 116 190, 119 182 Z" fill="#f59e0b" />
-          <circle cx="133" cy="192" r="3.5" fill="#d97706" />
-          <circle cx="126" cy="194" r="3.5" fill="#d97706" />
-        </g>
+        {/* OWL FEET (REMOVED FROM STATIC OUTER POSITION AND INTEGRATED DYNAMICALLY BELOW) */}
 
         {/* MAIN BODY GROUP */}
         <motion.g
@@ -146,6 +182,38 @@ export const MascotOwlOnly: React.FC<MascotOwlOnlyProps> = ({ state, size }) => 
           animate={state}
           style={{ transformOrigin: '100px 145px' }}
         >
+          {/* LEFT LEG & CLAW */}
+          <motion.g
+            variants={leftLegVariants}
+            animate={state}
+            style={{ transformOrigin: '74px 175px' }}
+          >
+            {/* Thigh / leg bone */}
+            <line x1="74" y1="175" x2="70" y2="190" stroke="#f59e0b" strokeWidth="6" strokeLinecap="round" />
+            {/* Claws / Toes with detailing */}
+            <path d="M 62 192 C 60 192, 58 195, 62 198 C 66 200, 72 195, 70 190" fill="#f59e0b" stroke="#d97706" strokeWidth="1" />
+            <path d="M 70 190 C 70 194, 72 198, 76 198 C 80 198, 78 193, 70 190" fill="#f59e0b" stroke="#d97706" strokeWidth="1" />
+            <path d="M 70 190 C 74 190, 80 193, 78 196 C 76 198, 72 194, 70 190" fill="#f59e0b" stroke="#d97706" strokeWidth="1" />
+            <circle cx="67" cy="192" r="1.5" fill="#ffffff" opacity="0.6" />
+            <circle cx="74" cy="194" r="1.5" fill="#ffffff" opacity="0.6" />
+          </motion.g>
+
+          {/* RIGHT LEG & CLAW */}
+          <motion.g
+            variants={rightLegVariants}
+            animate={state}
+            style={{ transformOrigin: '126px 175px' }}
+          >
+            {/* Thigh / leg bone */}
+            <line x1="126" y1="175" x2="130" y2="190" stroke="#f59e0b" strokeWidth="6" strokeLinecap="round" />
+            {/* Claws / Toes with detailing */}
+            <path d="M 138 192 C 140 192, 142 195, 138 198 C 134 200, 128 195, 130 190" fill="#f59e0b" stroke="#d97706" strokeWidth="1" />
+            <path d="M 130 190 C 130 194, 128 198, 124 198 C 120 198, 122 193, 130 190" fill="#f59e0b" stroke="#d97706" strokeWidth="1" />
+            <path d="M 130 190 C 126 190, 120 193, 122 196 C 124 198, 128 194, 130 190" fill="#f59e0b" stroke="#d97706" strokeWidth="1" />
+            <circle cx="133" cy="192" r="1.5" fill="#ffffff" opacity="0.6" />
+            <circle cx="126" cy="194" r="1.5" fill="#ffffff" opacity="0.6" />
+          </motion.g>
+
           {/* Body shape */}
           <path
             d="M 50 110 C 50 70, 150 70, 150 110 C 150 155, 140 185, 100 185 C 60 185, 50 155, 50 110 Z"
@@ -161,22 +229,36 @@ export const MascotOwlOnly: React.FC<MascotOwlOnlyProps> = ({ state, size }) => 
           <path d="M 78 139 Q 89 143 100 139 Q 111 143 122 139" stroke="#eab308" strokeWidth="2.5" strokeLinecap="round" />
           <path d="M 88 151 Q 100 155 112 151" stroke="#eab308" strokeWidth="2.5" strokeLinecap="round" />
 
-          {/* LEFT WING (Pivot point at 55px 115px) */}
+          {/* LEFT WING WITH LAYERED FEATHERS */}
           <motion.g
             variants={leftWingVariants}
             animate={state}
             style={{ transformOrigin: '55px 115px' }}
           >
-            <path d="M 52 105 C 32 105, 16 142, 45 154 C 53 145, 58 120, 52 105 Z" fill="#0284c7" />
+            {/* Main wing shoulder */}
+            <path d="M 52 105 C 32 105, 20 135, 45 145 C 52 140, 56 120, 52 105 Z" fill="#0ea5e9" />
+            {/* Outer feathers layer 1 */}
+            <path d="M 38 125 C 22 125, 10 148, 30 155 C 38 152, 42 135, 38 125 Z" fill="#38bdf8" />
+            {/* Outer feathers layer 2 */}
+            <path d="M 28 135 C 12 135, 4 158, 22 164 C 30 160, 32 145, 28 135 Z" fill="#7dd3fc" />
+            {/* Wing highlight border */}
+            <path d="M 50 110 C 35 110, 24 130, 42 140" stroke="#bae6fd" strokeWidth="2.5" strokeLinecap="round" opacity="0.6" />
           </motion.g>
 
-          {/* RIGHT WING (Pivot point at 145px 115px) */}
+          {/* RIGHT WING WITH LAYERED FEATHERS */}
           <motion.g
             variants={rightWingVariants}
             animate={state}
             style={{ transformOrigin: '145px 115px' }}
           >
-            <path d="M 148 105 C 168 105, 184 142, 155 154 C 147 145, 142 120, 148 105 Z" fill="#0284c7" />
+            {/* Main wing shoulder */}
+            <path d="M 148 105 C 168 105, 180 135, 155 145 C 148 140, 144 120, 148 105 Z" fill="#0ea5e9" />
+            {/* Outer feathers layer 1 */}
+            <path d="M 162 125 C 178 125, 190 148, 170 155 C 162 152, 158 135, 162 125 Z" fill="#38bdf8" />
+            {/* Outer feathers layer 2 */}
+            <path d="M 172 135 C 188 135, 196 158, 178 164 C 170 160, 168 145, 172 135 Z" fill="#7dd3fc" />
+            {/* Wing highlight border */}
+            <path d="M 150 110 C 165 110, 176 130, 158 140" stroke="#bae6fd" strokeWidth="2.5" strokeLinecap="round" opacity="0.6" />
           </motion.g>
 
           {/* OWL HEAD (Pivot point at 100px 95px) */}

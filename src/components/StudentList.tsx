@@ -192,9 +192,9 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         layout
         variants={cardVariants}
         exit={{ opacity: 0, scale: 0.95 }}
-        whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+        whileHover={{ scale: 1.015, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
         whileTap={{ scale: 0.985 }}
-        className={`bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(14,165,233,0.12)] rounded-[28px] p-6 cursor-pointer group relative overflow-hidden transition-all duration-300 ${student.status === 'inactive' ? 'opacity-70' : ''}`}
+        className={`bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] hover:border-slate-300 hover:border-b-slate-400 hover:shadow-[0_16px_36px_rgba(0,0,0,0.04)] rounded-[32px] p-6 cursor-pointer group relative overflow-hidden transition-all duration-300 ${student.status === 'inactive' ? 'opacity-70' : ''}`}
         onClick={() => onSelect(student)}
       >
         {/* Floating gradient circle in top-right */}
@@ -351,7 +351,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
   return (
     <div className="space-y-6">
       {/* Action Bar */}
-      <Card className="p-4 flex flex-col lg:flex-row gap-4 items-center justify-between">
+      <div className="p-5 flex flex-col lg:flex-row gap-4 items-center justify-between bg-white border-2 border-slate-200 border-b-[6px] border-b-slate-300/80 shadow-[0_4px_12px_rgba(0,0,0,0.01)] rounded-[24px] z-10 relative">
         <div className="flex w-full lg:w-1/3 relative">
           <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-sky-400" />
           <Input 
@@ -425,7 +425,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
             </Button>
           </div>
         </div>
-      </Card>
+      </div>
 
       {/* Main Content */}
       <AnimatePresence mode="wait">
@@ -462,7 +462,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
             <motion.div 
               key="list"
               initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-              className="bg-white/80 backdrop-blur-xl  rounded-[32px] shadow-[0_8px_32px_rgba(0,0,0,0.06)] border border-white/60 overflow-hidden relative"
+              className="bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300/90 shadow-[0_8px_24px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden relative"
             >
               <div className="bg-noise rounded-[32px]"></div>
               <div className="overflow-x-auto relative z-10">

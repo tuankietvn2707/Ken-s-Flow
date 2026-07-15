@@ -1383,6 +1383,27 @@ export default function App() {
             </div>
             
             <div className="flex-1 flex items-center justify-end gap-2.5">
+              <GlobalChatbot 
+                transactions={transactions} 
+                goals={goals} 
+                students={students}
+                classes={classes}
+                salarySlips={salarySlips}
+                financeHistory={financeHistory}
+                initialBalance={initialBalance}
+                activeTab={activeTab}
+                addTransaction={addTransaction}
+                addStudent={addStudent}
+                updateStudent={updateStudent}
+                deleteStudent={deleteStudent}
+                addClass={addClass}
+                updateClass={updateClass}
+                deleteClass={deleteClass}
+                deleteTransaction={deleteTransaction}
+                addGoal={addGoal}
+                updateGoal={updateGoal}
+                deleteGoal={deleteGoal}
+              />
               <NotificationMenu 
                 notifications={notifications} 
                 onConfirm={confirmNotificationPayment} 
@@ -1412,54 +1433,70 @@ export default function App() {
           </div>
         </div>
         
-        {/* Mobile menu */}
-        <div className="sm:hidden border-t border-slate-200/50 flex overflow-x-auto p-2 gap-2">
-           <MobileTabButton 
-              active={activeTab === 'dashboard'} 
-              onClick={() => setActiveTab('dashboard')}
-              label="Dashboard"
-              colorClass="glass-active text-slate-900 border-sky-200/50"
-            />
-            <MobileTabButton 
-              active={activeTab === 'students'} 
-              onClick={() => setActiveTab('students')}
-              label="Students"
-              colorClass="glass-active text-slate-900 border-sky-200/50"
-            />
-            <MobileTabButton 
-              active={activeTab === 'classes'} 
-              onClick={() => setActiveTab('classes')}
-              label="Classes"
-              colorClass="glass-active text-slate-900 border-sky-200/50"
-            />
-            <MobileTabButton 
-              active={activeTab === 'homework'} 
-              onClick={() => setActiveTab('homework')}
-              label="Homework"
-              colorClass="glass-active text-slate-900 border-sky-200/50"
-            />
-            <MobileTabButton 
-              active={activeTab === 'finances'} 
-              onClick={() => setActiveTab('finances')}
-              label="Finances"
-              colorClass="glass-active text-slate-900 border-sky-200/50"
-            />
-            <MobileTabButton 
-              active={activeTab === 'salary'} 
-              onClick={() => setActiveTab('salary')}
-              label="Salary"
-              colorClass="glass-active text-slate-900 border-sky-200/50"
-            />
-            <MobileTabButton 
-              active={activeTab === 'personal_finance'} 
-              onClick={() => setActiveTab('personal_finance')}
-              label="Income/Expense"
-              colorClass="glass-active text-slate-900 border-sky-200/50"
-            />
-        </div>
       </nav>
 
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-36 sm:pt-28 pb-8">
+      {/* Mobile Bottom Navigation Bar */}
+      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 px-2 py-3 pb-6 shadow-[0_-10px_30px_rgba(0,0,0,0.05)] flex items-center justify-around gap-1.5">
+        {(() => {
+          const tabsList = [
+            { 
+              id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, 
+              inactiveClasses: 'bg-rose-50 text-rose-500 border-rose-200 shadow-[0_3px_0_0_#fecdd3]',
+              activeClasses: 'bg-rose-500 text-white border-rose-600 shadow-[0_4px_0_0_#e11d48] -translate-y-1 mb-1' 
+            },
+            { 
+              id: 'students', label: 'Students', icon: Users, 
+              inactiveClasses: 'bg-amber-50 text-amber-500 border-amber-200 shadow-[0_3px_0_0_#fde68a]',
+              activeClasses: 'bg-amber-500 text-white border-amber-600 shadow-[0_4px_0_0_#d97706] -translate-y-1 mb-1' 
+            },
+            { 
+              id: 'classes', label: 'Classes & Services', icon: BookOpen, 
+              inactiveClasses: 'bg-emerald-50 text-emerald-500 border-emerald-200 shadow-[0_3px_0_0_#a7f3d0]',
+              activeClasses: 'bg-emerald-500 text-white border-emerald-600 shadow-[0_4px_0_0_#059669] -translate-y-1 mb-1' 
+            },
+            { 
+              id: 'homework', label: 'Homework', icon: FileText, 
+              inactiveClasses: 'bg-sky-50 text-sky-500 border-sky-200 shadow-[0_3px_0_0_#bae6fd]',
+              activeClasses: 'bg-sky-500 text-white border-sky-600 shadow-[0_4px_0_0_#0284c7] -translate-y-1 mb-1' 
+            },
+            { 
+              id: 'finances', label: 'Finances', icon: DongSign, 
+              inactiveClasses: 'bg-indigo-50 text-indigo-500 border-indigo-200 shadow-[0_3px_0_0_#c7d2fe]',
+              activeClasses: 'bg-indigo-500 text-white border-indigo-600 shadow-[0_4px_0_0_#4f46e5] -translate-y-1 mb-1' 
+            },
+            { 
+              id: 'salary', label: 'Salary', icon: Banknote, 
+              inactiveClasses: 'bg-purple-50 text-purple-500 border-purple-200 shadow-[0_3px_0_0_#e9d5ff]',
+              activeClasses: 'bg-purple-500 text-white border-purple-600 shadow-[0_4px_0_0_#9333ea] -translate-y-1 mb-1' 
+            },
+            { 
+              id: 'personal_finance', label: 'Income/Expense', icon: Wallet, 
+              inactiveClasses: 'bg-pink-50 text-pink-500 border-pink-200 shadow-[0_3px_0_0_#fbcfe8]',
+              activeClasses: 'bg-pink-500 text-white border-pink-600 shadow-[0_4px_0_0_#db2777] -translate-y-1 mb-1' 
+            },
+          ];
+
+          return tabsList.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative flex items-center justify-center rounded-[14px] transition-all duration-200 active:scale-95 outline-none border-2 p-2.5 flex-1 min-w-[42px] max-w-[50px] ${
+                  isActive ? tab.activeClasses : tab.inactiveClasses
+                }`}
+                title={tab.label}
+              >
+                <span className="relative z-10 flex items-center justify-center">
+                  <tab.icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.5 : 2} />
+                </span>
+              </button>
+            );
+          });
+        })()}
+      </div>
+
+      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-28">
         {loadingData ? (
           <div className="py-10">
             <div className="max-w-4xl mx-auto space-y-6">
@@ -1742,7 +1779,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.2.2</span>
+            <span>Version v1.4.1</span>
           </div>
         </footer>
       </main>
@@ -1774,29 +1811,6 @@ export default function App() {
         onSendImmediateTest={sendImmediateExpenseReminder}
       />
 
-
-      
-      <GlobalChatbot 
-        transactions={transactions} 
-        goals={goals} 
-        students={students}
-        classes={classes}
-        salarySlips={salarySlips}
-        financeHistory={financeHistory}
-        initialBalance={initialBalance}
-        activeTab={activeTab}
-        addTransaction={addTransaction}
-        addStudent={addStudent}
-        updateStudent={updateStudent}
-        deleteStudent={deleteStudent}
-        addClass={addClass}
-        updateClass={updateClass}
-        deleteClass={deleteClass}
-        deleteTransaction={deleteTransaction}
-        addGoal={addGoal}
-        updateGoal={updateGoal}
-        deleteGoal={deleteGoal}
-      />
 
       {/* Global Loading Overlay */}
       {isProcessing && (
