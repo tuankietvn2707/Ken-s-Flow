@@ -1962,12 +1962,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 setCurrentPage(1);
                 if (tab.id === 'payment') setShowFee(true);
               }}
-              className="flex flex-col items-center justify-center p-1.5 relative gap-1 w-full max-w-[64px] transition-transform active:scale-95"
+              className="flex flex-col items-center justify-center p-1 relative w-full max-w-[76px] transition-transform active:scale-90"
             >
-              <div className={`p-2 rounded-2xl transition-all border-2 ${isActive ? `${tab.bg} ${tab.border}` : 'border-transparent bg-transparent hover:bg-slate-50'}`}>
-                <Icon className={`w-6 h-6 ${isActive ? `${tab.color} ${tab.fill} stroke-2` : 'text-slate-400 stroke-2'}`} />
+              <div className={`p-2.5 rounded-[20px] transition-all border-2 ${isActive ? `${tab.bg} ${tab.border} shadow-[0_2px_0_0_rgba(0,0,0,0.05)]` : 'border-transparent bg-transparent hover:bg-slate-50'}`}>
+                <Icon className={`w-8 h-8 ${isActive ? `${tab.color} ${tab.fill} stroke-[2.5]` : 'text-slate-400 stroke-[2.5]'}`} />
               </div>
-              <span className={`text-[9px] font-black tracking-wide ${isActive ? tab.color : 'text-slate-400'}`}>{tab.label}</span>
+              
               {!!tab.badge && tab.badge > 0 && (
                 <span className="absolute top-1 right-2 w-4 h-4 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center text-[8px] font-black text-white animate-bounce">
                   {tab.badge}
@@ -1983,7 +1983,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.4.3</span>
+          <span>Version v1.4.5</span>
         </div>
       </footer>
     </div>
@@ -2126,7 +2126,7 @@ function StudentNotificationBell({ tutorId, studentId, onNavigateToHomework }: {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 mt-2 w-[calc(100vw-32px)] max-w-[384px] bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-sky-100 overflow-hidden flex flex-col origin-top-right transform text-left"
+            className="absolute right-[-48px] sm:right-0 mt-3 w-[calc(100vw-32px)] max-w-[384px] z-50 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-sky-100 overflow-hidden flex flex-col origin-top-right transform text-left"
           >
             {/* Header */}
             <div className="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
