@@ -44,6 +44,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [activePortalTab, setActivePortalTab] = useState<'history' | 'payment'>('history');
+  const [showScrollTop, setShowScrollTop] = useState(false);
   
   const [searchQuery, setSearchQuery] = useState('');
   const [showStudentDetailsModal, setShowStudentDetailsModal] = useState(false);
@@ -65,6 +66,26 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   });
 
   const CLASSES_PER_PAGE = 5;
+
+  
+  useEffect(() => {
+    const handleScroll = () => {
+      if (window.scrollY > 300) {
+        setShowScrollTop(true);
+      } else {
+        setShowScrollTop(false);
+      }
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    });
+  };
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -1037,7 +1058,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.4.5</span>
+          <span>Version v1.4.6</span>
         </div>
       </footer>
 
@@ -1271,6 +1292,22 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
               </button>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* Scroll to Top Button (Mobile) */}
+      <AnimatePresence>
+        {showScrollTop && (
+          <motion.button
+            initial={{ opacity: 0, y: 20, scale: 0.8 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.8 }}
+            transition={{ duration: 0.2 }}
+            onClick={scrollToTop}
+            className="sm:hidden fixed bottom-24 right-4 z-40 w-12 h-12 bg-sky-500 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-sky-600 transition-colors border-2 border-white"
+          >
+            <ArrowUp className="w-6 h-6" />
+          </motion.button>
         )}
       </AnimatePresence>
     </div>
