@@ -104,7 +104,25 @@ export default async function handler(req, res) {
       }
     }
 
-    return res.status(500).json({ error: "Tất cả các dịch vụ AI (Gemini, OpenAI) đều không thể kết nối hoặc chưa được cấu hình đúng trên máy chủ (Vercel)." });
+    // 4. Local Rule-Based Backup Response as a safe fallback instead of throwing error
+    const lastUserMessage = messages && messages.length > 0 
+      ? (messages[messages.length - 1].parts[0].text || messages[messages.length - 1].parts[0] || '') 
+      : prompt || '';
+    
+    let reply = '';
+    const textLower = String(lastUserMessage || '').toLowerCase();
+    if (textLower.includes('chào') || textLower.includes('hello') || textLower.includes('hi')) {
+      reply = "Xin chào! Hiện tại hệ thống AI đang quá tải hoặc chưa được cấu hình khóa API (API Key) chính thức. Tôi là trợ lý ảo thông minh dự phòng của TutorFlow. Tôi có thể giúp gì cho bạn hôm nay?";
+    } else if (textLower.includes('homework') || textLower.includes('bài tập') || textLower.includes('giao bài')) {
+      reply = "Tính năng giao bài tập (Homework) cho phép bạn soạn câu hỏi trắc nghiệm trực tuyến hoặc tải lên tệp đính kèm (PDF, Word, ảnh). Bạn có thể giao bài tập trực tiếp từ mục 'Homework Management' bằng cách chọn 'Assign Supplementary Homework', hoặc thông qua mục quản lý của từng 'Lớp học'.";
+    } else if (textLower.includes('học viên') || textLower.includes('student') || textLower.includes('cổng')) {
+      reply = "Cổng Học viên (Student Portal) là nơi học viên có thể đăng nhập để làm bài tập phản xạ (Duolingo Quiz), xem lịch học, lịch sử học tập, và nhận phản hồi điểm số trực tiếp. Mọi thay đổi của học viên đều được tự động lưu nháp an toàn mỗi 2 giây.";
+    } else if (textLower.includes('lương') || textLower.includes('salary') || textLower.includes('slip')) {
+      reply = "Hệ thống TutorFlow hỗ trợ tính lương tự động cho gia sư và tạo phiếu lương (Salary Slip) chi tiết dựa trên số buổi học và mức thù lao đã cấu hình. Bạn có thể xuất và quản lý phiếu lương trong mục 'Salary Tracker'.";
+    } else {
+      reply = "Cảm ơn câu hỏi của bạn! Hiện tại các dịch vụ AI kết nối ngoài (Gemini/OpenAI) tạm thời chưa được liên kết thành công hoặc đang quá tải. Đây là tính năng trợ lý ảo dự phòng của TutorFlow. Để AI hoạt động đầy đủ tính năng, vui lòng thêm khóa `GEMINI_API_KEY` hợp lệ vào cài đặt môi trường của bạn.";
+    }
+    return res.status(200).json({ reply, model: 'Hệ thống Dự phòng (Backup)' });
   } catch (error) {
     console.error("Chat API error:", error);
     return res.status(500).json({ error: error.message || String(error) });
