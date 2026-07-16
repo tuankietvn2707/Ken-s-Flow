@@ -10,7 +10,6 @@ import { useSystemNotifications } from './hooks/useSystemNotifications';
 
 // Eagerly loaded components for better performance
 import Dashboard from './components/Dashboard';
-import GlobalChatbot from './components/GlobalChatbot';
 
 // Lazy loaded components to reduce initial bundle size
 const StudentManagement = React.lazy(() => import('./components/StudentManagement'));
@@ -1383,27 +1382,6 @@ export default function App() {
             </div>
             
             <div className="flex-1 flex items-center justify-end gap-2.5">
-              <GlobalChatbot 
-                transactions={transactions} 
-                goals={goals} 
-                students={students}
-                classes={classes}
-                salarySlips={salarySlips}
-                financeHistory={financeHistory}
-                initialBalance={initialBalance}
-                activeTab={activeTab}
-                addTransaction={addTransaction}
-                addStudent={addStudent}
-                updateStudent={updateStudent}
-                deleteStudent={deleteStudent}
-                addClass={addClass}
-                updateClass={updateClass}
-                deleteClass={deleteClass}
-                deleteTransaction={deleteTransaction}
-                addGoal={addGoal}
-                updateGoal={updateGoal}
-                deleteGoal={deleteGoal}
-              />
               <NotificationMenu 
                 notifications={notifications} 
                 onConfirm={confirmNotificationPayment} 
@@ -1779,7 +1757,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.4.6</span>
+            <span>Version v1.5.8</span>
           </div>
         </footer>
       </main>

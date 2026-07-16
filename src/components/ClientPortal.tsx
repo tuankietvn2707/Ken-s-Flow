@@ -3,7 +3,7 @@ import { db } from '../firebase';
 import { doc, collection, getDocs, query, where, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy, updateDoc } from 'firebase/firestore';
 import { Student, ClassSession, PaymentSettings } from '../types';
 import { 
-  BookOpen, Calendar, AlertCircle, Wallet, ChevronLeft, ChevronRight, FileText, 
+  BookOpen, ArrowUp, Calendar, AlertCircle, Wallet, ChevronLeft, ChevronRight, FileText, 
   Clock, AlertTriangle, Download, Check, CreditCard, Copy, ShieldCheck, Maximize2, Bell,
   Eye, EyeOff, Search, Home, ChevronDown, User, MapPin, Briefcase, Sparkles, Smartphone, X
 } from 'lucide-react';
@@ -81,10 +81,32 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   }, []);
 
   const scrollToTop = () => {
-    window.scrollTo({
-      top: 0,
-      behavior: 'smooth'
-    });
+    const startPosition = window.pageYOffset;
+    const distance = -startPosition;
+    const duration = 1000; // 1 second duration
+    let start = null;
+
+    // easeInOutQuart - bắt chớn chậm, tăng tốc ở giữa, chậm lại lúc cuối
+    const ease = (t, b, c, d) => {
+      t /= d / 2;
+      if (t < 1) return c / 2 * t * t * t * t + b;
+      t -= 2;
+      return -c / 2 * (t * t * t * t - 2) + b;
+    };
+
+    const animation = (currentTime) => {
+      if (start === null) start = currentTime;
+      const timeElapsed = currentTime - start;
+      const run = ease(timeElapsed, startPosition, distance, duration);
+      window.scrollTo(0, run);
+      if (timeElapsed < duration) {
+        requestAnimationFrame(animation);
+      } else {
+        window.scrollTo(0, 0);
+      }
+    };
+    
+    requestAnimationFrame(animation);
   };
 
   useEffect(() => {
@@ -1058,7 +1080,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.4.6</span>
+          <span>Version v1.5.8</span>
         </div>
       </footer>
 
@@ -1297,7 +1319,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
 
       {/* Scroll to Top Button (Mobile) */}
       <AnimatePresence>
-        {showScrollTop && (
+        {false && (
           <motion.button
             initial={{ opacity: 0, y: 20, scale: 0.8 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}

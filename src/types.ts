@@ -34,6 +34,14 @@ export interface Student {
     methods: { zalo: boolean; email: boolean; sms: boolean };
   };
   syncedEvents?: SyncedEvent[];
+  // Gamification properties (Duolingo style)
+  xp?: number;
+  gems?: number;
+  streak?: number;
+  selectedMascot?: 'owl' | 'dolphin' | 'parrot';
+  unlockedAccessories?: string[];
+  activeAccessory?: string;
+  claimedQuests?: string[];
   // Legacy fields for backward compatibility
   background?: string;
 }

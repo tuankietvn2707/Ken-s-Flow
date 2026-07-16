@@ -7,12 +7,20 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+html {
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+}
+
 body {
+  font-family: var(--font-sans);
   /* Vibrant & Premium: Animated Mesh Gradient Base */
   background-color: #f8fafc;
   color: #0f172a;
   position: relative;
   overflow-x: clip;
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
 }
 
 body::before {

@@ -11,6 +11,7 @@ const path = window.location.pathname;
 const isSharedPath = path.startsWith('/shared/');
 const isPrivacyPath = path === '/privacy';
 const isTermsPath = path === '/terms';
+
 let tutorId = '';
 let studentId = '';
 
@@ -42,6 +43,21 @@ if (isSharedPath) {
       manifestEl.setAttribute('href', URL.createObjectURL(blob));
     }
   }
+}
+
+// Cài đặt phản hồi rung (haptic feedback) toàn cầu
+if (typeof navigator !== 'undefined' && navigator.vibrate) {
+  document.addEventListener('pointerdown', (e) => {
+    const target = e.target as HTMLElement;
+    if (target && target.closest) {
+      const isClickable = target.closest('button, a, [role="button"], .cursor-pointer, input[type="submit"], input[type="button"]');
+      if (isClickable) {
+        try {
+          navigator.vibrate(15); // Rung nhẹ 15ms
+        } catch (err) {}
+      }
+    }
+  }, { passive: true });
 }
 
 createRoot(document.getElementById('root')!).render(

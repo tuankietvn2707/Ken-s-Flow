@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { Student, ClassSession, formatVND, parseDateSafe } from '../types';
-import { BookOpen, Calendar, ChevronUp, ChevronDown, Sparkles, Share2, Copy, Check, Paperclip, FileText } from 'lucide-react';
+import { BookOpen, Calendar, ChevronUp, ChevronDown, Share2, Copy, Check, Paperclip, FileText } from 'lucide-react';
 import { getAvatarColor } from './StudentManagementUtils';
 import { Button } from './ui/Button';
 import { Card, CardContent } from './ui/Card';
 import { Modal } from './ui/Modal';
 import { motion, AnimatePresence } from 'motion/react';
-import { GoogleGenAI } from '@google/genai';
 import { auth, db } from '../firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { downloadBase64File } from '../lib/utils';
@@ -23,8 +22,6 @@ interface Props {
 
 export default function StudentDetail({ student, classes, onClose, onEdit, markClassesAsPaid }: Props) {
   const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>({});
-  const [aiSummary, setAiSummary] = useState<string | null>(null);
-  const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   
@@ -39,37 +36,6 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
       setTimeout(() => setCopiedLink(false), 2000);
     } catch (err) {
       console.error('Failed to copy text: ', err);
-    }
-  };
-
-  const generateAiSummary = async () => {
-    setIsGeneratingSummary(true);
-    try {
-      const studentClasses = classes.filter(c => c.studentId === student.id).sort((a, b) => parseDateSafe(a.date).getTime() - parseDateSafe(b.date).getTime());
-      
-      let promptData = `Student: ${student.name}, Level: ${student.currentLevel}, Goal: ${student.goal}\n\nClasses history:\n`;
-      studentClasses.forEach((cls, i) => {
-          promptData += `Session ${i+1} (${cls.date}): Topic: ${cls.topic}. Strengths: ${cls.strengths || 'None'}. Weaknesses: ${cls.weaknesses || 'None'}. Mistakes: ${cls.mistakes || 'None'}. Remedies: ${cls.remedies || 'None'}.\n`;
-      });
-      
-      const prompt = `Bạn là một giáo viên chuyên nghiệp. Dựa vào lịch sử học tập sau của học viên ${student.name}, hãy đưa ra một bản tóm tắt cực kỳ chuyên nghiệp (nhưng thân thiện, độ dài 4-6 câu) về tiến độ học tập, và sự tiến bộ, những điểm yếu còn tồn tại, và những gì học viên cần tập trung sắp tới. Viết bằng Tiếng Việt.\n\n${promptData}`;
-      
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setAiSummary(data.reply || 'No summary generated.');
-      } else {
-        setAiSummary(data.error || 'Failed to generate summary.');
-      }
-    } catch (error) {
-      console.error('Error generating summary:', error);
-      setAiSummary('Sorry, failed to generate AI summary at this moment.');
-    } finally {
-      setIsGeneratingSummary(false);
     }
   };
 
@@ -351,56 +317,6 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
             </div>
           </div>
         </Card>
-
-        {classes.filter(c => c.studentId === student.id).length > 0 && (
-          <Card className="p-6 bg-gradient-to-r from-indigo-50/50 to-purple-50/50 border-indigo-100/60 shadow-[0_4px_24px_rgba(99,102,241,0.04)] rounded-[24px]">
-            <div className="flex items-start justify-between gap-4 mb-4">
-              <div className="flex items-center gap-2">
-                <div className="p-2 bg-indigo-100/80 rounded-xl text-indigo-600">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-indigo-950 tracking-tight flex items-center gap-2">
-                    AI Student Profile
-                  </h3>
-                  <p className="text-xs font-semibold text-indigo-800/60 uppercase tracking-widest mt-0.5">Automated Learning Insights</p>
-                </div>
-              </div>
-              {!aiSummary && !isGeneratingSummary && (
-                 <Button 
-                   onClick={generateAiSummary}
-                   className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm hover:shadow-md text-xs px-4 py-2 rounded-xl transition-all"
-                 >
-                   Generate Insight
-                 </Button>
-              )}
-            </div>
-            
-            {isGeneratingSummary && (
-              <div className="flex items-center justify-center p-8 border border-white/40 bg-white rounded-[20px] shadow-inner text-indigo-600/70">
-                 <Sparkles className="w-5 h-5 animate-pulse mr-2" />
-                 <span className="font-medium text-sm animate-pulse">Analyzing class history...</span>
-              </div>
-            )}
-
-            {aiSummary && !isGeneratingSummary && (
-              <motion.div 
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="p-6 border border-white/60 bg-white/80 backdrop-blur-xl rounded-[20px] shadow-[0_2px_12px_rgba(99,102,241,0.03)]  relative overflow-hidden"
-              >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-200/20  rounded-full pointer-events-none -mr-10 -mt-10" />
-                  <p className="text-indigo-950/90 text-[15px] leading-relaxed font-medium relative z-10 whitespace-pre-wrap">{aiSummary}</p>
-                  <div className="mt-4 pt-3 border-t border-indigo-100/50 flex justify-between items-center relative z-10">
-                     <span className="text-[10px] uppercase font-bold tracking-widest text-indigo-400">Generated by Gemini AI</span>
-                     <button onClick={generateAiSummary} className="text-indigo-600 hover:text-indigo-800 text-xs font-bold transition-colors">Regenerate</button>
-                  </div>
-              </motion.div>
-            )}
-          </Card>
-        )}
-
-
 
         <div>
           <h3 className="text-xl font-extrabold text-sky-950 mb-6 flex items-center tracking-tight">

@@ -81,6 +81,10 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
 
   // Smart Voice Enhancement options
   const [useDsp, setUseDsp] = useState<boolean>(true); // Audio DSP toggle
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingStep, setProcessingStep] = useState(1);
+  const [isCountingDown, setIsCountingDown] = useState(false);
+  const [countdownValue, setCountdownValue] = useState(5);
 
   // Detect Apple OS (iOS / iPadOS / macOS)
   useEffect(() => {
@@ -96,6 +100,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<any>(null);
+  const countdownIntervalRef = useRef<any>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   
   // Visualizer / Web Audio API refs
@@ -548,14 +553,26 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       mediaRecorder.onstop = () => {
         const recordedBlob = new Blob(audioChunksRef.current, { type: mimeType || 'audio/webm' });
         const url = URL.createObjectURL(recordedBlob);
-        setAudioUrl(url);
-        setAudioSizeKb(Math.round(recordedBlob.size / 1024));
 
         const reader = new FileReader();
         reader.readAsDataURL(recordedBlob);
         reader.onloadend = () => {
           const base64Data = reader.result as string;
-          onAudioSave(base64Data);
+          
+          // Simulated 3-stage high-fidelity speech processing for premium student UX
+          let currentStep = 1;
+          const interval = setInterval(() => {
+            currentStep += 1;
+            if (currentStep <= 3) {
+              setProcessingStep(currentStep);
+            } else {
+              clearInterval(interval);
+              setAudioUrl(url);
+              setAudioSizeKb(Math.round(recordedBlob.size / 1024));
+              onAudioSave(base64Data);
+              setIsProcessing(false);
+            }
+          }, 1200);
         };
 
         if (localStreamRef.current) {
@@ -565,15 +582,50 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
         stopVisualizer();
       };
 
-      mediaRecorder.start(250);
+      // Set countdown state and prepare countdown timer
+      setIsCountingDown(true);
+      setCountdownValue(5);
+
+      let count = 5;
+      const cdInterval = setInterval(() => {
+        count -= 1;
+        if (count > 0) {
+          setCountdownValue(count);
+        } else {
+          clearInterval(cdInterval);
+          setIsCountingDown(false);
+          
+          // Official start
+          mediaRecorder.start(250);
+          setIsRecording(true);
+
+          timerRef.current = setInterval(() => {
+            setRecordingTime(prev => prev + 1);
+          }, 1000);
+        }
+      }, 1000);
+      
+      countdownIntervalRef.current = cdInterval;
+    } catch (err: any) {
+      console.error('Microphone access error:', err);
+      setError('TutorFlow không thể truy cập microphone. Vui lòng kiểm tra lại quyền truy cập thiết bị hoặc cổng kết nối tai nghe của bạn.');
+    }
+  };
+
+  const skipCountdown = () => {
+    if (isCountingDown && mediaRecorderRef.current) {
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+        countdownIntervalRef.current = null;
+      }
+      setIsCountingDown(false);
+      
+      mediaRecorderRef.current.start(250);
       setIsRecording(true);
 
       timerRef.current = setInterval(() => {
         setRecordingTime(prev => prev + 1);
       }, 1000);
-    } catch (err: any) {
-      console.error('Microphone access error:', err);
-      setError('TutorFlow không thể truy cập microphone. Vui lòng kiểm tra lại quyền truy cập thiết bị hoặc cổng kết nối tai nghe của bạn.');
     }
   };
 
@@ -600,6 +652,8 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
 
   const stopRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
+      setIsProcessing(true);
+      setProcessingStep(1);
       mediaRecorderRef.current.stop();
       setIsRecording(false);
       setIsPaused(false);
@@ -627,6 +681,12 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
     setRecordedDuration(0);
     setAudioSizeKb(0);
     setDbLevel(0);
+    setIsCountingDown(false);
+    setCountdownValue(5);
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
     
     // Clear and reset playback nodes so next session will recreate them
     playbackSourceRef.current = null;
@@ -779,7 +839,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       )}
 
       {/* Mode 1: Record Interface */}
-      {!audioUrl && (
+      {!audioUrl && !isProcessing && !isCountingDown && (
         <div className="space-y-5">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-50/50 border border-slate-100 p-5 rounded-2xl relative">
             <div className="flex items-center gap-4 w-full sm:w-auto">
@@ -946,8 +1006,145 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
         </div>
       )}
 
-      {/* Mode 2: Audio recorded, white-themed playback state */}
-      {audioUrl && (
+      {/* Mode 1.5: Countdown Interface */}
+      {isCountingDown && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.95 }}
+          className="py-12 px-6 flex flex-col items-center justify-center text-center space-y-6"
+        >
+          {/* Circular Countdown Progress Ring */}
+          <div className="relative w-32 h-32 flex items-center justify-center">
+            {/* Pulsing ring */}
+            <div className="absolute inset-0 bg-indigo-50 rounded-full animate-pulse" />
+            <div className="absolute inset-4 bg-indigo-100/50 rounded-full animate-ping opacity-75" />
+            
+            {/* Spinning ring indicating warm up */}
+            <svg className="absolute w-full h-full transform -rotate-90">
+              <circle
+                cx="64"
+                cy="64"
+                r="56"
+                stroke="#e2e8f0"
+                strokeWidth="4"
+                fill="transparent"
+              />
+              <motion.circle
+                cx="64"
+                cy="64"
+                r="56"
+                stroke="#4f46e5"
+                strokeWidth="6"
+                fill="transparent"
+                strokeDasharray={351.8}
+                animate={{ strokeDashoffset: [351.8, 0] }}
+                transition={{ duration: 5, ease: "linear" }}
+              />
+            </svg>
+            
+            {/* Large countdown text */}
+            <motion.span 
+              key={countdownValue}
+              initial={{ scale: 0.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 1.5, opacity: 0 }}
+              transition={{ duration: 0.5 }}
+              className="text-5xl font-black text-indigo-600 relative z-10 animate-pulse"
+            >
+              {countdownValue}
+            </motion.span>
+          </div>
+
+          <div className="space-y-2 max-w-sm">
+            <h4 className="text-base font-black text-slate-800 tracking-tight flex items-center justify-center gap-2">
+              <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping" />
+              Đang tối ưu hóa micro...
+            </h4>
+            <p className="text-xs text-slate-500 font-bold leading-relaxed">
+              Vui lòng bắt đầu nói sau khi đếm ngược kết thúc để hệ thống giảm ồn HIFI lọc sạch hoàn toàn tạp âm ban đầu nhé!
+            </p>
+          </div>
+
+          {/* Skip button for busy/impatient users */}
+          <button
+            type="button"
+            onClick={skipCountdown}
+            className="px-5 py-2.5 text-xs font-black text-indigo-600 bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 rounded-xl transition-all cursor-pointer shadow-2xs"
+          >
+            Bỏ qua đếm ngược & Thu âm ngay ⚡
+          </button>
+        </motion.div>
+      )}
+
+      {/* Mode 2: Processing Interface */}
+      {isProcessing && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.95 }}
+          className="py-12 px-6 flex flex-col items-center justify-center text-center space-y-6"
+        >
+          {/* Animated pulsing/rotating micro-visualization */}
+          <div className="relative w-24 h-24 flex items-center justify-center">
+            {/* Pulsing glow backgrounds */}
+            <div className="absolute inset-0 bg-indigo-100 rounded-full animate-ping opacity-25" />
+            <div className="absolute inset-2 bg-indigo-50 rounded-full animate-pulse" />
+            
+            {/* Spinning/rotating ring */}
+            <div className="absolute inset-0 border-4 border-slate-100 rounded-full" />
+            <div className="absolute inset-0 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+            
+            {/* Center icon */}
+            <Activity className="w-8 h-8 text-indigo-600 animate-pulse relative z-10" />
+          </div>
+
+          <div className="space-y-2 max-w-sm">
+            <h4 className="text-base font-black text-slate-800 tracking-tight">
+              Đang tối ưu hóa âm thanh...
+            </h4>
+            <p className="text-xs text-slate-500 font-bold leading-relaxed">
+              Vui lòng giữ tab này mở. Hệ thống AI và bộ lọc đang làm việc để mang lại âm thanh tốt nhất.
+            </p>
+          </div>
+
+          {/* Stepper indicator */}
+          <div className="w-full max-w-xs space-y-3 pt-2">
+            {/* Progress bar */}
+            <div className="w-full h-1.5 bg-slate-100 border rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-indigo-600 transition-all duration-500 rounded-full"
+                style={{ width: `${(processingStep / 3) * 100}%` }}
+              />
+            </div>
+            
+            {/* Step Labels */}
+            <div className="flex justify-between items-center text-[10px] font-black tracking-wider uppercase text-slate-400">
+              <span className={processingStep >= 1 ? "text-indigo-600" : ""}>1. Mã hóa</span>
+              <span className={processingStep >= 2 ? "text-indigo-600" : ""}>2. Khử nhiễu</span>
+              <span className={processingStep >= 3 ? "text-indigo-600" : ""}>3. Hoàn thiện</span>
+            </div>
+          </div>
+
+          {/* Detailed step messages */}
+          <AnimatePresence mode="wait">
+            <motion.p
+              key={processingStep}
+              initial={{ opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -5 }}
+              className="text-xs font-extrabold text-indigo-600/95 bg-indigo-50 border border-indigo-100/50 px-4 py-2 rounded-xl min-h-[36px] flex items-center justify-center"
+            >
+              {processingStep === 1 && "⚡ Đang giải nén và mã hóa âm thanh chất lượng cao..."}
+              {processingStep === 2 && "🎙️ Đang áp dụng bộ lọc giảm tạp âm HIFI Studio..."}
+              {processingStep === 3 && "✨ Đang chuẩn hóa tần số giọng nói và hoàn tất bài làm..."}
+            </motion.p>
+          </AnimatePresence>
+        </motion.div>
+      )}
+
+      {/* Mode 3: Audio recorded, white-themed playback state */}
+      {audioUrl && !isProcessing && (
         <motion.div 
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}

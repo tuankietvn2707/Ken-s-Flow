@@ -255,215 +255,235 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
         {/* Card 1: Expected Revenue */}
         <motion.div
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[160px]"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-indigo-400 to-indigo-500 p-3 rounded-2xl text-white border-2 border-indigo-300/40">
-              <TrendingUp className="h-5 w-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <span className="text-xs font-black text-indigo-600 uppercase tracking-widest font-mono">EXPECTED REVENUE</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Doanh thu dự kiến</span>
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-gradient-to-br from-indigo-400 to-indigo-500 p-2.5 rounded-xl text-white border-2 border-indigo-300/40 shrink-0">
+                <TrendingUp className="h-5 w-5 stroke-[2.5]" />
+              </div>
+              <div>
+                <span className="text-[11px] font-black text-indigo-600 uppercase tracking-wider font-mono">EXPECTED REVENUE</span>
+                <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Doanh thu dự kiến</span>
+              </div>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-indigo-700 font-extrabold bg-indigo-50 px-2.5 py-1 rounded-xl border-2 border-indigo-100">Chu kỳ</span>
-            <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+          <div className="mt-4">
+            <div className="text-2xl xl:text-3xl font-mono font-black text-slate-800 tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
               <NumberTicker value={totalPotentialRevenue} isCurrency />
-            </span>
+            </div>
+            <div className="mt-2 flex items-center">
+              <span className="text-xs text-indigo-700 font-extrabold bg-indigo-50 px-2.5 py-1 rounded-xl border-2 border-indigo-100">Chu kỳ</span>
+            </div>
           </div>
         </motion.div>
 
         {/* Card 2: Revenue Collected */}
         <motion.div
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[160px]"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40">
-              <CheckCircle className="h-5 w-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <span className="text-xs font-black text-emerald-600 uppercase tracking-widest font-mono">REVENUE COLLECTED</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Thực thu học phí</span>
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-2.5 rounded-xl text-white border-2 border-emerald-300/40 shrink-0">
+                <CheckCircle className="h-5 w-5 stroke-[2.5]" />
+              </div>
+              <div>
+                <span className="text-[11px] font-black text-emerald-600 uppercase tracking-wider font-mono">REVENUE COLLECTED</span>
+                <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Thực thu học phí</span>
+              </div>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 px-2.5 py-1 rounded-xl border-2 border-emerald-100">Đã thu</span>
-            <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+          <div className="mt-4">
+            <div className="text-2xl xl:text-3xl font-mono font-black text-slate-800 tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
               <NumberTicker value={totalCollectedRevenue} isCurrency />
-            </span>
+            </div>
+            <div className="mt-2 flex items-center">
+              <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 px-2.5 py-1 rounded-xl border-2 border-emerald-100">Đã thu</span>
+            </div>
           </div>
         </motion.div>
 
         {/* Card 3: Outstanding Tuition */}
         <motion.div
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[160px]"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40">
-              <AlertCircle className="h-5 w-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <span className="text-xs font-black text-amber-600 uppercase tracking-widest font-mono">OUTSTANDING FEES</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Dư nợ học phí</span>
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-2.5 rounded-xl text-white border-2 border-amber-300/40 shrink-0">
+                <AlertCircle className="h-5 w-5 stroke-[2.5]" />
+              </div>
+              <div>
+                <span className="text-[11px] font-black text-amber-600 uppercase tracking-wider font-mono">OUTSTANDING FEES</span>
+                <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Dư nợ học phí</span>
+              </div>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-amber-700 font-extrabold bg-amber-50 px-2.5 py-1 rounded-xl border-2 border-amber-100">Đang chờ thu</span>
-            <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+          <div className="mt-4">
+            <div className="text-2xl xl:text-3xl font-mono font-black text-slate-800 tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
               <NumberTicker value={totalOutstanding} isCurrency />
-            </span>
+            </div>
+            <div className="mt-2 flex items-center">
+              <span className="text-xs text-amber-700 font-extrabold bg-amber-50 px-2.5 py-1 rounded-xl border-2 border-amber-100">Đang chờ thu</span>
+            </div>
           </div>
         </motion.div>
 
         {/* Card 4: Unpaid Students Count */}
         <motion.div
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[160px]"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-rose-400 to-rose-500 p-3 rounded-2xl text-white border-2 border-rose-300/40">
-              <Users className="h-5 w-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <span className="text-xs font-black text-rose-600 uppercase tracking-widest font-mono">UNPAID STUDENTS</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Học sinh chưa nộp</span>
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-gradient-to-br from-rose-400 to-rose-500 p-2.5 rounded-xl text-white border-2 border-rose-300/40 shrink-0">
+                <Users className="h-5 w-5 stroke-[2.5]" />
+              </div>
+              <div>
+                <span className="text-[11px] font-black text-rose-600 uppercase tracking-wider font-mono">UNPAID STUDENTS</span>
+                <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Học sinh chưa nộp</span>
+              </div>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-rose-700 font-extrabold bg-rose-50 px-2.5 py-1 rounded-xl border-2 border-rose-100">Học sinh</span>
-            <span className="text-4xl font-black text-slate-800 tracking-tight">
+          <div className="mt-4">
+            <div className="text-3xl xl:text-4xl font-mono font-black text-slate-800 tracking-tight">
               <NumberTicker value={unpaidStudentsCount} />
-            </span>
+            </div>
+            <div className="mt-2 flex items-center">
+              <span className="text-xs text-rose-700 font-extrabold bg-rose-50 px-2.5 py-1 rounded-xl border-2 border-rose-100">Học sinh</span>
+            </div>
           </div>
         </motion.div>
       </div>
 
-      {/* 1. STUDENTS TABLE SECTION */}
+      {/* 1. STUDENTS LIST SECTION */}
       <div className="space-y-4">
         <div className="flex items-center gap-2 px-1">
           <GraduationCap className="w-5 h-5 text-sky-600" />
           <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Students</h2>
         </div>
         
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.2 }}
-          className="bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300/90 shadow-[0_8px_24px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden relative"
-        >
-          <div className="bg-noise rounded-[32px]"></div>
-          <div className="overflow-x-auto relative z-10">
-            <table className="min-w-full border-collapse">
-              <thead className="bg-white border-b border-sky-100/50 sticky top-0 z-10">
-                <tr>
-                  <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Student</th>
-                  <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Fee/Session</th>
-                  <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Unpaid Sessions</th>
-                  <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Potential Revenue</th>
-                  <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Pending Payment</th>
-                  <th scope="col" className="px-6 py-5 text-right text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-sky-50/50">
-                {studentFinancials.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-6 py-10 text-center text-sm font-medium text-sky-700/60" >
-                      No students found. Please add a student to track financials.
-                    </td>
-                  </tr>
-                ) : (
-                  studentFinancials.map(({ student, totalUnpaidSessions, totalOwed, potentialRevenue, unpaidClassIds, unpaidClasses, hasPaidClasses }) => (
-                    <tr key={student.id} className="group hover:bg-white hover:shadow-[0_4px_24px_rgba(14,165,233,0.06)] transition-all duration-300 relative z-0 hover:z-10 bg-transparent">
-                      <td className="px-6 py-5 whitespace-nowrap border-b border-sky-50/50">
-                        <div className="text-[15px] font-extrabold text-sky-950 tracking-tight">{student.name}</div>
-                      </td>
-                      <td className="px-6 py-5 whitespace-nowrap text-[14px] font-semibold text-sky-700/80 border-b border-sky-50/50">
-                        {formatVND(student.fee)}
-                      </td>
-                      <td className="px-6 py-5 whitespace-nowrap border-b border-sky-50/50">
-                        <div className="flex flex-col gap-2">
-                          <span 
-                            className="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold border shadow-sm transition-all duration-300 w-fit"
-                            style={getDynamicSessionStyle(totalUnpaidSessions, student.feeCycle || 8)}
-                          >
-                            {totalUnpaidSessions} / {student.feeCycle || 8} sessions
-                          </span>
-                          {/* Gradient Progress Bar */}
-                          <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{ width: `${Math.min((totalUnpaidSessions / (student.feeCycle || 8)) * 100, 100)}%` }}
-                              transition={{ duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.2 }}
-                              className="h-full rounded-full transition-all duration-300"
-                              style={{
-                                background: totalUnpaidSessions >= (student.feeCycle || 8)
-                                  ? 'linear-gradient(90deg, #38bdf8, #06b6d4, #2dd4bf)'
-                                  : `linear-gradient(90deg, hsl(${Math.floor(Math.min(totalUnpaidSessions / (student.feeCycle || 8), 1) * 220)}, 85%, 55%), hsl(${Math.floor(Math.min(totalUnpaidSessions / (student.feeCycle || 8), 1) * 220 + 20)}, 80%, 60%))`,
-                                boxShadow: totalUnpaidSessions >= (student.feeCycle || 8)
-                                  ? '0 0 12px rgba(56,189,248,0.5)'
-                                  : 'none'
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-5 whitespace-nowrap border-b border-sky-50/50">
-                        <div className="bg-emerald-50 text-emerald-700 border-emerald-200/50 border px-3 py-1 rounded-full text-xs font-bold shadow-sm inline-flex items-center">
-                          {formatVND(potentialRevenue)}
-                        </div>
-                      </td>
-                      <td className="px-6 py-5 whitespace-nowrap border-b border-sky-50/50">
-                         <div className={`${totalOwed > 0 ? 'bg-rose-50 text-rose-700 border-rose-200/50' : 'bg-gray-100/80 text-gray-700 font-semibold border-gray-200/50'} border px-3 py-1 rounded-full text-xs font-bold shadow-sm inline-flex items-center`}>
-                          {formatVND(totalOwed)}
-                        </div>
-                      </td>
-                      <td className="px-6 py-5 whitespace-nowrap text-right text-sm font-medium border-b border-sky-50/50">
-                        <div className="flex items-center justify-end gap-2 opacity-100 transition-opacity duration-300">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              undoLastPayment(student.id);
-                            }}
-                            disabled={!hasPaidClasses}
-                            title="Undo last payment"
-                            className="h-9 w-9 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
-                          >
-                            <RotateCcw className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant={unpaidClasses.length > 0 ? 'default' : 'secondary'}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              if (unpaidClasses.length === 0) {
-                                return;
-                              }
-                              handleMarkAsPaid(student, unpaidClassIds, totalUnpaidSessions, potentialRevenue, totalOwed, unpaidClasses);
-                            }}
-                            disabled={unpaidClasses.length === 0}
-                            className={`rounded-[14px] shadow-[0_4px_16px_rgba(14,165,233,0.3)] hover:shadow-[0_8px_24px_rgba(14,165,233,0.4)] ${unpaidClasses.length > 0 ? 'bg-sky-500 hover:bg-sky-600 text-white' : 'bg-white text-sky-800'}`}
-                          >
-                            <CheckCircle className="w-4 h-4 mr-1.5" />
-                            Mark as Paid
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+        {studentFinancials.length === 0 ? (
+          <div className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 p-8 text-center rounded-[24px]">
+            <p className="text-sm font-bold text-slate-400">No students found. Please add a student to track financials.</p>
           </div>
-        </motion.div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {studentFinancials.map(({ student, totalUnpaidSessions, totalOwed, potentialRevenue, unpaidClassIds, unpaidClasses, hasPaidClasses }) => (
+              <motion.div
+                key={student.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4 }}
+                className="bg-white border-2 border-slate-200 border-b-[6px] border-b-slate-300 hover:border-sky-300 hover:border-b-sky-400 p-5 rounded-[20px] flex flex-col lg:flex-row lg:items-center justify-between gap-5 transition-all duration-300 relative group"
+              >
+                {/* Student Name and Fee Info */}
+                <div className="flex items-center gap-4 lg:w-1/4 min-w-[200px]">
+                  <div className="bg-sky-50 text-sky-600 w-11 h-11 rounded-xl flex items-center justify-center font-black text-lg border-2 border-sky-100 shrink-0">
+                    {student.name.charAt(0)}
+                  </div>
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-800 tracking-tight leading-tight group-hover:text-sky-600 transition-colors">
+                      {student.name}
+                    </h3>
+                    <p className="text-xs font-bold text-slate-400 mt-1 flex items-center gap-1">
+                      <span>Mức phí:</span>
+                      <span className="text-sky-600 font-extrabold">{formatVND(student.fee)}/buổi</span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Unpaid Sessions Progress Bar */}
+                <div className="flex flex-col gap-1.5 flex-1 max-w-xs min-w-[180px]">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span className="text-slate-400">Số buổi chưa thanh toán</span>
+                    <span 
+                      className="px-2.5 py-0.5 rounded-lg font-extrabold border shadow-xs text-[11px]"
+                      style={getDynamicSessionStyle(totalUnpaidSessions, student.feeCycle || 8)}
+                    >
+                      {totalUnpaidSessions} / {student.feeCycle || 8} buổi
+                    </span>
+                  </div>
+                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/50">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.min((totalUnpaidSessions / (student.feeCycle || 8)) * 100, 100)}%` }}
+                      transition={{ duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.2 }}
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        background: totalUnpaidSessions >= (student.feeCycle || 8)
+                          ? 'linear-gradient(90deg, #38bdf8, #06b6d4, #2dd4bf)'
+                          : `linear-gradient(90deg, hsl(${Math.floor(Math.min(totalUnpaidSessions / (student.feeCycle || 8), 1) * 220)}, 85%, 55%), hsl(${Math.floor(Math.min(totalUnpaidSessions / (student.feeCycle || 8), 1) * 220 + 20)}, 80%, 60%))`,
+                        boxShadow: totalUnpaidSessions >= (student.feeCycle || 8)
+                          ? '0 0 10px rgba(56,189,248,0.4)'
+                          : 'none'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Financial indicators (Potential & Owed) */}
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                  {/* Potential Revenue */}
+                  <div className="flex flex-col gap-0.5 bg-emerald-50/60 border border-emerald-100 px-3.5 py-1.5 rounded-xl">
+                    <span className="text-[9px] font-black text-emerald-600 uppercase tracking-wider font-mono">POTENTIAL REVENUE</span>
+                    <span className="text-sm font-black text-emerald-700">
+                      {formatVND(potentialRevenue)}
+                    </span>
+                  </div>
+
+                  {/* Pending Payment */}
+                  <div className={`flex flex-col gap-0.5 px-3.5 py-1.5 rounded-xl border ${totalOwed > 0 ? 'bg-rose-50/60 border-rose-100 text-rose-700' : 'bg-slate-50 border-slate-200/60 text-slate-500'}`}>
+                    <span className={`text-[9px] font-black uppercase tracking-wider font-mono ${totalOwed > 0 ? 'text-rose-600' : 'text-slate-400'}`}>PENDING PAYMENT</span>
+                    <span className="text-sm font-black">
+                      {formatVND(totalOwed)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Action buttons */}
+                <div className="flex items-center gap-2 self-end lg:self-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      undoLastPayment(student.id);
+                    }}
+                    disabled={!hasPaidClasses}
+                    title="Undo last payment"
+                    className="h-10 w-10 text-slate-500 border-2 active:translate-y-[3px]"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={unpaidClasses.length > 0 ? 'default' : 'secondary'}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (unpaidClasses.length === 0) {
+                        return;
+                      }
+                      handleMarkAsPaid(student, unpaidClassIds, totalUnpaidSessions, potentialRevenue, totalOwed, unpaidClasses);
+                    }}
+                    disabled={unpaidClasses.length === 0}
+                    className="h-10 px-4 text-xs"
+                  >
+                    <CheckCircle className="w-4 h-4 mr-1.5" />
+                    Mark as Paid
+                  </Button>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* 2. CLIENTS TABLE SECTION */}
+      {/* 2. CLIENTS LIST SECTION */}
       {hasClients && (
         <div className="space-y-4 pt-4">
           <div className="flex items-center gap-2 px-1">
@@ -471,95 +491,103 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
             <h2 className="text-xl font-extrabold text-indigo-950 tracking-tight">Exam Solving & Supplementary Service Clients</h2>
           </div>
           
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.25 }}
-            className="bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300/90 shadow-[0_8px_24px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden relative"
-          >
-            <div className="bg-noise rounded-[32px]"></div>
-            <div className="overflow-x-auto relative z-10">
-              <table className="min-w-full border-collapse">
-                <thead className="bg-white border-b border-indigo-100/50 sticky top-0 z-10">
-                  <tr>
-                    <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-indigo-600/80 uppercase tracking-widest">Client</th>
-                    <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-indigo-600/80 uppercase tracking-widest">Unpaid Items / Tasks</th>
-                    <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-indigo-600/80 uppercase tracking-widest">Potential Revenue</th>
-                    <th scope="col" className="px-6 py-5 text-left text-[0.7rem] font-bold text-indigo-600/80 uppercase tracking-widest">Pending Payment</th>
-                    <th scope="col" className="px-6 py-5 text-right text-[0.7rem] font-bold text-indigo-600/80 uppercase tracking-widest">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-indigo-50/50">
-                  {clientFinancials.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-6 py-10 text-center text-sm font-medium text-indigo-700/60" >
-                        No clients found.
-                      </td>
-                    </tr>
-                  ) : (
-                    clientFinancials.map(({ student, totalUnpaidSessions, totalOwed, potentialRevenue, unpaidClassIds, unpaidClasses, hasPaidClasses }) => (
-                      <tr key={student.id} className="group hover:bg-white hover:shadow-[0_4px_24px_rgba(99,102,241,0.06)] transition-all duration-300 relative z-0 hover:z-10 bg-transparent">
-                        <td className="px-6 py-5 whitespace-nowrap border-b border-indigo-50/50">
-                          <div className="text-[15px] font-extrabold text-indigo-950 tracking-tight">{student.name}</div>
-                        </td>
-                        <td className="px-6 py-5 whitespace-nowrap border-b border-indigo-50/50">
-                          <span 
-                            className={`inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-extrabold border shadow-sm transition-all duration-300 w-fit ${totalUnpaidSessions > 0 ? 'bg-orange-50 text-orange-700 border-orange-200/50' : 'bg-emerald-50 text-emerald-700 border-emerald-200/50'}`}
-                          >
-                            {totalUnpaidSessions} unpaid {totalUnpaidSessions === 1 ? 'item' : 'items'}
-                          </span>
-                        </td>
-                        <td className="px-6 py-5 whitespace-nowrap border-b border-indigo-50/50">
-                          <div className="bg-emerald-50 text-emerald-700 border-emerald-200/50 border px-3 py-1 rounded-full text-xs font-bold shadow-sm inline-flex items-center">
-                            {formatVND(potentialRevenue)}
-                          </div>
-                        </td>
-                        <td className="px-6 py-5 whitespace-nowrap border-b border-indigo-50/50">
-                           <div className={`${totalOwed > 0 ? 'bg-rose-50 text-rose-700 border-rose-200/50' : 'bg-gray-100/80 text-gray-700 font-semibold border-gray-200/50'} border px-3 py-1 rounded-full text-xs font-bold shadow-sm inline-flex items-center`}>
-                            {formatVND(totalOwed)}
-                          </div>
-                        </td>
-                        <td className="px-6 py-5 whitespace-nowrap text-right text-sm font-medium border-b border-indigo-50/50">
-                          <div className="flex items-center justify-end gap-2 opacity-100 transition-opacity duration-300">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                undoLastPayment(student.id);
-                              }}
-                              disabled={!hasPaidClasses}
-                              title="Undo last payment"
-                              className="h-9 w-9 text-indigo-500 hover:text-indigo-600 hover:bg-indigo-50 bg-white border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
-                            >
-                              <RotateCcw className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant={unpaidClasses.length > 0 ? 'default' : 'secondary'}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                if (unpaidClasses.length === 0) {
-                                  return;
-                                }
-                                handleMarkAsPaid(student, unpaidClassIds, totalUnpaidSessions, potentialRevenue, totalOwed, unpaidClasses);
-                              }}
-                              disabled={unpaidClasses.length === 0}
-                              className={`rounded-[14px] shadow-[0_4px_16px_rgba(99,102,241,0.3)] hover:shadow-[0_8px_24px_rgba(99,102,241,0.4)] ${unpaidClasses.length > 0 ? 'bg-indigo-500 hover:bg-indigo-600 text-white' : 'bg-white text-indigo-800'}`}
-                            >
-                              <CheckCircle className="w-4 h-4 mr-1.5" />
-                              Mark as Paid
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+          {clientFinancials.length === 0 ? (
+            <div className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 p-8 text-center rounded-[24px]">
+              <p className="text-sm font-bold text-slate-400">No clients found.</p>
             </div>
-          </motion.div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {clientFinancials.map(({ student, totalUnpaidSessions, totalOwed, potentialRevenue, unpaidClassIds, unpaidClasses, hasPaidClasses }) => (
+                <motion.div
+                  key={student.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4 }}
+                  className="bg-white border-2 border-slate-200 border-b-[6px] border-b-slate-300 hover:border-indigo-300 hover:border-b-indigo-400 p-5 rounded-[20px] flex flex-col lg:flex-row lg:items-center justify-between gap-5 transition-all duration-300 relative group"
+                >
+                  {/* Client Name and Info */}
+                  <div className="flex items-center gap-4 lg:w-1/4 min-w-[200px]">
+                    <div className="bg-indigo-50 text-indigo-600 w-11 h-11 rounded-xl flex items-center justify-center font-black text-lg border-2 border-indigo-100 shrink-0">
+                      {student.name.charAt(0)}
+                    </div>
+                    <div>
+                      <h3 className="text-base font-extrabold text-slate-800 tracking-tight leading-tight group-hover:text-indigo-600 transition-colors">
+                        {student.name}
+                      </h3>
+                      <p className="text-xs font-bold text-slate-400 mt-1">
+                        Exam & Supplementary Client
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Unpaid Items status */}
+                  <div className="flex items-center gap-2">
+                    <span 
+                      className={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-extrabold border shadow-xs transition-all duration-300 ${totalUnpaidSessions > 0 ? 'bg-orange-50 text-orange-700 border-orange-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}
+                    >
+                      <span className={`w-2 h-2 rounded-full mr-2 ${totalUnpaidSessions > 0 ? 'bg-orange-500 animate-pulse' : 'bg-emerald-500'}`} />
+                      {totalUnpaidSessions} unpaid {totalUnpaidSessions === 1 ? 'item' : 'items'}
+                    </span>
+                  </div>
+
+                  {/* Financial indicators (Potential & Owed) */}
+                  <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                    {/* Potential Revenue */}
+                    <div className="flex flex-col gap-0.5 bg-emerald-50/60 border border-emerald-100 px-3.5 py-1.5 rounded-xl">
+                      <span className="text-[9px] font-black text-emerald-600 uppercase tracking-wider font-mono">POTENTIAL REVENUE</span>
+                      <span className="text-sm font-black text-emerald-700">
+                        {formatVND(potentialRevenue)}
+                      </span>
+                    </div>
+
+                    {/* Pending Payment */}
+                    <div className={`flex flex-col gap-0.5 px-3.5 py-1.5 rounded-xl border ${totalOwed > 0 ? 'bg-rose-50/60 border-rose-100 text-rose-700' : 'bg-slate-50 border-slate-200/60 text-slate-500'}`}>
+                      <span className={`text-[9px] font-black uppercase tracking-wider font-mono ${totalOwed > 0 ? 'text-rose-600' : 'text-slate-400'}`}>PENDING PAYMENT</span>
+                      <span className="text-sm font-black">
+                        {formatVND(totalOwed)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Action buttons */}
+                  <div className="flex items-center gap-2 self-end lg:self-center">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        undoLastPayment(student.id);
+                      }}
+                      disabled={!hasPaidClasses}
+                      title="Undo last payment"
+                      className="h-10 w-10 text-slate-500 border-2 active:translate-y-[3px]"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={unpaidClasses.length > 0 ? 'default' : 'secondary'}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (unpaidClasses.length === 0) {
+                          return;
+                        }
+                        handleMarkAsPaid(student, unpaidClassIds, totalUnpaidSessions, potentialRevenue, totalOwed, unpaidClasses);
+                      }}
+                      disabled={unpaidClasses.length === 0}
+                      className="h-10 px-4 text-xs animate-none"
+                    >
+                      <CheckCircle className="w-4 h-4 mr-1.5" />
+                      Mark as Paid
+                    </Button>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

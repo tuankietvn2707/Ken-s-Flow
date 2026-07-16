@@ -6,8 +6,7 @@ import { formatNumber } from './PersonalFinance';
 import { Input } from './ui/Input';
 import { Button } from './ui/Button';
 import { NumberTicker } from './ui/NumberTicker';
-import { Wallet, Banknote, Briefcase, TrendingUp, TrendingDown, LayoutList, Activity, ArrowUpRight, ArrowDownRight, PieChart as PieChartIcon, BarChart3 as BarChartIcon, Sparkles } from 'lucide-react';
-import { GoogleGenAI } from '@google/genai';
+import { Wallet, Banknote, Briefcase, TrendingUp, TrendingDown, LayoutList, Activity, ArrowUpRight, ArrowDownRight, PieChart as PieChartIcon, BarChart3 as BarChartIcon } from 'lucide-react';
 
 const COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#60a5fa', '#818cf8', '#f87171', '#fb923c', '#2dd4bf'];
 
@@ -92,34 +91,6 @@ export default function FinanceOverview({
     income: monthlyData[month].income,
     expense: monthlyData[month].expense
   }));
-
-  const [aiInsights, setAiInsights] = useState<string | null>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
-
-  const generateAiInsights = async () => {
-    setIsGenerating(true);
-    try {
-      const briefTransactions = transactions.map(t => ({ desc: t.description, amount: t.amount, type: t.type, cat: t.category, date: t.date }));
-      const prompt = `Bạn là một chuyên gia tài chính. Hãy phân tích các giao dịch sau và cung cấp một bản tóm tắt siêu ngắn gọn, súc tích về tình hình sức khỏe tài chính (khoảng 4-6 câu). Chỉ ra các xu hướng chi tiêu đáng lo ngại, nhấn mạnh vào khoản tiết kiệm tích cực và đưa ra một lời khuyên thiết thực. Phân tích chi tiết nhất có thể. Viết bằng Tiếng Việt thân thiện.\n\nGiao dịch:\n${JSON.stringify(briefTransactions)}`;
-      
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setAiInsights(data.reply || 'No insights generated.');
-      } else {
-        setAiInsights(data.error || 'Failed to generate insights.');
-      }
-    } catch (error) {
-      console.error('Error generating AI Insights:', error);
-      setAiInsights('Sorry, failed to generate AI insights at this moment.');
-    } finally {
-      setIsGenerating(false);
-    }
-  };
 
   return (
     <>
@@ -224,58 +195,6 @@ export default function FinanceOverview({
           <DashboardCard title="Total Expenses" amount={totalExpense} mainColor="text-rose-600" accentColor="bg-rose-50 border-rose-100" glowColor="text-rose-500" icon={TrendingDown} trend="down" />
         </motion.div>
       </div>
-
-      {transactions.length > 0 && (
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.45 }}
-          className="mt-8"
-        >
-          <div className="bg-gradient-to-r from-sky-50 to-indigo-50/50  border border-sky-100 shadow-[0_8px_32px_rgba(14,165,233,0.06)] p-6 sm:p-8 rounded-[32px] flex flex-col relative overflow-hidden">
-            <div className="flex items-start justify-between gap-4 mb-4 relative z-10">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-indigo-100/80 text-indigo-600 shadow-sm">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-indigo-950 tracking-tight flex items-center gap-2 text-lg">
-                    AI Financial Advisor
-                  </h3>
-                  <p className="text-xs font-semibold text-indigo-800/60 uppercase tracking-widest mt-0.5">Automated Spending Analysis</p>
-                </div>
-              </div>
-              {!aiInsights && !isGenerating && (
-                 <Button 
-                   onClick={generateAiInsights}
-                   className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm hover:shadow-md text-xs px-5 py-2.5 rounded-[14px] transition-all"
-                 >
-                   Generate Insight
-                 </Button>
-              )}
-            </div>
-            
-            {isGenerating && (
-              <div className="flex items-center justify-center p-8 border border-white/40 bg-white rounded-[24px] shadow-inner text-indigo-600/70 relative z-10">
-                 <Sparkles className="w-5 h-5 animate-pulse mr-2" />
-                 <span className="font-medium text-sm animate-pulse">Analyzing financial data...</span>
-              </div>
-            )}
-
-            {aiInsights && !isGenerating && (
-              <motion.div 
-                initial={{ opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="p-6 sm:p-8 border border-white/60 bg-white/80 backdrop-blur-xl rounded-[24px] shadow-[0_2px_12px_rgba(99,102,241,0.03)]  relative z-10"
-              >
-                  <p className="text-indigo-950/90 text-[15px] sm:text-base leading-relaxed font-medium whitespace-pre-wrap">{aiInsights}</p>
-                  <div className="mt-5 pt-4 border-t border-indigo-100/50 flex justify-between items-center">
-                     <span className="text-[10px] sm:text-xs uppercase font-bold tracking-widest text-indigo-400">Generated by Gemini AI</span>
-                     <button onClick={generateAiInsights} className="text-indigo-600 hover:text-indigo-800 text-xs font-bold transition-colors">Regenerate</button>
-                  </div>
-              </motion.div>
-            )}
-          </div>
-        </motion.div>
-      )}
 
       {/* Charts */}
       <motion.div 

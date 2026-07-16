@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { TransactionType, PaymentSource, Transaction } from '../types';
-import { GoogleGenAI } from '@google/genai';
 import { Plus, Minus, ReceiptText, Sparkles, Send } from 'lucide-react';
 import { parseNumber, formatNumber } from './PersonalFinance';
 import { Button } from './ui/Button';
@@ -25,16 +24,37 @@ export default function TransactionForm({ addTransaction }: Props) {
     if (!description || description.length < 3) return;
     setIsCategorizing(true);
     try {
-      const prompt = `Phân loại giao dịch tài chính sau vào một danh mục cực kỳ ngắn gọn (1-3 từ). Giao dịch: "${description}". Loại: ${type}. Tự động tạo một danh mục chuyên nghiệp phù hợp với ngữ cảnh giao dịch. Chỉ trả về đúng tên danh mục bằng Tiếng Việt, không giải thích. Ví dụ: Ăn uống, Tiền lương, Mua sắm, Hóa đơn điện.`;
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt })
-      });
-      const data = await res.json();
-      if (res.ok && data.reply) {
-        setCategory(data.reply.trim());
+      const descLower = description.toLowerCase();
+      let autoCategory = '';
+
+      if (type === 'income') {
+        if (descLower.includes('lương') || descLower.includes('salary') || descLower.includes('tutor') || descLower.includes('dạy') || descLower.includes('học phí')) {
+          autoCategory = 'Tiền lương';
+        } else if (descLower.includes('thưởng') || descLower.includes('bonus')) {
+          autoCategory = 'Tiền thưởng';
+        } else if (descLower.includes('lãi') || descLower.includes('interest')) {
+          autoCategory = 'Đầu tư & Lãi';
+        } else {
+          autoCategory = 'Thu nhập khác';
+        }
+      } else {
+        if (descLower.includes('ăn') || descLower.includes('uống') || descLower.includes('cafe') || descLower.includes('coffee') || descLower.includes('bánh') || descLower.includes('trà') || descLower.includes('food')) {
+          autoCategory = 'Ăn uống';
+        } else if (descLower.includes('mua') || descLower.includes('shopee') || descLower.includes('lazada') || descLower.includes('quần') || descLower.includes('áo') || descLower.includes('shopping')) {
+          autoCategory = 'Mua sắm';
+        } else if (descLower.includes('điện') || descLower.includes('nước') || descLower.includes('internet') || descLower.includes('wifi') || descLower.includes('bill') || descLower.includes('hóa đơn')) {
+          autoCategory = 'Hóa đơn & Tiện ích';
+        } else if (descLower.includes('xe') || descLower.includes('xăng') || descLower.includes('grab') || descLower.includes('taxi') || descLower.includes('bus') || descLower.includes('di chuyển')) {
+          autoCategory = 'Di chuyển';
+        } else if (descLower.includes('nhà') || descLower.includes('thuê') || descLower.includes('phòng') || descLower.includes('rent')) {
+          autoCategory = 'Nhà cửa';
+        } else {
+          autoCategory = 'Chi phí khác';
+        }
       }
+
+      await new Promise(resolve => setTimeout(resolve, 200));
+      setCategory(autoCategory);
     } catch (error) {
       console.error('Categorization error:', error);
     } finally {
@@ -158,7 +178,7 @@ export default function TransactionForm({ addTransaction }: Props) {
               <span>Category</span>
               {isCategorizing && (
                 <span className="flex items-center gap-1 text-[10px] text-sky-500 bg-sky-50 px-2 py-0.5 rounded-full normal-case tracking-normal">
-                  <Sparkles className="w-3 h-3 animate-pulse" /> AI is categorizing...
+                  <Sparkles className="w-3 h-3 animate-pulse" /> Categorizing...
                 </span>
               )}
             </label>

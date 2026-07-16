@@ -1,8 +1,8 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { 
   FileText, Calendar, Download, Send, ChevronDown, Star, Check, Mic, 
-  X, AlertTriangle, Upload, Clock, Paperclip, Award, BookOpen
+  X, AlertTriangle, Upload, Clock, Paperclip, Award, BookOpen, Play
 } from 'lucide-react';
 import { ClassSession } from '../../types';
 import { AudioRecorder } from './AudioRecorder';
@@ -129,12 +129,104 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
   expandedHomeworkIds,
   setExpandedHomeworkIds,
 }) => {
+  // Loading transition states
+  const [isLoadingScreen, setIsLoadingScreen] = React.useState(false);
+  const [loadingTip, setLoadingTip] = React.useState('');
+  const [loadingTargetCls, setLoadingTargetCls] = React.useState<ClassSession | null>(null);
+  const [loadingTargetType, setLoadingTargetType] = React.useState<'file' | 'quiz'>('quiz');
+
+  const EDUCATIONAL_TIPS = [
+    "Học tiếng Anh 15 phút mỗi ngày giúp tăng phản xạ giao tiếp tự nhiên lên gấp 5 lần!",
+    "Đừng ngại trả lời sai! Sai sót chính là cách bộ não sửa đổi thông tin tối ưu nhất.",
+    "Luyện phát âm qua file ghi âm giúp bạn tự điều chỉnh ngữ điệu chuẩn bản xứ.",
+    "Bạn có biết? Hoàn thành bài tập trắc nghiệm Online giúp tích lũy thêm 25 điểm KN đấy!",
+    "TutorFlow Platform tối ưu hóa lộ trình cá nhân hóa, giúp bạn học nhanh và nhớ lâu hơn.",
+    "Hệ thống tự động lưu nháp liên tục, bạn có thể dừng lại và tiếp tục làm bất cứ lúc nào!"
+  ];
+
+  const handleStartWithLoading = (cls: ClassSession, type: 'file' | 'quiz') => {
+    // Select a random tip
+    const randomTip = EDUCATIONAL_TIPS[Math.floor(Math.random() * EDUCATIONAL_TIPS.length)];
+    setLoadingTip(randomTip);
+    setLoadingTargetCls(cls);
+    setLoadingTargetType(type);
+    setIsLoadingScreen(true);
+
+    // Play pleasant popup sound
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioContextClass) {
+        const ctx = new AudioContextClass();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.setValueAtTime(600, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1000, ctx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.04, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.12);
+      }
+    } catch(e) {}
+
+    setTimeout(() => {
+      setIsLoadingScreen(false);
+      handleSelectHomeworkForSubmission(cls, type);
+    }, 1600);
+  };
+
   return (
     <motion.div 
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-4 text-left"
+      className="space-y-4 text-left relative"
     >
+      {/* IMMERSIVE LOADING TRANSITION SCREEN */}
+      <AnimatePresence>
+        {isLoadingScreen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-white z-[9999] flex flex-col items-center justify-center p-6 text-center select-none"
+          >
+            <div className="max-w-md space-y-8 flex flex-col items-center">
+              {/* Pulsing Animated Book */}
+              <div className="relative w-36 h-36 flex items-center justify-center">
+                <div className="absolute inset-0 bg-emerald-50 rounded-full animate-ping opacity-25" />
+                <div className="absolute inset-2 bg-emerald-100/50 rounded-full animate-pulse" />
+                <div className="relative z-10 text-8xl filter drop-shadow-md select-none animate-bounce">
+                  📚
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <h3 className="text-2xl font-black text-emerald-500 tracking-wider animate-pulse uppercase">
+                  ĐANG TẢI BÀI HỌC...
+                </h3>
+                <p className="text-xs font-black text-slate-400 tracking-widest uppercase">
+                  TutorFlow Interactive Learning Path
+                </p>
+              </div>
+
+              {/* Educational Tip Box */}
+              <div className="bg-slate-50 border border-slate-200/60 p-6 rounded-3xl max-w-sm shadow-sm text-left relative overflow-hidden">
+                <div className="absolute top-0 left-0 bg-emerald-500 text-white text-[9px] font-black uppercase px-2.5 py-1 rounded-br-xl">
+                  Mẹo hay cho bạn
+                </div>
+                <p className="text-sm font-bold text-slate-600 leading-relaxed pt-3">
+                  "{loadingTip}"
+                </p>
+              </div>
+
+              {/* Spinner */}
+              <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {homeworkSessions.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border-2 border-slate-200 shadow-[0_6px_0_0_#cbd5e1]">
           <FileText className="w-16 h-16 text-slate-200 mx-auto mb-4" />
@@ -145,6 +237,15 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
         </div>
       ) : (
         <div className="space-y-6">
+          {/* HEADER ROW */}
+          <div className="flex items-center justify-between gap-4 bg-white/80 p-3 rounded-2xl border border-slate-200/60 shadow-xs flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-black text-slate-400 uppercase tracking-wider bg-slate-100 px-2.5 py-1 rounded-md">Hiển thị</span>
+              <h3 className="text-sm font-black text-slate-800">Lịch sử học tập</h3>
+            </div>
+          </div>
+          
+          <div className="space-y-6">
 
           {paginatedHomework.map((cls, idx) => {
             const isSelectedForSubmit = selectedHomeworkId === cls.id;
@@ -326,8 +427,16 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                     </div>
                   </div>
 
-                  {/* Content / Submission Detail / Feedback */}
-                  <div className={`p-8 bg-slate-50/25 border-t border-slate-100 space-y-6 ${isExpanded ? 'block' : 'hidden'}`}>
+                  <AnimatePresence initial={false}>
+                    {isExpanded && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.3, ease: 'easeInOut' }}
+                        className="overflow-hidden"
+                      >
+                        <div className="p-8 bg-slate-50/25 border-t border-slate-100 space-y-6">
                     {/* Teacher Feedback if graded */}
                 {cls.teacherFeedback && (
                   <div className="bg-emerald-50/40 border border-emerald-100/50 rounded-2xl p-6 space-y-4 text-left">
@@ -997,12 +1106,16 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                     </motion.div>
                 )}
               </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
             </div>
           </div>
         );
       })}
-    </div>
-  )}
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 };

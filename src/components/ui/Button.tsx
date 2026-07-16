@@ -4,16 +4,16 @@ import { cn } from '../../lib/utils';
 import { motion } from 'motion/react';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-[16px] font-semibold transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center rounded-[16px] font-bold tracking-wide transition-all active:translate-y-[3px] disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer',
   {
     variants: {
       variant: {
-        default: 'bg-gradient-to-r from-sky-500 to-blue-600 text-white hover:from-sky-600 hover:to-blue-700 shadow-[0_4px_16px_rgba(14,165,233,0.3)] hover:shadow-[0_8px_24px_rgba(14,165,233,0.4)]',
-        danger: 'bg-gradient-to-r from-rose-500 to-rose-600 text-white hover:from-rose-600 hover:to-rose-700 shadow-[0_4px_16px_rgba(244,63,94,0.3)] hover:shadow-[0_8px_24px_rgba(244,63,94,0.4)]',
-        success: 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white hover:from-emerald-600 hover:to-emerald-700 shadow-[0_4px_16px_rgba(16,185,129,0.3)] hover:shadow-[0_8px_24px_rgba(16,185,129,0.4)]',
-        outline: 'border border-sky-200 bg-white hover:bg-white text-sky-900 shadow-sm ',
-        secondary: 'bg-sky-100/80 text-sky-900 hover:bg-sky-200 ',
-        ghost: 'hover:bg-sky-50 hover:text-sky-900 text-slate-600',
+        default: 'bg-sky-500 text-white border-b-4 border-sky-700 hover:bg-sky-400 hover:border-sky-600 active:border-b-0 shadow-sm',
+        danger: 'bg-rose-500 text-white border-b-4 border-rose-700 hover:bg-rose-400 hover:border-rose-600 active:border-b-0 shadow-sm',
+        success: 'bg-emerald-500 text-white border-b-4 border-emerald-700 hover:bg-emerald-400 hover:border-emerald-600 active:border-b-0 shadow-sm',
+        outline: 'border-2 border-slate-200 bg-white text-sky-900 border-b-4 border-b-slate-300 hover:bg-slate-50 hover:border-slate-300 hover:border-b-4 hover:border-b-slate-400 active:border-b-0 shadow-xs',
+        secondary: 'bg-sky-100 text-sky-900 border-b-4 border-sky-200 hover:bg-sky-200 hover:border-sky-300 active:border-b-0 shadow-xs',
+        ghost: 'hover:bg-sky-50 hover:text-sky-900 text-slate-600 transition-colors',
         link: 'text-sky-600 underline-offset-4 hover:underline',
       },
       size: {
@@ -60,8 +60,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={disabled || isLoading}
         className={cn(buttonVariants({ variant, size, className }), isLoading && "pointer-events-none opacity-70")}
-        whileTap={!isLoading ? { scale: 0.97 } : undefined}
-        transition={{ type: "spring", stiffness: 500, damping: 25 }}
+        whileTap={undefined}
         ref={ref as any}
         {...props as any}
       >
