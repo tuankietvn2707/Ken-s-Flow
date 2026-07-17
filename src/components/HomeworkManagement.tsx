@@ -54,12 +54,19 @@ export default function HomeworkManagement({ students, classes, updateClass, add
         })
       });
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to generate quiz');
+      const responseText = await response.text();
+      let responseData;
+      try {
+        responseData = JSON.parse(responseText);
+      } catch (e) {
+        throw new Error(`Phản hồi từ server không hợp lệ (Không phải JSON): ${responseText.slice(0, 200)}...`);
       }
 
-      const generatedQuestions = await response.json();
+      if (!response.ok) {
+        throw new Error(responseData?.error || 'Failed to generate quiz');
+      }
+
+      const generatedQuestions = responseData;
       
       const newQuestions = generatedQuestions.map((q: any) => {
         let opts = q.options;
