@@ -1130,7 +1130,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
               Đang tối ưu hóa âm thanh...
             </h4>
             <p className="text-xs text-slate-500 font-bold leading-relaxed">
-              Vui lòng giữ tab này mở. Hệ thống AI và bộ lọc đang làm việc để mang lại âm thanh tốt nhất.
+              Vui lòng giữ tab này mở. Hệ thống bộ lọc đang làm việc để mang lại âm thanh tốt nhất.
             </p>
           </div>
 

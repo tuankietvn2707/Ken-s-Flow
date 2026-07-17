@@ -7,7 +7,6 @@ import { downloadBase64File, safeAtob } from '../lib/utils';
 import { Button } from './ui/Button';
 import { NumberTicker } from './ui/NumberTicker';
 import RichTextEditor from './ui/RichTextEditor';
-import mammoth from 'mammoth';
 import { auth, db } from '../firebase';
 import { addDoc, collection, getDocs } from 'firebase/firestore';
 
@@ -27,143 +26,61 @@ export default function HomeworkManagement({ students, classes, updateClass, add
   // AI Quiz Generation states for Assign Modal
   const [quizGenFile, setQuizGenFile] = useState<{ name: string, data: string, type: string } | null>(null);
   const quizGenFileInputRef = useRef<HTMLInputElement>(null);
-  const [quizGenCount, setQuizGenCount] = useState<number>(5);
-  const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
+  const [quizQuestionCount, setQuizQuestionCount] = useState<number>(5);
+
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
   const [hasHomeworkQuiz, setHasHomeworkQuiz] = useState(false);
+  const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
   const [downloadingFileId, setDownloadingFileId] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<number>(0);
 
-  const handleQuizGenFileChange = (file: File) => {
-    setAssignError('');
-    const MAX_SIZE = 5 * 1024 * 1024;
-    if (file.size > MAX_SIZE) {
-      setAssignError('File must be less than 5MB');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setQuizGenFile({
-          name: file.name,
-          type: file.type,
-          data: reader.result
-        });
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const generateQuizFromDedicatedFile = async () => {
-    if (!quizGenFile) return;
+  const handleGenerateQuiz = async () => {
     setIsGeneratingQuiz(true);
     setAssignError('');
+    const currentTopic = isEditing ? editTopic : assignTopic;
     try {
-      const mimeTypeMatch = quizGenFile.data.match(/data:([^;]+);base64,/);
-      const mimeType = mimeTypeMatch ? mimeTypeMatch[1] : 'application/pdf';
-      const base64Data = quizGenFile.data.split(',')[1];
-      
-      let promptParts: any[] = [
-        { text: `Hãy đọc nội dung file này. Trích xuất hoặc tự động tạo đúng ${quizGenCount} câu hỏi đa dạng các loại câu hỏi dựa trên nội dung tài liệu hoặc liên quan trực tiếp đến tài liệu.
-Các loại câu hỏi cần tạo ngẫu nhiên/đa dạng gồm:
-1. "multiple-choice" (Trắc nghiệm): Có 4 lựa chọn. Lưu ý cực kỳ quan trọng: Vị trí của đáp án đúng trong mảng 'options' và giá trị 'correctOptionIndex' PHẢI ĐƯỢC ĐẶT NGẪU NHIÊN (từ 0 đến 3), không được cố định ở đáp án đầu tiên (index 0 / lựa chọn A) cho mọi câu hỏi. Hãy đảo ngẫu nhiên vị trí của đáp án đúng.
-2. "fill-blank" (Điền từ): Câu hỏi hoặc câu khuyết cần điền một từ/cụm từ ngắn đúng vào ô trống.
-3. "cloze" (Đoạn văn điền từ): Đoạn văn có các ô trống dạng [1], [2], [3]... kèm theo danh sách từ vựng gợi ý (options) và danh sách đáp án đúng tương ứng (clozeAnswers).
-4. "audio" (Ghi âm/Speaking): Câu hỏi yêu cầu học viên nghe, nhìn đề bài/đoạn văn và ghi âm giọng nói hoặc câu trả lời Speaking của mình. Hãy tự động nhận diện hoặc tạo ra các câu hỏi dạng Speaking này từ nội dung file nếu tài liệu có dạng hội thoại, bài đọc, câu hỏi cần luyện nói phát âm, hoặc tạo câu hỏi phản xạ Speaking phù hợp với nội dung bài học.
-5. "essay" (Tự luận): Câu hỏi tự luận mở.
-
-Hãy tạo ngẫu nhiên một sự kết hợp đa dạng của các dạng câu hỏi trên (hoặc tập trung vào các dạng phù hợp nhất với tài liệu), đảm bảo tổng số câu hỏi chính xác là ${quizGenCount}.
-Để tránh lộn xộn, bạn PHẢI nhóm các câu hỏi cùng loại lại với nhau và sắp xếp theo thứ tự: toàn bộ câu hỏi Trắc nghiệm trước, sau đó đến Điền từ, tiếp theo là Đoạn văn điền từ, câu hỏi Ghi âm (audio) và cuối cùng là Tự luận.
-
-Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code block markdown hay bất kỳ text nào khác nằm ngoài mảng JSON. Mỗi object trong mảng có cấu trúc tùy theo loại câu hỏi:
-
-- Dạng multiple-choice:
-{"type": "multiple-choice", "questionText": "nội dung câu hỏi", "options": ["Lựa chọn A", "Lựa chọn B", "Lựa chọn C", "Lựa chọn D"], "correctOptionIndex": 2} (correctOptionIndex là số ngẫu nhiên từ 0 đến 3 tương ứng với đáp án đúng nằm trong mảng options)
-
-- Dạng fill-blank:
-{"type": "fill-blank", "questionText": "nội dung câu hỏi cần điền từ", "correctText": "đáp án đúng"}
-
-- Dạng cloze:
-{"type": "cloze", "questionText": "Đoạn văn có các ô trống ký hiệu là [1], [2]... Ví dụ: London is the [1] of England. It is a very [2] city...", "options": ["capital", "beautiful", "large", "river"], "clozeAnswers": ["capital", "beautiful"]} (clozeAnswers chứa các từ đúng cho [1], [2]... theo thứ tự, options chứa hộp từ gợi ý gồm cả từ đúng và từ nhiễu)
-
-- Dạng audio:
-{"type": "audio", "questionText": "nội dung yêu cầu ghi âm/phát âm, ví dụ: 'Hãy đọc to đoạn văn sau:' hoặc 'Ghi âm câu trả lời của bạn: What is your favorite book and why?'"}
-
-- Dạng essay:
-{"type": "essay", "questionText": "nội dung câu hỏi tự luận"}
-
-Đảm bảo mảng chứa đúng ${quizGenCount} phần tử.` }
-      ];
-
-      if (mimeType.includes('wordprocessingml.document') || mimeType.includes('msword')) {
-        const binaryString = safeAtob(base64Data);
-        const len = binaryString.length;
-        const bytes = new Uint8Array(len);
-        for (let i = 0; i < len; i++) {
-          bytes[i] = binaryString.charCodeAt(i);
-        }
-        const result = await mammoth.extractRawText({ arrayBuffer: bytes.buffer });
-        promptParts.push({ text: `\n\nNội dung file:\n${result.value}` });
-      } else {
-        promptParts.push({ inlineData: { mimeType, data: base64Data } });
-      }
-      
-      const response = await fetch('/api/chat', {
+      const response = await fetch('/api/generate-quiz', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
-          messages: [
-            {
-              role: 'user',
-              parts: promptParts
-            }
-          ]
+          topic: currentTopic,
+          fileData: quizGenFile?.data,
+          fileType: quizGenFile?.type,
+          count: quizQuestionCount
         })
       });
 
       if (!response.ok) {
-        const errData = await response.json();
-        throw new Error(errData.error || 'Lỗi khi gọi API tạo trắc nghiệm');
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to generate quiz');
       }
-      const resData = await response.json();
+
+      const generatedQuestions = await response.json();
       
-      let reply = resData.reply;
-      reply = reply.replace(/```json/g, '').replace(/```/g, '').trim();
-      
-      const parsedQuizzes = JSON.parse(reply);
-      if (Array.isArray(parsedQuizzes)) {
-        const typeOrder = {
-          'multiple-choice': 1,
-          'fill-blank': 2,
-          'cloze': 3,
-          'audio': 4,
-          'essay': 5
-        };
-        const sortedQuizzes = [...parsedQuizzes].sort((a, b) => {
-          const orderA = typeOrder[(a.type || 'multiple-choice') as keyof typeof typeOrder] || 1;
-          const orderB = typeOrder[(b.type || 'multiple-choice') as keyof typeof typeOrder] || 1;
-          return orderA - orderB;
-        });
-        
-        const mapped: QuizQuestion[] = sortedQuizzes.map(q => ({
-          id: crypto.randomUUID(),
-          questionText: q.questionText,
-          type: q.type || 'multiple-choice',
-          options: q.options,
-          correctOptionIndex: q.correctOptionIndex,
-          correctText: q.correctText,
-          clozeAnswers: q.clozeAnswers
-        }));
-        setQuizQuestions(mapped);
-        setHasHomeworkQuiz(true);
-      }
-    } catch (err: any) {
-      console.error(err);
-      setAssignError(err.message || 'Lỗi tạo trắc nghiệm bằng AI');
+      const newQuestions = generatedQuestions.map((q: any) => ({
+        id: crypto.randomUUID(),
+        type: q.type || 'multiple-choice',
+        questionText: q.questionText || '',
+        options: q.options || ['', '', '', ''],
+        correctOptionIndex: q.correctOptionIndex || 0,
+        correctText: q.correctText || '',
+        clozeAnswers: q.clozeAnswers || []
+      }));
+
+      setQuizQuestions(prev => [...prev, ...newQuestions]);
+      toast.success('Đã tạo thành công câu hỏi bằng AI!');
+    } catch (error: any) {
+      console.error("AI Generation error:", error);
+      setAssignError(error.message);
+      toast.error(error.message);
     } finally {
       setIsGeneratingQuiz(false);
     }
   };
+
+
 
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
@@ -1018,80 +935,97 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                         <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl p-2.5 rounded-2xl border border-sky-100/50 sticky top-0 z-10 shadow-xs">
                           <label className="block text-xs font-black text-sky-950 uppercase tracking-wide flex items-center gap-1.5">
                             <FileText className="w-4 h-4 text-sky-600" />
-                            Câu hỏi Trắc nghiệm ({quizQuestions.length})
+                            Câu hỏi ({quizQuestions.length})
                           </label>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setQuizQuestions(prev => [
-                                ...prev,
-                                {
-                                  id: crypto.randomUUID(),
-                                  questionText: '',
-                                  type: 'multiple-choice',
-                                  options: ['', '', '', ''],
-                                  correctOptionIndex: 0
+                          <div className="flex items-center gap-2">
+                             <input
+                              type="file"
+                              ref={quizGenFileInputRef}
+                              className="hidden"
+                              accept=".pdf,image/*,.docx,.txt"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  const reader = new FileReader();
+                                  reader.onload = (event) => {
+                                    setQuizGenFile({
+                                      name: file.name,
+                                      type: file.type,
+                                      data: event.target?.result as string
+                                    });
+                                  };
+                                  reader.readAsDataURL(file);
                                 }
-                              ]);
-                            }}
-                            className="px-2.5 py-1.5 text-[11px] font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
-                          >
-                            <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
-                          </button>
-                        </div>
-
-                        {/* AI Quiz Generation inside editing */}
-                        <div className="p-3 bg-purple-50/80 rounded-2xl border border-purple-100/60 shadow-xs">
-                          <div className="flex items-center gap-1.5 mb-2">
-                            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                            <span className="text-xs font-bold text-purple-900">Tạo câu hỏi từ File bằng AI</span>
-                          </div>
-                          {quizGenFile ? (
-                            <div className="flex flex-col gap-2">
-                              <div className="bg-white border border-purple-200/60 rounded-xl px-2.5 py-1.5 text-xs text-purple-900 truncate font-medium">
-                                {quizGenFile.name}
+                              }}
+                            />
+                            {quizGenFile && (
+                              <div className="flex items-center gap-1 bg-sky-50 px-2 py-1 rounded text-[10px] text-sky-700">
+                                <span className="truncate max-w-[100px]">{quizGenFile.name}</span>
+                                <button type="button" onClick={() => setQuizGenFile(null)} className="text-rose-500 hover:text-rose-700"><X className="w-3 h-3" /></button>
                               </div>
-                              <div className="flex items-center gap-2 justify-between">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[11px] font-bold text-purple-700/70">Số câu:</span>
-                                  <input 
-                                    type="number" 
-                                    value={quizGenCount} 
-                                    onChange={e => setQuizGenCount(Number(e.target.value))}
-                                    className="w-14 px-2 py-1 bg-white border border-purple-200/60 rounded-lg text-xs font-bold text-center outline-none focus:border-purple-400"
-                                    min="1" max="50"
-                                  />
-                                </div>
-                                <div className="flex gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={generateQuizFromDedicatedFile}
-                                    disabled={isGeneratingQuiz}
-                                    className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer border-none"
-                                  >
-                                    {isGeneratingQuiz ? 'Đang tạo...' : 'Tạo ngay'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setQuizGenFile(null)}
-                                    className="p-1.5 bg-white border border-purple-200 text-rose-500 rounded-lg hover:bg-rose-50 cursor-pointer"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              </div>
+                            )}
+                            <div className="flex items-center gap-1 bg-white border border-slate-200 px-2 py-1 rounded-xl shadow-xs">
+                              <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider select-none">Số câu:</span>
+                              <select
+                                value={quizQuestionCount}
+                                onChange={(e) => setQuizQuestionCount(Number(e.target.value))}
+                                className="bg-transparent text-slate-800 text-[11px] font-extrabold focus:outline-none cursor-pointer border-none py-0.5"
+                              >
+                                <option value={3}>3</option>
+                                <option value={5}>5</option>
+                                <option value={10}>10</option>
+                                <option value={15}>15</option>
+                                <option value={20}>20</option>
+                              </select>
                             </div>
-                          ) : (
                             <button
                               type="button"
-                              onClick={() => quizGenFileInputRef.current?.click()}
-                              className="w-full py-2 border border-dashed border-purple-300 hover:border-purple-500 hover:bg-purple-100/50 rounded-xl text-xs font-bold text-purple-700 transition-colors flex items-center justify-center gap-1.5 bg-white cursor-pointer"
+                              onClick={() => {
+                                if (!quizGenFile) {
+                                  quizGenFileInputRef.current?.click();
+                                } else {
+                                  handleGenerateQuiz();
+                                }
+                              }}
+                              disabled={isGeneratingQuiz}
+                              className="px-2.5 py-1.5 text-[11px] font-bold text-sky-700 bg-sky-100 hover:bg-sky-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
                             >
-                              <Upload className="w-3.5 h-3.5" />
-                              Tải tài liệu (PDF, Word, Ảnh) để AI soạn đề
+                              <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
+                              {isGeneratingQuiz ? 'Đang tạo...' : (quizGenFile ? 'Tạo Quiz AI' : 'Chọn file AI')}
                             </button>
-                          )}
+                            {!quizGenFile && (
+                               <button
+                               type="button"
+                               onClick={handleGenerateQuiz}
+                               disabled={isGeneratingQuiz || !editTopic}
+                               className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
+                             >
+                               <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
+                               Tạo AI từ Chủ đề
+                             </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuizQuestions(prev => [
+                                  ...prev,
+                                  {
+                                    id: crypto.randomUUID(),
+                                    questionText: '',
+                                    type: 'multiple-choice',
+                                    options: ['', '', '', ''],
+                                    correctOptionIndex: 0
+                                  }
+                                ]);
+                              }}
+                              className="px-2.5 py-1.5 text-[11px] font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
+                            >
+                              <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
+                            </button>
+                          </div>
                         </div>
+
+
 
                         {quizQuestions.length === 0 ? (
                           <div className="border border-dashed border-sky-100 bg-white rounded-2xl p-6 text-center text-slate-400">
@@ -2257,91 +2191,96 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
                     <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl p-2.5 rounded-2xl border border-sky-100/50">
                       <label className="block text-sm font-bold text-sky-950 tracking-wide flex items-center gap-1.5">
                         <FileText className="w-4 h-4 text-sky-600 animate-pulse" />
-                        Câu hỏi Trắc nghiệm ({quizQuestions.length})
+                        Câu hỏi ({quizQuestions.length})
                       </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setQuizQuestions(prev => [
-                            ...prev,
-                            {
-                              id: crypto.randomUUID(),
-                              questionText: '',
-                              options: ['', '', '', ''],
-                              correctOptionIndex: 0
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="file"
+                          ref={quizGenFileInputRef}
+                          className="hidden"
+                          accept=".pdf,image/*,.docx,.txt"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              const reader = new FileReader();
+                              reader.onload = (event) => {
+                                setQuizGenFile({
+                                  name: file.name,
+                                  type: file.type,
+                                  data: event.target?.result as string
+                                });
+                              };
+                              reader.readAsDataURL(file);
                             }
-                          ]);
-                        }}
-                        className="px-3 py-1.5 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
-                      </button>
+                          }}
+                        />
+                        {quizGenFile && (
+                          <div className="flex items-center gap-1 bg-sky-50 px-2 py-1 rounded text-[10px] text-sky-700">
+                            <span className="truncate max-w-[100px]">{quizGenFile.name}</span>
+                            <button type="button" onClick={() => setQuizGenFile(null)} className="text-rose-500 hover:text-rose-700"><X className="w-3 h-3" /></button>
+                          </div>
+                        )}
+                        <div className="flex items-center gap-1 bg-white border border-slate-200 px-2 py-1 rounded-xl shadow-xs">
+                          <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider select-none">Số câu:</span>
+                          <select
+                            value={quizQuestionCount}
+                            onChange={(e) => setQuizQuestionCount(Number(e.target.value))}
+                            className="bg-transparent text-slate-800 text-[11px] font-extrabold focus:outline-none cursor-pointer border-none py-0.5"
+                          >
+                            <option value={3}>3</option>
+                            <option value={5}>5</option>
+                            <option value={10}>10</option>
+                            <option value={15}>15</option>
+                            <option value={20}>20</option>
+                          </select>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!quizGenFile) {
+                              quizGenFileInputRef.current?.click();
+                            } else {
+                              handleGenerateQuiz();
+                            }
+                          }}
+                          disabled={isGeneratingQuiz}
+                          className="px-3 py-1.5 text-xs font-bold text-sky-700 bg-sky-100 hover:bg-sky-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm"
+                        >
+                          <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
+                          {isGeneratingQuiz ? 'Đang tạo...' : (quizGenFile ? 'Tạo Quiz AI' : 'Chọn file AI')}
+                        </button>
+                        {!quizGenFile && (
+                           <button
+                           type="button"
+                           onClick={handleGenerateQuiz}
+                           disabled={isGeneratingQuiz || !assignTopic}
+                           className="px-3 py-1.5 text-xs font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm"
+                         >
+                           <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
+                           Tạo AI từ Chủ đề
+                         </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuizQuestions(prev => [
+                              ...prev,
+                              {
+                                id: crypto.randomUUID(),
+                                questionText: '',
+                                options: ['', '', '', ''],
+                                correctOptionIndex: 0
+                              }
+                            ]);
+                          }}
+                          className="px-3 py-1.5 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="p-4 bg-purple-50/80 rounded-2xl border border-purple-100/60 shadow-sm">
-                      <div className="flex items-center gap-2 mb-3">
-                        <Sparkles className="w-4 h-4 text-purple-600" />
-                        <span className="text-sm font-bold text-purple-900">Tạo trắc nghiệm từ File bằng AI</span>
-                      </div>
-                      {quizGenFile ? (
-                        <div className="flex flex-col sm:flex-row gap-3 items-end">
-                          <div className="flex-1 w-full min-w-0">
-                            <label className="text-[11px] font-bold text-purple-700/70 mb-1 block">File đã chọn</label>
-                            <div className="bg-white border border-purple-200/60 rounded-xl px-3 py-2 text-sm text-purple-900 truncate font-medium">
-                              {quizGenFile.name}
-                            </div>
-                          </div>
-                          <div className="w-full sm:w-auto">
-                            <label className="text-[11px] font-bold text-purple-700/70 mb-1 block text-center">Số câu</label>
-                            <input 
-                              type="number" 
-                              value={quizGenCount} 
-                              onChange={e => setQuizGenCount(Number(e.target.value))}
-                              className="w-full sm:w-20 px-3 py-2 bg-white border border-purple-200/60 rounded-xl text-sm font-bold text-center outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100 transition-all"
-                              min="1" max="50"
-                            />
-                          </div>
-                          <div className="flex gap-2 w-full sm:w-auto">
-                            <button
-                              type="button"
-                              onClick={generateQuizFromDedicatedFile}
-                              disabled={isGeneratingQuiz}
-                              className="flex-1 sm:flex-none px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer border-none"
-                            >
-                              {isGeneratingQuiz ? 'Đang tạo...' : 'Tạo ngay'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setQuizGenFile(null)}
-                              className="p-2 bg-white border border-purple-200 text-rose-500 rounded-xl hover:bg-rose-50 hover:border-rose-200 transition-colors cursor-pointer"
-                            >
-                              <X className="w-5 h-5" />
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex gap-3">
-                          <input 
-                            type="file" 
-                            ref={quizGenFileInputRef} 
-                            onChange={e => {
-                              const file = e.target.files?.[0];
-                              if (file) handleQuizGenFileChange(file);
-                            }}
-                            className="hidden" 
-                            accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" 
-                          />
-                          <button
-                            type="button"
-                            onClick={() => quizGenFileInputRef.current?.click()}
-                            className="w-full py-2.5 border border-dashed border-purple-300 hover:border-purple-500 hover:bg-purple-100/50 rounded-xl text-sm font-bold text-purple-700 transition-colors flex items-center justify-center gap-2 bg-white cursor-pointer"
-                          >
-                            <Upload className="w-4 h-4" />
-                            Tải lên file tài liệu (PDF, Word, Ảnh)
-                          </button>
-                        </div>
-                      )}
-                    </div>
+
 
                     {quizQuestions.length === 0 ? (
                       <div className="border border-dashed border-sky-100 bg-white rounded-2xl p-8 text-center text-slate-400">

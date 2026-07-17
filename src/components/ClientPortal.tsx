@@ -1,3 +1,6 @@
+interface Props { tutorId: string; studentId: string; }
+import { ClientNotificationBell } from "./student-portal/ClientNotificationBell";
+import { DefaultAvatar } from "./ui/DefaultAvatar";
 import React, { useState, useEffect, useRef } from 'react';
 import { db } from '../firebase';
 import { doc, collection, getDocs, query, where, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy, updateDoc } from 'firebase/firestore';
@@ -12,23 +15,6 @@ import { Button } from './ui/Button';
 import { toast } from 'sonner';
 import { downloadBase64File } from '../lib/utils';
 
-const DefaultAvatar = ({ gender }: { gender?: string }) => {
-  const isFemale = gender === 'Nữ' || gender === 'Female';
-  return (
-    <svg viewBox="0 0 100 100" className="w-full h-full bg-[#e9ebee] overflow-hidden" preserveAspectRatio="xMidYMid meet">
-      <path d="M50 55c-15.5 0-28 12.5-28 28v17h56V83c0-15.5-12.5-28-28-28z" fill="#ffffff" />
-      <path d="M50 51c11 0 20-9 20-20S61 11 50 11 30 20 30 31s9 20 20 20z" fill="#ffffff" />
-      {isFemale && (
-        <path d="M50 10C35 10 24 22 24 36c0 10 5 18 12 23-2-5-2-10-2-15 0-10 7-18 16-18s16 8 16 18c0 5 0 10-2 15 7-5 12-13 12-23 0-14-11-26-26-26z" fill="#ffffff" />
-      )}
-    </svg>
-  );
-};
-
-interface Props {
-  tutorId: string;
-  studentId: string;
-}
 
 export default function ClientPortal({ tutorId, studentId }: Props) {
   const [student, setStudent] = useState<Student | null>(null);
@@ -1080,7 +1066,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.6.5</span>
+          <span>Version v1.7.2</span>
         </div>
       </footer>
 
@@ -1336,168 +1322,3 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   );
 }
 
-function ClientNotificationBell({ tutorId, studentId }: { tutorId: string, studentId: string }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<any[]>([]);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    if (!tutorId || !studentId) return;
-    const q = query(
-      collection(db, `users/${tutorId}/students/${studentId}/notifications`),
-      orderBy('timestamp', 'desc')
-    );
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-      setNotifications(data);
-    }, (error) => {
-      console.error("Error watching student notifications:", error);
-    });
-    return () => unsubscribe();
-  }, [tutorId, studentId]);
-
-  const unreadCount = notifications.filter(n => !n.read).length;
-
-  const handleMarkAsRead = async (id: string) => {
-    try {
-      const ref = doc(db, `users/${tutorId}/students/${studentId}/notifications`, id);
-      await updateDoc(ref, { read: true });
-    } catch (e) {
-      console.error("Error marking student notification read:", e);
-    }
-  };
-
-  const handleMarkAllAsRead = async () => {
-    try {
-      const batch = writeBatch(db);
-      notifications.forEach(n => {
-        if (!n.read) {
-          const ref = doc(db, `users/${tutorId}/students/${studentId}/notifications`, n.id);
-          batch.update(ref, { read: true });
-        }
-      });
-      await batch.commit();
-      toast.success('Đã đánh dấu tất cả thông báo là đã đọc');
-    } catch (e) {
-      console.error("Error marking all read:", e);
-    }
-  };
-
-  const handleDeleteNotification = async (id: string) => {
-    try {
-      const ref = doc(db, `users/${tutorId}/students/${studentId}/notifications`, id);
-      await deleteDoc(ref);
-      toast.success('Đã xóa thông báo');
-    } catch (e) {
-      console.error("Error deleting student notification:", e);
-    }
-  };
-
-  return (
-    <div className="relative z-50 text-left" ref={menuRef}>
-      <button
-        type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-600 font-bold flex items-center justify-center transition-all relative cursor-pointer outline-none"
-      >
-        <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
-        {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white rounded-full text-[10px] font-extrabold flex items-center justify-center border border-white animate-bounce">
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
-        )}
-      </button>
-
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 10, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.95 }}
-            transition={{ duration: 0.15 }}
-            className="absolute right-[-48px] sm:right-0 mt-3 w-[calc(100vw-32px)] max-w-[384px] z-50 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-sky-100 overflow-hidden flex flex-col origin-top-right transform text-left"
-          >
-            <div className="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
-              <span className="font-bold text-xs text-sky-900 uppercase tracking-wider">Thông báo của bạn</span>
-              <div className="flex items-center gap-2">
-                {unreadCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleMarkAllAsRead}
-                    className="text-[10px] font-bold text-sky-600 hover:text-sky-800 bg-white hover:bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-100 transition-all cursor-pointer outline-none"
-                  >
-                    Đọc tất cả
-                  </button>
-                )}
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-white px-2 py-1 rounded-full border border-sky-100/50 shrink-0">
-                  {notifications.length} tổng số
-                </span>
-              </div>
-            </div>
-
-            <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100 flex-1">
-              {notifications.length === 0 ? (
-                <div className="p-8 text-center text-slate-400 flex flex-col items-center gap-2">
-                  <Bell className="w-8 h-8 opacity-40 text-slate-300" />
-                  <span className="text-xs font-semibold">Không có thông báo nào</span>
-                </div>
-              ) : (
-                notifications.map((n) => (
-                  <div 
-                    key={n.id} 
-                    className={`p-3.5 flex items-start gap-3 transition-colors relative group ${
-                      !n.read ? 'bg-sky-50/20' : 'hover:bg-slate-50/50'
-                    }`}
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-bold text-slate-800 leading-normal pr-5">
-                        {n.message}
-                      </p>
-                      <span className="text-[9px] font-semibold text-slate-400 block mt-1 uppercase tracking-wider">
-                        {new Date(n.timestamp).toLocaleString('vi-VN')}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-1.5 self-center shrink-0">
-                      {!n.read && (
-                        <button
-                          type="button"
-                          onClick={() => handleMarkAsRead(n.id)}
-                          className="w-4 h-4 bg-sky-100 text-sky-600 rounded-full flex items-center justify-center hover:bg-sky-200 transition-all cursor-pointer border-none"
-                          title="Đánh dấu đã đọc"
-                        >
-                          <Check className="w-2.5 h-2.5" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteNotification(n.id)}
-                        className="p-1 text-slate-300 hover:text-rose-500 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer border-none bg-transparent"
-                        title="Xóa thông báo"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
