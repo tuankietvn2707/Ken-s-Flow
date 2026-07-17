@@ -241,7 +241,7 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
           <div className="flex items-center justify-between gap-4 bg-white/80 p-3 rounded-2xl border border-slate-200/60 shadow-xs flex-wrap">
             <div className="flex items-center gap-2">
               <span className="text-xs font-black text-slate-400 uppercase tracking-wider bg-slate-100 px-2.5 py-1 rounded-md">Hiển thị</span>
-              <h3 className="text-sm font-black text-slate-800">Lịch sử học tập</h3>
+              <h3 className="text-sm font-black text-slate-800">Bài tập về nhà</h3>
             </div>
           </div>
           
@@ -590,7 +590,7 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                     <div className="space-y-4">
                       {cls.homeworkQuiz!.map((q, qIndex) => {
                         const rawType = q.type || 'multiple-choice';
-                        const qType = ['multiple-choice', 'fill-blank', 'cloze', 'essay', 'audio'].includes(rawType) ? rawType : 'multiple-choice';
+                        const qType = ['multiple-choice', 'fill-blank', 'cloze', 'ordering', 'essay', 'audio'].includes(rawType) ? rawType : 'multiple-choice';
                         const studentAnswer = cls.studentQuizSubmission?.answers?.[q.id];
                         
                         if (qType === 'multiple-choice') {
@@ -645,6 +645,33 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                 {!isCorrect && (
                                   <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-800 text-left">
                                     Đáp án chính xác: <span className="font-bold">"{q.correctText || ''}"</span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        } else if (qType === 'ordering') {
+                          const studentAns = String(studentAnswer || '').trim();
+                          const correctAns = String(q.correctText || '').trim();
+                          const normalize = (str: string) => str.toLowerCase()
+                            .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "")
+                            .replace(/\s+/g, " ")
+                            .trim();
+                          const isCorrect = normalize(studentAns) === normalize(correctAns);
+
+                          return (
+                            <div key={q.id} className={`p-4 rounded-xl border text-left ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
+                              <p className="text-sm font-bold text-slate-800 flex gap-1.5 mb-2">
+                                <span className="text-slate-400 font-extrabold">Câu {qIndex + 1} (Sắp xếp câu):</span>
+                                <span>{q.questionText}</span>
+                              </p>
+                              <div className="space-y-1.5 text-xs font-semibold text-left">
+                                <div className={`p-2 rounded-lg border ${isCorrect ? 'bg-emerald-500/5 border-emerald-100 text-emerald-900' : 'bg-rose-500/5 border-rose-100 text-rose-900'}`}>
+                                  Câu trả lời của bạn: <span className="font-bold">"{studentAns || '(Chưa sắp xếp)'}"</span> {isCorrect ? '✓' : '✗'}
+                                </div>
+                                {!isCorrect && (
+                                  <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-800 text-left">
+                                    Đáp án chính xác: <span className="font-bold">"{correctAns}"</span>
                                   </div>
                                 )}
                               </div>

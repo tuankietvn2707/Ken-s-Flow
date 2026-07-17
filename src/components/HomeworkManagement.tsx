@@ -9,6 +9,8 @@ import { NumberTicker } from './ui/NumberTicker';
 import RichTextEditor from './ui/RichTextEditor';
 import { auth, db } from '../firebase';
 import { addDoc, collection, getDocs } from 'firebase/firestore';
+import { HomeworkStats } from './homework/HomeworkStats';
+import { StudentSelector } from './homework/StudentSelector';
 
 interface Props {
   students: Student[];
@@ -59,15 +61,28 @@ export default function HomeworkManagement({ students, classes, updateClass, add
 
       const generatedQuestions = await response.json();
       
-      const newQuestions = generatedQuestions.map((q: any) => ({
-        id: crypto.randomUUID(),
-        type: q.type || 'multiple-choice',
-        questionText: q.questionText || '',
-        options: q.options || ['', '', '', ''],
-        correctOptionIndex: q.correctOptionIndex || 0,
-        correctText: q.correctText || '',
-        clozeAnswers: q.clozeAnswers || []
-      }));
+      const newQuestions = generatedQuestions.map((q: any) => {
+        let opts = q.options;
+        if (q.type === 'ordering') {
+          if (!opts || opts.length === 0) {
+            const text = q.correctText || '';
+            opts = text.split(/\s+/).map((w: string) => w.trim().replace(/^[.,\/#!$%\^&\*;:{}=\-_`~()?]+|[.,\/#!$%\^&\*;:{}=\-_`~()?]+$/g, "")).filter((w: string) => w !== '');
+          }
+        } else if (q.type === 'multiple-choice') {
+          opts = q.options || ['', '', '', ''];
+        } else {
+          opts = q.options || [];
+        }
+        return {
+          id: crypto.randomUUID(),
+          type: q.type || 'multiple-choice',
+          questionText: q.questionText || '',
+          options: opts,
+          correctOptionIndex: q.correctOptionIndex || 0,
+          correctText: q.correctText || '',
+          clozeAnswers: q.clozeAnswers || []
+        };
+      });
 
       setQuizQuestions(prev => [...prev, ...newQuestions]);
       toast.success('Đã tạo thành công câu hỏi bằng AI!');
@@ -471,202 +486,27 @@ export default function HomeworkManagement({ students, classes, updateClass, add
       </motion.div>
 
       {/* 3D KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Card 1: Total Homeworks */}
-        <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
-        >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-sky-400 to-sky-500 p-3 rounded-2xl text-white border-2 border-sky-300/40">
-              <BookOpen className="h-5 w-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <span className="text-xs font-black text-sky-600 uppercase tracking-widest font-mono">TOTAL ASSIGNED</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Tổng số bài tập đã giao</span>
-            </div>
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-sky-700 font-extrabold bg-sky-50 px-2.5 py-1 rounded-xl border-2 border-sky-100">Đã giao</span>
-            <span className="text-4xl font-black text-slate-800 tracking-tight">
-              <NumberTicker value={totalHomeworks} />
-            </span>
-          </div>
-        </motion.div>
-
-        {/* Card 2: Pending Review */}
-        <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
-        >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40">
-              <Clock className="h-5 w-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <span className="text-xs font-black text-amber-600 uppercase tracking-widest font-mono">PENDING GRADING</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Bài tập đang chờ chấm</span>
-            </div>
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-amber-700 font-extrabold bg-amber-50 px-2.5 py-1 rounded-xl border-2 border-amber-100">Chờ chấm</span>
-            <span className="text-4xl font-black text-slate-800 tracking-tight">
-              <NumberTicker value={pendingHomeworks} />
-            </span>
-          </div>
-        </motion.div>
-
-        {/* Card 3: Graded */}
-        <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
-        >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40">
-              <CheckCircle2 className="h-5 w-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <span className="text-xs font-black text-emerald-600 uppercase tracking-widest font-mono">GRADED HOMEWORKS</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Bài tập đã hoàn thành chấm</span>
-            </div>
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 px-2.5 py-1 rounded-xl border-2 border-emerald-100">Đã chấm</span>
-            <span className="text-4xl font-black text-slate-800 tracking-tight">
-              <NumberTicker value={reviewedHomeworks} />
-            </span>
-          </div>
-        </motion.div>
-
-        {/* Card 4: Not Submitted */}
-        <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
-        >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-rose-400 to-rose-500 p-3 rounded-2xl text-white border-2 border-rose-300/40">
-              <AlertCircle className="h-5 w-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <span className="text-xs font-black text-rose-600 uppercase tracking-widest font-mono">NOT SUBMITTED</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Chưa nộp / quá hạn</span>
-            </div>
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-rose-700 font-extrabold bg-rose-50 px-2.5 py-1 rounded-xl border-2 border-rose-100">Chưa nộp</span>
-            <span className="text-4xl font-black text-slate-800 tracking-tight">
-              <NumberTicker value={noSubmissionHomeworks} />
-            </span>
-          </div>
-        </motion.div>
-      </div>
+      <HomeworkStats
+        totalHomeworks={totalHomeworks}
+        pendingHomeworks={pendingHomeworks}
+        reviewedHomeworks={reviewedHomeworks}
+        noSubmissionHomeworks={noSubmissionHomeworks}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left column: List of assignments */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] p-5 space-y-4">
-            {/* Search and Filters */}
-            <div className="space-y-3">
-              <input
-                type="text"
-                placeholder="Search students, topics..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-2xl border border-slate-100 bg-slate-50/50 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all"
-              />
-
-              <div className="flex flex-wrap gap-1 bg-slate-50 p-1 rounded-2xl">
-                {[
-                  { id: 'all', label: 'All' },
-                  { id: 'pending', label: 'Pending' },
-                  { id: 'reviewed', label: 'Graded' },
-                  { id: 'no_submission', label: 'Not Submitted' }
-                ].map(tab => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setFilterStatus(tab.id as any)}
-                    className={`flex-1 text-center py-1.5 px-2 rounded-xl text-xs font-bold transition-all ${
-                      filterStatus === tab.id
-                        ? 'bg-white text-sky-700 shadow-sm'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* List */}
-            <div className="space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
-              {filteredSessions.length === 0 ? (
-                <div className="py-12 text-center text-slate-400">
-                  <FileText className="w-12 h-12 text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm font-medium">Không tìm thấy buổi học nào phù hợp</p>
-                </div>
-              ) : (
-                filteredSessions.map(cls => {
-                  const isSelected = selectedClassId === cls.id;
-                  const status = getSubmissionStatus(cls);
-                  return (
-                    <button
-                      key={cls.id}
-                      onClick={() => handleSelectClass(cls)}
-                      className={`w-full text-left p-4 rounded-2xl border transition-all flex flex-col gap-2.5 cursor-pointer ${
-                        isSelected
-                          ? 'border-sky-500 bg-sky-50/25 shadow-sm shadow-sky-100'
-                          : 'border-slate-100 hover:bg-slate-50/50 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2 w-full">
-                        <div>
-                          <h4 className="font-extrabold text-slate-800 text-sm">{getStudentName(cls.studentId)}</h4>
-                          <p className="text-xs font-bold text-slate-400/90 mt-0.5 flex items-center gap-1">
-                            <Calendar className="w-3.5 h-3.5" />
-                            {new Date(cls.date).toLocaleDateString('vi-VN')} {cls.time ? `• ${cls.time}` : ''}
-                          </p>
-                        </div>
-                        {/* Status pill */}
-                        {status === 'pending' && (
-                          <span className="px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-100 text-[10px] font-black uppercase text-amber-700 tracking-wider">
-                            Chờ chấm
-                          </span>
-                        )}
-                        {status === 'reviewed' && (
-                          <span className="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-100 text-[10px] font-black uppercase text-emerald-700 tracking-wider">
-                            Đã chấm
-                          </span>
-                        )}
-                        {status === 'no_submission' && (
-                          <span className="px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-100 text-[10px] font-black uppercase text-slate-400 tracking-wider">
-                            Chưa nộp
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="w-full">
-                        <div className="text-xs font-semibold text-slate-600 line-clamp-1">
-                          <span className="font-bold text-slate-400">Chủ đề:</span> {cls.topic}
-                        </div>
-                      </div>
-
-                      {(cls.homeworkFile || (cls.homeworkQuiz && cls.homeworkQuiz.length > 0)) && (
-                        <div className="flex items-center justify-between border-t border-dashed border-slate-100 pt-2 w-full">
-                          <span className="text-[10px] font-semibold text-slate-400 flex items-center gap-1">
-                            {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && cls.homeworkFile 
-                              ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu) & 📎 ${cls.homeworkFile.name}` 
-                              : cls.homeworkQuiz && cls.homeworkQuiz.length > 0 
-                                ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu)` 
-                                : `📎 ${cls.homeworkFile?.name}`}
-                          </span>
-                        </div>
-                      )}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
+          <StudentSelector
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            filterStatus={filterStatus}
+            setFilterStatus={setFilterStatus}
+            filteredSessions={filteredSessions}
+            selectedClassId={selectedClassId}
+            handleSelectClass={handleSelectClass}
+            getSubmissionStatus={getSubmissionStatus}
+            getStudentName={getStudentName}
+          />
         </div>
 
         {/* Right column: Details and Feedback */}
@@ -1082,11 +922,12 @@ export default function HomeworkManagement({ students, classes, updateClass, add
 
                                   <div className="space-y-1">
                                     <label className="text-[10px] font-bold text-slate-400">Loại câu hỏi</label>
-                                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                                    <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
                                       {[
                                         { id: 'multiple-choice', label: 'Trắc nghiệm' },
                                         { id: 'fill-blank', label: 'Điền từ' },
                                         { id: 'cloze', label: 'Đoạn văn' },
+                                        { id: 'ordering', label: 'Sắp xếp câu' },
                                         { id: 'essay', label: 'Tự luận' },
                                         { id: 'audio', label: 'Ghi âm' }
                                       ].map(type => {
@@ -1103,11 +944,11 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                                     type: type.id as any,
                                                     options: type.id === 'multiple-choice' 
                                                       ? (item.options || ['', '', '', '']) 
-                                                      : type.id === 'cloze' 
+                                                      : (type.id === 'cloze' || type.id === 'ordering') 
                                                         ? (item.options || []) 
                                                         : [],
                                                     correctOptionIndex: type.id === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
-                                                    correctText: type.id === 'fill-blank' ? (item.correctText ?? '') : undefined,
+                                                    correctText: (type.id === 'fill-blank' || type.id === 'ordering') ? (item.correctText ?? '') : undefined,
                                                     clozeAnswers: type.id === 'cloze' ? (item.clozeAnswers || ['']) : undefined
                                                   };
                                                 }
@@ -1219,6 +1060,57 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                         }}
                                         className="w-full px-3 py-2 rounded-xl border border-emerald-200 text-xs font-semibold focus:outline-none bg-emerald-50/5 text-emerald-950"
                                       />
+                                    </div>
+                                  )}
+
+                                  {currentType === 'ordering' && (
+                                    <div className="space-y-3 border border-indigo-100 bg-indigo-50/10 rounded-2xl p-4">
+                                      <div className="bg-indigo-50/50 border border-indigo-100 p-3 rounded-xl">
+                                        <p className="text-xs font-bold text-indigo-900 flex items-center gap-1">
+                                          <HelpCircle className="w-4 h-4 text-indigo-600 shrink-0" />
+                                          Hướng dẫn Sắp xếp câu (Ordering)
+                                        </p>
+                                        <p className="text-[10.5px] text-indigo-700/90 font-medium mt-1 leading-relaxed">
+                                          Nhập câu dịch tiếng Việt ở mục <b>Nội dung câu hỏi</b>. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.
+                                        </p>
+                                      </div>
+
+                                      <div className="space-y-1">
+                                        <label className="text-[10px] font-bold text-indigo-600">Đáp án tiếng Anh chính xác</label>
+                                        <input
+                                          type="text"
+                                          placeholder="Ví dụ: I would like to order a cup of tea."
+                                          value={q.correctText || ''}
+                                          onChange={(e) => {
+                                            const text = e.target.value;
+                                            const words = text.split(/\s+/).map(w => w.trim().replace(/^[.,\/#!$%\^&\*;:{}=\-_`~()?]+|[.,\/#!$%\^&\*;:{}=\-_`~()?]+$/g, "")).filter(w => w !== '');
+                                            setQuizQuestions(prev => prev.map((item, idx) => {
+                                              if (idx === qIndex) {
+                                                return { ...item, correctText: text, options: words };
+                                              }
+                                              return item;
+                                            }));
+                                          }}
+                                          className="w-full px-3 py-2 rounded-xl border border-indigo-200 text-xs font-semibold focus:outline-none focus:border-indigo-400 bg-white text-slate-950"
+                                        />
+                                      </div>
+
+                                      <div className="space-y-1">
+                                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                          Các từ trong hộp xáo trộn ({ (q.options || []).length } từ)
+                                        </label>
+                                        <div className="flex flex-wrap gap-1.5 p-2 bg-slate-50 rounded-xl border border-slate-100">
+                                          {(q.options || []).length === 0 ? (
+                                            <span className="text-[10px] text-slate-400 italic">Nhập đáp án tiếng Anh để tự động tạo hộp từ...</span>
+                                          ) : (
+                                            (q.options || []).map((word, wIdx) => (
+                                              <span key={wIdx} className="px-2.5 py-1 bg-white border border-slate-200 text-xs font-bold text-indigo-950 rounded-lg shadow-2xs">
+                                                {word}
+                                              </span>
+                                            ))
+                                          )}
+                                        </div>
+                                      </div>
                                     </div>
                                   )}
 
@@ -2366,11 +2258,12 @@ export default function HomeworkManagement({ students, classes, updateClass, add
 
                               <div className="space-y-1.5">
                                 <label className="text-[11px] font-bold text-slate-400">Loại câu hỏi</label>
-                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
                                   {[
                                     { id: 'multiple-choice', label: 'Trắc nghiệm' },
                                     { id: 'fill-blank', label: 'Điền từ' },
                                     { id: 'cloze', label: 'Đoạn văn điền từ' },
+                                    { id: 'ordering', label: 'Sắp xếp câu' },
                                     { id: 'essay', label: 'Tự luận' },
                                     { id: 'audio', label: 'Ghi âm' }
                                   ].map(type => {
@@ -2387,11 +2280,11 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                                 type: type.id as any,
                                                 options: type.id === 'multiple-choice' 
                                                   ? (item.options || ['', '', '', '']) 
-                                                  : type.id === 'cloze' 
+                                                  : (type.id === 'cloze' || type.id === 'ordering') 
                                                     ? (item.options || []) 
                                                     : [],
                                                 correctOptionIndex: type.id === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
-                                                correctText: type.id === 'fill-blank' ? (item.correctText ?? '') : undefined,
+                                                correctText: (type.id === 'fill-blank' || type.id === 'ordering') ? (item.correctText ?? '') : undefined,
                                                 clozeAnswers: type.id === 'cloze' ? (item.clozeAnswers || ['']) : undefined
                                               };
                                             }
@@ -2503,6 +2396,57 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                     }}
                                     className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-400 transition-all bg-emerald-50/5 text-emerald-950"
                                   />
+                                </div>
+                              )}
+
+                              {currentType === 'ordering' && (
+                                <div className="space-y-3 border border-indigo-100 bg-indigo-50/10 rounded-2xl p-4">
+                                  <div className="bg-indigo-50/50 border border-indigo-100 p-3 rounded-xl">
+                                    <p className="text-xs font-bold text-indigo-900 flex items-center gap-1">
+                                      <HelpCircle className="w-4 h-4 text-indigo-600 shrink-0" />
+                                      Hướng dẫn Sắp xếp câu (Ordering)
+                                    </p>
+                                    <p className="text-[10.5px] text-indigo-700/90 font-medium mt-1 leading-relaxed">
+                                      Nhập câu dịch tiếng Việt ở mục <b>Nội dung câu hỏi</b>. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.
+                                    </p>
+                                  </div>
+
+                                  <div className="space-y-1">
+                                    <label className="text-[11px] font-bold text-indigo-600">Đáp án tiếng Anh chính xác</label>
+                                    <input
+                                      type="text"
+                                      placeholder="Ví dụ: I would like to order a cup of tea."
+                                      value={q.correctText || ''}
+                                      onChange={(e) => {
+                                        const text = e.target.value;
+                                        const words = text.split(/\s+/).map(w => w.trim().replace(/^[.,\/#!$%\^&\*;:{}=\-_`~()?]+|[.,\/#!$%\^&\*;:{}=\-_`~()?]+$/g, "")).filter(w => w !== '');
+                                        setQuizQuestions(prev => prev.map((item, idx) => {
+                                          if (idx === qIndex) {
+                                            return { ...item, correctText: text, options: words };
+                                          }
+                                          return item;
+                                        }));
+                                      }}
+                                      className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 text-sm font-semibold focus:outline-none focus:border-indigo-400 bg-white text-slate-950"
+                                    />
+                                  </div>
+
+                                  <div className="space-y-1">
+                                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                                      Các từ trong hộp xáo trộn ({ (q.options || []).length } từ)
+                                    </label>
+                                    <div className="flex flex-wrap gap-1.5 p-2 bg-slate-50 rounded-xl border border-slate-100">
+                                      {(q.options || []).length === 0 ? (
+                                        <span className="text-xs text-slate-400 italic">Nhập đáp án tiếng Anh để tự động tạo hộp từ...</span>
+                                      ) : (
+                                        (q.options || []).map((word, wIdx) => (
+                                          <span key={wIdx} className="px-2.5 py-1 bg-white border border-slate-200 text-xs font-bold text-indigo-950 rounded-lg shadow-2xs">
+                                            {word}
+                                          </span>
+                                        ))
+                                      )}
+                                    </div>
+                                  </div>
                                 </div>
                               )}
 
@@ -2754,12 +2698,9 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                         if (auth.currentUser) {
                           try {
                             const notificationsRef = collection(db, `users/${auth.currentUser.uid}/students/${assignStudentId}/notifications`);
-                            const isFile = !!assignFile;
                             await addDoc(notificationsRef, {
-                              title: isFile ? 'Tệp đính kèm mới 📎' : 'Thông tin môn học vừa hoàn thành 📝',
-                              message: isFile 
-                                ? `Tuấn Kiệt vừa gởi tệp đính kèm với môn "${assignTopic || 'Không xác định'}"`
-                                : `Tuấn Kiệt vừa gởi thông tin môn học vừa hoàn thành "${assignTopic || 'Không xác định'}"`,
+                              title: 'Bài tập mới 📚',
+                              message: `Tuấn Kiệt vừa gửi bài tập cho bạn với tựa đề là: "${assignTopic || 'Không xác định'}"`,
                               type: 'homework',
                               timestamp: new Date().toISOString(),
                               read: false,

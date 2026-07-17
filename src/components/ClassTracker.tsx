@@ -760,30 +760,33 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                   </div>
                   )}
 
-                  <div className="sm:col-span-2 space-y-3 mt-4">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
-                      {isClientForForm ? 'File đính kèm / Bàn giao' : 'File bài tập / Tài liệu'}
-                    </label>
-                    <div className="flex flex-wrap gap-4">
-                      <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
-                        hasHomeworkFile 
-                          ? 'bg-sky-50/50 border-sky-200 text-sky-900 shadow-sm' 
-                          : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
-                      }`}>
-                        <input
-                          type="checkbox"
-                          checked={hasHomeworkFile}
-                          onChange={(e) => setHasHomeworkFile(e.target.checked)}
-                          className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
-                        />
-                        <div className="text-left">
-                          <p className="text-xs font-bold">{isClientForForm ? 'Đính kèm file (ZIP, PDF, DOC...)' : 'Giao bài tập qua File'}</p>
-                          <p className="text-[10px] text-slate-400 font-semibold mt-0.5">{isClientForForm ? 'Hỗ trợ định dạng zip archive' : 'Tải lên PDF, Word, Ảnh hoặc Zip archive'}</p>
-                        </div>
+                  {isClientForForm && (
+                    <div className="sm:col-span-2 space-y-3 mt-4">
+                      <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
+                        File đính kèm / Bàn giao
                       </label>
+                      <div className="flex flex-wrap gap-4">
+                        <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
+                          hasHomeworkFile 
+                            ? 'bg-sky-50/50 border-sky-200 text-sky-900 shadow-sm' 
+                            : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
+                        }`}>
+                          <input
+                            type="checkbox"
+                            checked={hasHomeworkFile}
+                            onChange={(e) => setHasHomeworkFile(e.target.checked)}
+                            className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                          />
+                          <div className="text-left">
+                            <p className="text-xs font-bold">Đính kèm file (ZIP, PDF, DOC...)</p>
+                            <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Hỗ trợ định dạng zip archive</p>
+                          </div>
+                        </label>
+                      </div>
                     </div>
+                  )}
 
-                    {hasHomeworkFile && (
+                  {isClientForForm && hasHomeworkFile && (
                       <div className="p-4 bg-sky-50/50 rounded-2xl border border-sky-100">
                         {homeworkFile ? (
                           <div className="space-y-3">
@@ -865,9 +868,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                         {fileError && <p className="text-xs font-bold text-rose-500 mt-2">{fileError}</p>}
                       </div>
                     )}
-                  </div>
                   
-                  {!isClientForForm && (
+                  {false && (
                     <>
                       <div className="sm:col-span-2 space-y-3 mt-2">
                         <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
