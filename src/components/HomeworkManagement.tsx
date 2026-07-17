@@ -3,7 +3,7 @@ import { Student, ClassSession, QuizQuestion } from '../types';
 import { BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-import { downloadBase64File } from '../lib/utils';
+import { downloadBase64File, safeAtob } from '../lib/utils';
 import { Button } from './ui/Button';
 import { NumberTicker } from './ui/NumberTicker';
 import RichTextEditor from './ui/RichTextEditor';
@@ -96,7 +96,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
       ];
 
       if (mimeType.includes('wordprocessingml.document') || mimeType.includes('msword')) {
-        const binaryString = atob(base64Data);
+        const binaryString = safeAtob(base64Data);
         const len = binaryString.length;
         const bytes = new Uint8Array(len);
         for (let i = 0; i < len; i++) {

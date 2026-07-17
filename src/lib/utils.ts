@@ -5,6 +5,33 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+export function safeAtob(str: string): string {
+  try {
+    if (!str) return '';
+    // 1. Remove data URL prefix if present (e.g. "data:image/png;base64,")
+    let cleanStr = str;
+    if (cleanStr.includes(',')) {
+      cleanStr = cleanStr.split(',')[1];
+    }
+    // 2. Remove all whitespaces, newlines, tabs
+    cleanStr = cleanStr.replace(/\s/g, '');
+    
+    // 3. Convert URL-safe base64 to standard base64
+    cleanStr = cleanStr.replace(/-/g, '+').replace(/_/g, '/');
+    
+    // 4. Pad with '=' if the length is not a multiple of 4
+    const padNeeded = (4 - (cleanStr.length % 4)) % 4;
+    if (padNeeded > 0) {
+      cleanStr += '='.repeat(padNeeded);
+    }
+    
+    return atob(cleanStr);
+  } catch (e) {
+    console.warn("safeAtob failed to decode string:", e);
+    return '';
+  }
+}
+
 export function downloadBase64File(base64DataUrl: string, fileName: string) {
   try {
     // If it doesn't look like a standard data URL, just download it directly
@@ -23,7 +50,10 @@ export function downloadBase64File(base64DataUrl: string, fileName: string) {
     const mime = mimeMatch ? mimeMatch[1] : '';
     const b64Data = parts[1];
     
-    const byteCharacters = atob(b64Data);
+    const byteCharacters = safeAtob(b64Data);
+    if (!byteCharacters) {
+      throw new Error("Decoding base64 data returned empty string");
+    }
     const byteArrays = [];
     
     for (let offset = 0; offset < byteCharacters.length; offset += 512) {

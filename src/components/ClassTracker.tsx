@@ -4,7 +4,7 @@ import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCir
 import { db, auth } from '../firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
-import { downloadBase64File } from '../lib/utils';
+import { downloadBase64File, safeAtob } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -194,7 +194,7 @@ Trả về dưới dạng CHỈ MỘT MẢNG JSON hợp lệ, không có code bl
       ];
 
       if (mimeType.includes('wordprocessingml.document') || mimeType.includes('msword')) {
-        const binaryString = atob(base64Data);
+        const binaryString = safeAtob(base64Data);
         const len = binaryString.length;
         const bytes = new Uint8Array(len);
         for (let i = 0; i < len; i++) {

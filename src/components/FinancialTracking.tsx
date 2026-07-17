@@ -269,7 +269,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-2xl xl:text-3xl font-mono font-black text-slate-800 tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+            <div className="text-xl sm:text-2xl lg:text-3xl font-mono font-black text-slate-800 tracking-tight break-all leading-none">
               <NumberTicker value={totalPotentialRevenue} isCurrency />
             </div>
             <div className="mt-2 flex items-center">
@@ -295,7 +295,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-2xl xl:text-3xl font-mono font-black text-slate-800 tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+            <div className="text-xl sm:text-2xl lg:text-3xl font-mono font-black text-slate-800 tracking-tight break-all leading-none">
               <NumberTicker value={totalCollectedRevenue} isCurrency />
             </div>
             <div className="mt-2 flex items-center">
@@ -321,7 +321,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-2xl xl:text-3xl font-mono font-black text-slate-800 tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+            <div className="text-xl sm:text-2xl lg:text-3xl font-mono font-black text-slate-800 tracking-tight break-all leading-none">
               <NumberTicker value={totalOutstanding} isCurrency />
             </div>
             <div className="mt-2 flex items-center">
@@ -347,7 +347,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-3xl xl:text-4xl font-mono font-black text-slate-800 tracking-tight">
+            <div className="text-2xl sm:text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight leading-none">
               <NumberTicker value={unpaidStudentsCount} />
             </div>
             <div className="mt-2 flex items-center">

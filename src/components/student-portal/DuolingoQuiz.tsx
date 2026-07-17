@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { toast } from 'sonner';
 import { 
   X, Check, ChevronLeft, ChevronRight, Sparkles, Award, Play, 
   HelpCircle, Volume2, Mic, CheckCircle2, Clock, AlertTriangle, 
@@ -30,80 +31,78 @@ const playSynthSound = (type: 'correct' | 'wrong' | 'complete' | 'click' | 'popu
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioContextClass) return;
     const ctx = new AudioContextClass();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    
     const now = ctx.currentTime;
-    
-    if (type === 'click') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(450, now);
-      osc.frequency.exponentialRampToValueAtTime(700, now + 0.04);
-      gain.gain.setValueAtTime(0.05, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.04);
-      osc.start(now);
-      osc.stop(now + 0.04);
-    } else if (type === 'popup') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(587.33, now); // D5
-      osc.frequency.exponentialRampToValueAtTime(880.00, now + 0.08); // A5
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
-      osc.start(now);
-      osc.stop(now + 0.1);
-    } else if (type === 'correct') {
-      // Play a delightful musical major arpeggio (C5 -> E5 -> G5 -> C6)
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(523.25, now); // C5
-      osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
-      osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
-      osc.frequency.setValueAtTime(1046.50, now + 0.24); // C6
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
-      osc.start(now);
-      osc.stop(now + 0.45);
-    } else if (type === 'wrong') {
-      // Low warning buzz sound
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(180, now);
-      osc.frequency.linearRampToValueAtTime(110, now + 0.25);
-      gain.gain.setValueAtTime(0.1, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
-      osc.start(now);
-      osc.stop(now + 0.3);
-    } else if (type === 'complete') {
-      // Bright major chord victory sound
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(523.25, now); // C5
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.8);
-      osc.start(now);
-      osc.stop(now + 0.8);
-      
-      const osc2 = ctx.createOscillator();
-      const gain2 = ctx.createGain();
-      osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(659.25, now + 0.08); // E5
-      osc2.connect(gain2);
-      gain2.connect(ctx.destination);
-      gain2.gain.setValueAtTime(0.08, now + 0.08);
-      gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.9);
-      osc2.start(now + 0.08);
-      osc2.stop(now + 0.9);
 
-      const osc3 = ctx.createOscillator();
-      const gain3 = ctx.createGain();
-      osc3.type = 'sine';
-      osc3.frequency.setValueAtTime(783.99, now + 0.16); // G5
-      osc3.connect(gain3);
-      gain3.connect(ctx.destination);
-      gain3.gain.setValueAtTime(0.08, now + 0.16);
-      gain3.gain.exponentialRampToValueAtTime(0.01, now + 1.0);
-      osc3.start(now + 0.16);
-      osc3.stop(now + 1.0);
+    if (type === 'click') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(600, now);
+      osc.frequency.exponentialRampToValueAtTime(300, now + 0.05);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    } else if (type === 'popup') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(350, now);
+      osc.frequency.exponentialRampToValueAtTime(700, now + 0.08);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    } else if (type === 'correct') {
+      // Sparkling Duolingo-style arpeggio (C5 -> E5 -> G5 -> C6)
+      const notes = [523.25, 659.25, 783.99, 1046.50];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+        gain.gain.setValueAtTime(0.08, now + idx * 0.07);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.35);
+        osc.start(now + idx * 0.07);
+        osc.stop(now + idx * 0.07 + 0.35);
+      });
+    } else if (type === 'wrong') {
+      // Soft warning buzzer chords
+      const freqs = [180, 175];
+      freqs.forEach((freq) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.linearRampToValueAtTime(freq - 40, now + 0.25);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      });
+    } else if (type === 'complete') {
+      // Victory arpeggiated chord
+      const victoryNotes = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
+      victoryNotes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+        gain.gain.setValueAtTime(0.07, now + idx * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.6);
+        osc.start(now + idx * 0.09);
+        osc.stop(now + idx * 0.09 + 0.6);
+      });
     }
   } catch (e) {
     console.warn("Synth audio play failed:", e);
@@ -144,6 +143,19 @@ const MOTIVATIONAL_MESSAGES = [
   "TutorFlow đồng hành cùng sự bứt phá vượt bậc của bạn! Cố lên nào! 🚀"
 ];
 
+const PRAISE_MESSAGES = [
+  "Xuất sắc quá bạn ơi! 🌟",
+  "Chính xác tuyệt vời! 🎉",
+  "Quá siêu đẳng! 🏆",
+  "Bộ não thiên tài là đây! 🧠⚡",
+  "Không thể tin được, quá chuẩn! ✨",
+  "Tuyệt đỉnh cú mèo! 🦉",
+  "Đúng rồi! Bạn giỏi quá! 💖",
+  "Trí tuệ vượt bậc! 🚀",
+  "Thật không thể cản phá! 🔥",
+  "Đáp án hoàn hảo! 💎"
+];
+
 export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   cls,
   quizAnswers,
@@ -168,13 +180,94 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   const [checkedState, setCheckedState] = useState<'idle' | 'selected' | 'checked'>('idle');
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean>(true);
   const [wrongDetails, setWrongDetails] = useState<string>('');
+  const [currentPraise, setCurrentPraise] = useState<string>('');
 
-  // Auto detect selection or reset state when question changes
+  // Shuffled questions generated ONCE on mount and stable for this session
+  const initialShuffledQuestions = useMemo(() => {
+    if (!cls.homeworkQuiz || cls.homeworkQuiz.length === 0) return [];
+    return [...cls.homeworkQuiz].sort(() => Math.random() - 0.5);
+  }, [cls.id]);
+
+  // Active list of questions being answered (gets reduced to incorrect ones during review rounds)
+  const [activeQuestions, setActiveQuestions] = useState<any[]>(() => {
+    if (!cls.homeworkQuiz || cls.homeworkQuiz.length === 0) return [];
+    return [...cls.homeworkQuiz].sort(() => Math.random() - 0.5);
+  });
+
+  // Keep track of which question IDs have been answered correctly at any point
+  const [correctQuestionIds, setCorrectQuestionIds] = useState<string[]>([]);
+  // Keep track of which question IDs were answered incorrectly in the CURRENT round
+  const [incorrectQuestionIds, setIncorrectQuestionIds] = useState<string[]>([]);
+  const [reviewRoundActive, setReviewRoundActive] = useState<boolean>(false);
+  const [roundNumber, setRoundNumber] = useState<number>(1);
+
+  // Track incorrect attempts on the first try to compute accurate auto-graded score
+  const [firstAttemptWrongIds, setFirstAttemptWrongIds] = useState<string[]>([]);
+  // Track active question being edited in scorecard
+  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
+  // Numeric ticker state for the correct scorecard answers
+  const [animatedCorrectCount, setAnimatedCorrectCount] = useState<number>(0);
+
+  // Auto-graded questions memo
+  const autoGradedQuestions = useMemo(() => {
+    return (cls.homeworkQuiz || []).filter(q => ['multiple-choice', 'fill-blank', 'cloze'].includes(q.type || 'multiple-choice'));
+  }, [cls.homeworkQuiz]);
+
+  // Subjective questions (Pending / Chờ chấm) memo
+  const subjectiveQuestions = useMemo(() => {
+    return (cls.homeworkQuiz || []).filter(q => ['essay', 'audio'].includes(q.type || ''));
+  }, [cls.homeworkQuiz]);
+
+  // Score count of auto-graded correct answers on first try
+  const firstAttemptCorrectAutoGradedCount = useMemo(() => {
+    return autoGradedQuestions.filter(q => !firstAttemptWrongIds.includes(q.id)).length;
+  }, [autoGradedQuestions, firstAttemptWrongIds]);
+
+  // Sync if class session changes
+  useEffect(() => {
+    setActiveQuestions(initialShuffledQuestions);
+    setCorrectQuestionIds([]);
+    setIncorrectQuestionIds([]);
+    setReviewRoundActive(false);
+    setRoundNumber(1);
+    setCurrentIndex(0);
+    setFirstAttemptWrongIds([]);
+    setEditingQuestionId(null);
+    setAnimatedCorrectCount(0);
+  }, [initialShuffledQuestions]);
+
+  const isQuestionAnswered = (q: any) => {
+    if (!q) return false;
+    const qType = q.type || 'multiple-choice';
+    if (qType === 'multiple-choice') {
+      return quizAnswers[q.id] !== undefined && quizAnswers[q.id] !== -1;
+    } else if (qType === 'cloze') {
+      const val = quizAnswers[q.id];
+      try {
+        const obj = JSON.parse(String(val || '{}'));
+        return Object.keys(obj).length > 0;
+      } catch (e) {
+        return false;
+      }
+    } else {
+      return quizAnswers[q.id] !== undefined && String(quizAnswers[q.id]).trim() !== '';
+    }
+  };
+
+  // Reset checkedState and correct status when question changes
   useEffect(() => {
     setCheckedState('idle');
     setIsAnswerCorrect(true);
     setWrongDetails('');
-  }, [currentIndex]);
+  }, [currentIndex, activeQuestions]);
+
+  // Auto detect selection or reset state when question changes or answer is modified
+  useEffect(() => {
+    if (checkedState !== 'checked') {
+      const answered = isQuestionAnswered(currentQuestion);
+      setCheckedState(answered ? 'selected' : 'idle');
+    }
+  }, [currentIndex, activeQuestions, quizAnswers, checkedState]);
 
   const getEmojiForOption = (text: string) => {
     const lowercase = text.toLowerCase();
@@ -195,6 +288,9 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     if (lowercase.includes('sữa') || lowercase.includes('milk')) return '🥛';
     return '🌟';
   };
+
+  const totalQuestions = activeQuestions.length;
+  const currentQuestion = activeQuestions[currentIndex] || activeQuestions[0] || null;
 
   const checkCurrentAnswer = () => {
     if (!currentQuestion) return;
@@ -238,6 +334,8 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       details = 'Bài làm tự luận của bạn đã được ghi nhận thành công!';
     }
 
+    const isFirstAttempt = !correctQuestionIds.includes(currentQuestion.id) && !firstAttemptWrongIds.includes(currentQuestion.id);
+
     setIsAnswerCorrect(correct);
     setWrongDetails(details);
     setCheckedState('checked');
@@ -245,23 +343,40 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     if (correct) {
       playSynthSound('correct');
       setMascotState('excited');
+
+      const randomPraise = ['essay', 'audio'].includes(currentType)
+        ? 'Ghi nhận bài làm thành công! ✨'
+        : PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
+      setCurrentPraise(randomPraise);
+
+      // Track correctly answered questions
+      setCorrectQuestionIds(prev => {
+        if (!prev.includes(currentQuestion.id)) {
+          return [...prev, currentQuestion.id];
+        }
+        return prev;
+      });
     } else {
       playSynthSound('wrong');
       setMascotState('thinking');
+
+      if (isFirstAttempt && ['multiple-choice', 'fill-blank', 'cloze'].includes(currentType)) {
+        setFirstAttemptWrongIds(prev => [...prev, currentQuestion.id]);
+      }
+
+      // Track incorrect question IDs to repeat them at the end of the round
+      setIncorrectQuestionIds(prev => {
+        if (!prev.includes(currentQuestion.id)) {
+          return [...prev, currentQuestion.id];
+        }
+        return prev;
+      });
     }
   };
 
-  // Shuffled questions generated ONCE on mount and stable for this session
-  const shuffledQuestions = useMemo(() => {
-    if (!cls.homeworkQuiz || cls.homeworkQuiz.length === 0) return [];
-    return [...cls.homeworkQuiz].sort(() => Math.random() - 0.5);
-  }, [cls.id]);
-
-  const totalQuestions = shuffledQuestions.length;
-  const currentQuestion = shuffledQuestions[currentIndex];
-
   // Randomize mascot and message when question changes
   useEffect(() => {
+    if (!currentQuestion) return;
     // Randomize mascot companion
     const speciesList: MascotSpecies[] = ['owl', 'dolphin', 'parrot'];
     const randomSpecies = speciesList[Math.floor(Math.random() * speciesList.length)];
@@ -277,7 +392,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       setMascotState('idle');
     }, 1500);
     return () => clearTimeout(timer);
-  }, [currentIndex]);
+  }, [currentIndex, activeQuestions]);
 
   // Set mascot to victory mode when success scorecard shows
   useEffect(() => {
@@ -285,6 +400,31 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       setMascotState('victory');
     }
   }, [showScoreCard]);
+
+  // Climbing number ticker animation effect for auto-graded questions on scorecard mount
+  useEffect(() => {
+    if (showScoreCard) {
+      setAnimatedCorrectCount(0);
+      const target = firstAttemptCorrectAutoGradedCount;
+      if (target === 0) {
+        setAnimatedCorrectCount(0);
+        return;
+      }
+      let current = 0;
+      const duration = 1200; // ms
+      const stepTime = Math.max(Math.floor(duration / target), 40);
+      const timer = setInterval(() => {
+        current += 1;
+        setAnimatedCorrectCount(current);
+        // Play a satisfying click ticker sound
+        playSynthSound('click');
+        if (current >= target) {
+          clearInterval(timer);
+        }
+      }, stepTime);
+      return () => clearInterval(timer);
+    }
+  }, [showScoreCard, firstAttemptCorrectAutoGradedCount]);
 
   if (totalQuestions === 0) {
     return (
@@ -300,9 +440,31 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       playSynthSound('click');
       setCurrentIndex(prev => prev + 1);
     } else {
-      // Last question! Show preview/finish confirmation state
-      playSynthSound('complete');
-      setShowScoreCard(true);
+      // End of current round! Check if we have incorrect questions queued up to repeat.
+      if (incorrectQuestionIds.length > 0) {
+        playSynthSound('popup');
+        toast.info(
+          <div className="flex flex-col gap-1 text-left">
+            <span className="font-extrabold text-slate-900 text-sm">💡 Bắt đầu vòng ôn tập!</span>
+            <span className="text-xs text-slate-600 font-bold">Ôn tập lại {incorrectQuestionIds.length} câu trả lời chưa đúng nhé!</span>
+          </div>,
+          { duration: 4500 }
+        );
+
+        // Filter original questions to find the incorrect ones
+        const incorrectQuestions = (cls.homeworkQuiz || []).filter(q => incorrectQuestionIds.includes(q.id));
+
+        setActiveQuestions(incorrectQuestions);
+        setIncorrectQuestionIds([]); // Reset queue for this next round
+        setReviewRoundActive(true);
+        setRoundNumber(prev => prev + 1);
+        setCurrentIndex(0);
+        setDirection('forward');
+      } else {
+        // All correct! Score card victory.
+        playSynthSound('complete');
+        setShowScoreCard(true);
+      }
     }
   };
 
@@ -320,33 +482,14 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     return ['multiple-choice', 'fill-blank', 'cloze', 'essay', 'audio'].includes(rawType) ? rawType : 'multiple-choice';
   }, [currentQuestion]);
 
-  const isQuestionAnswered = (q: any) => {
-    if (!q) return false;
-    const qType = q.type || 'multiple-choice';
-    if (qType === 'multiple-choice') {
-      return quizAnswers[q.id] !== undefined && quizAnswers[q.id] !== -1;
-    } else if (qType === 'cloze') {
-      const val = quizAnswers[q.id];
-      try {
-        const obj = JSON.parse(String(val || '{}'));
-        return Object.keys(obj).length > 0;
-      } catch (e) {
-        return false;
-      }
-    } else {
-      return quizAnswers[q.id] !== undefined && String(quizAnswers[q.id]).trim() !== '';
-    }
-  };
-
   const selectedOpt = quizAnswers[currentQuestion?.id];
   const currentTextValue = quizAnswers[currentQuestion?.id] || '';
 
   // Calculate completeness progress
-  const answeredCount = useMemo(() => {
-    return shuffledQuestions.filter(isQuestionAnswered).length;
-  }, [shuffledQuestions, quizAnswers]);
-
-  const progressPercentage = Math.round((currentIndex / totalQuestions) * 100);
+  const answeredCount = correctQuestionIds.length;
+  const totalUniqueQuestions = cls.homeworkQuiz?.length || 1;
+  const progressPercentage = Math.min(100, Math.round((correctQuestionIds.length / totalUniqueQuestions) * 100));
+  const remainingCount = Math.max(0, totalUniqueQuestions - correctQuestionIds.length);
 
   // Slide transition variants for motion
   const slideVariants = {
@@ -393,33 +536,36 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
           <X className="w-6 h-6 stroke-[2.5]" />
         </button>
 
-        {/* Dynamic Progress Bar */}
-        <div className="flex-1 flex items-center gap-3">
-          <div className="flex-1 bg-slate-100 rounded-full h-4 overflow-hidden relative shadow-inner">
-            <motion.div 
-              className="bg-gradient-to-r from-emerald-400 to-green-500 h-full rounded-full"
-              initial={{ width: 0 }}
-              animate={{ width: `${progressPercentage}%` }}
-              transition={{ type: 'spring', stiffness: 100, damping: 15 }}
-            />
-            {/* Spark animation */}
-            <div className="absolute top-0 bottom-0 right-0 bg-white/20 w-8 animate-shimmer" />
+        {/* Dynamic Progress Bar & Remaining Counter */}
+        <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+          <div className="flex-1 flex items-center gap-3">
+            <div className="flex-1 bg-slate-100 rounded-full h-4 overflow-hidden relative shadow-inner">
+              <motion.div 
+                className="bg-gradient-to-r from-emerald-400 to-green-500 h-full rounded-full"
+                initial={{ width: 0 }}
+                animate={{ width: `${progressPercentage}%` }}
+                transition={{ type: 'spring', stiffness: 100, damping: 15 }}
+              />
+              {/* Spark animation */}
+              <div className="absolute top-0 bottom-0 right-0 bg-white/20 w-8 animate-shimmer" />
+            </div>
+            
+            <span className="font-mono text-xs font-black text-slate-400 shrink-0 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200/50">
+              {currentIndex + 1} / {totalQuestions}
+            </span>
           </div>
-          
-          <span className="font-mono text-xs font-black text-slate-400 shrink-0 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200/50">
-            {currentIndex + 1} / {totalQuestions}
-          </span>
-        </div>
 
-        {/* Answered & Unanswered count stats */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200/50" title="Số câu đã làm">
-            <Check className="w-3.5 h-3.5 text-emerald-500 stroke-[3]" />
-            <span className="font-black text-[11px] whitespace-nowrap">{answeredCount} Đã làm</span>
-          </div>
-          <div className="flex items-center gap-1 bg-rose-50 text-rose-600 px-2.5 py-1 rounded-full border border-rose-200/50" title="Số câu chưa làm / đã bỏ qua">
-            <HelpCircle className="w-3.5 h-3.5 text-rose-400" />
-            <span className="font-black text-[11px] whitespace-nowrap">{totalQuestions - answeredCount} Chưa làm</span>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 bg-rose-50 text-rose-600 px-3 py-1 rounded-full border border-rose-200/50 shadow-xs" title="Số câu chưa hoàn thành">
+              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+              <span className="font-black text-[11px] whitespace-nowrap">
+                {remainingCount > 0 ? `Còn ${remainingCount} câu` : 'Hoàn thành! 🎉'}
+              </span>
+            </div>
+            <div className="hidden md:flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200/50" title="Số câu đã làm đúng/xong">
+              <Check className="w-3.5 h-3.5 text-emerald-500 stroke-[3]" />
+              <span className="font-black text-[11px] whitespace-nowrap">{answeredCount} Đã làm</span>
+            </div>
           </div>
         </div>
       </header>
@@ -427,67 +573,6 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       {/* 2. MAIN WORKSPACE */}
       <main className="flex-1 max-w-3xl mx-auto w-full px-6 py-8 flex flex-col justify-start items-center gap-6">
         
-        {/* QUESTION NAVIGATION PANEL - STATIC (NOT SLIDING) */}
-        {!showScoreCard && (
-          <div className="w-full bg-white border border-slate-200 p-5 rounded-[24px] shadow-xs space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 border border-sky-100">
-                  <ListPlus className="w-4.5 h-4.5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wide">Bản đồ câu hỏi (Nhấn để chọn nhanh)</h4>
-                  <p className="text-[10px] font-bold text-slate-400">Có thể skip câu hỏi bất kỳ và quay lại bất cứ lúc nào</p>
-                </div>
-              </div>
-              
-              <div className="flex items-center gap-2 text-xs font-bold shrink-0">
-                <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded-md border border-emerald-100 text-[10px]">
-                  Đã làm: <strong className="font-extrabold">{answeredCount}</strong>
-                </span>
-                <span className="px-2 py-0.5 bg-rose-50 text-rose-500 rounded-md border border-rose-100 text-[10px]">
-                  Chưa làm: <strong className="font-extrabold">{totalQuestions - answeredCount}</strong>
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 justify-start max-h-[100px] overflow-y-auto pt-1 scrollbar-thin">
-              {shuffledQuestions.map((q, idx) => {
-                const isCurrent = idx === currentIndex;
-                const isAnswered = isQuestionAnswered(q);
-                
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => {
-                      if (idx === currentIndex) return;
-                      playSynthSound('click');
-                      setDirection(idx > currentIndex ? 'forward' : 'backward');
-                      setCurrentIndex(idx);
-                    }}
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs transition-all cursor-pointer relative border-2 ${
-                      isCurrent
-                        ? 'border-sky-500 bg-sky-50 text-sky-600 shadow-sm ring-2 ring-sky-200/50 scale-105'
-                        : isAnswered
-                          ? 'border-emerald-400 bg-emerald-50 text-emerald-700 hover:bg-emerald-100/40'
-                          : 'border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                    title={`Câu số ${idx + 1}: ${isAnswered ? 'Đã điền đáp án' : 'Chưa trả lời'}`}
-                  >
-                    <span>{idx + 1}</span>
-                    {isAnswered && (
-                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-emerald-500 text-white rounded-full flex items-center justify-center shadow-xs border border-white">
-                        <Check className="w-2 h-2 stroke-[4]" />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         <AnimatePresence custom={direction} mode="wait">
           {!showScoreCard ? (
             <motion.div
@@ -733,34 +818,174 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
               key="score-card"
               initial={{ opacity: 0, scale: 0.95, y: 30 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              className="w-full bg-white border border-slate-200 rounded-[36px] p-8 md:p-12 text-center space-y-6 shadow-xl shadow-slate-100 max-w-xl mx-auto"
+              className="w-full bg-white border border-slate-200 rounded-[36px] p-6 sm:p-10 text-center space-y-6 shadow-xl shadow-slate-100 max-w-2xl mx-auto"
             >
                <div className="flex flex-col items-center justify-center gap-1 py-4">
-                <div className="relative w-24 h-24 rounded-full bg-emerald-50 border-4 border-emerald-500/20 flex items-center justify-center text-emerald-500 shadow-lg shadow-emerald-100 animate-bounce">
+                <div className="relative w-24 h-24 rounded-full bg-amber-50 border-4 border-amber-400/20 flex items-center justify-center text-amber-500 shadow-lg shadow-amber-100 animate-bounce">
                   <Trophy className="w-12 h-12 stroke-[2]" />
-                  <div className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-amber-400 border-2 border-white flex items-center justify-center text-white text-[10px] font-black">
+                  <div className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center text-white text-[10px] font-black">
                     ★
                   </div>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <h3 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight">Hoàn thành bài học rồi!</h3>
-                <p className="text-slate-500 font-bold max-w-sm mx-auto leading-relaxed text-sm">
-                  Chúc mừng bạn! Bạn đã chinh phục toàn bộ các câu hỏi trong bài tập lần này với tinh thần bứt phá cực kỳ xuất sắc.
+                <h3 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight">Cổng Học Viên Hoàn Tất! 🎉</h3>
+                <p className="text-slate-500 font-bold max-w-md mx-auto leading-relaxed text-sm">
+                  Chúc mừng bạn đã hoàn thành bài tập lần này một cách xuất sắc! Hãy xem lại kết quả chi tiết bên dưới nhé.
                 </p>
               </div>
 
-              <div className="bg-slate-50 border border-slate-200/60 p-5 rounded-2xl grid grid-cols-2 gap-4">
-                <div className="border-r border-slate-200/80">
-                  <span className="text-2xl font-black text-slate-800 font-mono">{totalQuestions}</span>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Tổng câu hỏi</p>
+              {/* Ticking score counter display for auto-graded questions */}
+              <div className="bg-gradient-to-br from-indigo-50 to-sky-50 border border-indigo-100/60 p-5 rounded-3xl text-center space-y-3 shadow-inner">
+                <h4 className="text-xs font-black text-indigo-950 uppercase tracking-wider">
+                  Kết quả Trắc nghiệm tự động ⚡
+                </h4>
+                <div className="flex justify-center items-baseline gap-2">
+                  <motion.span 
+                    className="text-5xl font-black text-indigo-600 font-mono"
+                    animate={{ scale: [1.1, 1] }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    {animatedCorrectCount}
+                  </motion.span>
+                  <span className="text-xl text-slate-400 font-bold font-mono">/ {autoGradedQuestions.length} câu đúng</span>
                 </div>
-                <div>
-                  <span className="text-2xl font-black text-emerald-600 font-mono">{answeredCount}</span>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Đã hoàn thành</p>
-                </div>
+                <p className="text-[11px] font-bold text-indigo-700/80">
+                  {animatedCorrectCount === autoGradedQuestions.length && autoGradedQuestions.length > 0
+                    ? 'Tuyệt đỉnh phản xạ! Bạn đạt điểm số tuyệt đối trắc nghiệm rồi! 👑🔥' 
+                    : 'Bộ não của bạn đã nỗ lực vô cùng xuất sắc! Hãy tiếp tục phát huy nhé!'}
+                </p>
               </div>
+
+              {/* Subjective/Essay questions list (Mục chờ chấm) */}
+              {subjectiveQuestions.length > 0 && (
+                <div className="space-y-4 pt-4 border-t border-slate-100 text-left">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
+                      <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest">
+                        MỤC CHỜ CHẤM (Tự luận & Ghi âm) ⏳
+                      </h4>
+                    </div>
+                    <span className="text-[10px] font-black text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                      {subjectiveQuestions.length} câu
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-bold text-slate-400">
+                    Bạn có thể trực tiếp xem lại, chỉnh sửa nội dung bài viết tự luận hoặc thu âm lại trước khi nộp bài chính thức.
+                  </p>
+                  
+                  <div className="space-y-3">
+                    {subjectiveQuestions.map((q) => {
+                      const isEditing = editingQuestionId === q.id;
+                      const answer = quizAnswers[q.id] || '';
+                      
+                      return (
+                        <div key={q.id} className="text-left bg-slate-50 border border-slate-200/60 p-4 rounded-2xl space-y-3 transition-all hover:bg-slate-50/80">
+                          <div className="flex justify-between items-start gap-4">
+                            <div>
+                              <span className="text-[10px] font-black text-indigo-600 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                                {q.type === 'audio' ? 'Ghi âm phát âm 🎙️' : 'Điền từ tự luận ✍️'}
+                              </span>
+                              <h5 className="font-extrabold text-slate-800 text-sm mt-1.5">{q.questionText}</h5>
+                            </div>
+                            
+                            {!isEditing && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playSynthSound('click');
+                                  setEditingQuestionId(q.id);
+                                }}
+                                className="text-xs font-black text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1.5 rounded-xl transition-all cursor-pointer shrink-0"
+                              >
+                                Xem & Chỉnh sửa
+                              </button>
+                            )}
+                          </div>
+
+                          {isEditing ? (
+                            <div className="space-y-3 pt-2 border-t border-slate-200/60">
+                              {q.type === 'essay' ? (
+                                <RichTextEditor
+                                  value={answer}
+                                  onChange={(val) => {
+                                    setQuizAnswers(prev => ({ ...prev, [q.id]: val }));
+                                  }}
+                                  placeholder="Nhập nội dung tự luận thay thế..."
+                                  minHeight="140px"
+                                />
+                              ) : (
+                                <AudioRecorder
+                                  onAudioSave={(base64Data) => {
+                                    setQuizAnswers(prev => ({ ...prev, [q.id]: base64Data }));
+                                  }}
+                                  savedAudioBase64={String(answer)}
+                                  onClearAudio={() => {
+                                    setQuizAnswers(prev => ({ ...prev, [q.id]: '' }));
+                                  }}
+                                />
+                              )}
+                              
+                              <div className="flex gap-2 justify-end pt-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSynthSound('click');
+                                    setEditingQuestionId(null);
+                                  }}
+                                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-xs rounded-xl cursor-pointer transition-all border-none"
+                                >
+                                  Quay lại
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSynthSound('correct');
+                                    setEditingQuestionId(null);
+                                    toast.success('Đã cập nhật bài làm của bạn! ✨', { duration: 2500 });
+                                  }}
+                                  className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs rounded-xl cursor-pointer transition-all shadow-xs"
+                                >
+                                  Lưu thay đổi
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="pt-2 border-t border-slate-100 text-xs text-slate-600 leading-relaxed font-semibold">
+                              {q.type === 'essay' ? (
+                                answer ? (
+                                  <div 
+                                    className="prose prose-slate max-w-none text-slate-700 line-clamp-2"
+                                    dangerouslySetInnerHTML={{ __html: answer }}
+                                  />
+                                ) : (
+                                  <span className="text-slate-400 italic">Chưa nhập câu trả lời</span>
+                                )
+                              ) : (
+                                answer ? (
+                                  <div className="flex items-center gap-3 bg-white p-2 rounded-xl border border-slate-200/50">
+                                    <div className="w-8 h-8 rounded-full bg-sky-50 flex items-center justify-center text-sky-600">
+                                      <Play className="w-4 h-4 stroke-[2.5]" />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-[9px] font-black text-slate-400 uppercase">File âm thanh đã ghi</p>
+                                      <audio src={answer} controls className="h-8 w-full max-w-xs mt-1" />
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400 italic">Chưa thu âm câu trả lời</span>
+                                )
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {fileError && (
                 <p className="text-xs font-bold text-rose-500 flex items-center gap-1 bg-rose-50 p-3 rounded-xl border border-rose-100 text-left">
@@ -828,10 +1053,16 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                   </div>
                   <div>
                     <h4 className="text-lg font-black leading-tight">
-                      {isAnswerCorrect ? 'Chính xác tuyệt vời! 🎉' : 'Chưa chính xác! 😢'}
+                      {(currentType === 'essay' || currentType === 'audio') 
+                        ? (currentType === 'audio' ? 'Đã lưu bản ghi âm! 🎙️' : 'Đã lưu bài viết! 📝')
+                        : (isAnswerCorrect ? (currentPraise || 'Chính xác tuyệt vời! 🎉') : 'Chưa chính xác! 😢')
+                      }
                     </h4>
                     <p className="text-sm font-bold opacity-80 mt-1">
-                      {isAnswerCorrect ? 'Hãy tiếp tục giữ vững phong độ xuất sắc này nhé!' : wrongDetails}
+                      {(currentType === 'essay' || currentType === 'audio')
+                        ? 'Bài làm tự luận này của bạn đã được ghi nhận và đang chờ giáo viên chấm điểm.'
+                        : (isAnswerCorrect ? 'Bộ não của bạn đang học tập siêu tốc đấy! 🔥' : wrongDetails)
+                      }
                     </p>
                   </div>
                 </div>
@@ -892,7 +1123,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                   onClick={checkCurrentAnswer}
                   className="px-10 py-4 rounded-2xl font-black text-sm bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 hover:shadow-md text-white transition-all flex items-center gap-1.5 cursor-pointer active:border-b-0 active:translate-y-1"
                 >
-                  KIỂM TRA ĐÁP ÁN
+                  {currentType === 'essay' || currentType === 'audio' ? 'LƯU ĐÁP ÁN' : 'KIỂM TRA ĐÁP ÁN'}
                   <Check className="w-4 h-4 stroke-[2.5]" />
                 </button>
               ) : (

@@ -492,9 +492,10 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
             dynamicsCompressor.attack.setValueAtTime(0.008, audioCtx.currentTime);  // 8ms quick reaction
             dynamicsCompressor.release.setValueAtTime(0.14, audioCtx.currentTime);   // 140ms release
 
-            // E. Gain Node: Clean vocal gain boost (1.8x boost, approx +5dB)
+            // E. Gain Node: Clean vocal gain boost with a smooth fade-in to eliminate initial hardware mic noise/pops
             const vocalGainBoost = audioCtx.createGain();
-            vocalGainBoost.gain.setValueAtTime(1.8, audioCtx.currentTime);
+            vocalGainBoost.gain.setValueAtTime(0.01, audioCtx.currentTime); // Start virtually muted
+            vocalGainBoost.gain.linearRampToValueAtTime(1.8, audioCtx.currentTime + 1.5); // Smoothly ramp up to 1.8 over 1.5 seconds
 
             // F. Safety brickwall limiter: Prevents any possibility of digital clipping/rè (zero distortion)
             const limiter = audioCtx.createDynamicsCompressor();
@@ -541,7 +542,32 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
         startVisualizer(stream);
       }
 
-      const mediaRecorder = new MediaRecorder(finalRecordingStream, options);
+      let mediaRecorder: MediaRecorder;
+      let actualMimeType = mimeType;
+      try {
+        mediaRecorder = new MediaRecorder(finalRecordingStream, options);
+      } catch (err) {
+        console.warn("Failed to create MediaRecorder with options:", options, err);
+        try {
+          // Fallback 1: try audio/mp4 if we attempted webm/ogg and failed
+          const fallbackOptions = { mimeType: 'audio/mp4' };
+          mediaRecorder = new MediaRecorder(finalRecordingStream, fallbackOptions);
+          actualMimeType = 'audio/mp4';
+        } catch (err2) {
+          console.warn("Failed to create MediaRecorder with fallback options:", err2);
+          try {
+            // Fallback 2: try audio/webm without codecs if we specified audio/webm and failed
+            const fallbackOptions2 = { mimeType: 'audio/webm' };
+            mediaRecorder = new MediaRecorder(finalRecordingStream, fallbackOptions2);
+            actualMimeType = 'audio/webm';
+          } catch (err3) {
+            console.warn("Failed to create MediaRecorder with fallback options 2:", err3);
+            // Fallback 3: try default native media recorder
+            mediaRecorder = new MediaRecorder(finalRecordingStream);
+            actualMimeType = mediaRecorder.mimeType || '';
+          }
+        }
+      }
       mediaRecorderRef.current = mediaRecorder;
 
       mediaRecorder.ondataavailable = (event) => {
@@ -551,7 +577,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       };
 
       mediaRecorder.onstop = () => {
-        const recordedBlob = new Blob(audioChunksRef.current, { type: mimeType || 'audio/webm' });
+        const recordedBlob = new Blob(audioChunksRef.current, { type: mediaRecorder.mimeType || actualMimeType || 'audio/webm' });
         const url = URL.createObjectURL(recordedBlob);
 
         const reader = new FileReader();

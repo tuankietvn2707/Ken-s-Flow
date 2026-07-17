@@ -2272,47 +2272,49 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         )}
       </AnimatePresence>
       
-            {/* BOTTOM NAV BAR (Duolingo Style for Mobile) */}
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 bg-white border-t-2 border-slate-200/80 z-50 flex items-center justify-around pb-safe pt-2 px-2 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
-        {[
-          { id: 'home', icon: Home, label: 'Trang chủ', color: 'text-sky-500', bg: 'bg-sky-50', border: 'border-sky-200', fill: 'fill-sky-100' },
-          { id: 'history', icon: BookOpen, label: 'Lịch sử', color: 'text-amber-500', bg: 'bg-amber-50', border: 'border-amber-200', fill: 'fill-amber-100' },
-          { id: 'homework', icon: Target, label: 'Bài tập', badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length, color: 'text-indigo-500', bg: 'bg-indigo-50', border: 'border-indigo-200', fill: 'fill-indigo-100' },
-          { id: 'payment', icon: Gem, label: 'Thanh toán', color: 'text-emerald-500', bg: 'bg-emerald-50', border: 'border-emerald-200', fill: 'fill-emerald-100' },
-          { id: 'profile', icon: User, label: 'Hồ sơ', color: 'text-rose-500', bg: 'bg-rose-50', border: 'border-rose-200', fill: 'fill-rose-100' }
-        ].map(tab => {
-          const isActive = activePortalTab === tab.id;
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setActivePortalTab(tab.id as any);
-                setCurrentPage(1);
-                if (tab.id === 'payment') setShowFee(true);
-              }}
-              className="flex flex-col items-center justify-center p-1 relative w-full max-w-[76px] transition-transform active:scale-90"
-            >
-              <div className={`p-2.5 rounded-[20px] transition-all border-2 ${isActive ? `${tab.bg} ${tab.border} shadow-[0_2px_0_0_rgba(0,0,0,0.05)]` : 'border-transparent bg-transparent hover:bg-slate-50'}`}>
-                <Icon className={`w-8 h-8 ${isActive ? `${tab.color} ${tab.fill} stroke-[2.5]` : 'text-slate-400 stroke-[2.5]'}`} />
-              </div>
-              
-              {!!tab.badge && tab.badge > 0 && (
-                <span className="absolute top-1 right-2 w-4 h-4 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center text-[8px] font-black text-white animate-bounce">
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </nav>
+      {/* BOTTOM NAV BAR (Duolingo Style for Mobile) */}
+      {!activeHomeworkFormType && !selectedHomeworkId && (
+        <nav className="sm:hidden fixed bottom-0 left-0 right-0 bg-white border-t-2 border-slate-200/80 z-50 flex items-center justify-around pb-safe pt-2 px-2 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+          {[
+            { id: 'home', icon: Home, label: 'Trang chủ', color: 'text-sky-500', bg: 'bg-sky-50', border: 'border-sky-200' },
+            { id: 'history', icon: BookOpen, label: 'Lịch sử', color: 'text-amber-500', bg: 'bg-amber-50', border: 'border-amber-200' },
+            { id: 'homework', icon: Target, label: 'Bài tập', badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length, color: 'text-indigo-500', bg: 'bg-indigo-50', border: 'border-indigo-200' },
+            { id: 'payment', icon: Gem, label: 'Thanh toán', color: 'text-emerald-500', bg: 'bg-emerald-50', border: 'border-emerald-200' },
+            { id: 'profile', icon: User, label: 'Hồ sơ', color: 'text-rose-500', bg: 'bg-rose-50', border: 'border-rose-200' }
+          ].map(tab => {
+            const isActive = activePortalTab === tab.id;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  setActivePortalTab(tab.id as any);
+                  setCurrentPage(1);
+                  if (tab.id === 'payment') setShowFee(true);
+                }}
+                className="flex flex-col items-center justify-center p-1 relative w-full max-w-[76px] transition-transform active:scale-90"
+              >
+                <div className={`p-2.5 rounded-[20px] transition-all border-2 ${isActive ? `${tab.bg} ${tab.border} shadow-[0_2px_0_0_rgba(0,0,0,0.05)]` : 'border-transparent bg-transparent hover:bg-slate-50'}`}>
+                  <Icon className={`w-8 h-8 ${isActive ? `${tab.color} stroke-[2.5]` : 'text-slate-400 stroke-[2.5]'}`} />
+                </div>
+                
+                {!!tab.badge && tab.badge > 0 && (
+                  <span className="absolute top-1 right-2 w-4 h-4 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center text-[8px] font-black text-white animate-bounce">
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </nav>
+      )}
       
 {/* Version Footer */}
       <footer className="max-w-7xl mx-auto mt-16 pt-8 pb-12 border-t border-slate-200/50 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.5.9</span>
+          <span>Version v1.6.3</span>
         </div>
       </footer>
 
