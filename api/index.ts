@@ -91,7 +91,7 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
       }
 
       response = await ai.models.generateContent({
-        model: 'gemini-3.5-flash',
+        model: 'gemini-2.5-flash',
         contents: [
           {
             role: 'user',
@@ -112,7 +112,7 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
       });
     } else {
       response = await ai.models.generateContent({
-        model: 'gemini-3.5-flash',
+        model: 'gemini-2.5-flash',
         contents: [
           {
             role: 'user',
