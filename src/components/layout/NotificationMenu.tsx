@@ -86,7 +86,18 @@ export function NotificationMenu({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const filteredNotifications = notifications.filter(n => {
+    // If it has a non-empty message, it is valid
+    if (n.message && n.message.trim() !== '') return true;
+    // If it has a valid type that we can construct a message for, it is valid
+    if (n.type === 'payment' || n.type === 'homework_submit' || n.type === 'homework_draft' || n.type === 'schedule_confirm' || n.type === 'expense_reminder') {
+      return true;
+    }
+    // Otherwise, filter it out (do not display / hide)
+    return false;
+  });
+
+  const unreadCount = filteredNotifications.filter(n => !n.read).length;
 
   return (
     <div className="relative" ref={menuRef}>
@@ -200,7 +211,7 @@ export function NotificationMenu({
               </div>
             ) : (
               <div className="overflow-y-auto flex-1 max-h-[60vh]">
-                {notifications.length === 0 ? (
+                {filteredNotifications.length === 0 ? (
                   <div className="p-8 text-center flex flex-col items-center justify-center h-full text-slate-400">
                     <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-3">
                       <BellOff className="w-8 h-8 text-slate-300" />
@@ -211,7 +222,26 @@ export function NotificationMenu({
                 ) : (
                   <div className="divide-y divide-slate-50">
                     <AnimatePresence>
-                      {notifications.map((n) => {
+                      {filteredNotifications.map((n) => {
+                        const displayMessage = n.message || (() => {
+                          if (n.type === 'payment') {
+                            return `${n.studentName || 'Học viên'} đã báo chuyển khoản học phí số tiền ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n.amount || 0)}.`;
+                          }
+                          if (n.type === 'homework_submit') {
+                            return `${n.studentName || 'Học viên'} đã nộp bài tập cho chủ đề: ${n.topic || 'Chưa rõ'}.`;
+                          }
+                          if (n.type === 'homework_draft') {
+                            return `${n.studentName || 'Học viên'} đã lưu nháp bài tập cho chủ đề: ${n.topic || 'Chưa rõ'}.`;
+                          }
+                          if (n.type === 'schedule_confirm') {
+                            return `${n.studentName || 'Học viên'} đã ${n.confirmed ? 'xác nhận tham gia' : 'hủy xác nhận tham gia'} buổi học: ${n.eventSummary || 'Buổi học'}.`;
+                          }
+                          if (n.type === 'expense_reminder') {
+                            return 'Đã đến giờ cập nhật chi tiêu của bạn! Nhấn vào đây để cập nhật ngay.';
+                          }
+                          return 'Thông báo mới.';
+                        })();
+
                         return (
                           <motion.div
                             layout
@@ -232,7 +262,7 @@ export function NotificationMenu({
                               </div>
                               <div className="flex-1 min-w-0 pr-8">
                                 <p className={`text-sm ${n.read ? 'text-slate-600 font-medium' : 'text-slate-900 font-bold'}`}>
-                                  {n.message}
+                                  {displayMessage}
                                 </p>
                                 <p className="text-xs text-slate-400 mt-1 font-medium">
                                   {n.timestamp ? new Date(n.timestamp).toLocaleString('vi-VN') : 'Mới'}

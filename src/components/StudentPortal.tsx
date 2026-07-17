@@ -454,6 +454,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         studentId,
         studentName,
         type: 'schedule_confirm',
+        message: `${studentName} đã ${confirmed ? 'xác nhận tham gia' : 'hủy xác nhận tham gia'} buổi học: ${matchedEvent?.summary || 'Buổi học'}.`,
         confirmed: confirmed,
         eventId: eventId,
         eventSummary: matchedEvent?.summary || 'Buổi học',
@@ -768,6 +769,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         studentId,
         studentName: studentFullName || 'Học viên',
         type: 'payment',
+        message: `${studentFullName || 'Học viên'} đã báo chuyển khoản học phí số tiền ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal || 0)} cho ${unpaidClassesCount} buổi học.`,
         amount: unpaidTotal || 0,
         transferNote: getTransferNote() || 'THANH TOAN',
         timestamp: new Date().toISOString(),
@@ -965,10 +967,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
   const createTutorNotification = async (cls: ClassSession, type: 'homework_submit' | 'homework_draft', hasFile?: boolean) => {
     try {
+      const studentName = student?.name || 'Học sinh';
       const notificationData = {
         studentId,
-        studentName: student?.name || 'Học sinh',
+        studentName,
         type: type,
+        message: `${studentName} đã ${type === 'homework_submit' ? 'nộp bài tập' : 'lưu nháp bài tập'} cho chủ đề: ${cls.topic || 'Chưa rõ'}.`,
         timestamp: new Date().toISOString(),
         status: 'pending',
         read: false,
@@ -2300,7 +2304,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.8.2</span>
+          <span>Version v1.8.3</span>
         </div>
       </footer>
 
