@@ -9,15 +9,21 @@ dotenv.config();
 const app = express();
 app.use(express.json({ limit: "50mb" }));
 
-// Initialize GoogleGenAI with recommended parameters and user agent
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    }
+// Helper function to lazily initialize GoogleGenAI
+function getGoogleGenAI() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("Không tìm thấy GEMINI_API_KEY. Vui lòng cấu hình GEMINI_API_KEY trong phần Settings (Cài đặt) của ứng dụng.");
   }
-});
+  return new GoogleGenAI({
+    apiKey: apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      }
+    }
+  });
+}
 
 // Server-side AI Chat API for generating quiz questions
 app.post("/api/chat", async (req, res) => {
@@ -45,6 +51,7 @@ app.post("/api/chat", async (req, res) => {
       return { text: part.text || "" };
     });
 
+    const ai = getGoogleGenAI();
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash",
       contents: { role: "user", parts },
