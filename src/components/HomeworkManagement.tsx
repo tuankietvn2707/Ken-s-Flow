@@ -932,13 +932,35 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                       </div>
                     ) : (
                       <div className="space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10 max-h-[450px] overflow-y-auto">
-                        <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl p-2.5 rounded-2xl border border-sky-100/50 sticky top-0 z-10 shadow-xs">
-                          <label className="block text-xs font-black text-sky-950 uppercase tracking-wide flex items-center gap-1.5">
-                            <FileText className="w-4 h-4 text-sky-600" />
-                            Câu hỏi ({quizQuestions.length})
-                          </label>
-                          <div className="flex items-center gap-2">
-                             <input
+                        <div className="flex flex-col gap-2.5 bg-white/90 backdrop-blur-xl p-3 rounded-2xl border border-sky-100/50 sticky top-0 z-10 shadow-sm sm:flex-row sm:justify-between sm:items-center">
+                          <div className="flex justify-between items-center w-full sm:w-auto">
+                            <label className="text-xs font-black text-sky-950 uppercase tracking-wide flex items-center gap-1.5">
+                              <FileText className="w-4 h-4 text-sky-600" />
+                              <span>Câu hỏi ({quizQuestions.length})</span>
+                            </label>
+                            
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuizQuestions(prev => [
+                                  ...prev,
+                                  {
+                                    id: crypto.randomUUID(),
+                                    questionText: '',
+                                    type: 'multiple-choice',
+                                    options: ['', '', '', ''],
+                                    correctOptionIndex: 0
+                                  }
+                                ]);
+                              }}
+                              className="sm:hidden px-2 py-1 text-[10px] font-black uppercase text-white bg-sky-600 hover:bg-sky-700 rounded-lg transition-all flex items-center gap-1 cursor-pointer shadow-xs border-none"
+                            >
+                              <Plus className="w-3 h-3" /> Thêm câu
+                            </button>
+                          </div>
+                          
+                          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end">
+                            <input
                               type="file"
                               ref={quizGenFileInputRef}
                               className="hidden"
@@ -958,26 +980,29 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                 }
                               }}
                             />
+                            
                             {quizGenFile && (
-                              <div className="flex items-center gap-1 bg-sky-50 px-2 py-1 rounded text-[10px] text-sky-700">
-                                <span className="truncate max-w-[100px]">{quizGenFile.name}</span>
-                                <button type="button" onClick={() => setQuizGenFile(null)} className="text-rose-500 hover:text-rose-700"><X className="w-3 h-3" /></button>
+                              <div className="flex items-center gap-1 bg-sky-50 border border-sky-100 px-2 py-1 rounded-xl text-[10px] text-sky-700">
+                                <span className="truncate max-w-[80px] font-semibold">{quizGenFile.name}</span>
+                                <button type="button" onClick={() => setQuizGenFile(null)} className="text-rose-500 hover:text-rose-700 bg-transparent border-none p-0 cursor-pointer"><X className="w-3 h-3" /></button>
                               </div>
                             )}
-                            <div className="flex items-center gap-1 bg-white border border-slate-200 px-2 py-1 rounded-xl shadow-xs">
+                            
+                            <div className="flex items-center gap-1 bg-white border border-slate-200 px-2.5 py-1 rounded-xl shadow-xs">
                               <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider select-none">Số câu:</span>
-                              <select
+                              <input
+                                type="number"
+                                min={1}
+                                max={50}
                                 value={quizQuestionCount}
-                                onChange={(e) => setQuizQuestionCount(Number(e.target.value))}
-                                className="bg-transparent text-slate-800 text-[11px] font-extrabold focus:outline-none cursor-pointer border-none py-0.5"
-                              >
-                                <option value={3}>3</option>
-                                <option value={5}>5</option>
-                                <option value={10}>10</option>
-                                <option value={15}>15</option>
-                                <option value={20}>20</option>
-                              </select>
+                                onChange={(e) => {
+                                  const val = parseInt(e.target.value, 10);
+                                  setQuizQuestionCount(isNaN(val) ? 5 : val);
+                                }}
+                                className="bg-transparent text-slate-800 text-[11px] font-black focus:outline-none w-8 text-center border-none p-0 focus:ring-0"
+                              />
                             </div>
+                            
                             <button
                               type="button"
                               onClick={() => {
@@ -993,17 +1018,19 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                               <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
                               {isGeneratingQuiz ? 'Đang tạo...' : (quizGenFile ? 'Tạo Quiz AI' : 'Chọn file AI')}
                             </button>
+                            
                             {!quizGenFile && (
-                               <button
-                               type="button"
-                               onClick={handleGenerateQuiz}
-                               disabled={isGeneratingQuiz || !editTopic}
-                               className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
-                             >
-                               <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
-                               Tạo AI từ Chủ đề
-                             </button>
+                              <button
+                                type="button"
+                                onClick={handleGenerateQuiz}
+                                disabled={isGeneratingQuiz || !editTopic}
+                                className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
+                              >
+                                <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
+                                Tạo từ Chủ đề
+                              </button>
                             )}
+                            
                             <button
                               type="button"
                               onClick={() => {
@@ -1018,7 +1045,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                   }
                                 ]);
                               }}
-                              className="px-2.5 py-1.5 text-[11px] font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
+                              className="hidden sm:flex px-2.5 py-1.5 text-[11px] font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all items-center gap-1 cursor-pointer shadow-sm border-none"
                             >
                               <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
                             </button>
@@ -2188,12 +2215,34 @@ export default function HomeworkManagement({ students, classes, updateClass, add
 
                 {hasHomeworkQuiz ? (
                   <div className="space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10">
-                    <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl p-2.5 rounded-2xl border border-sky-100/50">
-                      <label className="block text-sm font-bold text-sky-950 tracking-wide flex items-center gap-1.5">
-                        <FileText className="w-4 h-4 text-sky-600 animate-pulse" />
-                        Câu hỏi ({quizQuestions.length})
-                      </label>
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-col gap-2.5 bg-white/90 backdrop-blur-xl p-3 rounded-2xl border border-sky-100/50 sticky top-0 z-10 shadow-sm sm:flex-row sm:justify-between sm:items-center">
+                      <div className="flex justify-between items-center w-full sm:w-auto">
+                        <label className="text-xs font-black text-sky-950 uppercase tracking-wide flex items-center gap-1.5">
+                          <FileText className="w-4 h-4 text-sky-600 animate-pulse" />
+                          <span>Câu hỏi ({quizQuestions.length})</span>
+                        </label>
+                        
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuizQuestions(prev => [
+                              ...prev,
+                              {
+                                id: crypto.randomUUID(),
+                                questionText: '',
+                                type: 'multiple-choice',
+                                options: ['', '', '', ''],
+                                correctOptionIndex: 0
+                              }
+                            ]);
+                          }}
+                          className="sm:hidden px-2 py-1 text-[10px] font-black uppercase text-white bg-sky-600 hover:bg-sky-700 rounded-lg transition-all flex items-center gap-1 cursor-pointer shadow-xs border-none"
+                        >
+                          <Plus className="w-3 h-3" /> Thêm câu
+                        </button>
+                      </div>
+                      
+                      <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end">
                         <input
                           type="file"
                           ref={quizGenFileInputRef}
@@ -2214,26 +2263,29 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                             }
                           }}
                         />
+                        
                         {quizGenFile && (
-                          <div className="flex items-center gap-1 bg-sky-50 px-2 py-1 rounded text-[10px] text-sky-700">
-                            <span className="truncate max-w-[100px]">{quizGenFile.name}</span>
-                            <button type="button" onClick={() => setQuizGenFile(null)} className="text-rose-500 hover:text-rose-700"><X className="w-3 h-3" /></button>
+                          <div className="flex items-center gap-1 bg-sky-50 border border-sky-100 px-2 py-1 rounded-xl text-[10px] text-sky-700">
+                            <span className="truncate max-w-[80px] font-semibold">{quizGenFile.name}</span>
+                            <button type="button" onClick={() => setQuizGenFile(null)} className="text-rose-500 hover:text-rose-700 bg-transparent border-none p-0 cursor-pointer"><X className="w-3 h-3" /></button>
                           </div>
                         )}
-                        <div className="flex items-center gap-1 bg-white border border-slate-200 px-2 py-1 rounded-xl shadow-xs">
+                        
+                        <div className="flex items-center gap-1 bg-white border border-slate-200 px-2.5 py-1 rounded-xl shadow-xs">
                           <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider select-none">Số câu:</span>
-                          <select
+                          <input
+                            type="number"
+                            min={1}
+                            max={50}
                             value={quizQuestionCount}
-                            onChange={(e) => setQuizQuestionCount(Number(e.target.value))}
-                            className="bg-transparent text-slate-800 text-[11px] font-extrabold focus:outline-none cursor-pointer border-none py-0.5"
-                          >
-                            <option value={3}>3</option>
-                            <option value={5}>5</option>
-                            <option value={10}>10</option>
-                            <option value={15}>15</option>
-                            <option value={20}>20</option>
-                          </select>
+                            onChange={(e) => {
+                              const val = parseInt(e.target.value, 10);
+                              setQuizQuestionCount(isNaN(val) ? 5 : val);
+                            }}
+                            className="bg-transparent text-slate-800 text-[11px] font-black focus:outline-none w-8 text-center border-none p-0 focus:ring-0"
+                          />
                         </div>
+                        
                         <button
                           type="button"
                           onClick={() => {
@@ -2244,22 +2296,24 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                             }
                           }}
                           disabled={isGeneratingQuiz}
-                          className="px-3 py-1.5 text-xs font-bold text-sky-700 bg-sky-100 hover:bg-sky-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm"
+                          className="px-2.5 py-1.5 text-[11px] font-bold text-sky-700 bg-sky-100 hover:bg-sky-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
                         >
                           <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
                           {isGeneratingQuiz ? 'Đang tạo...' : (quizGenFile ? 'Tạo Quiz AI' : 'Chọn file AI')}
                         </button>
+                        
                         {!quizGenFile && (
-                           <button
-                           type="button"
-                           onClick={handleGenerateQuiz}
-                           disabled={isGeneratingQuiz || !assignTopic}
-                           className="px-3 py-1.5 text-xs font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm"
-                         >
-                           <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
-                           Tạo AI từ Chủ đề
-                         </button>
+                          <button
+                            type="button"
+                            onClick={handleGenerateQuiz}
+                            disabled={isGeneratingQuiz || !assignTopic}
+                            className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
+                          >
+                            <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
+                            Tạo từ Chủ đề
+                          </button>
                         )}
+                        
                         <button
                           type="button"
                           onClick={() => {
@@ -2268,12 +2322,13 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                               {
                                 id: crypto.randomUUID(),
                                 questionText: '',
+                                type: 'multiple-choice',
                                 options: ['', '', '', ''],
                                 correctOptionIndex: 0
                               }
                             ]);
                           }}
-                          className="px-3 py-1.5 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm"
+                          className="hidden sm:flex px-2.5 py-1.5 text-[11px] font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all items-center gap-1 cursor-pointer shadow-sm border-none"
                         >
                           <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
                         </button>
