@@ -444,97 +444,30 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
 
       const options = mimeType ? { mimeType } : undefined;
       
+      // We ALWAYS record the native clean stream to guarantee stable, noise-free, ultra-clear audio quality
       let finalRecordingStream = stream;
 
-      // 2. Advanced Real-time Audio DSP Pipeline (Noise Filter & Vocal Enhancer)
-      if (useDsp) {
-        try {
-          const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-          if (AudioContextClass) {
-            const audioCtx = new AudioContextClass();
-            audioContextRef.current = audioCtx;
+      // We use the Web Audio API exclusively for the beautiful real-time visualizer
+      try {
+        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioContextClass) {
+          const audioCtx = new AudioContextClass();
+          audioContextRef.current = audioCtx;
 
-            const source = audioCtx.createMediaStreamSource(stream);
+          const source = audioCtx.createMediaStreamSource(stream);
+          
+          // Connect to visualizer analyser
+          const liveAnalyser = audioCtx.createAnalyser();
+          liveAnalyser.fftSize = 256;
+          analyserRef.current = liveAnalyser;
+          source.connect(liveAnalyser);
 
-            // A. Triple Cascaded High-Pass Filter (Triple-HPF): Extreme roll-off slope to completely eliminate wind noise, breathing pops, and low frequency rumble (<180Hz)
-            const highPassFilter1 = audioCtx.createBiquadFilter();
-            highPassFilter1.type = 'highpass';
-            highPassFilter1.frequency.setValueAtTime(180, audioCtx.currentTime);
-            highPassFilter1.Q.setValueAtTime(0.707, audioCtx.currentTime);
-
-            const highPassFilter2 = audioCtx.createBiquadFilter();
-            highPassFilter2.type = 'highpass';
-            highPassFilter2.frequency.setValueAtTime(180, audioCtx.currentTime);
-            highPassFilter2.Q.setValueAtTime(0.707, audioCtx.currentTime);
-
-            const highPassFilter3 = audioCtx.createBiquadFilter();
-            highPassFilter3.type = 'highpass';
-            highPassFilter3.frequency.setValueAtTime(180, audioCtx.currentTime);
-            highPassFilter3.Q.setValueAtTime(0.707, audioCtx.currentTime);
-
-            // B. High-Fidelity WaveShaper Noise Gate: Completely silences background fan noise, AC hum, and room hiss when the user is silent
-            const noiseGate = audioCtx.createWaveShaper();
-            noiseGate.curve = createNoiseGateCurve(0.022); // Threshold set to perfectly capture voices while zeroing out fan whirring
-            noiseGate.oversample = '4x'; // Oversampling to avoid any aliasing
-
-            // C. Peaking EQ Filter: Enhances vocal clarity & presence (Boost 2.4 kHz presence band)
-            const vocalPresenceEQ = audioCtx.createBiquadFilter();
-            vocalPresenceEQ.type = 'peaking';
-            vocalPresenceEQ.frequency.setValueAtTime(2400, audioCtx.currentTime); // Human speech definition bandwidth
-            vocalPresenceEQ.Q.setValueAtTime(1.2, audioCtx.currentTime);
-            vocalPresenceEQ.gain.setValueAtTime(3.5, audioCtx.currentTime); // +3.5dB boost for clear pronunciation feedback without clipping
-
-            // D. Dynamics Compressor Node: evens out volume (auto leveler / compressor to boost quiet vocals)
-            const dynamicsCompressor = audioCtx.createDynamicsCompressor();
-            dynamicsCompressor.threshold.setValueAtTime(-28, audioCtx.currentTime); // dB
-            dynamicsCompressor.knee.setValueAtTime(18, audioCtx.currentTime);       // dB
-            dynamicsCompressor.ratio.setValueAtTime(3.5, audioCtx.currentTime);     // 3.5:1 compression
-            dynamicsCompressor.attack.setValueAtTime(0.008, audioCtx.currentTime);  // 8ms quick reaction
-            dynamicsCompressor.release.setValueAtTime(0.14, audioCtx.currentTime);   // 140ms release
-
-            // E. Gain Node: Clean vocal gain boost with a smooth fade-in to eliminate initial hardware mic noise/pops
-            const vocalGainBoost = audioCtx.createGain();
-            vocalGainBoost.gain.setValueAtTime(0.01, audioCtx.currentTime); // Start virtually muted
-            vocalGainBoost.gain.linearRampToValueAtTime(1.8, audioCtx.currentTime + 1.5); // Smoothly ramp up to 1.8 over 1.5 seconds
-
-            // F. Safety brickwall limiter: Prevents any possibility of digital clipping/rè (zero distortion)
-            const limiter = audioCtx.createDynamicsCompressor();
-            limiter.threshold.setValueAtTime(-1.5, audioCtx.currentTime); // Hard ceiling at -1.5dB
-            limiter.knee.setValueAtTime(0, audioCtx.currentTime);         // Hard knee for strict limiting
-            limiter.ratio.setValueAtTime(20.0, audioCtx.currentTime);     // Infinite ratio
-            limiter.attack.setValueAtTime(0.001, audioCtx.currentTime);   // Ultra-fast 1ms reaction
-            limiter.release.setValueAtTime(0.04, audioCtx.currentTime);   // 40ms fast recovery
-
-            // G. Connect nodes: source -> highPass1 -> highPass2 -> highPass3 -> noiseGate -> peaking -> compressor -> vocalGainBoost -> limiter -> mediaStreamDest
-            source.connect(highPassFilter1);
-            highPassFilter1.connect(highPassFilter2);
-            highPassFilter2.connect(highPassFilter3);
-            highPassFilter3.connect(noiseGate);
-            noiseGate.connect(vocalPresenceEQ);
-            vocalPresenceEQ.connect(dynamicsCompressor);
-            dynamicsCompressor.connect(vocalGainBoost);
-            vocalGainBoost.connect(limiter);
-
-            // G. Stream destination to capture processed audio directly into file
-            const mediaStreamDest = audioCtx.createMediaStreamDestination();
-            limiter.connect(mediaStreamDest);
-            
-            finalRecordingStream = mediaStreamDest.stream;
-
-            // Also connect to visualizer analyser
-            const liveAnalyser = audioCtx.createAnalyser();
-            liveAnalyser.fftSize = 256;
-            analyserRef.current = liveAnalyser;
-            limiter.connect(liveAnalyser);
-
-            if (!animationFrameRef.current) {
-              runVisualizer();
-            }
+          if (!animationFrameRef.current) {
+            runVisualizer();
           }
-        } catch (dspErr) {
-          console.warn('Real-time Audio DSP initialization failed, using standard mic stream:', dspErr);
-          finalRecordingStream = stream;
         }
+      } catch (dspErr) {
+        console.warn('Real-time audio visualizer initialization failed:', dspErr);
       }
 
       // If we did not use custom DSP or it errored out, fallback to standard stream visualizer setup

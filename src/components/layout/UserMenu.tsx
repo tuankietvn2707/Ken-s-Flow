@@ -18,16 +18,27 @@ export function UserMenu({ user, handleLogout, onViewHistory, onShowInstallGuide
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const [imgError, setImgError] = useState(false);
   const firstLetter = user?.email ? user.email.charAt(0).toUpperCase() : 'U';
 
   return (
     <div className="relative" ref={menuRef}>
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-white font-bold flex items-center justify-center shadow-lg hover:shadow-xl transition-all hover:scale-105 active:scale-95 border-2 border-white/50 cursor-pointer"
+        className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-white font-bold flex items-center justify-center shadow-lg hover:shadow-xl transition-all hover:scale-105 active:scale-95 border-2 border-white/50 cursor-pointer overflow-hidden"
         title={user?.email || ''}
       >
-        {firstLetter}
+        {user?.photoURL && !imgError ? (
+          <img 
+            src={user.photoURL} 
+            alt={user.displayName || 'Avatar'} 
+            className="w-full h-full object-cover" 
+            onError={() => setImgError(true)}
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          firstLetter
+        )}
       </button>
 
       <AnimatePresence>
@@ -39,11 +50,29 @@ export function UserMenu({ user, handleLogout, onViewHistory, onShowInstallGuide
             transition={{ duration: 0.2 }}
             className="absolute right-0 mt-2 w-72 bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden z-50 origin-top-right"
           >
-            <div className="p-4 bg-slate-50/50 border-b border-slate-100">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Tài khoản</p>
-              <p className="text-sm font-semibold text-sky-900 truncate px-2" title={user?.email || ''}>
-                {user?.email}
-              </p>
+            <div className="p-4 bg-slate-50/50 border-b border-slate-100 flex items-center gap-3">
+              {user?.photoURL && !imgError ? (
+                <img 
+                  src={user.photoURL} 
+                  alt={user.displayName || 'Avatar'} 
+                  className="w-10 h-10 rounded-full object-cover border border-slate-200" 
+                  onError={() => setImgError(true)}
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-white font-bold flex items-center justify-center border border-slate-200">
+                  {firstLetter}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Tài khoản</p>
+                <p className="text-sm font-bold text-sky-900 truncate" title={user?.email || ''}>
+                  {user?.displayName || user?.email?.split('@')[0]}
+                </p>
+                <p className="text-xs text-slate-500 truncate" title={user?.email || ''}>
+                  {user?.email}
+                </p>
+              </div>
             </div>
 
             <div className="p-2 space-y-1">
