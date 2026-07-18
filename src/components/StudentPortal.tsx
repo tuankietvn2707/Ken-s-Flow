@@ -950,7 +950,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         const qType = q.type || 'multiple-choice';
         if (qType === 'cloze') {
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? '{}';
-        } else if (qType === 'fill-blank' || qType === 'essay' || qType === 'audio') {
+        } else if (qType === 'fill-blank' || qType === 'essay' || qType === 'audio' || qType === 'ordering') {
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? '';
         } else {
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? -1;
@@ -2304,7 +2304,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.8.3</span>
+          <span>Version v1.8.4</span>
         </div>
       </footer>
 
