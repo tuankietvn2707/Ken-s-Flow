@@ -48,6 +48,17 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [activePortalTab, setActivePortalTab] = useState<'home' | 'history' | 'homework' | 'payment' | 'profile'>('home');
+  const [visitedPortalTabs, setVisitedPortalTabs] = useState<Set<string>>(new Set(['home']));
+
+  useEffect(() => {
+    setVisitedPortalTabs((prev) => {
+      if (prev.has(activePortalTab)) return prev;
+      const newSet = new Set(prev);
+      newSet.add(activePortalTab);
+      return newSet;
+    });
+  }, [activePortalTab]);
+
   const [hoveredTabId, setHoveredTabId] = useState<string | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
   
@@ -288,6 +299,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     }
     return 'desktop';
   });
+
+  const { permission: sysPermission, requestPermission: requestSysPermission, sendTestNotification: sendSysTestNotification } = useSystemNotifications();
 
   
   useEffect(() => {
@@ -1391,8 +1404,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       </header>
 
       {/* HOME TAB CONTENT */}
-      {activePortalTab === 'home' && (
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {visitedPortalTabs.has('home') && (
+        <div className={activePortalTab === 'home' ? "block" : "hidden"}>
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: activePortalTab === 'home' ? 1 : 0, y: activePortalTab === 'home' ? 0 : 8 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6"
+          >
           
           {/* A. WELCOME GREETING BANNER */}
           <div className="bg-gradient-to-r from-sky-400 to-indigo-500 rounded-3xl p-6 text-white shadow-md relative overflow-hidden flex flex-col md:flex-row items-center gap-6 border-b-4 border-indigo-600">
@@ -1607,6 +1626,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             </div>
           </div>
 
+          </motion.div>
         </div>
       )}
 
@@ -1614,81 +1634,114 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         {/* Tab Content Area */}
 
         {/* History Tab (Study History Timeline) */}
-        {activePortalTab === 'history' && (
-          <HistoryTab
-            filteredClasses={filteredClasses}
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            setCurrentPage={setCurrentPage}
-            paginatedClasses={paginatedClasses}
-            sortedClasses={sortedClasses}
-            student={student}
-            showFee={showFee}
-            downloadingFileId={downloadingFileId}
-            handleDownloadHomework={handleDownloadHomework}
-            setActivePortalTab={setActivePortalTab}
-            setSelectedHomeworkId={setSelectedHomeworkId}
-          />
+        {visitedPortalTabs.has('history') && (
+          <div className={activePortalTab === 'history' ? "block" : "hidden"}>
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: activePortalTab === 'history' ? 1 : 0, y: activePortalTab === 'history' ? 0 : 8 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="w-full"
+            >
+              <HistoryTab
+                filteredClasses={filteredClasses}
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                setCurrentPage={setCurrentPage}
+                paginatedClasses={paginatedClasses}
+                sortedClasses={sortedClasses}
+                student={student}
+                showFee={showFee}
+                downloadingFileId={downloadingFileId}
+                handleDownloadHomework={handleDownloadHomework}
+                setActivePortalTab={setActivePortalTab}
+                setSelectedHomeworkId={setSelectedHomeworkId}
+              />
+            </motion.div>
+          </div>
         )}
 
         {/* Homework Tab */}
-        {activePortalTab === 'homework' && (
-          <HomeworkTab
-            homeworkSessions={homeworkSessions}
-            paginatedHomework={paginatedHomework}
-            selectedHomeworkId={selectedHomeworkId}
-            setSelectedHomeworkId={setSelectedHomeworkId}
-            activeHomeworkFormType={activeHomeworkFormType}
-            setActiveHomeworkFormType={setActiveHomeworkFormType}
-            answerText={answerText}
-            setAnswerText={setAnswerText}
-            answerFile={answerFile}
-            setAnswerFile={setAnswerFile}
-            answerAudio={answerAudio}
-            setAnswerAudio={setAnswerAudio}
-            isDragging={isDragging}
-            setIsDragging={setIsDragging}
-            quizAnswers={quizAnswers}
-            setQuizAnswers={setQuizAnswers}
-            fileError={fileError}
-            setFileError={setFileError}
-            submittingAnswer={submittingAnswer}
-            uploadProgress={uploadProgress}
-            autoSaveStatus={autoSaveStatus}
-            downloadingFileId={downloadingFileId}
-            downloadProgress={downloadProgress}
-            handleDownloadHomework={handleDownloadHomework}
-            handleSelectHomeworkForSubmission={handleSelectHomeworkForSubmission}
-            handleSubmitQuiz={handleSubmitQuiz}
-            handleSubmitAnswer={handleSubmitAnswer}
-            handleFileChange={handleFileChange}
-            fileInputRef={fileInputRef}
-            expandedHomeworkIds={expandedHomeworkIds}
-            setExpandedHomeworkIds={setExpandedHomeworkIds}
-          />
+        {visitedPortalTabs.has('homework') && (
+          <div className={activePortalTab === 'homework' ? "block" : "hidden"}>
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: activePortalTab === 'homework' ? 1 : 0, y: activePortalTab === 'homework' ? 0 : 8 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="w-full"
+            >
+              <HomeworkTab
+                homeworkSessions={homeworkSessions}
+                paginatedHomework={paginatedHomework}
+                selectedHomeworkId={selectedHomeworkId}
+                setSelectedHomeworkId={setSelectedHomeworkId}
+                activeHomeworkFormType={activeHomeworkFormType}
+                setActiveHomeworkFormType={setActiveHomeworkFormType}
+                answerText={answerText}
+                setAnswerText={setAnswerText}
+                answerFile={answerFile}
+                setAnswerFile={setAnswerFile}
+                answerAudio={answerAudio}
+                setAnswerAudio={setAnswerAudio}
+                isDragging={isDragging}
+                setIsDragging={setIsDragging}
+                quizAnswers={quizAnswers}
+                setQuizAnswers={setQuizAnswers}
+                fileError={fileError}
+                setFileError={setFileError}
+                submittingAnswer={submittingAnswer}
+                uploadProgress={uploadProgress}
+                autoSaveStatus={autoSaveStatus}
+                downloadingFileId={downloadingFileId}
+                downloadProgress={downloadProgress}
+                handleDownloadHomework={handleDownloadHomework}
+                handleSelectHomeworkForSubmission={handleSelectHomeworkForSubmission}
+                handleSubmitQuiz={handleSubmitQuiz}
+                handleSubmitAnswer={handleSubmitAnswer}
+                handleFileChange={handleFileChange}
+                fileInputRef={fileInputRef}
+                expandedHomeworkIds={expandedHomeworkIds}
+                setExpandedHomeworkIds={setExpandedHomeworkIds}
+              />
+            </motion.div>
+          </div>
         )}
 
-        {activePortalTab === 'payment' && (
-          <PaymentTab
-            paymentSettings={paymentSettings}
-            student={student}
-            showFee={showFee}
-            setShowFee={setShowFee}
-            unpaidTotal={unpaidTotal}
-            getVietQrBankId={getVietQrBankId}
-            getTransferNote={getTransferNote}
-            setZoomedQr={setZoomedQr}
-            downloadQrCode={downloadQrCode}
-            pendingNotification={pendingNotification}
-            handleConfirmPayment={handleConfirmPayment}
-            submittingPayment={submittingPayment}
-          />
+        {/* Payment Tab */}
+        {visitedPortalTabs.has('payment') && (
+          <div className={activePortalTab === 'payment' ? "block" : "hidden"}>
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: activePortalTab === 'payment' ? 1 : 0, y: activePortalTab === 'payment' ? 0 : 8 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="w-full"
+            >
+              <PaymentTab
+                paymentSettings={paymentSettings}
+                student={student}
+                showFee={showFee}
+                setShowFee={setShowFee}
+                unpaidTotal={unpaidTotal}
+                getVietQrBankId={getVietQrBankId}
+                getTransferNote={getTransferNote}
+                setZoomedQr={setZoomedQr}
+                downloadQrCode={downloadQrCode}
+                pendingNotification={pendingNotification}
+                handleConfirmPayment={handleConfirmPayment}
+                submittingPayment={submittingPayment}
+              />
+            </motion.div>
+          </div>
         )}
 
-        
         {/* Profile Tab */}
-        {activePortalTab === 'profile' && (
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-32">
+        {visitedPortalTabs.has('profile') && (
+          <div className={activePortalTab === 'profile' ? "block" : "hidden"}>
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: activePortalTab === 'profile' ? 1 : 0, y: activePortalTab === 'profile' ? 0 : 8 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-32"
+            >
             <div className="flex items-center gap-4 mb-6">
               <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-sky-100 text-sky-600 shrink-0">
                 <User className="w-6 h-6" />
@@ -1829,6 +1882,51 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   )}
                 </div>
 
+                {/* Mobile Notification & Background Sync Card */}
+                <div className="bg-gradient-to-tr from-sky-50 to-indigo-50/40 rounded-3xl p-6 border border-sky-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center border border-sky-200/40">
+                      <Smartphone className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-sm text-slate-900 uppercase tracking-tight">KÍCH HOẠT THÔNG BÁO & CHẠY NGẦM TRÊN ĐIỆN THOẠI</h4>
+                      <p className="text-xs text-slate-500 font-medium">Kích hoạt quyền để hệ thống thêm tùy chọn thông báo vào Cài đặt iOS/Android</p>
+                    </div>
+                  </div>
+                  
+                  <div className="text-xs text-slate-600 leading-relaxed space-y-2 text-left">
+                    <p className="font-semibold">
+                      💡 <strong>Mẹo quan trọng cho iPhone/iPad:</strong> Mặc định mục <strong className="text-slate-800">"Thông báo"</strong> và <strong className="text-slate-800">"Làm mới ứng dụng trong nền" (Background App Refresh)</strong> sẽ bị iOS ẩn đi trong phần Cài đặt máy.
+                    </p>
+                    <p className="font-semibold">
+                      Chỉ sau khi bạn nhấn vào nút <strong className="text-sky-600">"Yêu cầu quyền thông báo"</strong> bên dưới và chọn <strong className="text-emerald-600">Cho phép (Allow)</strong>, Apple mới tự động bổ sung đầy đủ các mục này vào màn hình Cài đặt cho ứng dụng!
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await requestSysPermission();
+                        if (res === 'granted') {
+                          sendSysTestNotification();
+                          alert('Cấp quyền thành công! Đã gửi thông báo thử nghiệm. Bạn có thể kiểm tra Cài đặt của iPhone ngay bây giờ!');
+                        } else {
+                          alert('Chưa bật được thông báo. Vui lòng kiểm tra quyền cài đặt trình duyệt hoặc hệ thống.');
+                        }
+                      }}
+                      className="flex-1 py-3 px-4 bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-xs rounded-2xl transition-all shadow-xs cursor-pointer border-none text-center"
+                    >
+                      {sysPermission === 'granted' ? '🔔 Gửi thông báo thử nghiệm' : '✨ Yêu cầu quyền thông báo'}
+                    </button>
+                    {sysPermission === 'granted' && (
+                      <div className="flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-2xl text-xs font-black">
+                        <Check className="w-4 h-4" /> Đã cấp quyền
+                      </div>
+                    )}
+                  </div>
+                </div>
+
 
                 {/* Footer and controls */}
                 <div className="bg-slate-50 border-t border-slate-100 p-5 flex justify-between gap-3 rounded-b-[32px] items-center">
@@ -1852,8 +1950,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   </button>
                 </div>
 
-            </div>
-          )}
+            </motion.div>
+          </div>
+        )}
 
         {/* Pagination Section */}
         {!['payment', 'home', 'profile'].includes(activePortalTab) && totalPages > 1 && (
@@ -2381,7 +2480,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.9.4</span>
+          <span>Version v1.9.6</span>
         </div>
       </footer>
 

@@ -3,6 +3,7 @@ import { ClientNotificationBell } from "./student-portal/ClientNotificationBell"
 import { DefaultAvatar } from "./ui/DefaultAvatar";
 import React, { useState, useEffect, useRef } from 'react';
 import { db } from '../firebase';
+import { useSystemNotifications } from '../hooks/useSystemNotifications';
 import { doc, collection, getDocs, query, where, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy, updateDoc } from 'firebase/firestore';
 import { Student, ClassSession, PaymentSettings } from '../types';
 import { 
@@ -30,6 +31,18 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [activePortalTab, setActivePortalTab] = useState<'history' | 'payment'>('history');
+  const [visitedPortalTabs, setVisitedPortalTabs] = useState<Set<string>>(new Set(['history']));
+  const { permission: sysPermission, requestPermission: requestSysPermission, sendTestNotification: sendSysTestNotification } = useSystemNotifications();
+
+  useEffect(() => {
+    setVisitedPortalTabs((prev) => {
+      if (prev.has(activePortalTab)) return prev;
+      const newSet = new Set(prev);
+      newSet.add(activePortalTab);
+      return newSet;
+    });
+  }, [activePortalTab]);
+
   const [showScrollTop, setShowScrollTop] = useState(false);
   
   const [searchQuery, setSearchQuery] = useState('');
@@ -768,12 +781,14 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         {/* TAB CONTENTS */}
 
         {/* History Tab */}
-        {activePortalTab === 'history' && (
-          <motion.div 
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden"
-          >
+        {visitedPortalTabs.has('history') && (
+          <div className={activePortalTab === 'history' ? "block" : "hidden"}>
+            <motion.div 
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: activePortalTab === 'history' ? 1 : 0, y: activePortalTab === 'history' ? 0 : 10 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden"
+            >
              <div className="p-8 border-b border-slate-100 bg-slate-50/40">
                <h3 className="font-black text-2xl"><span className="bg-gradient-to-r from-sky-500 to-teal-500 bg-clip-text text-transparent">Lịch sử dịch vụ</span></h3>
                <p className="text-slate-500 text-base mt-2">Danh sách chi tiết các buổi làm việc và tài liệu đính kèm.</p>
@@ -896,16 +911,19 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                  )}
                </div>
              )}
-          </motion.div>
+            </motion.div>
+          </div>
         )}
 
         {/* Payment Tab */}
-        {activePortalTab === 'payment' && (
-          <motion.div 
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-[32px] border border-slate-100 shadow-sm p-8 space-y-8 text-left"
-          >
+        {visitedPortalTabs.has('payment') && (
+          <div className={activePortalTab === 'payment' ? "block" : "hidden"}>
+            <motion.div 
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: activePortalTab === 'payment' ? 1 : 0, y: activePortalTab === 'payment' ? 0 : 10 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="bg-white rounded-[32px] border border-slate-100 shadow-sm p-8 space-y-8 text-left"
+            >
              <div className="border-b border-slate-100 pb-5">
                <h3 className="font-extrabold text-2xl"><span className="bg-gradient-to-r from-sky-500 to-teal-500 bg-clip-text text-transparent">CỔNG THANH TOÁN PHÍ DỊCH VỤ</span></h3>
                <p className="text-slate-500 text-base mt-1.5">Thông tin chi tiết phí dịch vụ và mã chuyển khoản tự động VietQR.</p>
@@ -1058,7 +1076,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                 )}
               </div>
             )}
-          </motion.div>
+            </motion.div>
+          </div>
         )}
 
       </div>
@@ -1068,7 +1087,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.9.4</span>
+          <span>Version v1.9.6</span>
         </div>
       </footer>
 
@@ -1132,6 +1151,51 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                 <div className="md:col-span-2">
                   <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Mô tả chi tiết / Ghi chú</h4>
                   <p className="text-sm font-semibold text-slate-700 bg-slate-50 p-4 rounded-xl border border-slate-100 leading-relaxed whitespace-pre-wrap">{student.notes || '—'}</p>
+                </div>
+                
+                {/* Mobile Notification & Background Sync Card */}
+                <div className="md:col-span-2 bg-gradient-to-tr from-sky-50 to-indigo-50/40 p-5 rounded-2xl border border-sky-100 space-y-4 text-left">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center border border-sky-200/40 shrink-0">
+                      <Smartphone className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-xs text-slate-900 uppercase tracking-tight">KÍCH HOẠT THÔNG BÁO & CHẠY NGẦM TRÊN ĐIỆN THOẠI</h4>
+                      <p className="text-[10px] text-slate-500 font-semibold leading-tight">Yêu cầu quyền để kích hoạt menu Thông báo trong Cài đặt iOS/Android</p>
+                    </div>
+                  </div>
+                  
+                  <div className="text-xs text-slate-600 leading-relaxed space-y-1.5 font-semibold">
+                    <p>
+                      💡 <strong>Mẹo cho thiết bị iPhone/iPad:</strong> iOS sẽ ẩn hoàn toàn mục "Thông báo" và "Làm mới ứng dụng trong nền" cho đến khi bạn yêu cầu quyền lần đầu.
+                    </p>
+                    <p>
+                      Hãy nhấn nút dưới đây để cấp quyền và nhận thông báo đẩy tức thì từ hệ thống!
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await requestSysPermission();
+                        if (res === 'granted') {
+                          sendSysTestNotification();
+                          alert('Cấp quyền thành công! Đã gửi thông báo thử nghiệm. Bạn có thể kiểm tra Cài đặt của iPhone ngay bây giờ!');
+                        } else {
+                          alert('Chưa bật được thông báo. Vui lòng kiểm tra quyền cài đặt trình duyệt hoặc hệ thống.');
+                        }
+                      }}
+                      className="flex-1 py-2.5 px-4 bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-xs rounded-xl transition-all shadow-xs cursor-pointer border-none text-center"
+                    >
+                      {sysPermission === 'granted' ? '🔔 Gửi thông báo thử nghiệm' : '✨ Yêu cầu quyền thông báo'}
+                    </button>
+                    {sysPermission === 'granted' && (
+                      <div className="flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-xl text-xs font-black">
+                        <Check className="w-4 h-4" /> Đã cấp quyền
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </motion.div>
