@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X, Check, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X, Check, CheckCircle2, AlertTriangle, Smartphone } from 'lucide-react';
 import { getCachedAccessToken, auth, googleProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
 import { signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider } from 'firebase/auth';
 import { doc, updateDoc, getDoc, setDoc } from 'firebase/firestore';
@@ -44,6 +44,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
   const [newDate, setNewDate] = useState('');
   const [newStartTime, setNewStartTime] = useState('');
   const [newEndTime, setNewEndTime] = useState('');
+  const [showCapacitorCalendarInfo, setShowCapacitorCalendarInfo] = useState(false);
   
   const [recordingEvent, setRecordingEvent] = useState<{ event: CalendarEvent, student: Student, dateObj: Date } | null>(null);
   const [recordTopic, setRecordTopic] = useState('');
@@ -342,6 +343,18 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
   };
 
   const handleConnectGoogle = async () => {
+    // Kiểm tra xem có phải môi trường ứng dụng di động đóng gói (Capacitor) hay không
+    const isCap = typeof window !== 'undefined' && (
+      (window as any).Capacitor || 
+      window.location.protocol === 'capacitor:' || 
+      (window.location.hostname === 'localhost' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent))
+    );
+
+    if (isCap) {
+      setShowCapacitorCalendarInfo(true);
+      return;
+    }
+
     setLoading(true);
     setSigningIn(true);
     setError('');
@@ -549,6 +562,10 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
   useEffect(() => {
     // Xử lý kết quả redirect của Google nếu có
     const handleRedirectResult = async () => {
+      if (!auth || typeof auth.onAuthStateChanged !== 'function') {
+        console.warn('Firebase Auth is not fully initialized, skipping getRedirectResult.');
+        return;
+      }
       try {
         const result = await getRedirectResult(auth);
         if (result) {
@@ -560,6 +577,10 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
           }
         }
       } catch (err: any) {
+        if (err.code === 'auth/argument-error') {
+          console.warn('Redirect sync argument/env error (this is common in sandboxed preview or test environments):', err);
+          return;
+        }
         console.error('Redirect sync error:', err);
         if (err.code === 'auth/unauthorized-domain') {
           setError('Lỗi: Tên miền này chưa được thêm vào Firebase Authorized Domains. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền hiện tại của bạn.');
@@ -958,6 +979,72 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
           </div>
         </form>
       </Modal>
+
+      {/* Capacitor Google Calendar Sync Info Modal */}
+      {showCapacitorCalendarInfo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100 z-50"
+          >
+            <div className="p-6">
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div className="flex items-center gap-2.5 font-bold">
+                  <Smartphone className="w-5 h-5 text-sky-500" />
+                  <span className="text-base text-slate-800">Đồng bộ Google Calendar di động</span>
+                </div>
+                <button
+                  onClick={() => setShowCapacitorCalendarInfo(false)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-4">
+                <div className="flex gap-3 p-3.5 bg-sky-50/50 border border-sky-100/50 rounded-2xl">
+                  <AlertTriangle className="w-5 h-5 text-sky-500 shrink-0 mt-0.5" />
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Vì các giới hạn bảo mật Sandbox trên WebView di động (WKWebView), tính năng Đồng bộ trực tiếp Google Calendar qua Popup/Redirect <strong>không khả dụng</strong> trong ứng dụng di động đóng gói.
+                  </p>
+                </div>
+
+                <div className="space-y-3.5">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Cách thiết lập đồng bộ lịch:</h4>
+                  
+                  <div className="flex gap-3">
+                    <div className="w-6 h-6 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-600 font-bold text-xs flex items-center justify-center shrink-0">
+                      💡
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-slate-800">Sử dụng Trình duyệt Web (Safari/Chrome)</p>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        Bạn chỉ cần mở trình duyệt web (Safari trên iOS hoặc Chrome trên Android) trên điện thoại/máy tính của mình và truy cập địa chỉ:
+                      </p>
+                      <p className="text-xs font-semibold py-1.5 px-2 bg-slate-50 rounded-lg select-all text-sky-600 text-center">
+                        https://ken-s-flow.vercel.app
+                      </p>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        Đăng nhập vào tài khoản của bạn tại đó rồi thực hiện kết nối với Google Calendar. Hệ thống sẽ tự động liên kết tài khoản và đồng bộ lịch học đồng thời cho cả ứng dụng điện thoại này!
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6">
+                <Button
+                  onClick={() => setShowCapacitorCalendarInfo(false)}
+                  className="w-full py-4 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-sm rounded-xl font-bold text-white shadow-md"
+                >
+                  Đã hiểu và tiếp tục
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
 
     </motion.div>
   );

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { auth, googleProvider, setCachedAccessToken, setSigningIn } from '../firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider } from 'firebase/auth';
-import { Wallet } from 'lucide-react';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, sendPasswordResetEmail } from 'firebase/auth';
+import { Wallet, AlertTriangle, Smartphone, Mail, Globe, X, Check } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { motion } from 'motion/react';
+import { toast } from 'sonner';
 
 export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
   const [isLogin, setIsLogin] = useState(true);
@@ -12,6 +13,9 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isForgotPassword, setIsForgotPassword] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+  const [showCapacitorInfo, setShowCapacitorInfo] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,7 +29,37 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
       }
     } catch (err: any) {
       console.error(err);
-      setError(err.message || 'Đã xảy ra lỗi. Vui lòng thử lại.');
+      if (err.code === 'auth/invalid-credential') {
+        setError('Mật khẩu hoặc email không chính xác. Nếu bạn đã từng đăng ký bằng Google, hãy bấm "Quên mật khẩu" bên dưới để đặt mật khẩu đăng nhập.');
+      } else {
+        setError(err.message || 'Đã xảy ra lỗi. Vui lòng thử lại.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email) {
+      setError('Vui lòng nhập email trước khi yêu cầu khôi phục mật khẩu.');
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setResetSent(true);
+      toast.success('Đã gửi email khôi phục mật khẩu. Vui lòng kiểm tra hộp thư đến!');
+    } catch (err: any) {
+      console.error('Password reset error:', err);
+      if (err.code === 'auth/user-not-found') {
+        setError('Không tìm thấy tài khoản nào với email này.');
+      } else if (err.code === 'auth/invalid-email') {
+        setError('Email không đúng định dạng.');
+      } else {
+        setError(err.message || 'Không thể gửi email khôi phục mật khẩu.');
+      }
     } finally {
       setLoading(false);
     }
@@ -34,6 +68,10 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
   React.useEffect(() => {
     // Xử lý kết quả redirect của Google nếu có khi tải trang đăng nhập
     const handleRedirect = async () => {
+      if (!auth || typeof auth.onAuthStateChanged !== 'function') {
+        console.warn('Firebase Auth is not fully initialized, skipping getRedirectResult.');
+        return;
+      }
       try {
         const result = await getRedirectResult(auth);
         if (result) {
@@ -43,6 +81,10 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
           }
         }
       } catch (err: any) {
+        if (err.code === 'auth/argument-error') {
+          console.warn('Redirect sign-in argument/env error (this is common in sandboxed preview or test environments):', err);
+          return;
+        }
         console.error('Redirect sign-in error:', err);
         if (err.code === 'auth/unauthorized-domain') {
           setError('Tên miền này chưa được xác thực. Hãy vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền của bạn (vd: ken-s-flow.vercel.app).');
@@ -56,6 +98,19 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
 
   const handleGoogleLogin = async () => {
     setError('');
+
+    // Kiểm tra xem có phải môi trường ứng dụng di động đóng gói (Capacitor) hay không
+    const isCap = typeof window !== 'undefined' && (
+      (window as any).Capacitor || 
+      window.location.protocol === 'capacitor:' || 
+      (window.location.hostname === 'localhost' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent))
+    );
+
+    if (isCap) {
+      setShowCapacitorInfo(true);
+      return;
+    }
+
     setLoading(true);
     setSigningIn(true);
     try {
@@ -155,7 +210,9 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
           TutorFlow
         </h2>
         <p className="mt-2 text-center text-sm text-slate-500 font-medium">
-          {isLogin ? 'Đăng nhập để quản lý lớp học' : 'Đăng ký tài khoản mới'}
+          {isForgotPassword 
+            ? 'Khôi phục mật khẩu tài khoản' 
+            : (isLogin ? 'Đăng nhập để quản lý lớp học' : 'Đăng ký tài khoản mới')}
         </p>
       </motion.div>
 
@@ -169,102 +226,270 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
         <div className="bg-white/80 backdrop-blur-xl  border border-white/60 shadow-[0_8px_40px_rgba(14,165,233,0.08)] rounded-[28px] py-8 px-6 sm:px-10 relative overflow-hidden">
           <div className="bg-noise rounded-[28px]"></div>
           <div className="relative z-10">
-            <form className="space-y-5" onSubmit={handleSubmit}>
-              {error && (
-                <motion.div
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="bg-rose-50 border border-rose-200 text-rose-600 px-4 py-3 rounded-xl text-sm font-medium"
-                >
-                  {error}
-                </motion.div>
-              )}
-              <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-slate-700">Email</label>
-                <Input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="bg-white border-slate-200/80 focus:border-sky-400 focus:ring-sky-200"
-                  placeholder="you@example.com"
-                />
-              </div>
+            {isForgotPassword ? (
+              <form className="space-y-5" onSubmit={handleForgotPasswordSubmit}>
+                {error && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="bg-rose-50 border border-rose-200 text-rose-600 px-4 py-3 rounded-xl text-sm font-medium"
+                  >
+                    {error}
+                  </motion.div>
+                )}
 
-              <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-slate-700">Mật khẩu</label>
-                <Input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="bg-white border-slate-200/80 focus:border-sky-400 focus:ring-sky-200"
-                  placeholder="••••••••"
-                />
-              </div>
+                {resetSent ? (
+                  <div className="space-y-4 text-center py-4">
+                    <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-emerald-100 text-emerald-600">
+                      <Check className="h-6 w-6" />
+                    </div>
+                    <p className="text-sm font-medium text-slate-600 leading-relaxed">
+                      Một email khôi phục mật khẩu đã được gửi đến <span className="font-semibold text-slate-900">{email}</span>. Vui lòng kiểm tra hộp thư (bao gồm cả thư rác) để đặt lại mật khẩu của bạn.
+                    </p>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setIsForgotPassword(false);
+                        setResetSent(false);
+                        setError('');
+                      }}
+                      className="w-full py-4 text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl"
+                    >
+                      Quay lại Đăng nhập
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-1.5">
+                      <label className="block text-sm font-semibold text-slate-700">Địa chỉ Email</label>
+                      <Input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="bg-white border-slate-200/80 focus:border-sky-400 focus:ring-sky-200"
+                        placeholder="you@example.com"
+                      />
+                    </div>
 
-              <Button
-                type="submit"
-                disabled={loading}
-                className="w-full py-6 text-base bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 shadow-[0_8px_24px_rgba(14,165,233,0.3)] hover:shadow-[0_12px_32px_rgba(14,165,233,0.4)] transition-all duration-300 rounded-[16px] relative overflow-hidden group btn-magnetic"
-              >
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
-                <span className="relative z-10 font-bold tracking-wide">
-                  {loading ? 'Đang xử lý...' : (isLogin ? 'Đăng nhập' : 'Đăng ký')}
-                </span>
-              </Button>
-            </form>
+                    <Button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full py-4 text-base bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 rounded-[16px] font-bold text-white shadow-md hover:shadow-lg transition-all"
+                    >
+                      {loading ? 'Đang gửi...' : 'Gửi yêu cầu khôi phục'}
+                    </Button>
 
-            <div className="mt-6">
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200/80" />
+                    <div className="text-center pt-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsForgotPassword(false);
+                          setError('');
+                        }}
+                        className="text-xs font-semibold text-slate-500 hover:text-slate-700 outline-none cursor-pointer"
+                      >
+                        ← Quay lại Đăng nhập
+                      </button>
+                    </div>
+                  </>
+                )}
+              </form>
+            ) : (
+              <>
+                <form className="space-y-5" onSubmit={handleSubmit}>
+                  {error && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="bg-rose-50 border border-rose-200 text-rose-600 px-4 py-3 rounded-xl text-sm font-medium"
+                    >
+                      {error}
+                    </motion.div>
+                  )}
+                  <div className="space-y-1.5">
+                    <label className="block text-sm font-semibold text-slate-700">Email</label>
+                    <Input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="bg-white border-slate-200/80 focus:border-sky-400 focus:ring-sky-200"
+                      placeholder="you@example.com"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-sm font-semibold text-slate-700">Mật khẩu</label>
+                      {isLogin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsForgotPassword(true);
+                            setError('');
+                          }}
+                          className="text-xs font-semibold text-sky-600 hover:text-sky-700 outline-none cursor-pointer"
+                        >
+                          Quên mật khẩu?
+                        </button>
+                      )}
+                    </div>
+                    <Input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="bg-white border-slate-200/80 focus:border-sky-400 focus:ring-sky-200"
+                      placeholder="••••••••"
+                    />
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-6 text-base bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 shadow-[0_8px_24px_rgba(14,165,233,0.3)] hover:shadow-[0_12px_32px_rgba(14,165,233,0.4)] transition-all duration-300 rounded-[16px] relative overflow-hidden group btn-magnetic"
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
+                    <span className="relative z-10 font-bold tracking-wide">
+                      {loading ? 'Đang xử lý...' : (isLogin ? 'Đăng nhập' : 'Đăng ký')}
+                    </span>
+                  </Button>
+                </form>
+
+                <div className="mt-6">
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-slate-200/80" />
+                    </div>
+                    <div className="relative flex justify-center text-sm">
+                      <span className="px-3 bg-white text-slate-500 font-medium rounded-full">Hoặc tiếp tục với</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-6">
+                    <Button
+                      variant="outline"
+                      onClick={handleGoogleLogin}
+                      disabled={loading}
+                      className="w-full flex items-center justify-center border-slate-200/80 bg-white/80 backdrop-blur-xl hover:bg-white hover:shadow-md transition-all duration-300 rounded-[16px] py-5 group btn-magnetic"
+                    >
+                      <svg className="w-5 h-5 mr-2.5" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                      </svg>
+                      <span className="font-semibold text-slate-700">Google</span>
+                    </Button>
+                  </div>
                 </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-3 bg-white text-slate-500 font-medium rounded-full">Hoặc tiếp tục với</span>
+
+                <div className="mt-6 text-center flex flex-col gap-2">
+                  <Button
+                    variant="link"
+                    onClick={() => { setIsLogin(!isLogin); setError(''); }}
+                    className="text-sm text-sky-600 hover:text-sky-700 font-semibold"
+                  >
+                    {isLogin ? 'Chưa có tài khoản? Đăng ký ngay' : 'Đã có tài khoản? Đăng nhập'}
+                  </Button>
+
+                  {onBackToHome && (
+                    <button
+                      type="button"
+                      onClick={onBackToHome}
+                      className="text-xs text-slate-400 hover:text-slate-600 transition-colors font-bold mt-2 cursor-pointer border-none bg-transparent outline-none"
+                    >
+                      ← Quay lại Trang chủ
+                    </button>
+                  )}
                 </div>
-              </div>
-
-              <div className="mt-6">
-                <Button
-                  variant="outline"
-                  onClick={handleGoogleLogin}
-                  disabled={loading}
-                  className="w-full flex items-center justify-center border-slate-200/80 bg-white/80 backdrop-blur-xl hover:bg-white hover:shadow-md transition-all duration-300 rounded-[16px] py-5 group btn-magnetic"
-                >
-                  <svg className="w-5 h-5 mr-2.5" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                  </svg>
-                  <span className="font-semibold text-slate-700">Google</span>
-                </Button>
-              </div>
-            </div>
-
-            <div className="mt-6 text-center flex flex-col gap-2">
-              <Button
-                variant="link"
-                onClick={() => { setIsLogin(!isLogin); setError(''); }}
-                className="text-sm text-sky-600 hover:text-sky-700 font-semibold"
-              >
-                {isLogin ? 'Chưa có tài khoản? Đăng ký ngay' : 'Đã có tài khoản? Đăng nhập'}
-              </Button>
-
-              {onBackToHome && (
-                <button
-                  type="button"
-                  onClick={onBackToHome}
-                  className="text-xs text-slate-400 hover:text-slate-600 transition-colors font-bold mt-2 cursor-pointer border-none bg-transparent outline-none"
-                >
-                  ← Quay lại Trang chủ
-                </button>
-              )}
-            </div>
+              </>
+            )}
           </div>
         </div>
       </motion.div>
+
+      {/* Capacitor Google Sign-In Info Modal */}
+      {showCapacitorInfo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100 z-50"
+          >
+            <div className="p-6">
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div className="flex items-center gap-2.5 font-bold">
+                  <Smartphone className="w-5 h-5 text-sky-500" />
+                  <span className="text-base text-slate-800">Đăng nhập trên Điện thoại</span>
+                </div>
+                <button
+                  onClick={() => setShowCapacitorInfo(false)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-4">
+                <div className="flex gap-3 p-3.5 bg-sky-50/50 border border-sky-100/50 rounded-2xl">
+                  <AlertTriangle className="w-5 h-5 text-sky-500 shrink-0 mt-0.5" />
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Vì chính sách bảo mật của Apple & Google, tính năng Đăng nhập Google trực tiếp qua Popup/Redirect <strong>không được hỗ trợ</strong> bên trong ứng dụng di động đóng gói (WKWebView).
+                  </p>
+                </div>
+
+                <div className="space-y-3.5">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Vui lòng chọn 1 trong 2 cách sau:</h4>
+                  
+                  {/* Cách 1 */}
+                  <div className="flex gap-3">
+                    <div className="w-6 h-6 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-600 font-bold text-xs flex items-center justify-center shrink-0">
+                      1
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-slate-800 flex items-center gap-1">
+                        <Mail className="w-3.5 h-3.5 text-indigo-500" /> Sử dụng Email & Mật khẩu
+                      </p>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        Nhập Email của bạn rồi bấm nút <strong className="text-indigo-600">"Quên mật khẩu?"</strong> bên ngoài để hệ thống gửi liên kết đặt lại mật khẩu mới. Sau đó bạn đăng nhập bằng email & mật khẩu này bình thường.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Cách 2 */}
+                  <div className="flex gap-3">
+                    <div className="w-6 h-6 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-600 font-bold text-xs flex items-center justify-center shrink-0">
+                      2
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-slate-800 flex items-center gap-1">
+                        <Globe className="w-3.5 h-3.5 text-emerald-500" /> Sử dụng trên trình duyệt web
+                      </p>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        Mở trình duyệt (Safari hoặc Chrome) trên điện thoại và truy cập trực tiếp website: <a href="https://ken-s-flow.vercel.app" target="_blank" rel="noopener noreferrer" className="text-sky-600 font-bold hover:underline">https://ken-s-flow.vercel.app</a> để đăng nhập bằng tài khoản Google.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 flex justify-end">
+                <Button
+                  onClick={() => {
+                    setShowCapacitorInfo(false);
+                    setIsForgotPassword(true);
+                  }}
+                  className="w-full py-4 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-sm rounded-xl font-bold text-white shadow-md hover:shadow-lg transition-all"
+                >
+                  Đặt mật khẩu đăng nhập bằng Email
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
     </div>
   );
 }
