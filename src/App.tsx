@@ -1313,7 +1313,7 @@ export default function App() {
 
       <div className="min-h-screen text-slate-900 font-sans relative bg-slate-50">
       <Toaster position="top-center" richColors theme="light" />
-      <nav className="bg-white/85  border-b border-slate-200/50 fixed w-full top-0 z-50 shadow-xs transition-all">
+      <nav className="bg-white/85  border-b border-slate-200/50 fixed w-full top-0 z-50 shadow-xs transition-all pt-safe">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center h-16 relative w-full">
             <div className="flex-1 flex items-center justify-start">
@@ -1487,7 +1487,7 @@ export default function App() {
         })()}
       </div>
 
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-28">
+      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(6.5rem+env(safe-area-inset-top,0px))] sm:pt-[calc(7.5rem+env(safe-area-inset-top,0px))] pb-28">
         {loadingData ? (
           <div className="py-10">
             <div className="max-w-4xl mx-auto space-y-6">
@@ -1770,7 +1770,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.9.1</span>
+            <span>Version v1.9.2</span>
           </div>
         </footer>
       </main>

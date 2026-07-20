@@ -1288,7 +1288,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   return (
     <div className="min-h-screen bg-[#f8fafc] pb-28 sm:pb-16 font-sans selection:bg-sky-200 text-slate-800">
       {/* 1. TUTORFLOW PREMIUM CLEAN & STURDY WHITE HEADER */}
-      <header className="bg-white border-b-2 border-slate-200/80 sticky top-0 z-40 px-4 md:px-6 py-3.5 md:py-4 shadow-xs">
+      <header className="bg-white border-b-2 border-slate-200/80 sticky top-0 z-40 px-4 md:px-6 py-3.5 md:py-4 shadow-xs pt-safe">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 w-full">
           
           {/* LEFT: Logo & Brand */}
@@ -2381,7 +2381,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.9.1</span>
+          <span>Version v1.9.2</span>
         </div>
       </footer>
 

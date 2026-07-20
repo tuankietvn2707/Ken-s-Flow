@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { auth, googleProvider, setCachedAccessToken, setSigningIn } from '../firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider } from 'firebase/auth';
 import { Wallet } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -31,22 +31,65 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
     }
   };
 
+  React.useEffect(() => {
+    // Xử lý kết quả redirect của Google nếu có khi tải trang đăng nhập
+    const handleRedirect = async () => {
+      try {
+        const result = await getRedirectResult(auth);
+        if (result) {
+          const credential = GoogleAuthProvider.credentialFromResult(result);
+          if (credential?.accessToken) {
+            setCachedAccessToken(credential.accessToken);
+          }
+        }
+      } catch (err: any) {
+        console.error('Redirect sign-in error:', err);
+        if (err.code === 'auth/unauthorized-domain') {
+          setError('Tên miền này chưa được xác thực. Hãy vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền của bạn (vd: ken-s-flow.vercel.app).');
+        } else {
+          setError(err.message || 'Đăng nhập bằng Google (Redirect) thất bại.');
+        }
+      }
+    };
+    handleRedirect();
+  }, []);
+
   const handleGoogleLogin = async () => {
     setError('');
     setLoading(true);
     setSigningIn(true);
     try {
+      // Đầu tiên thử đăng nhập bằng Popup
       const result = await signInWithPopup(auth, googleProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (credential?.accessToken) {
         setCachedAccessToken(credential.accessToken);
       }
     } catch (err: any) {
-      console.error('Login error:', err);
-      if (err.code === 'auth/unauthorized-domain') {
-        setError('Tên miền này chưa được xác thực. Hãy vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền của bạn (vd: ken-s-flow.vercel.app).');
+      console.warn('Popup login failed, trying redirect...', err);
+      // Nếu bị chặn popup hoặc môi trường không hỗ trợ (webview điện thoại, app nhúng, webview cũ, safari mobile)
+      const shouldRedirect = 
+        err.code === 'auth/popup-blocked' || 
+        err.code === 'auth/operation-not-supported' ||
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+      if (shouldRedirect) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+        } catch (redirectErr: any) {
+          console.error('Redirect login error:', redirectErr);
+          if (redirectErr.code === 'auth/unauthorized-domain') {
+            setError('Tên miền này chưa được xác thực. Hãy vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền của bạn (vd: ken-s-flow.vercel.app).');
+          } else {
+            setError(redirectErr.message || 'Đăng nhập Google thất bại.');
+          }
+        }
       } else {
-        setError(err.message || 'Đăng nhập Google thất bại.');
+        if (err.code === 'auth/unauthorized-domain') {
+          setError('Tên miền này chưa được xác thực. Hãy vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền của bạn (vd: ken-s-flow.vercel.app).');
+        } else {
+          setError(err.message || 'Đăng nhập Google thất bại.');
+        }
       }
     } finally {
       setLoading(false);

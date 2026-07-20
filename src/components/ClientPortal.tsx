@@ -466,7 +466,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   return (
     <div className="min-h-screen bg-[#f8fafc] pb-16 font-sans selection:bg-sky-100 text-slate-800">
       {/* 1. TUTORFLOW MODERN HEADER */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-40 px-4 py-3 shadow-xs">
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-40 px-4 py-3 shadow-xs pt-safe">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
           
           <div className="flex items-center justify-between w-full md:w-auto">
@@ -537,7 +537,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
       </header>
 
       {/* TABS OVERVIEW */}
-      <div className="bg-white border-b border-slate-100 shadow-xs sticky top-[61px] z-30 backdrop-blur-xl bg-white/95">
+      <div className="bg-white border-b border-slate-100 shadow-xs sticky top-[calc(61px+env(safe-area-inset-top,0px))] z-30 backdrop-blur-xl bg-white/95">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex gap-3 py-2.5">
             {[
@@ -1068,7 +1068,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.9.1</span>
+          <span>Version v1.9.2</span>
         </div>
       </footer>
 

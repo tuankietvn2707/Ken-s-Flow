@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X, Check, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { getCachedAccessToken, auth, googleProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
-import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider } from 'firebase/auth';
 import { doc, updateDoc, getDoc, setDoc } from 'firebase/firestore';
 import { Student, ClassSession, SyncedEvent } from '../types';
 import { getAvatarColor } from './StudentManagementUtils';
@@ -344,6 +344,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
   const handleConnectGoogle = async () => {
     setLoading(true);
     setSigningIn(true);
+    setError('');
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -352,15 +353,33 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
         setAccessToken(credential.accessToken);
       }
     } catch (err: any) {
-      console.error('Login error:', err);
-      if (err.code === 'auth/unauthorized-domain') {
-        setError('Lỗi: Tên miền này chưa được thêm vào Firebase Authorized Domains. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền hiện tại của bạn.');
-      } else if (err.code === 'auth/popup-closed-by-user') {
-        setError('Bạn đã đóng cửa sổ đăng nhập. Vui lòng thử lại.');
-      } else if (err.code === 'auth/popup-blocked') {
-        setError('Cửa sổ đăng nhập bị trình duyệt chặn. Vui lòng kiểm tra cài đặt trình duyệt và cho phép popup cho trang web này.');
+      console.warn('Popup connect failed, trying redirect...', err);
+      const shouldRedirect = 
+        err.code === 'auth/popup-blocked' || 
+        err.code === 'auth/operation-not-supported' ||
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+      if (shouldRedirect) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+        } catch (redirectErr: any) {
+          console.error('Redirect connect error:', redirectErr);
+          if (redirectErr.code === 'auth/unauthorized-domain') {
+            setError('Lỗi: Tên miền này chưa được thêm vào Firebase Authorized Domains. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền hiện tại của bạn (vd: ken-s-flow.vercel.app).');
+          } else {
+            setError(redirectErr.message || 'Không thể đồng bộ Google Calendar.');
+          }
+        }
       } else {
-        setError(err.message || 'Không thể kết nối với Google.');
+        if (err.code === 'auth/unauthorized-domain') {
+          setError('Lỗi: Tên miền này chưa được thêm vào Firebase Authorized Domains. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền hiện tại của bạn.');
+        } else if (err.code === 'auth/popup-closed-by-user') {
+          setError('Bạn đã đóng cửa sổ đăng nhập. Vui lòng thử lại.');
+        } else if (err.code === 'auth/popup-blocked') {
+          setError('Cửa sổ đăng nhập bị trình duyệt chặn. Vui lòng kiểm tra cài đặt trình duyệt và cho phép popup cho trang web này.');
+        } else {
+          setError(err.message || 'Không thể kết nối với Google.');
+        }
       }
     } finally {
       setLoading(false);
@@ -526,6 +545,31 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     const interval = setInterval(checkToken, 2000);
     return () => clearInterval(interval);
   }, [accessToken]);
+
+  useEffect(() => {
+    // Xử lý kết quả redirect của Google nếu có
+    const handleRedirectResult = async () => {
+      try {
+        const result = await getRedirectResult(auth);
+        if (result) {
+          const credential = GoogleAuthProvider.credentialFromResult(result);
+          if (credential?.accessToken) {
+            setCachedAccessToken(credential.accessToken);
+            setAccessToken(credential.accessToken);
+            toast.success('Đồng bộ tài khoản Google thành công!');
+          }
+        }
+      } catch (err: any) {
+        console.error('Redirect sync error:', err);
+        if (err.code === 'auth/unauthorized-domain') {
+          setError('Lỗi: Tên miền này chưa được thêm vào Firebase Authorized Domains. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền hiện tại của bạn.');
+        } else {
+          setError(err.message || 'Không thể đồng bộ qua liên kết Google.');
+        }
+      }
+    };
+    handleRedirectResult();
+  }, []);
 
   useEffect(() => {
     if (accessToken) {
