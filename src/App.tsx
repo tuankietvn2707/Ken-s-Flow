@@ -67,7 +67,13 @@ export default function App() {
   const maxTimerRef = useRef<any>(null);
 
   useEffect(() => {
-    document.fonts.ready.then(() => setFontLoaded(true));
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready
+        .then(() => setFontLoaded(true))
+        .catch(() => setFontLoaded(true));
+    } else {
+      setFontLoaded(true);
+    }
   }, []);
   
   useEffect(() => {
@@ -214,14 +220,28 @@ export default function App() {
   const hideLoading = () => setIsProcessing(false);
 
   useEffect(() => {
+    // Dự phòng 4.5 giây để tránh ứng dụng bị kẹt màn hình tải vô hạn trên mobile webview/webview cũ
+    const authTimeout = setTimeout(() => {
+      console.warn("Firebase Auth listener timed out. Forcing loadingAuth to false.");
+      setLoadingAuth(false);
+    }, 4500);
+
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      clearTimeout(authTimeout);
       setUser(currentUser);
       if (!currentUser) {
         setCachedAccessToken(null);
       }
       setLoadingAuth(false);
+    }, (error) => {
+      clearTimeout(authTimeout);
+      console.error("Auth state change error:", error);
+      setLoadingAuth(false);
     });
-    return () => unsubscribe();
+    return () => {
+      clearTimeout(authTimeout);
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
