@@ -425,3 +425,51 @@ body::before {
           drop-shadow(2px 2px 0px rgba(0, 0, 0, 0.1))
           drop-shadow(3px 3px 0px rgba(0, 0, 0, 0.05));
 }
+
+/* Mobile & PWA Native Touch Optimizations */
+* {
+  -webkit-tap-highlight-color: transparent; /* Smooth tap without gray flashes on mobile Safari/Chrome */
+}
+
+/* Smooth Scrolling & Momentum */
+html, body {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+/* Suppress selection on UI components so they feel like native app widgets */
+button, 
+a, 
+input[type="button"], 
+input[type="submit"], 
+[role="button"],
+.badge,
+nav,
+svg {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Mobile Safe Area Layout Helpers (Notch and Home Indicator Support) */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 20px);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 20px);
+}
+.pl-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+.pr-safe {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.bottom-safe {
+  bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.mb-safe {
+  margin-bottom: env(safe-area-inset-bottom, 0px);
+}
+
