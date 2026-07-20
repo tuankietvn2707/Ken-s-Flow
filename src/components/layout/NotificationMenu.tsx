@@ -123,7 +123,7 @@ export function NotificationMenu({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden z-50 origin-top-right flex flex-col max-h-[85vh] sm:max-h-[600px]"
+            className="absolute right-[-50px] mt-2 w-80 sm:w-96 bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden z-50 origin-top-right flex flex-col max-h-[85vh] sm:max-h-[600px]"
           >
             <div className="flex flex-col bg-slate-50/50 border-b border-slate-100 p-2">
               <div className="flex items-center justify-between px-3 py-2">

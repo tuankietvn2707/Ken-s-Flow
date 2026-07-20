@@ -6,14 +6,21 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
+  const hasSingleQuote = process.cwd().includes("'");
+  if (hasSingleQuote) {
+    console.warn("\n⚠️  [TutorFlow] Warning: Thư mục chứa dấu nháy đơn ('). Đã tự động tắt VitePWA để tránh lỗi build của Workbox.\n");
+  }
+
   return {
     plugins: [
       react(), 
       tailwindcss(),
       VitePWA({
+        disable: hasSingleQuote,
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg'],
         workbox: {
+          inlineWorkboxRuntime: true,
           maximumFileSizeToCacheInBytes: 4000000,
         },
         manifest: {

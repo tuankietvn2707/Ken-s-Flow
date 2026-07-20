@@ -1414,6 +1414,83 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             </div>
           </div>
 
+          {/* B. WEEKLY SCHEDULE BOARD (LỊCH HỌC ĐÃ ĐỒNG BỘ) */}
+          <div className="bg-white border-2 border-slate-200 rounded-3xl p-6 shadow-sm relative overflow-hidden">
+            <div className="absolute top-0 left-6 w-2 h-8 bg-amber-500 rounded-b-md"></div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2 pl-5">
+                <Calendar className="w-5 h-5 text-amber-500" />
+                <h3 className="text-[13px] font-black text-slate-800 uppercase tracking-widest">
+                  Lịch học tuần này (Từ giáo viên)
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowWeeklyScheduleModal(true)}
+                className="text-xs font-bold text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl transition-all cursor-pointer border-none outline-none flex items-center gap-1.5"
+              >
+                Xem chi tiết
+              </button>
+            </div>
+
+            {(() => {
+              const currentWeekStart = getWeekStart(new Date());
+              const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === currentWeekStart && e.confirmed);
+              
+              const formatEventDateTime = (startDateTimeStr: string) => {
+                if (!startDateTimeStr) return { dayName: 'Lịch học', dateStr: '', timeStr: '' };
+                const d = new Date(startDateTimeStr);
+                const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+                const dayName = days[d.getDay()];
+                const dateStr = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+                const timeStr = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+                return { dayName, dateStr, timeStr };
+              };
+
+              if (activeSyncedEvents.length === 0) {
+                return (
+                  <div className="p-4 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 flex flex-col items-center justify-center">
+                    <p className="text-xs font-bold text-slate-500">Chưa có lịch học nào được chốt tuần này</p>
+                    <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">
+                      Lịch học được sắp xếp và xác nhận bởi giáo viên sẽ hiển thị tự động tại đây.
+                    </p>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {activeSyncedEvents.map((event) => {
+                    const { dayName, dateStr, timeStr } = formatEventDateTime(event.startDateTime);
+                    return (
+                      <div 
+                        key={event.id}
+                        className="bg-emerald-50/20 border-2 border-emerald-100/50 hover:border-emerald-200 rounded-2xl p-4 flex items-center justify-between gap-3 transition-all hover:shadow-xs"
+                      >
+                        <div className="min-w-0 flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-emerald-100/80 text-emerald-600 flex items-center justify-center shrink-0">
+                            <ShieldCheck className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-extrabold text-slate-800 text-sm">{dayName}</span>
+                              <span className="text-[10px] text-slate-400 font-bold bg-slate-100 px-1.5 py-0.5 rounded-md">{dateStr}</span>
+                            </div>
+                            <p className="text-xs text-slate-500 font-medium truncate mt-1">{event.summary}</p>
+                          </div>
+                        </div>
+                        <div className="shrink-0 flex flex-col items-end">
+                          <span className="font-mono text-xs font-extrabold text-[#154398] bg-blue-50/80 px-2.5 py-1 rounded-lg border border-blue-100/50">
+                            {timeStr}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
+
           {/* D. SEARCH BOX & PROGRESS ROW */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center border-t border-slate-100 pt-5 mt-2">
             {/* Search */}
@@ -2304,7 +2381,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.8.5</span>
+          <span>Version v1.9.1</span>
         </div>
       </footer>
 

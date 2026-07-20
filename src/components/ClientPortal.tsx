@@ -682,7 +682,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
             <motion.div 
               whileHover={{ scale: 1.025, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
               whileTap={{ scale: 0.985 }}
-              className="bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(245,158,11,0.1)] rounded-[28px] p-6 flex items-center gap-5 relative overflow-hidden group transition-all"
+              onClick={() => setShowWeeklyScheduleModal(true)}
+              className="bg-white/95 border border-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_12px_40px_rgba(245,158,11,0.1)] rounded-[28px] p-6 flex items-center gap-5 relative overflow-hidden group transition-all cursor-pointer"
             >
               <div className="absolute top-0 right-0 w-24 h-24 bg-amber-100/40 rounded-full -mr-6 -mt-6 transition-all group-hover:scale-110 pointer-events-none blur-sm"></div>
               <div className="w-14 h-14 bg-gradient-to-br from-amber-400 to-amber-500 rounded-2xl flex items-center justify-center shrink-0 shadow-md text-white group-hover:rotate-6 transition-transform">
@@ -1067,7 +1068,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.8.5</span>
+          <span>Version v1.9.1</span>
         </div>
       </footer>
 
@@ -1186,6 +1187,84 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                     </div>
                   );
                 })}
+              </div>
+
+              {/* Actual Sync Events Section */}
+              <div className="mt-8 pt-6 border-t border-slate-100">
+                <h4 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-4 flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-sky-500" />
+                  Lịch học/làm việc thực tế tuần này (Từ giáo viên)
+                </h4>
+
+                {(() => {
+                  const getWeekStart = (d: Date) => {
+                    const date = new Date(d);
+                    const day = date.getDay();
+                    const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+                    const monday = new Date(date.setDate(diff));
+                    monday.setHours(0, 0, 0, 0);
+                    const year = monday.getFullYear();
+                    const month = String(monday.getMonth() + 1).padStart(2, '0');
+                    const dayStr = String(monday.getDate()).padStart(2, '0');
+                    return `${year}-${month}-${dayStr}`;
+                  };
+
+                  const currentWeekStart = getWeekStart(new Date());
+                  const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === currentWeekStart && e.confirmed);
+
+                  const formatEventDateTime = (startDateTimeStr: string) => {
+                    if (!startDateTimeStr) return { dayName: 'Lịch học', dateStr: '', timeStr: '' };
+                    const d = new Date(startDateTimeStr);
+                    const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+                    const dayName = days[d.getDay()];
+                    const dateStr = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+                    const timeStr = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+                    return { dayName, dateStr, timeStr };
+                  };
+
+                  if (activeSyncedEvents.length === 0) {
+                    return (
+                      <div className="p-4 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                        <p className="text-xs font-bold text-slate-500">Chưa có lịch học thực tế nào được chốt tuần này</p>
+                        <p className="text-[10px] text-slate-400 mt-0.5 leading-relaxed">
+                          Lịch học cụ thể được giáo viên sắp xếp sẽ hiển thị tự động tại đây.
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {activeSyncedEvents.map((event) => {
+                        const { dayName, dateStr, timeStr } = formatEventDateTime(event.startDateTime);
+                        return (
+                          <div 
+                            key={event.id}
+                            className="bg-emerald-50/20 border border-emerald-100 rounded-2xl p-4 flex items-center justify-between gap-3 transition-all"
+                          >
+                            <div className="min-w-0 flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                                <ShieldCheck className="w-4 h-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-extrabold text-slate-800 text-xs">{dayName}</span>
+                                  <span className="text-[9px] text-slate-400 font-bold bg-slate-100 px-1 py-0.5 rounded-md">{dateStr}</span>
+                                </div>
+                                <p className="text-xs text-slate-500 font-medium truncate mt-0.5">{event.summary}</p>
+                              </div>
+                            </div>
+                            <div className="shrink-0 flex flex-col items-end">
+                              <span className="font-mono text-xs font-extrabold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-100">
+                                {timeStr}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             </motion.div>
           </div>
