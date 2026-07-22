@@ -73,7 +73,6 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
         return;
       }
       try {
-        setLoading(true);
         const result = await getRedirectResult(auth);
         if (result) {
           const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -82,21 +81,8 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
           }
         }
       } catch (err: any) {
-        if (err.code === 'auth/argument-error') {
-          console.warn('Redirect sign-in argument/env error (this is common in sandboxed preview or test environments):', err);
-          return;
-        }
-        console.error('Redirect sign-in error:', err);
-        const hostname = typeof window !== 'undefined' ? window.location.hostname : 'hiện tại';
-        if (err.code === 'auth/unauthorized-domain') {
-          setError(`Tên miền "${hostname}" chưa được xác thực. Hãy vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền này.`);
-        } else if (err.code === 'auth/web-storage-unsupported' || err.code === 'auth/internal-error') {
-          setError('Trình duyệt (Safari) đang bật "Ngăn chặn theo dõi qua các trang web" (Prevent Cross-Site Tracking) khiến dữ liệu đăng nhập không lưu trữ được. Vui lòng tắt tùy chọn này trong Cài đặt Safari và thử lại.');
-        } else {
-          setError(err.message || 'Đăng nhập bằng Google (Redirect) thất bại.');
-        }
-      } finally {
-        setLoading(false);
+        // Bỏ qua lỗi kiểm tra thụ động khi tải trang trong môi trường Preview / Iframe / Safari
+        console.warn('Passive getRedirectResult check safely ignored on page mount:', err);
       }
     };
     handleRedirect();
@@ -119,35 +105,45 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
 
     setLoading(true);
     setSigningIn(true);
+    const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
+    const hostname = typeof window !== 'undefined' ? window.location.hostname : 'hiện tại';
+
     try {
-      // Ưu tiên đăng nhập bằng Popup (Tối ưu nhất cho Safari & Mobile Browsers)
-      const result = await signInWithPopup(auth, googleProvider);
+      // Ưu tiên đăng nhập bằng Popup
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+
+      const result = await signInWithPopup(auth, provider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (credential?.accessToken) {
         setCachedAccessToken(credential.accessToken);
       }
     } catch (err: any) {
       console.warn('Google popup login error:', err);
-      const hostname = typeof window !== 'undefined' ? window.location.hostname : 'hiện tại';
-      
-      if (err.code === 'auth/unauthorized-domain') {
+      const errStr = String(err?.message || err?.code || '');
+
+      if (err?.code === 'auth/unauthorized-domain' || errStr.includes('unauthorized-domain')) {
         setError(`Tên miền "${hostname}" chưa được ủy quyền. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền "${hostname}".`);
-      } else if (err.code === 'auth/popup-closed-by-user') {
+      } else if (err?.code === 'auth/popup-closed-by-user' || errStr.includes('popup-closed-by-user')) {
         setError('Bạn đã đóng cửa sổ đăng nhập Google. Vui lòng bấm lại nút Google để thử lại.');
-      } else if (err.code === 'auth/popup-blocked') {
-        setError('Trình duyệt (Safari/Chrome) đã chặn Cửa sổ bật lên. Vui lòng bật "Cho phép cửa sổ bật lên" (Allow Popups) trong Cài đặt Safari cho trang web này và thử lại.');
-      } else if (err.code === 'auth/web-storage-unsupported' || err.code === 'auth/internal-error') {
-        setError('Safari đang chặn lưu trữ dữ liệu (Cross-Site Storage). Vui lòng vào Cài đặt Safari -> Tắt "Ngăn chặn theo dõi qua các trang web" (Prevent Cross-Site Tracking) rồi thử lại.');
-      } else if (err.code === 'auth/operation-not-supported') {
-        // Dự phòng bằng Redirect nếu trình duyệt không hỗ trợ popup
-        try {
-          await signInWithRedirect(auth, googleProvider);
-        } catch (redirectErr: any) {
-          console.error('Redirect login error:', redirectErr);
-          setError(redirectErr.message || 'Đăng nhập Google thất bại.');
-        }
+      } else if (isInIframe) {
+        setError('Đăng nhập Google bị hạn chế khi xem trong khung nhúng (Preview / Iframe). Vui lòng bấm "Mở ứng dụng ở Tab mới" bên dưới hoặc đăng nhập bằng Email/Mật khẩu.');
       } else {
-        setError(err.message || 'Đăng nhập Google thất bại. Vui lòng thử lại.');
+        // Thử dự phòng bằng Redirect nếu đang ở Tab mới độc lập
+        try {
+          const provider = new GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch (redirectErr: any) {
+          console.warn('Redirect login safely caught:', redirectErr);
+          const redirectErrStr = String(redirectErr?.message || redirectErr?.code || '');
+          if (redirectErr?.code === 'auth/unauthorized-domain' || redirectErrStr.includes('unauthorized-domain')) {
+            setError(`Tên miền "${hostname}" chưa được ủy quyền. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền "${hostname}".`);
+          } else {
+            setError(`Đăng nhập Google gặp hạn chế trên trình duyệt/tên miền này (${err?.message || redirectErr?.message || 'auth/argument-error'}). Vui lòng đăng nhập bằng Email/Mật khẩu bên trên.`);
+          }
+        }
       }
     } finally {
       setLoading(false);
@@ -305,9 +301,20 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
                     <motion.div
                       initial={{ opacity: 0, y: -8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="bg-rose-50 border border-rose-200 text-rose-600 px-4 py-3 rounded-xl text-sm font-medium"
+                      className="bg-rose-50 border border-rose-200 text-rose-600 px-4 py-3 rounded-xl text-sm font-medium space-y-2"
                     >
-                      {error}
+                      <p>{error}</p>
+                      {(error.includes('khung nhúng') || error.includes('Iframe')) && (
+                        <a
+                          href={window.location.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 bg-sky-100 hover:bg-sky-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                          Mở ứng dụng ở Tab mới
+                        </a>
+                      )}
                     </motion.div>
                   )}
                   <div className="space-y-1.5">

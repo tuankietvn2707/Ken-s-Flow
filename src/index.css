@@ -9,18 +9,19 @@
 
 html {
   scroll-behavior: smooth;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: none;
+  background-color: #f8fafc;
 }
 
 body {
   font-family: var(--font-sans);
-  /* Vibrant & Premium: Animated Mesh Gradient Base */
   background-color: #f8fafc;
   color: #0f172a;
   position: relative;
   overflow-x: clip;
   scroll-behavior: smooth;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body::before {

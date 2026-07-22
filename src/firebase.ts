@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence, GoogleAuthProvider, onAuthStateChanged, User } from 'firebase/auth';
+import { getAuth, initializeAuth, browserPopupRedirectResolver, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence, GoogleAuthProvider, onAuthStateChanged, User } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getAnalytics } from 'firebase/analytics';
 // Cấu hình Firebase của bạn
@@ -20,7 +20,8 @@ const app = initializeApp(firebaseConfig);
 let authInstance;
 try {
   authInstance = initializeAuth(app, {
-    persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence]
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver
   });
 } catch (error) {
   // Dự phòng nếu Auth đã được khởi tạo trước đó ở chỗ khác hoặc cấu hình bị hạn chế
@@ -30,9 +31,14 @@ try {
 export const auth = authInstance;
 export const db = getFirestore(app);
 export const googleProvider = new GoogleAuthProvider();
-googleProvider.addScope('https://www.googleapis.com/auth/calendar.events');
-googleProvider.addScope('https://www.googleapis.com/auth/calendar.readonly');
 googleProvider.setCustomParameters({
+  prompt: 'select_account'
+});
+
+export const googleCalendarProvider = new GoogleAuthProvider();
+googleCalendarProvider.addScope('https://www.googleapis.com/auth/calendar.events');
+googleCalendarProvider.addScope('https://www.googleapis.com/auth/calendar.readonly');
+googleCalendarProvider.setCustomParameters({
   prompt: 'consent'
 });
 

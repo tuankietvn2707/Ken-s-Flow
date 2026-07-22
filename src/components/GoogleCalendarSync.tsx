@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X, Check, CheckCircle2, AlertTriangle, Smartphone } from 'lucide-react';
-import { getCachedAccessToken, auth, googleProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
+import { getCachedAccessToken, auth, googleCalendarProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
 import { signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider } from 'firebase/auth';
 import { doc, updateDoc, getDoc, setDoc } from 'firebase/firestore';
 import { Student, ClassSession, SyncedEvent } from '../types';
@@ -358,8 +358,11 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     setLoading(true);
     setSigningIn(true);
     setError('');
+    const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
+    const hostname = typeof window !== 'undefined' ? window.location.hostname : 'hiện tại';
+
     try {
-      const result = await signInWithPopup(auth, googleProvider);
+      const result = await signInWithPopup(auth, googleCalendarProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (credential?.accessToken) {
         setCachedAccessToken(credential.accessToken);
@@ -367,25 +370,23 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
       }
     } catch (err: any) {
       console.warn('Google calendar connect popup error:', err);
-      const hostname = typeof window !== 'undefined' ? window.location.hostname : 'hiện tại';
+      const errStr = String(err?.message || err?.code || '');
 
-      if (err.code === 'auth/unauthorized-domain') {
+      if (err?.code === 'auth/unauthorized-domain' || errStr.includes('unauthorized-domain')) {
         setError(`Lỗi: Tên miền "${hostname}" chưa được thêm vào Firebase Authorized Domains. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền "${hostname}".`);
-      } else if (err.code === 'auth/popup-closed-by-user') {
+      } else if (err?.code === 'auth/popup-closed-by-user' || errStr.includes('popup-closed-by-user')) {
         setError('Bạn đã đóng cửa sổ đăng nhập Google. Vui lòng bấm thử lại.');
-      } else if (err.code === 'auth/popup-blocked') {
-        setError('Cửa sổ đăng nhập bị trình duyệt (Safari/Chrome) chặn. Vui lòng bật "Cho phép cửa sổ bật lên" (Allow Popups) trong cài đặt trình duyệt cho trang web này.');
-      } else if (err.code === 'auth/web-storage-unsupported' || err.code === 'auth/internal-error') {
-        setError('Safari đang chặn lưu trữ dữ liệu (Cross-Site Storage). Vui lòng vào Cài đặt Safari -> Tắt "Ngăn chặn theo dõi qua các trang web" (Prevent Cross-Site Tracking) rồi thử lại.');
-      } else if (err.code === 'auth/operation-not-supported') {
+      } else if (isInIframe) {
+        setError('Đồng bộ Google Calendar bị hạn chế trong khung nhúng (Iframe/Preview). Vui lòng mở ứng dụng ở tab mới để kết nối.');
+      } else if (err?.code === 'auth/operation-not-supported' || err?.code === 'auth/popup-blocked' || err?.code === 'auth/argument-error') {
         try {
-          await signInWithRedirect(auth, googleProvider);
+          await signInWithRedirect(auth, googleCalendarProvider);
         } catch (redirectErr: any) {
-          console.error('Redirect connect error:', redirectErr);
-          setError(redirectErr.message || 'Không thể đồng bộ Google Calendar.');
+          console.warn('Redirect connect safely caught:', redirectErr);
+          setError(`Không thể kết nối Google Calendar (${err?.message || redirectErr?.message || 'Lỗi kết nối'}). Vui lòng thử lại.`);
         }
       } else {
-        setError(err.message || 'Không thể kết nối với Google.');
+        setError(err?.message || 'Không thể kết nối với Google.');
       }
     } finally {
       setLoading(false);
@@ -570,16 +571,8 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
           }
         }
       } catch (err: any) {
-        if (err.code === 'auth/argument-error') {
-          console.warn('Redirect sync argument/env error (this is common in sandboxed preview or test environments):', err);
-          return;
-        }
-        console.error('Redirect sync error:', err);
-        if (err.code === 'auth/unauthorized-domain') {
-          setError('Lỗi: Tên miền này chưa được thêm vào Firebase Authorized Domains. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền hiện tại của bạn.');
-        } else {
-          setError(err.message || 'Không thể đồng bộ qua liên kết Google.');
-        }
+        // Bỏ qua lỗi kiểm tra thụ động khi tải trang trong môi trường Preview / Iframe / Safari
+        console.warn('Passive getRedirectResult check safely ignored on mount:', err);
       }
     };
     handleRedirectResult();
