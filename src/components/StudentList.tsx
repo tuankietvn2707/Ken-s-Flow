@@ -10,6 +10,7 @@ import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import { Badge } from './ui/Badge';
 import { Card } from './ui/Card';
+import { soundEffects } from '../utils/soundEffects';
 
 interface Props {
   students: Student[];
@@ -568,7 +569,10 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
             <Button 
               variant="danger" 
               onClick={() => {
-                if (confirmDeleteId) onDelete(confirmDeleteId);
+                if (confirmDeleteId) {
+                  onDelete(confirmDeleteId);
+                  soundEffects.playDelete();
+                }
                 setConfirmDeleteId(null);
               }}
               className="flex-1"

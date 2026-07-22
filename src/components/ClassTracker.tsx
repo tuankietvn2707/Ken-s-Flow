@@ -14,6 +14,7 @@ import { Card, CardHeader, CardTitle, CardContent } from './ui/Card';
 import { Modal } from './ui/Modal';
 import { Badge } from './ui/Badge';
 import { NumberTicker } from './ui/NumberTicker';
+import { soundEffects } from '../utils/soundEffects';
 
 interface Props {
   students: Student[];
@@ -277,6 +278,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
         });
       }
       closeForm();
+      soundEffects.playSuccess();
     } catch (error) {
       console.error("Error saving class:", error);
       alert("An error occurred while saving. Please check your network and try again.");
@@ -287,6 +289,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   };
 
   const editClass = (cls: ClassSession) => {
+    soundEffects.playOpen();
     setFormData({
       studentId: cls.studentId,
       type: cls.type || 'class',
@@ -320,6 +323,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
     setIsDeleting(true);
     try {
       await deleteClass(confirmDeleteId);
+      soundEffects.playDelete();
     } finally {
       setConfirmDeleteId(null);
       setIsDeleting(false);
@@ -432,7 +436,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           <p className="text-slate-600 font-medium text-lg">Manage schedule and payment status</p>
         </div>
         <Button
-          onClick={() => setIsFormOpen(true)}
+          onClick={() => { soundEffects.playOpen(); setIsFormOpen(true); }}
           className="flex items-center gap-2 text-white font-black h-12 px-6 rounded-2xl bg-sky-500 hover:bg-sky-400 border-2 border-sky-600 border-b-[6px] border-b-sky-700 active:border-b-[2px] active:translate-y-[4px] shadow-[0_4px_12px_rgba(14,165,233,0.15)] hover:shadow-[0_8px_20px_rgba(14,165,233,0.3)] transition-all duration-75 select-none shrink-0"
         >
           <Plus className="w-5 h-5 shrink-0" />
@@ -531,13 +535,45 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
         </motion.div>
       </div>
 
-      <Modal
-        isOpen={isFormOpen}
-        onClose={closeForm}
-        title={editingId ? 'Chỉnh sửa Buổi học / Edit Class Details' : 'Thêm Buổi học Mới / Add New Class'}
-        maxWidth="3xl"
-      >
-        <div>
+      <AnimatePresence>
+        {isFormOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+              onClick={closeForm}
+            />
+            
+            {/* Modal Content */}
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 20 }} 
+              animate={{ opacity: 1, scale: 1, y: 0 }} 
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ type: "spring", duration: 0.5, bounce: 0.15 }}
+              className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-2xl rounded-[32px] overflow-hidden p-6 sm:p-8 relative w-full max-w-4xl z-10 max-h-[85vh] overflow-y-auto flex flex-col"
+            >
+              <Button 
+                variant="ghost"
+                size="icon"
+                type="button"
+                onClick={closeForm}
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 text-sky-400 hover:text-sky-600 hover:bg-slate-100 rounded-2xl w-10 h-10 transition-all duration-300 z-10 cursor-pointer border-none"
+              >
+                <X className="w-5 h-5" />
+              </Button>
+              
+              <div className="mb-6 flex items-center gap-2 pr-10">
+                <Sparkles className="w-5 h-5 text-sky-500 shrink-0" />
+                <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">
+                  {editingId ? 'Edit Class Details' : 'Add New Class'}
+                </h2>
+              </div>
+              
+              <div className="flex-1">
               {formError && (
                 <div className="mb-6 p-4 bg-rose-50/80  text-rose-700 text-sm rounded-2xl border border-rose-200/60 shadow-sm animate-pulse-once">
                   <div className="flex items-center gap-2">
@@ -1249,7 +1285,10 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                 </div>
               </form>
             </div>
-          </Modal>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
 
       <motion.div 
         initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.2 }}
@@ -1288,239 +1327,132 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
               </Select>
             </div>
           </div>
-          <div className="overflow-x-auto hidden md:block">
-            <table className="min-w-full border-collapse">
-              <thead className="bg-white border-b border-sky-100/50  sticky top-0 z-10">
-                <tr>
-                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Date/Time</th>
-                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Student</th>
-                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Topic</th>
-                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Duration</th>
-                  <th scope="col" className="px-8 py-5 text-left text-[0.7rem] font-bold text-sky-600/80 uppercase tracking-widest">Status</th>
-                  <th scope="col" className="relative px-8 py-5"><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-sky-50/50">
-                {paginatedClasses.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-8 py-16 text-center text-sm font-medium text-sky-700/60" >
-                      No classes recorded yet for the selected period.
-                    </td>
-                  </tr>
-                ) : (
-                  paginatedClasses.map((cls) => (
-                    <tr key={cls.id} className="group hover:bg-white hover:shadow-[0_4px_24px_rgba(14,165,233,0.06)] transition-all duration-300 relative z-0 hover:z-10 bg-transparent">
-                      <td className="px-8 py-5 whitespace-nowrap text-sm text-sky-950 font-bold tracking-tight">
+          {/* Restructured List Layout (Unified Desktop & Mobile, Apple Web Minimalist) */}
+          <div className="px-4 sm:px-6 md:px-8 py-2 divide-y divide-slate-100 bg-white">
+            {paginatedClasses.length === 0 ? (
+              <div className="py-16 text-center text-sm font-semibold text-slate-500 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200" >
+                No classes recorded yet for the selected period.
+              </div>
+            ) : (
+              paginatedClasses.map((cls) => (
+                <motion.div
+                  key={cls.id}
+                  layout
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.35, ease: [0.25, 1, 0.5, 1] }}
+                  className="group flex flex-col md:flex-row md:items-center justify-between gap-4 py-5 md:py-6 first:pt-4 last:pb-4 hover:bg-slate-50/30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 transition-colors duration-200"
+                >
+                  {/* Left part: Date, Time & Student Info */}
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 md:gap-5 flex-1 min-w-0">
+                    {/* Date and Time column */}
+                    <div className="flex sm:flex-col items-baseline sm:items-start gap-2 sm:gap-0.5 shrink-0 min-w-[125px]">
+                      <span className="text-[15px] font-bold text-slate-900 tracking-tight">
                         {!isNaN(parseDateSafe(cls.date).getTime()) 
                           ? parseDateSafe(cls.date).toLocaleDateString('vi-VN') 
                           : 'Invalid date'}
-                        {cls.time && <span className="text-sky-600 ml-3 text-[11px] font-semibold bg-sky-50 border border-sky-100/60 px-2.5 py-1 rounded-full drop-shadow-sm whitespace-nowrap">{calculateTimeRange(cls.time, cls.duration)}</span>}
-                      </td>
-                      <td className="px-8 py-5 whitespace-nowrap">
-                        <span className={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold  border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-transform group-hover:scale-105 duration-300 ${getStudentColor(cls.studentId)}`}>
-                          {getStudentName(cls.studentId)}
+                      </span>
+                      {cls.time && (
+                        <span className="text-sky-600 text-[11px] font-semibold bg-sky-50/60 border border-sky-100/50 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                          {calculateTimeRange(cls.time, cls.duration)}
                         </span>
-                      </td>
-                      <td className="px-8 py-5 text-sm text-sky-800 font-semibold max-w-xs">
-                        <div className="flex flex-col gap-1.5">
-                          <span className="truncate block max-w-[200px]">
-                            {cls.type === 'exam_solve' && <span className="inline-block mr-2 px-2 py-0.5 bg-violet-100 text-violet-700 text-[10px] rounded font-black uppercase tracking-wider">Exam Solve</span>}
-                            {cls.topic}
-                          </span>
-                          <div className="flex flex-wrap gap-1">
-                            {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && (
-                              <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-purple-50 text-purple-600 border border-purple-100 shadow-sm">
-                                📝 Trắc nghiệm ({cls.homeworkQuiz.length} câu)
-                              </span>
-                            )}
-                            {cls.homeworkFile && (
-                              <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-blue-50 text-blue-600 border border-blue-100 shadow-sm">
-                                📎 {getStudentRole(cls.studentId) === 'client' ? 'File đính kèm' : 'File bài tập'}
-                              </span>
-                            )}
-                          </div>
+                      )}
+                    </div>
+
+                    {/* Student Pill */}
+                    <div className="shrink-0">
+                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border border-white/50 shadow-sm ${getStudentColor(cls.studentId)}`}>
+                        {getStudentName(cls.studentId)}
+                      </span>
+                    </div>
+
+                    {/* Topic Name & Attachments */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-col gap-1">
+                        <p className="text-[14px] font-semibold text-slate-800 leading-snug break-words">
+                          {cls.type === 'exam_solve' && (
+                            <span className="inline-block mr-1.5 px-1.5 py-0.5 bg-violet-100 text-violet-700 text-[9px] rounded font-black uppercase tracking-wider">
+                              Exam Solve
+                            </span>
+                          )}
+                          {cls.topic}
+                        </p>
+                        
+                        {/* Homework & Attachments indicators */}
+                        <div className="flex flex-wrap gap-1.5 mt-0.5">
+                          {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && (
+                            <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-purple-50 text-purple-700 border border-purple-100/60">
+                              📝 Trắc nghiệm ({cls.homeworkQuiz.length} câu)
+                            </span>
+                          )}
+                          {cls.homeworkFile && (
+                            <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-blue-50 text-blue-700 border border-blue-100/60">
+                              📎 {getStudentRole(cls.studentId) === 'client' ? 'File đính kèm' : 'File bài tập'}
+                            </span>
+                          )}
                         </div>
-                      </td>
-                      <td className="px-8 py-5 whitespace-nowrap text-sm text-sky-600 font-semibold">
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right part: Duration, Price, Status & Large Touch Actions */}
+                  <div className="flex items-center justify-between md:justify-end gap-6 border-t md:border-t-0 border-slate-100 pt-3 md:pt-0 shrink-0">
+                    {/* Duration / Price block */}
+                    <div className="text-left md:text-right min-w-[110px]">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block md:mb-0.5">
+                        Duration / Price
+                      </span>
+                      <span className="text-[14px] font-bold text-slate-900">
                         {cls.type === 'exam_solve' ? (
-                          <span className="text-violet-600 font-bold bg-violet-50 px-2.5 py-1 rounded-md border border-violet-100">
+                          <span className="text-violet-600 font-bold">
                             {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(cls.examPrice || 0)}
                           </span>
                         ) : (
-                          <>{cls.duration} <span className="text-sky-500/80 font-medium">sessions</span></>
+                          <>{cls.duration} <span className="text-slate-500 font-medium text-xs">sessions</span></>
                         )}
-                      </td>
-                      <td className="px-8 py-5 whitespace-nowrap">
-                        {cls.isPaid ? (
-                          <span className="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-50/90 text-emerald-600 border border-emerald-100 shadow-sm  gap-1.5 tracking-wide">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Paid
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-bold bg-orange-50/90 text-orange-600 border border-orange-100 shadow-sm  gap-1.5 tracking-wide">
-                            <AlertCircle className="w-3.5 h-3.5" />
-                            Unpaid
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-8 py-5 whitespace-nowrap text-right text-sm font-medium">
-                        <div className="flex items-center justify-end gap-2 opacity-100 transition-opacity duration-300">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => editClass(cls)} 
-                            className="h-9 w-9 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white  border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
-                            title="Edit"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(cls.id)} 
-                            className="h-9 w-9 text-rose-500 hover:text-rose-600 hover:bg-rose-50 bg-white  border border-white shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-300 rounded-[14px]"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                      </span>
+                    </div>
 
-          {/* Mobile view of Recent Classes */}
-          <div className="block md:hidden divide-y divide-slate-100 bg-white">
-            {paginatedClasses.length === 0 ? (
-              <div className="px-6 py-12 text-center text-sm font-medium text-sky-700/60">
-                Chưa có buổi học nào được ghi nhận / No classes recorded yet.
-              </div>
-            ) : (
-              <motion.div 
-                initial="hidden"
-                animate="visible"
-                variants={{
-                  hidden: {},
-                  visible: {
-                    transition: {
-                      staggerChildren: 0.05
-                    }
-                  }
-                }}
-                className="flex flex-col"
-              >
-                {paginatedClasses.map((cls) => (
-                  <motion.div
-                    key={cls.id}
-                    variants={{
-                      hidden: { opacity: 0, y: 15 },
-                      visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.25, 0.1, 0.25, 1.0] } }
-                    }}
-                    whileHover={{ scale: 1.01 }}
-                    className="p-5 flex flex-col gap-3 transition-colors duration-200"
-                  >
-                    {/* Header: Date/Time and Status */}
-                    <div className="flex justify-between items-start gap-2">
-                      <div className="flex flex-col">
-                        <span className="text-sm font-bold text-slate-800">
-                          {!isNaN(parseDateSafe(cls.date).getTime()) 
-                            ? parseDateSafe(cls.date).toLocaleDateString('vi-VN') 
-                            : 'Invalid date'}
-                        </span>
-                        {cls.time && (
-                          <span className="text-sky-600 text-[11px] font-semibold mt-1">
-                            {calculateTimeRange(cls.time, cls.duration)}
-                          </span>
-                        )}
-                      </div>
-                      
+                    {/* Status block */}
+                    <div className="min-w-[80px]">
                       {cls.isPaid ? (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100 gap-1 select-none">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                           Paid
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-orange-50 text-orange-600 border border-orange-100 gap-1 select-none">
-                          <AlertCircle className="w-3.5 h-3.5" />
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700">
+                          <span className="w-2 h-2 rounded-full bg-amber-500"></span>
                           Unpaid
                         </span>
                       )}
                     </div>
 
-                    {/* Student & Type Tag */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border border-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] ${getStudentColor(cls.studentId)}`}>
-                        {getStudentName(cls.studentId)}
-                      </span>
-                      {cls.type === 'exam_solve' && (
-                        <span className="px-2 py-0.5 bg-violet-100 text-violet-700 text-[10px] rounded font-black uppercase tracking-wider">
-                          Exam Solve
-                        </span>
-                      )}
+                    {/* Touch Optimized Actions (min-width: 44px hit container) */}
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => editClass(cls)} 
+                        className="h-11 w-11 text-slate-500 hover:text-slate-800 hover:bg-slate-100 bg-white border border-slate-200/60 shadow-xs rounded-xl flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                        title="Edit"
+                      >
+                        <Edit2 className="w-4.5 h-4.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleDelete(cls.id)} 
+                        className="h-11 w-11 text-rose-500 hover:text-rose-600 hover:bg-rose-50 bg-white border border-slate-200/60 shadow-xs rounded-xl flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-4.5 h-4.5" />
+                      </Button>
                     </div>
-
-                    {/* Topic and Sub-info */}
-                    <div className="text-xs font-semibold text-slate-600 leading-relaxed bg-slate-50/50 p-3 rounded-xl border border-slate-100/50">
-                      <p className="font-bold text-slate-800">{cls.topic}</p>
-                      
-                      {/* Homework indicators */}
-                      {((cls.homeworkQuiz && cls.homeworkQuiz.length > 0) || cls.homeworkFile) && (
-                        <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-slate-100/30">
-                          {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && (
-                            <span className="inline-flex items-center text-[9.5px] px-2 py-0.5 font-bold rounded bg-purple-50 text-purple-600 border border-purple-100">
-                              📝 Trắc nghiệm ({cls.homeworkQuiz.length} câu)
-                            </span>
-                          )}
-                          {cls.homeworkFile && (
-                            <span className="inline-flex items-center text-[9.5px] px-2 py-0.5 font-bold rounded bg-blue-50 text-blue-600 border border-blue-100">
-                              📎 {getStudentRole(cls.studentId) === 'client' ? 'File đính kèm' : 'File bài tập'}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Footer: Duration/Price and Actions */}
-                    <div className="flex justify-between items-center mt-1">
-                      <div className="text-xs font-bold">
-                        {cls.type === 'exam_solve' ? (
-                          <span className="text-violet-600 bg-violet-50 px-2.5 py-1 rounded border border-violet-100">
-                            {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(cls.examPrice || 0)}
-                          </span>
-                        ) : (
-                          <span className="text-sky-600">
-                            {cls.duration} <span className="text-sky-500/70 font-medium">buổi (sessions)</span>
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => editClass(cls)}
-                          className="h-8 w-8 text-sky-500 hover:text-sky-600 hover:bg-sky-50 bg-white border border-slate-100 shadow-sm rounded-lg flex items-center justify-center p-0"
-                          title="Edit"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(cls.id)}
-                          className="h-8 w-8 text-rose-500 hover:text-rose-600 hover:bg-rose-50 bg-white border border-slate-100 shadow-sm rounded-lg flex items-center justify-center p-0"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-              </motion.div>
+                  </div>
+                </motion.div>
+              ))
             )}
           </div>
           

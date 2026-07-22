@@ -144,24 +144,24 @@ export default function Dashboard({
   };
 
   return (
-    <div className="space-y-6 pb-10 relative max-w-[1024px] mx-auto text-[#1D1D1F]" style={{ fontFamily: 'SF Pro Display, SF Pro Text, -apple-system, BlinkMacSystemFont, sans-serif' }}>
+    <div className="space-y-8 pb-10 relative">
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-indigo-100/40 to-transparent rounded-full pointer-events-none -z-10"></div>
       
-      <div className="flex flex-col sm:flex-row justify-between sm:items-end items-start gap-4 mb-2">
+      <div className="flex flex-col md:flex-row justify-between md:items-end items-start gap-4 mb-2">
         <div className="flex flex-col gap-1 items-start">
           <motion.h1 
-            initial={{ opacity: 0, y: -10 }} 
+            initial={{ opacity: 0, y: -20 }} 
             animate={{ opacity: 1, y: 0 }} 
-            transition={{ delay: 0.1, duration: 0.6, ease: [0.25, 0.1, 0.25, 1.0] }}
-            className="text-4xl sm:text-5xl font-semibold tracking-tight pb-1 text-[#1D1D1F]"
-            style={{ letterSpacing: '-0.02em', lineHeight: '1.07' }}
+            transition={{ delay: 0.1, duration: 0.8, ease: [0.32, 0.72, 0, 1] }}
+            className="text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 animate-rainbow-text text-3d-premium"
           >
-            Dashboard
+            {getGreeting()}
           </motion.h1>
           <motion.p
             initial={{ opacity: 0 }} 
             animate={{ opacity: 1 }} 
-            transition={{ delay: 0.2, duration: 0.6 }}
-            className="text-[#86868B] text-base"
+            transition={{ delay: 0.3, duration: 0.8 }}
+            className="text-slate-500 font-medium text-lg"
           >
             Financial overview and activity for Month {selectedMonth.split('-')[1]}
           </motion.p>

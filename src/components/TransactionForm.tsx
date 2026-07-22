@@ -5,6 +5,7 @@ import { Plus, Minus, ReceiptText, Sparkles, Send } from 'lucide-react';
 import { parseNumber, formatNumber } from './PersonalFinance';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
+import { soundEffects } from '../utils/soundEffects';
 
 interface Props {
   addTransaction: (tx: Transaction) => Promise<void>;
@@ -82,6 +83,7 @@ export default function TransactionForm({ addTransaction }: Props) {
 
     try {
       await addTransaction(newTx);
+      soundEffects.playSuccess();
       setAmountStr('');
       setDescription('');
       setCategory('');

@@ -23,6 +23,7 @@ import { Button } from './ui/Button';
 import { type ClassValue, clsx } from "clsx"
 import { toast } from 'sonner';
 import { downloadBase64File } from '../lib/utils';
+import { soundEffects } from '../utils/soundEffects';
 import ClientPortal from './ClientPortal';
 import { HistoryTab } from './student-portal/HistoryTab';
 import { PaymentTab } from './student-portal/PaymentTab';
@@ -49,8 +50,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [currentPage, setCurrentPage] = useState(1);
   const [activePortalTab, setActivePortalTab] = useState<'home' | 'history' | 'homework' | 'payment' | 'profile'>('home');
   const [visitedPortalTabs, setVisitedPortalTabs] = useState<Set<string>>(new Set(['home']));
+  const isInitialPortalTabMount = useRef(true);
 
   useEffect(() => {
+    if (isInitialPortalTabMount.current) {
+      isInitialPortalTabMount.current = false;
+    } else {
+      soundEffects.playTab();
+    }
     setVisitedPortalTabs((prev) => {
       if (prev.has(activePortalTab)) return prev;
       const newSet = new Set(prev);
@@ -2480,7 +2487,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.9.8</span>
+          <span>Version v1.10.0</span>
         </div>
       </footer>
 

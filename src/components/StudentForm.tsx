@@ -7,6 +7,7 @@ import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { Select } from './ui/Select';
 import { Textarea } from './ui/Textarea';
+import { soundEffects } from '../utils/soundEffects';
 
 interface Props {
   editingId: string | null;
@@ -40,6 +41,10 @@ export default function StudentForm({ editingId, initialData, students, onClose,
     notes: '',
     status: 'active' as 'active' | 'inactive'
   });
+
+  useEffect(() => {
+    soundEffects.playOpen();
+  }, []);
 
   useEffect(() => {
     if (initialData) {
@@ -150,6 +155,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
         await onAdd(studentData);
       }
       onClose();
+      soundEffects.playSuccess();
     } catch (error) {
       setFormError('An error occurred, please try again.');
     } finally {

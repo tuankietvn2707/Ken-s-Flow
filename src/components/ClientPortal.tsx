@@ -15,6 +15,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { toast } from 'sonner';
 import { downloadBase64File } from '../lib/utils';
+import { soundEffects } from '../utils/soundEffects';
 
 
 export default function ClientPortal({ tutorId, studentId }: Props) {
@@ -32,9 +33,15 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   const [currentPage, setCurrentPage] = useState(1);
   const [activePortalTab, setActivePortalTab] = useState<'history' | 'payment'>('history');
   const [visitedPortalTabs, setVisitedPortalTabs] = useState<Set<string>>(new Set(['history']));
+  const isInitialPortalTabMount = useRef(true);
   const { permission: sysPermission, requestPermission: requestSysPermission, sendTestNotification: sendSysTestNotification } = useSystemNotifications();
 
   useEffect(() => {
+    if (isInitialPortalTabMount.current) {
+      isInitialPortalTabMount.current = false;
+    } else {
+      soundEffects.playTab();
+    }
     setVisitedPortalTabs((prev) => {
       if (prev.has(activePortalTab)) return prev;
       const newSet = new Set(prev);
@@ -1087,7 +1094,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.9.8</span>
+          <span>Version v1.10.0</span>
         </div>
       </footer>
 

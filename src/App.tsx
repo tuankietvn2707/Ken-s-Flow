@@ -5,7 +5,8 @@ import { TabButton, MobileTabButton } from "./components/ui/TabButton";
 import { DongSign } from "./components/ui/DongSign";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip } from './types';
-import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles } from 'lucide-react';
+import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { soundEffects } from './utils/soundEffects';
 import { auth, db, setCachedAccessToken } from './firebase';
 import { onAuthStateChanged, signOut, User, updatePassword } from 'firebase/auth';
 import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, orderBy, addDoc } from 'firebase/firestore';
@@ -53,6 +54,7 @@ const createStudentNotification = async (tutorId: string, studentId: string, tit
 
 
 export default function App() {
+  const [soundEnabled, setSoundEnabled] = useState(soundEffects.isEnabled());
   const [user, setUser] = useState<User | null>(null);
   const [displayName, setDisplayName] = useState<string>('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -155,6 +157,7 @@ export default function App() {
   const tabOrder = ['dashboard', 'students', 'classes', 'homework', 'finances', 'salary', 'personal_finance'];
 
   const setActiveTab = useCallback((newTab: string | ((prev: string) => string)) => {
+    soundEffects.playTab();
     setActiveTabState((prevActive) => {
       const resolvedTab = typeof newTab === 'function' ? newTab(prevActive) : newTab;
       const prevIdx = tabOrder.indexOf(prevActive);
@@ -378,6 +381,19 @@ export default function App() {
     const interval = setInterval(checkAndTriggerNotification, 60000);
     return () => clearInterval(interval);
   }, [user, notificationConfig]);
+
+  const toggleSound = () => {
+    const nextVal = !soundEnabled;
+    soundEffects.setEnabled(nextVal);
+    setSoundEnabled(nextVal);
+    if (nextVal) {
+      soundEffects.playSuccess();
+      toast.success('Đã bật hiệu ứng âm thanh 🔊');
+    } else {
+      soundEffects.playClick();
+      toast.info('Đã tắt hiệu ứng âm thanh 🔇');
+    }
+  };
 
   const confirmNotificationPayment = async (notification: any) => {
     if (!user) return;
@@ -1395,6 +1411,24 @@ export default function App() {
             </div>
             
             <div className="flex-1 flex items-center justify-end gap-2.5">
+              <motion.button
+                whileTap={{ scale: 0.92 }}
+                whileHover={{ scale: 1.05 }}
+                onClick={toggleSound}
+                className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-all duration-200 cursor-pointer shadow-xs ${
+                  soundEnabled 
+                    ? 'bg-sky-50/80 border-sky-100 text-sky-600 hover:bg-sky-100/80' 
+                    : 'bg-slate-50 border-slate-200/60 text-slate-400 hover:bg-slate-100'
+                }`}
+                title={soundEnabled ? "Tắt âm thanh" : "Bật âm thanh"}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="w-5 h-5 animate-pulse-once" />
+                ) : (
+                  <VolumeX className="w-5 h-5" />
+                )}
+              </motion.button>
+
               <NotificationMenu 
                 notifications={notifications} 
                 onConfirm={confirmNotificationPayment} 
@@ -1835,7 +1869,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.9.8</span>
+            <span>Version v1.10.0</span>
           </div>
         </footer>
       </main>

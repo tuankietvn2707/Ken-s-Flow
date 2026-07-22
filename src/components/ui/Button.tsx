@@ -2,6 +2,7 @@ import React from 'react';
 import { type VariantProps, cva } from 'class-variance-authority';
 import { cn } from '../../lib/utils';
 import { motion } from 'motion/react';
+import { soundEffects } from '../../utils/soundEffects';
 
 const buttonVariants = cva(
   'inline-flex items-center justify-center rounded-[16px] font-bold tracking-wide transition-all active:translate-y-[3px] disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer',
@@ -36,6 +37,7 @@ export interface ButtonProps
   asChild?: boolean;
   isLoading?: boolean;
   loadingText?: string;
+  disableSound?: boolean;
 }
 
 const getSpinnerClass = (variant: string | null | undefined) => {
@@ -54,13 +56,27 @@ const getSpinnerClass = (variant: string | null | undefined) => {
 };
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, isLoading = false, loadingText, type = "button", children, disabled, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, isLoading = false, loadingText, type = "button", children, disabled, disableSound = false, onClick, ...props }, ref) => {
+    const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (!disableSound) {
+        if (variant === 'danger') {
+          soundEffects.playDelete();
+        } else {
+          soundEffects.playClick();
+        }
+      }
+      if (onClick) {
+        onClick(e);
+      }
+    };
+
     return (
       <motion.button
         type={type}
         disabled={disabled || isLoading}
         className={cn(buttonVariants({ variant, size, className }), isLoading && "pointer-events-none opacity-70")}
         whileTap={undefined}
+        onClick={handleClick}
         ref={ref as any}
         {...props as any}
       >

@@ -6,6 +6,7 @@ import { Input } from './ui/Input';
 import { Modal } from './ui/Modal';
 import { Transaction, PaymentSource, FinanceHistoryRecord } from '../types';
 import { formatNumber, parseNumber } from './PersonalFinance';
+import { soundEffects } from '../utils/soundEffects';
 
 interface Props {
   transactions: Transaction[];
@@ -315,7 +316,10 @@ export default function TransactionList({
             <Button 
               variant="danger" 
               onClick={() => {
-                if (confirmDeleteId) deleteTransaction(confirmDeleteId);
+                if (confirmDeleteId) {
+                  deleteTransaction(confirmDeleteId);
+                  soundEffects.playDelete();
+                }
                 setConfirmDeleteId(null);
               }}
               className="flex-1 rounded-[14px]"

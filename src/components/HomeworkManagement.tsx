@@ -11,6 +11,7 @@ import { auth, db } from '../firebase';
 import { addDoc, collection, getDocs } from 'firebase/firestore';
 import { HomeworkStats } from './homework/HomeworkStats';
 import { StudentSelector } from './homework/StudentSelector';
+import { soundEffects } from '../utils/soundEffects';
 
 interface Props {
   students: Student[];
@@ -282,6 +283,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
         homeworkQuiz: editHasQuiz ? quizQuestions : null as any
       };
       await updateClass(updatedClass);
+      soundEffects.playSuccess();
       setIsEditing(false);
       toast.success('Cập nhật bài tập thành công!');
     } catch (error) {
@@ -396,6 +398,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
         teacherFeedback: null as any
       };
       await updateClass(updatedClass);
+      soundEffects.playDelete();
       setSelectedClassId(null);
       setShowDeleteConfirm(false);
     } catch (error) {
@@ -422,6 +425,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
         }
       };
       await updateClass(updatedClass);
+      soundEffects.playSuccess();
     } catch (error) {
       console.error('Error saving feedback:', error);
     } finally {
