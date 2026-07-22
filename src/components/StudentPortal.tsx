@@ -340,11 +340,15 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       if (start === null) start = currentTime;
       const timeElapsed = currentTime - start;
       const run = ease(timeElapsed, startPosition, distance, duration);
-      window.scrollTo(0, run);
+      const isWebView = document.documentElement.classList.contains('is-webview');
+      const scrollContainer = isWebView ? document.getElementById('root') : window;
+      if (scrollContainer) {
+        scrollContainer.scrollTo(0, run);
+      }
       if (timeElapsed < duration) {
         requestAnimationFrame(animation);
       } else {
-        window.scrollTo(0, 0);
+        if (scrollContainer) scrollContainer.scrollTo(0, 0);
       }
     };
     
@@ -2487,7 +2491,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.10.9</span>
+          <span>Version v1.10.10</span>
         </div>
       </footer>
 

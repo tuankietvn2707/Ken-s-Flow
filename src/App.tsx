@@ -69,6 +69,14 @@ export default function App() {
   const maxTimerRef = useRef<any>(null);
 
   useEffect(() => {
+    // Detect iOS WKWebView (App wrapper) to fix black border overscroll
+    const isWebView = /(iPhone|iPod|iPad).*AppleWebKit(?!.*Safari)/i.test(navigator.userAgent);
+    if (isWebView) {
+      document.documentElement.classList.add('is-webview');
+    }
+  }, []);
+
+  useEffect(() => {
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready
         .then(() => setFontLoaded(true))
@@ -1869,7 +1877,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.10.9</span>
+            <span>Version v1.10.10</span>
           </div>
         </footer>
       </main>

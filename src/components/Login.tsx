@@ -152,7 +152,7 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans relative overflow-hidden bg-slate-50">
+    <div className="fixed inset-0 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans overflow-y-auto overflow-x-hidden bg-slate-50 overscroll-none">
       {/* Animated Mesh Gradients */}
       <div className="absolute top-0 -left-4 w-72 h-72 bg-sky-300 rounded-full mix-blend-multiply  opacity-30 animate-blob pointer-events-none"></div>
       <div className="absolute top-0 -right-4 w-72 h-72 bg-purple-300 rounded-full mix-blend-multiply  opacity-30 animate-blob animation-delay-2000 pointer-events-none"></div>
