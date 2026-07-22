@@ -73,6 +73,7 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
         return;
       }
       try {
+        setLoading(true);
         const result = await getRedirectResult(auth);
         if (result) {
           const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -86,11 +87,16 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
           return;
         }
         console.error('Redirect sign-in error:', err);
+        const hostname = typeof window !== 'undefined' ? window.location.hostname : 'hiện tại';
         if (err.code === 'auth/unauthorized-domain') {
-          setError('Tên miền này chưa được xác thực. Hãy vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền của bạn (vd: ken-s-flow.vercel.app).');
+          setError(`Tên miền "${hostname}" chưa được xác thực. Hãy vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền này.`);
+        } else if (err.code === 'auth/web-storage-unsupported' || err.code === 'auth/internal-error') {
+          setError('Trình duyệt (Safari) đang bật "Ngăn chặn theo dõi qua các trang web" (Prevent Cross-Site Tracking) khiến dữ liệu đăng nhập không lưu trữ được. Vui lòng tắt tùy chọn này trong Cài đặt Safari và thử lại.');
         } else {
           setError(err.message || 'Đăng nhập bằng Google (Redirect) thất bại.');
         }
+      } finally {
+        setLoading(false);
       }
     };
     handleRedirect();
@@ -114,37 +120,34 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
     setLoading(true);
     setSigningIn(true);
     try {
-      // Đầu tiên thử đăng nhập bằng Popup
+      // Ưu tiên đăng nhập bằng Popup (Tối ưu nhất cho Safari & Mobile Browsers)
       const result = await signInWithPopup(auth, googleProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (credential?.accessToken) {
         setCachedAccessToken(credential.accessToken);
       }
     } catch (err: any) {
-      console.warn('Popup login failed, trying redirect...', err);
-      // Nếu bị chặn popup hoặc môi trường không hỗ trợ (webview điện thoại, app nhúng, webview cũ, safari mobile)
-      const shouldRedirect = 
-        err.code === 'auth/popup-blocked' || 
-        err.code === 'auth/operation-not-supported' ||
-        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-        
-      if (shouldRedirect) {
+      console.warn('Google popup login error:', err);
+      const hostname = typeof window !== 'undefined' ? window.location.hostname : 'hiện tại';
+      
+      if (err.code === 'auth/unauthorized-domain') {
+        setError(`Tên miền "${hostname}" chưa được ủy quyền. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền "${hostname}".`);
+      } else if (err.code === 'auth/popup-closed-by-user') {
+        setError('Bạn đã đóng cửa sổ đăng nhập Google. Vui lòng bấm lại nút Google để thử lại.');
+      } else if (err.code === 'auth/popup-blocked') {
+        setError('Trình duyệt (Safari/Chrome) đã chặn Cửa sổ bật lên. Vui lòng bật "Cho phép cửa sổ bật lên" (Allow Popups) trong Cài đặt Safari cho trang web này và thử lại.');
+      } else if (err.code === 'auth/web-storage-unsupported' || err.code === 'auth/internal-error') {
+        setError('Safari đang chặn lưu trữ dữ liệu (Cross-Site Storage). Vui lòng vào Cài đặt Safari -> Tắt "Ngăn chặn theo dõi qua các trang web" (Prevent Cross-Site Tracking) rồi thử lại.');
+      } else if (err.code === 'auth/operation-not-supported') {
+        // Dự phòng bằng Redirect nếu trình duyệt không hỗ trợ popup
         try {
           await signInWithRedirect(auth, googleProvider);
         } catch (redirectErr: any) {
           console.error('Redirect login error:', redirectErr);
-          if (redirectErr.code === 'auth/unauthorized-domain') {
-            setError('Tên miền này chưa được xác thực. Hãy vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền của bạn (vd: ken-s-flow.vercel.app).');
-          } else {
-            setError(redirectErr.message || 'Đăng nhập Google thất bại.');
-          }
+          setError(redirectErr.message || 'Đăng nhập Google thất bại.');
         }
       } else {
-        if (err.code === 'auth/unauthorized-domain') {
-          setError('Tên miền này chưa được xác thực. Hãy vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền của bạn (vd: ken-s-flow.vercel.app).');
-        } else {
-          setError(err.message || 'Đăng nhập Google thất bại.');
-        }
+        setError(err.message || 'Đăng nhập Google thất bại. Vui lòng thử lại.');
       }
     } finally {
       setLoading(false);

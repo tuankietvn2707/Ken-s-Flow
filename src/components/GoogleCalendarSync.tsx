@@ -366,33 +366,26 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
         setAccessToken(credential.accessToken);
       }
     } catch (err: any) {
-      console.warn('Popup connect failed, trying redirect...', err);
-      const shouldRedirect = 
-        err.code === 'auth/popup-blocked' || 
-        err.code === 'auth/operation-not-supported' ||
-        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-        
-      if (shouldRedirect) {
+      console.warn('Google calendar connect popup error:', err);
+      const hostname = typeof window !== 'undefined' ? window.location.hostname : 'hiện tại';
+
+      if (err.code === 'auth/unauthorized-domain') {
+        setError(`Lỗi: Tên miền "${hostname}" chưa được thêm vào Firebase Authorized Domains. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền "${hostname}".`);
+      } else if (err.code === 'auth/popup-closed-by-user') {
+        setError('Bạn đã đóng cửa sổ đăng nhập Google. Vui lòng bấm thử lại.');
+      } else if (err.code === 'auth/popup-blocked') {
+        setError('Cửa sổ đăng nhập bị trình duyệt (Safari/Chrome) chặn. Vui lòng bật "Cho phép cửa sổ bật lên" (Allow Popups) trong cài đặt trình duyệt cho trang web này.');
+      } else if (err.code === 'auth/web-storage-unsupported' || err.code === 'auth/internal-error') {
+        setError('Safari đang chặn lưu trữ dữ liệu (Cross-Site Storage). Vui lòng vào Cài đặt Safari -> Tắt "Ngăn chặn theo dõi qua các trang web" (Prevent Cross-Site Tracking) rồi thử lại.');
+      } else if (err.code === 'auth/operation-not-supported') {
         try {
           await signInWithRedirect(auth, googleProvider);
         } catch (redirectErr: any) {
           console.error('Redirect connect error:', redirectErr);
-          if (redirectErr.code === 'auth/unauthorized-domain') {
-            setError('Lỗi: Tên miền này chưa được thêm vào Firebase Authorized Domains. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền hiện tại của bạn (vd: ken-s-flow.vercel.app).');
-          } else {
-            setError(redirectErr.message || 'Không thể đồng bộ Google Calendar.');
-          }
+          setError(redirectErr.message || 'Không thể đồng bộ Google Calendar.');
         }
       } else {
-        if (err.code === 'auth/unauthorized-domain') {
-          setError('Lỗi: Tên miền này chưa được thêm vào Firebase Authorized Domains. Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains và thêm tên miền hiện tại của bạn.');
-        } else if (err.code === 'auth/popup-closed-by-user') {
-          setError('Bạn đã đóng cửa sổ đăng nhập. Vui lòng thử lại.');
-        } else if (err.code === 'auth/popup-blocked') {
-          setError('Cửa sổ đăng nhập bị trình duyệt chặn. Vui lòng kiểm tra cài đặt trình duyệt và cho phép popup cho trang web này.');
-        } else {
-          setError(err.message || 'Không thể kết nối với Google.');
-        }
+        setError(err.message || 'Không thể kết nối với Google.');
       }
     } finally {
       setLoading(false);

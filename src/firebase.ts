@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, GoogleAuthProvider, onAuthStateChanged, User } from 'firebase/auth';
+import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence, GoogleAuthProvider, onAuthStateChanged, User } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getAnalytics } from 'firebase/analytics';
 // Cấu hình Firebase của bạn
@@ -16,11 +16,11 @@ export const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-// Khởi tạo Auth với các cơ chế lưu trữ bền vững phù hợp cho cả Web thường, PWA và Native Hybrid WebView (Capacitor)
+// Khởi tạo Auth với các cơ chế lưu trữ bền vững phù hợp cho cả Web thường, PWA, Safari và Native Hybrid WebView (Capacitor)
 let authInstance;
 try {
   authInstance = initializeAuth(app, {
-    persistence: [indexedDBLocalPersistence, browserLocalPersistence]
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence]
   });
 } catch (error) {
   // Dự phòng nếu Auth đã được khởi tạo trước đó ở chỗ khác hoặc cấu hình bị hạn chế
