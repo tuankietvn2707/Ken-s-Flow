@@ -26,35 +26,33 @@ export default function TuitionRecoveryChart({
   selectedMonthNetSalary
 }: TuitionRecoveryChartProps) {
   const donutData = [
-    { name: 'Paid Amount', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: '#10b981' }, // Emerald 500
-    { name: 'Pending Payment', value: choThanhToan > 0 ? choThanhToan : 0, fill: '#f59e0b' }, // Amber 500
-    { name: 'Remaining Collectible', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: '#38bdf8' } // Sky 400
+    { name: 'Paid Amount', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: '#24B35F' }, 
+    { name: 'Pending Payment', value: choThanhToan > 0 ? choThanhToan : 0, fill: '#FF9500' }, 
+    { name: 'Remaining Collectible', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: '#0071E3' }
   ];
 
   const monthNum = selectedMonth.split('-')[1];
   const yearNum = selectedMonth.split('-')[0];
 
   return (
-    <div className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:border-slate-300 hover:border-b-slate-400 hover:shadow-[0_16px_36px_rgba(0,0,0,0.04)] transition-all duration-300 relative overflow-hidden">
-      <div className="bg-noise rounded-[32px]"></div>
-      <div className="p-8 flex-1 min-h-[500px] flex flex-col relative z-10">
-        <div className="flex justify-between items-center mb-8 gap-4">
-          <h3 className="text-xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-            <span className="p-2 bg-emerald-50 border-2 border-emerald-100 rounded-xl text-emerald-500 text-sm">📊</span>
+    <div className="bg-white border border-[rgba(0,0,0,0.08)] shadow-[0_4px_20px_rgba(0,0,0,0.02)] rounded-[18px] lg:col-span-1 flex flex-col hover:border-neutral-300 transition-all duration-300 relative overflow-hidden">
+      <div className="p-6 flex-1 min-h-[460px] flex flex-col relative z-10">
+        <div className="flex justify-between items-center mb-6 gap-4">
+          <h3 className="text-sm font-semibold text-neutral-800 tracking-tight flex items-center gap-2">
+            <span className="p-1 bg-[#F5F5F7] rounded-md text-xs">📊</span>
             {hasClients ? 'Revenue Recovery' : 'Tuition Recovery'}
           </h3>
-          <div className="bg-sky-50 text-sky-700 text-xs font-black px-3.5 py-2 rounded-xl border-2 border-sky-150 shadow-2xs">
+          <div className="text-[11px] font-semibold text-[#86868B]">
             Month {monthNum}, {yearNum}
           </div>
         </div>
         
-        <div className="flex-1 relative flex justify-center items-center py-6 min-h-[260px]">
+        <div className="flex-1 relative flex justify-center items-center py-4 min-h-[220px]">
           <motion.div 
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            whileHover={{ scale: 1.02 }}
-            className="w-[220px] h-[220px] relative cursor-pointer"
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="w-[180px] h-[180px] relative"
           >
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -62,16 +60,15 @@ export default function TuitionRecoveryChart({
                   data={donutData}
                   cx="50%"
                   cy="50%"
-                  innerRadius="72%"
+                  innerRadius="75%"
                   outerRadius="100%"
-                  paddingAngle={4}
+                  paddingAngle={3}
                   dataKey="value"
                   stroke="none"
-                  cornerRadius={6}
-                  className="drop-shadow-sm"
+                  cornerRadius={4}
                   isAnimationActive={true}
-                  animationBegin={200}
-                  animationDuration={900}
+                  animationBegin={100}
+                  animationDuration={800}
                   animationEasing="ease-out"
                 >
                   {donutData.map((entry, index) => (
@@ -81,89 +78,86 @@ export default function TuitionRecoveryChart({
                 <RechartsTooltip 
                   formatter={(value: number) => formatVND(value)}
                   contentStyle={{ 
-                    borderRadius: '20px', 
-                    border: '1px solid rgba(255,255,255,0.6)', 
-                    backgroundColor: 'rgba(255,255,255,0.9)', 
-                    backdropFilter: 'blur(10px)', 
-                    boxShadow: '0 12px 40px rgba(14,165,233,0.15)', 
-                    padding: '12px 16px', 
-                    fontWeight: 600 
+                    borderRadius: '12px', 
+                    border: '1px solid rgba(0,0,0,0.08)', 
+                    backgroundColor: 'rgba(255,255,255,0.96)', 
+                    boxShadow: '0 4px 20px rgba(0,0,0,0.04)', 
+                    padding: '8px 12px', 
+                    fontSize: '11px',
+                    fontWeight: 500 
                   }}
-                  itemStyle={{ color: '#0c4a6e' }}
+                  itemStyle={{ color: '#1D1D1F' }}
                 />
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-5xl leading-none font-extrabold text-slate-800 tracking-tighter drop-shadow-sm">
+              <span className="text-3xl leading-none font-semibold text-neutral-800 tracking-tighter">
                 {(tongTienCoTheThu > 0 ? (soTienThanhToan / tongTienCoTheThu) * 100 : 0).toFixed(0)}%
               </span>
-              <span className="text-[0.65rem] font-bold text-slate-500 uppercase tracking-[0.25em] mt-3 opacity-60">
+              <span className="text-[9px] font-semibold text-neutral-400 uppercase tracking-widest mt-1.5">
                 Completed
               </span>
             </div>
           </motion.div>
         </div>
         
-        <div className="mt-8 bg-slate-50/70 border-2 border-slate-200 border-b-[5px] border-b-slate-300 rounded-[24px] p-6 shadow-2xs">
-          <div className="flex justify-between items-center pb-5 border-b-2 border-slate-200/60 mb-5">
-            <span className="text-[0.8rem] font-extrabold text-slate-500 uppercase tracking-widest font-mono">Expected Revenue</span>
-            <span className="font-black text-xl text-slate-800 tracking-tight">{formatVND(tongTienCoTheThu)}</span>
+        <div className="mt-4 bg-neutral-50/50 border border-[rgba(0,0,0,0.06)] rounded-xl p-4 space-y-3">
+          <div className="flex justify-between items-center pb-2 border-b border-neutral-100 mb-2">
+            <span className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Expected Revenue</span>
+            <span className="font-semibold text-sm text-neutral-800 tracking-tight">{formatVND(tongTienCoTheThu)}</span>
           </div>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between group/item">
-              <div className="flex items-center gap-3 w-1/2">
-                <div className="w-3.5 h-3.5 rounded-full bg-[#10b981] border border-emerald-500/30"></div>
-                <span className="text-sm font-bold text-slate-600 truncate">Paid</span>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-2.5 h-2.5 rounded-full bg-[#24B35F]"></div>
+                <span className="text-xs font-medium text-neutral-600">Paid</span>
               </div>
-              <span className="font-extrabold text-slate-800 text-right w-1/2">{formatVND(soTienThanhToan)}</span>
+              <span className="font-semibold text-xs text-neutral-800">{formatVND(soTienThanhToan)}</span>
             </div>
-            <div className="flex items-center justify-between group/item">
-              <div className="flex items-center gap-3 w-1/2">
-                <div className="w-3.5 h-3.5 rounded-full bg-[#f59e0b] border border-amber-500/30"></div>
-                <span className="text-sm font-bold text-slate-600 truncate">Pending</span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-2.5 h-2.5 rounded-full bg-[#FF9500]"></div>
+                <span className="text-xs font-medium text-neutral-600">Pending</span>
               </div>
-              <span className="font-extrabold text-slate-800 text-right w-1/2">{formatVND(choThanhToan)}</span>
+              <span className="font-semibold text-xs text-neutral-800">{formatVND(choThanhToan)}</span>
             </div>
-            <div className="flex items-center justify-between group/item">
-              <div className="flex items-center gap-3 w-1/2">
-                <div className="w-3.5 h-3.5 rounded-full bg-[#38bdf8] border border-sky-500/30"></div>
-                <span className="text-sm font-bold text-slate-600 truncate">Collectible</span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-2.5 h-2.5 rounded-full bg-[#0071E3]"></div>
+                <span className="text-xs font-medium text-neutral-600">Collectible</span>
               </div>
-              <span className="font-extrabold text-slate-800 text-right w-1/2">{formatVND(soTienCoTheThuConLai)}</span>
+              <span className="font-semibold text-xs text-neutral-800">{formatVND(soTienCoTheThuConLai)}</span>
             </div>
           </div>
         </div>
 
-        <div className="mt-4 bg-gradient-to-br from-emerald-50/50 to-emerald-100/10 border-2 border-emerald-200/60 border-b-[5px] border-b-emerald-200 rounded-[24px] p-6 shadow-2xs relative overflow-hidden group/income">
-          <div className="absolute -right-6 -top-6 text-emerald-200/30 w-24 h-24 transform rotate-12 transition-transform group-hover/income:scale-110 duration-700 pointer-events-none">
-            <TrendingUp className="w-full h-full" />
-          </div>
+        <div className="mt-3 bg-neutral-50/20 border border-[rgba(0,0,0,0.06)] rounded-xl p-4 relative overflow-hidden group/income">
           <div className="relative z-10">
-            <div className="flex justify-between items-center pb-4 border-b-2 border-emerald-100/60 mb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 bg-white border-2 border-emerald-100 rounded-xl shadow-xs">
-                  <TrendingUp className="w-4 h-4 text-emerald-600" />
+            <div className="flex justify-between items-center pb-2.5 border-b border-neutral-100 mb-2.5">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 bg-white border border-[rgba(0,0,0,0.06)] rounded-lg">
+                  <TrendingUp className="w-3.5 h-3.5 text-neutral-600" />
                 </div>
-                <span className="text-[0.8rem] font-extrabold text-emerald-800 uppercase tracking-widest font-mono">Total Income</span>
+                <span className="text-xs font-semibold text-neutral-800 uppercase tracking-wider">Total Income</span>
               </div>
-              <span className="font-black text-2xl text-emerald-600 tracking-tight">{formatVND(totalMonthlyIncome)}</span>
+              <span className="font-semibold text-base text-[#24B35F] tracking-tight">{formatVND(totalMonthlyIncome)}</span>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
-                  <span className="text-slate-600 font-medium text-xs uppercase tracking-wider">Net Salary</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-neutral-400"></span>
+                  <span className="text-neutral-500 font-medium text-[10px] uppercase tracking-wider">Net Salary</span>
                 </div>
-                <span className="font-bold text-slate-700 text-sm">{formatVND(selectedMonthNetSalary)}</span>
+                <span className="font-semibold text-neutral-700 text-xs">{formatVND(selectedMonthNetSalary)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-                  <span className="text-slate-600 font-medium text-xs uppercase tracking-wider">
-                    {hasClients ? 'Tuition & Fees (Paid)' : 'Tutor (Paid)'}
+                <div className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-neutral-400"></span>
+                  <span className="text-neutral-500 font-medium text-[10px] uppercase tracking-wider">
+                    {hasClients ? 'Fees (Paid)' : 'Tutor (Paid)'}
                   </span>
                 </div>
-                <span className="font-bold text-slate-700 text-sm">{formatVND(soTienThanhToan)}</span>
+                <span className="font-semibold text-neutral-700 text-xs">{formatVND(soTienThanhToan)}</span>
               </div>
             </div>
           </div>
