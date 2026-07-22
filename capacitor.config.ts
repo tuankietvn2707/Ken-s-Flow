@@ -7,6 +7,10 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
     iosScheme: 'https'
+  },
+  ios: {
+    contentInset: 'always',
+    scrollEnabled: true
   }
 };
 

@@ -1,3 +1,5 @@
+import { haptics } from './haptics';
+
 class SoundEffectsManager {
   private enabled: boolean = true;
   private ctx: AudioContext | null = null;
@@ -37,6 +39,7 @@ class SoundEffectsManager {
   }
 
   playClick() {
+    haptics.impactLight();
     if (!this.enabled) return;
     try {
       const ctx = this.initContext();
@@ -61,6 +64,7 @@ class SoundEffectsManager {
   }
 
   playTab() {
+    haptics.selectionChanged();
     if (!this.enabled) return;
     try {
       const ctx = this.initContext();
@@ -85,6 +89,7 @@ class SoundEffectsManager {
   }
 
   playSuccess() {
+    haptics.notificationSuccess();
     if (!this.enabled) return;
     try {
       const ctx = this.initContext();
@@ -131,6 +136,7 @@ class SoundEffectsManager {
   }
 
   playOpen() {
+    haptics.impactMedium();
     if (!this.enabled) return;
     try {
       const ctx = this.initContext();
@@ -155,6 +161,7 @@ class SoundEffectsManager {
   }
 
   playDelete() {
+    haptics.notificationWarning();
     if (!this.enabled) return;
     try {
       const ctx = this.initContext();
@@ -181,6 +188,7 @@ class SoundEffectsManager {
   }
 
   playToggle() {
+    haptics.impactLight();
     if (!this.enabled) return;
     try {
       const ctx = this.initContext();
