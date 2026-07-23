@@ -19,24 +19,32 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email || !password) {
+      setError('Vui lòng nhập đầy đủ email và mật khẩu.');
+      return;
+    }
     setError('');
     setLoading(true);
     try {
       const authPromise = isLogin 
-        ? signInWithEmailAndPassword(auth, email, password)
-        : createUserWithEmailAndPassword(auth, email, password);
+        ? signInWithEmailAndPassword(auth, email.trim(), password)
+        : createUserWithEmailAndPassword(auth, email.trim(), password);
         
       const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('TIMEOUT')), 15000)
+        setTimeout(() => reject(new Error('TIMEOUT')), 12000)
       );
 
       await Promise.race([authPromise, timeoutPromise]);
     } catch (err: any) {
       console.error('Auth Error:', err);
       if (err.message === 'TIMEOUT') {
-        setError('Kết nối máy chủ mất quá nhiều thời gian. Vui lòng kiểm tra lại mạng hoặc mở bằng trình duyệt Safari/Chrome.');
-      } else if (err.code === 'auth/invalid-credential') {
-        setError('Mật khẩu hoặc email không chính xác. Nếu bạn đã từng đăng ký bằng Google, hãy bấm "Quên mật khẩu" bên dưới để đặt mật khẩu đăng nhập.');
+        setError('Kết nối máy chủ mất quá nhiều thời gian. Vui lòng kiểm tra lại Wifi/4G hoặc thử đăng nhập lại.');
+      } else if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+        setError('Mật khẩu hoặc email không chính xác. Nếu bạn từng đăng ký bằng Google, hãy bấm "Quên mật khẩu" bên dưới.');
+      } else if (err.code === 'auth/network-request-failed') {
+        setError('Lỗi kết nối mạng. Vui lòng kiểm tra lại kết nối mạng trên điện thoại.');
+      } else if (err.code === 'auth/invalid-email') {
+        setError('Định dạng email không hợp lệ.');
       } else {
         setError(err.message || 'Đã xảy ra lỗi. Vui lòng thử lại.');
       }
@@ -54,7 +62,7 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
     setError('');
     setLoading(true);
     try {
-      await sendPasswordResetEmail(auth, email);
+      await sendPasswordResetEmail(auth, email.trim());
       setResetSent(true);
       toast.success('Đã gửi email khôi phục mật khẩu. Vui lòng kiểm tra hộp thư đến!');
     } catch (err: any) {
@@ -72,22 +80,30 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
   };
 
   React.useEffect(() => {
-    // Xử lý kết quả redirect của Google nếu có khi tải trang đăng nhập
+    // Chỉ kiểm tra redirect result trên Web khi có redirect thực sự, bỏ qua trên native app Xcode/Capacitor để tránh treo
+    const isCap = typeof window !== 'undefined' && (
+      (window as any).Capacitor || 
+      window.location.protocol === 'capacitor:' || 
+      window.location.protocol === 'file:' ||
+      (window.location.hostname === 'localhost' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent))
+    );
+
+    if (isCap) return;
+
     const handleRedirect = async () => {
-      if (!auth || typeof auth.onAuthStateChanged !== 'function') {
-        console.warn('Firebase Auth is not fully initialized, skipping getRedirectResult.');
-        return;
-      }
+      if (!auth || typeof auth.onAuthStateChanged !== 'function') return;
       try {
-        const result = await getRedirectResult(auth);
+        const result = await Promise.race([
+          getRedirectResult(auth),
+          new Promise((resolve) => setTimeout(() => resolve(null), 3000))
+        ]);
         if (result) {
-          const credential = GoogleAuthProvider.credentialFromResult(result);
+          const credential = GoogleAuthProvider.credentialFromResult(result as any);
           if (credential?.accessToken) {
             setCachedAccessToken(credential.accessToken);
           }
         }
       } catch (err: any) {
-        // Bỏ qua lỗi kiểm tra thụ động khi tải trang trong môi trường Preview / Iframe / Safari
         console.warn('Passive getRedirectResult check safely ignored on page mount:', err);
       }
     };
