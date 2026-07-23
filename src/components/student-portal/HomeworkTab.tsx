@@ -925,9 +925,11 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                             setSelectedHomeworkId(null);
                             setActiveHomeworkFormType(null);
                           }}
-                          className="w-7 h-7 bg-slate-50 border border-slate-100 text-slate-400 hover:text-slate-600 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+                          className="px-3 py-1.5 bg-slate-50 border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700 rounded-lg flex items-center justify-center transition-all cursor-pointer gap-1.5 font-bold text-xs"
+                          title="Tạm dừng làm bài"
                         >
-                          <X className="w-4 h-4" />
+                          <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                          Tạm dừng
                         </button>
                       </div>
 

@@ -22,14 +22,20 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
     setError('');
     setLoading(true);
     try {
-      if (isLogin) {
-        await signInWithEmailAndPassword(auth, email, password);
-      } else {
-        await createUserWithEmailAndPassword(auth, email, password);
-      }
+      const authPromise = isLogin 
+        ? signInWithEmailAndPassword(auth, email, password)
+        : createUserWithEmailAndPassword(auth, email, password);
+        
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('TIMEOUT')), 15000)
+      );
+
+      await Promise.race([authPromise, timeoutPromise]);
     } catch (err: any) {
-      console.error(err);
-      if (err.code === 'auth/invalid-credential') {
+      console.error('Auth Error:', err);
+      if (err.message === 'TIMEOUT') {
+        setError('Kết nối máy chủ mất quá nhiều thời gian. Vui lòng kiểm tra lại mạng hoặc mở bằng trình duyệt Safari/Chrome.');
+      } else if (err.code === 'auth/invalid-credential') {
         setError('Mật khẩu hoặc email không chính xác. Nếu bạn đã từng đăng ký bằng Google, hãy bấm "Quên mật khẩu" bên dưới để đặt mật khẩu đăng nhập.');
       } else {
         setError(err.message || 'Đã xảy ra lỗi. Vui lòng thử lại.');
