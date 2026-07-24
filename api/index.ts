@@ -28,11 +28,24 @@ app.post("/api/generate-quiz", async (req, res) => {
       return res.status(401).json({ error: "Vui lòng cấu hình USER_GEMINI_API_KEY trong menu Settings > Environment Variables." });
     }
 
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({ 
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        }
+      }
+    });
     
     const questionCount = count ? parseInt(count, 10) : 5;
     
-    let prompt = `Bạn là một giáo viên chuyên nghiệp. Hãy tạo đúng chính xác ${questionCount} câu hỏi bài tập (quiz) liên quan đến chủ đề hoặc dựa trên nội dung tài liệu đính kèm: "${topic || 'Bài tập tổng hợp'}".
+    const systemInstruction = `Bạn là một giáo viên chuyên nghiệp và cực kỳ cẩn thận. Nhiệm vụ của bạn là tạo các câu hỏi bài tập (quiz) chính xác cho học sinh.
+${fileData ? "BẮT BUỘC TUYỆT ĐỐI: Mọi câu hỏi, câu trả lời, từ vựng, ngữ pháp, các câu ví dụ tiếng Anh/tiếng Việt PHẢI được lấy TRỰC TIẾP từ tài liệu/hình ảnh được đính kèm. KHÔNG ĐƯỢC tự bịa ra kiến thức hoặc lấy các câu ví dụ chung chung nằm ngoài tài liệu đính kèm. Bạn phải đọc và phân tích tài liệu đính kèm thật kỹ trước khi tạo câu hỏi." : "Hãy tạo các câu hỏi bám sát theo chủ đề được yêu cầu."}`;
+
+    let prompt = `Bạn là một giáo viên chuyên nghiệp. Hãy tạo đúng chính xác ${questionCount} câu hỏi bài tập (quiz) dựa trên nội dung tài liệu đính kèm hoặc chủ đề được chỉ định: "${topic || 'Bài tập tổng hợp'}".
+
+${fileData ? "QUY TẮC CỰC KỲ QUAN TRỌNG: Hãy phân tích kỹ tài liệu đính kèm và TRỰC TIẾP trích xuất từ vựng, ngữ pháp, câu giao tiếp, hoặc kiến thức trong tài liệu đó để đặt câu hỏi. Không được sử dụng các câu ví dụ chung chung bên ngoài. Đề bài của bạn phải trực tiếp kiểm tra sự hiểu biết của học sinh đối với tài liệu đính kèm này." : ""}
+
 Bạn bắt buộc phải tạo xen kẽ hoặc phân bổ đều giữa các dạng câu hỏi sau đây để học sinh luyện tập phong phú (nếu số câu hỏi ít hơn số dạng thì chọn một số dạng phù hợp):
 1. Dạng trắc nghiệm (type: "multiple-choice"): câu hỏi có 4 lựa chọn trong mảng "options", chọn đáp án đúng "correctOptionIndex" theo số thứ tự 0, 1, 2, 3.
 2. Dạng điền khuyết câu (type: "fill-blank"): câu hỏi điền từ hoặc cụm từ ngắn vào ô trống. Câu hỏi nên chứa ký tự "..." để biểu thị vị trí trống. Có trường "correctText" chứa đáp án chính xác bằng văn bản.
@@ -40,9 +53,7 @@ Bạn bắt buộc phải tạo xen kẽ hoặc phân bổ đều giữa các d�
 4. Dạng tự luận / ghi âm phát âm (type: "audio"): Câu hỏi yêu cầu học sinh luyện đọc một câu tiếng Anh/tiếng Việt hoặc trình bày phát âm và ghi âm giọng đọc lại.
 5. Dạng sắp xếp câu (type: "ordering"): Yêu cầu học sinh sắp xếp các từ xáo trộn thành câu tiếng Anh hoàn chỉnh, đúng ngữ pháp. Đặt câu dịch tiếng Việt trong "questionText" (ví dụ: "Tôi muốn gọi một tách trà."). Đặt câu tiếng Anh hoàn chỉnh chính xác trong "correctText" (ví dụ: "I would like to order a cup of tea."). Đặt danh sách mảng chứa các từ tiếng Anh đơn lẻ của câu đó nhưng đã được xáo trộn ngẫu nhiên vào trường "options" (ví dụ: ["order", "tea.", "I", "like", "would", "a", "of", "to", "cup"]).
 
-Hãy đảm bảo các câu hỏi này bám sát nội dung tài liệu đính kèm (nếu có) hoặc chủ đề được chỉ định.
-
-Trả về KẾT QUẢ DUY NHẤT LÀ MỘT CHUỖI JSON HỢP LỆ (không có markdown formatting, không có backticks, không giải thích).
+Trả về KẾT QUẢ DUY NHẤT LÀ MỘCH CHUỖI JSON HỢP LỆ (không có markdown formatting, không có backticks, không giải thích).
 Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${questionCount} phần tử câu hỏi. Mỗi câu hỏi tuân theo một trong các định dạng mẫu sau:
 
 [
@@ -91,7 +102,7 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
       }
 
       response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.6-flash',
         contents: [
           {
             role: 'user',
@@ -107,12 +118,13 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
           }
         ],
         config: {
-            responseMimeType: "application/json",
+          systemInstruction,
+          responseMimeType: "application/json",
         }
       });
     } else {
       response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.6-flash',
         contents: [
           {
             role: 'user',
@@ -120,7 +132,8 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
           }
         ],
         config: {
-            responseMimeType: "application/json",
+          systemInstruction,
+          responseMimeType: "application/json",
         }
       });
     }
