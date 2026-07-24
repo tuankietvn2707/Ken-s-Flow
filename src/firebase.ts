@@ -20,7 +20,8 @@ const app = initializeApp(firebaseConfig);
 let authInstance;
 try {
   authInstance = initializeAuth(app, {
-    persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence]
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver
   });
 } catch (error) {
   // Dự phòng nếu Auth đã được khởi tạo trước đó ở chỗ khác hoặc cấu hình bị hạn chế

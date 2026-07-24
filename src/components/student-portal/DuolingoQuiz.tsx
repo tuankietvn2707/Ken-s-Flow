@@ -276,24 +276,85 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     }
   }, [currentIndex, activeQuestions, quizAnswers, checkedState]);
 
+  // Define OptionParticles component above getEmojiForOption
+  const OptionParticles = ({ active }: { active: boolean }) => {
+    if (!active) return null;
+    return (
+      <div className="absolute inset-0 pointer-events-none z-10 flex items-center justify-center">
+        {[...Array(12)].map((_, i) => {
+          const angle = (i * 30) * (Math.PI / 180);
+          const radius = 50 + Math.random() * 40;
+          const x = Math.cos(angle) * radius;
+          const y = Math.sin(angle) * radius;
+          
+          return (
+            <motion.div
+              key={i}
+              initial={{ x: 0, y: 0, scale: 0, opacity: 1 }}
+              animate={{ x, y, scale: [0, 1.5, 0], opacity: [1, 1, 0] }}
+              transition={{ duration: 0.6, ease: "easeOut" }}
+              className={`absolute w-3 h-3 rounded-full ${i % 3 === 0 ? 'bg-sky-400' : i % 3 === 1 ? 'bg-emerald-400' : 'bg-amber-400'}`}
+              style={{ boxShadow: '0 0 10px currentColor' }}
+            />
+          );
+        })}
+      </div>
+    );
+  };
+
   const getEmojiForOption = (text: string) => {
-    const lowercase = text.toLowerCase();
-    if (lowercase.includes('bác sĩ') || lowercase.includes('doctor') || lowercase.includes('y tế') || lowercase.includes('bệnh viện')) return '🧑‍⚕️';
-    if (lowercase.includes('tiếng anh') || lowercase.includes('english') || lowercase.includes('nước anh')) return '🇬🇧';
-    if (lowercase.includes('giáo viên') || lowercase.includes('teacher') || lowercase.includes('thầy') || lowercase.includes('cô')) return '👩‍🏫';
-    if (lowercase.includes('nhà') || lowercase.includes('house') || lowercase.includes('home') || lowercase.includes('phòng') || lowercase.includes('căn hộ')) return '🏠';
-    if (lowercase.includes('học sinh') || lowercase.includes('student') || lowercase.includes('trường')) return '🎒';
-    if (lowercase.includes('táo') || lowercase.includes('apple') || lowercase.includes('quả')) return '🍎';
-    if (lowercase.includes('sách') || lowercase.includes('book') || lowercase.includes('vở')) return '📚';
-    if (lowercase.includes('bút') || lowercase.includes('pen') || lowercase.includes('thước')) return '✏️';
-    if (lowercase.includes('máy tính') || lowercase.includes('computer') || lowercase.includes('laptop')) return '💻';
+    const lowercase = text.toLowerCase().trim();
+    // Nouns & Objects
+    if (lowercase.includes('bác sĩ') || lowercase.includes('doctor') || lowercase.includes('y tế')) return '🧑‍⚕️';
+    if (lowercase.includes('tiếng anh') || lowercase.includes('english')) return '🇬🇧';
+    if (lowercase.includes('giáo viên') || lowercase.includes('teacher')) return '👩‍🏫';
+    if (lowercase.includes('nhà') || lowercase.includes('house') || lowercase.includes('home')) return '🏠';
+    if (lowercase.includes('học sinh') || lowercase.includes('student')) return '🎒';
+    if (lowercase.includes('táo') || lowercase.includes('apple')) return '🍎';
+    if (lowercase.includes('sách') || lowercase.includes('book')) return '📚';
+    if (lowercase.includes('bút') || lowercase.includes('pen')) return '✏️';
+    if (lowercase.includes('máy tính') || lowercase.includes('computer')) return '💻';
     if (lowercase.includes('điện thoại') || lowercase.includes('phone')) return '📱';
-    if (lowercase.includes('chó') || lowercase.includes('dog') || lowercase.includes('mèo') || lowercase.includes('cat')) return '🐱';
-    if (lowercase.includes('xe') || lowercase.includes('car') || lowercase.includes('bike')) return '🚗';
+    if (lowercase.includes('chó') || lowercase.includes('dog')) return '🐶';
+    if (lowercase.includes('mèo') || lowercase.includes('cat')) return '🐱';
+    if (lowercase.includes('xe') || lowercase.includes('car')) return '🚗';
     if (lowercase.includes('nước') || lowercase.includes('water')) return '💧';
-    if (lowercase.includes('cơm') || lowercase.includes('rice') || lowercase.includes('ăn')) return '🍚';
+    if (lowercase.includes('cơm') || lowercase.includes('rice')) return '🍚';
     if (lowercase.includes('sữa') || lowercase.includes('milk')) return '🥛';
-    return '🌟';
+    if (lowercase.includes('tiền') || lowercase.includes('money')) return '💵';
+    if (lowercase.includes('thời gian') || lowercase.includes('time')) return '⏱️';
+    
+    // Verbs / Grammar
+    if (['work', 'works', 'working', 'to work'].includes(lowercase) || lowercase.includes('làm việc')) return '💼';
+    if (['play', 'plays', 'playing', 'to play'].includes(lowercase) || lowercase.includes('chơi')) return '🎮';
+    if (['eat', 'eats', 'eating', 'to eat'].includes(lowercase) || lowercase.includes('ăn')) return '🍔';
+    if (['go', 'goes', 'going', 'to go'].includes(lowercase) || lowercase.includes('đi')) return '🚶';
+    if (['do', 'does', 'doing', 'to do'].includes(lowercase) || lowercase.includes('làm')) return '✅';
+    if (['have', 'has', 'having', 'to have'].includes(lowercase) || lowercase.includes('có')) return '🤲';
+    if (['is', 'am', 'are', 'was', 'were', 'be', 'been', 'being'].includes(lowercase)) return '✨';
+    if (['look', 'looks', 'looking', 'to look', 'see', 'sees', 'seeing', 'to see'].includes(lowercase) || lowercase.includes('nhìn')) return '👀';
+    if (['listen', 'listens', 'listening', 'to listen', 'hear'].includes(lowercase) || lowercase.includes('nghe')) return '👂';
+    if (['speak', 'speaks', 'speaking', 'to speak', 'say', 'tell'].includes(lowercase) || lowercase.includes('nói')) return '🗣️';
+    if (['run', 'runs', 'running', 'to run'].includes(lowercase) || lowercase.includes('chạy')) return '🏃';
+    if (['sleep', 'sleeps', 'sleeping', 'to sleep'].includes(lowercase) || lowercase.includes('ngủ')) return '😴';
+    if (['study', 'studies', 'studying', 'to study', 'learn'].includes(lowercase) || lowercase.includes('học')) return '📖';
+    if (['buy', 'buys', 'buying', 'to buy'].includes(lowercase) || lowercase.includes('mua')) return '🛍️';
+    if (['love', 'loves', 'loving', 'to love', 'like'].includes(lowercase) || lowercase.includes('yêu')) return '❤️';
+    if (['think', 'thinks', 'thinking', 'to think'].includes(lowercase) || lowercase.includes('nghĩ')) return '🤔';
+
+    // Adjectives / Adverbs
+    if (lowercase.includes('tốt') || lowercase.includes('good') || lowercase.includes('well')) return '👍';
+    if (lowercase.includes('xấu') || lowercase.includes('bad')) return '👎';
+    if (lowercase.includes('vui') || lowercase.includes('happy')) return '😊';
+    if (lowercase.includes('buồn') || lowercase.includes('sad')) return '😢';
+    if (lowercase.includes('đẹp') || lowercase.includes('beautiful')) return '🌸';
+    if (lowercase.includes('nhanh') || lowercase.includes('fast')) return '⚡';
+    if (lowercase.includes('chậm') || lowercase.includes('slow')) return '🐢';
+    
+    // Default fallback based on word length to give some variety
+    const hash = lowercase.length % 5;
+    const fallbacks = ['🎯', '✨', '💡', '🧩', '🚀'];
+    return fallbacks[hash];
   };
 
   const totalQuestions = activeQuestions.length;
@@ -684,7 +745,9 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                             {label}
                           </div>
 
-                          <div className="text-5xl my-2 select-none filter drop-shadow-sm group-hover:scale-110 transition-transform">
+                          <OptionParticles active={isActive} />
+
+                          <div className="text-5xl my-2 select-none filter drop-shadow-sm group-hover:scale-110 transition-transform z-10 relative">
                             {emoji}
                           </div>
                           

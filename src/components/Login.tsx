@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { auth, googleProvider, setCachedAccessToken, setSigningIn } from '../firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, sendPasswordResetEmail } from 'firebase/auth';
-import { Wallet, AlertTriangle, Smartphone, Mail, Globe, X, Check } from 'lucide-react';
+import { Wallet, AlertTriangle, Smartphone, Mail, Globe, X, Check, Code } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { motion } from 'motion/react';
@@ -417,7 +417,7 @@ export default function Login({ onBackToHome }: { onBackToHome?: () => void }) {
                   </div>
                 </div>
 
-                <div className="mt-6 text-center flex flex-col gap-2">
+                <div className="mt-6 text-center flex flex-col items-center gap-2">
                   <Button
                     variant="link"
                     onClick={() => { setIsLogin(!isLogin); setError(''); }}

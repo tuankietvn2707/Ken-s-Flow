@@ -3,7 +3,19 @@ import { motion, AnimatePresence } from 'motion/react';
 import { History, Smartphone, Bell, Lock, LogOut } from 'lucide-react';
 import { SetPasswordModal } from '../auth/SetPasswordModal';
 
-export function UserMenu({ user, handleLogout, onViewHistory, onShowInstallGuide, onOpenNotificationSettings }: { user: any, handleLogout: () => void, onViewHistory: () => void, onShowInstallGuide?: () => void, onOpenNotificationSettings?: () => void }) {
+export function UserMenu({ 
+  user, 
+  handleLogout, 
+  onViewHistory, 
+  onShowInstallGuide, 
+  onOpenNotificationSettings
+}: { 
+  user: any, 
+  handleLogout: () => void, 
+  onViewHistory: () => void, 
+  onShowInstallGuide?: () => void, 
+  onOpenNotificationSettings?: () => void
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
