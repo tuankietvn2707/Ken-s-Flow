@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { SalarySlip } from '../types';
 import { Plus, Pencil, Trash, Banknote, Calendar, CheckCircle2, CircleDashed, TrendingUp, TrendingDown, DollarSign, Calculator, Receipt, Building, PartyPopper } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -8,89 +8,7 @@ import { Input } from './ui/Input';
 import { Modal } from './ui/Modal';
 import { NumberTicker } from './ui/NumberTicker';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-
-function PaydayCountdown() {
-  const [daysLeft, setDaysLeft] = useState<number>(0);
-  const [isPayday, setIsPayday] = useState(false);
-
-  useEffect(() => {
-    const calculateDays = () => {
-      const today = new Date();
-      const currentYear = today.getFullYear();
-      const currentMonth = today.getMonth();
-      const currentDay = today.getDate();
-      
-      let nextPayday = new Date(currentYear, currentMonth, 10);
-      
-      if (currentDay > 10) {
-        nextPayday = new Date(currentYear, currentMonth + 1, 10);
-      }
-      
-      const diffTime = nextPayday.getTime() - today.getTime();
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      
-      if (currentDay === 10) {
-        setDaysLeft(0);
-        setIsPayday(true);
-      } else {
-        setDaysLeft(diffDays);
-        setIsPayday(false);
-      }
-    };
-    
-    calculateDays();
-    const timer = setInterval(calculateDays, 1000 * 60 * 60); // Check every hour
-    return () => clearInterval(timer);
-  }, []);
-
-  return (
-    <motion.div 
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={`relative overflow-hidden rounded-[24px] border-2 border-b-[8px] p-6 mb-8 flex flex-col sm:flex-row items-center justify-between gap-6 transition-all ${
-        isPayday 
-          ? 'bg-amber-100 border-amber-300 border-b-amber-400' 
-          : 'bg-indigo-50 border-indigo-200 border-b-indigo-300'
-      }`}
-    >
-      <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_1px_1px,#000_1px,transparent_0)] [background-size:20px_20px] mix-blend-overlay"></div>
-      
-      <div className="relative z-10 flex items-center gap-5">
-        <motion.div 
-          animate={isPayday ? { scale: [1, 1.2, 1], rotate: [0, 10, -10, 0] } : { y: [0, -5, 0] }}
-          transition={isPayday ? { repeat: Infinity, duration: 1.5 } : { repeat: Infinity, duration: 3, ease: "easeInOut" }}
-          className={`w-16 h-16 rounded-[20px] flex items-center justify-center border-2 border-b-[6px] shadow-sm ${
-            isPayday 
-              ? 'bg-amber-400 border-amber-500 border-b-amber-600 text-white' 
-              : 'bg-indigo-400 border-indigo-500 border-b-indigo-600 text-white'
-          }`}
-        >
-          {isPayday ? <PartyPopper className="w-8 h-8" /> : <Banknote className="w-8 h-8" />}
-        </motion.div>
-        
-        <div>
-          <h3 className="text-xl font-black text-slate-800 tracking-tight">
-            {isPayday ? 'Hôm nay là Ngày Nhận Lương! 🎉' : 'Đếm ngược ngày nhận lương'}
-          </h3>
-          <p className="text-sm font-bold text-slate-500 mt-1">
-            {isPayday ? 'Chúc mừng bạn đã hoàn thành xuất sắc tháng làm việc vừa qua!' : 'Cố gắng lên, sắp đến ngày 10 rồi! (Thường trả lương vào mùng 10 hàng tháng)'}
-          </p>
-        </div>
-      </div>
-
-      {!isPayday && (
-        <div className="relative z-10 flex gap-3">
-          <div className="flex flex-col items-center bg-white border-2 border-slate-200 border-b-[6px] border-b-slate-300 rounded-2xl p-4 min-w-[100px]">
-            <span className="text-4xl font-black text-indigo-500 tabular-nums tracking-tighter">
-              {daysLeft}
-            </span>
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Ngày</span>
-          </div>
-        </div>
-      )}
-    </motion.div>
-  );
-}
+import { PaydayCountdown } from './PaydayCountdown';
 
 interface Props {
   salarySlips: SalarySlip[];

@@ -33,6 +33,7 @@ import { Input } from './components/ui/Input';
 import { Modal } from './components/ui/Modal';
 import FinanceHistory from './components/FinanceHistory';
 import NotificationSettingsModal from './components/NotificationSettingsModal';
+import { SoundSettingsModal } from './components/SoundSettingsModal';
 
 
 
@@ -55,6 +56,7 @@ const createStudentNotification = async (tutorId: string, studentId: string, tit
 
 export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(soundEffects.isEnabled());
+  const [isSoundSettingsOpen, setIsSoundSettingsOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [displayName, setDisplayName] = useState<string>('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -1461,6 +1463,7 @@ export default function App() {
                 onViewHistory={() => setIsGlobalHistoryOpen(true)} 
                 onShowInstallGuide={handleInstallClick}
                 onOpenNotificationSettings={() => setIsNotificationSettingsOpen(true)}
+                onOpenSoundSettings={() => setIsSoundSettingsOpen(true)}
               />
             </div>
           </div>
@@ -1877,7 +1880,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.11.2</span>
+            <span>Version v1.11.5</span>
           </div>
         </footer>
       </main>
@@ -1908,6 +1911,12 @@ export default function App() {
         onClose={() => setIsNotificationSettingsOpen(false)}
         onSendImmediateTest={sendImmediateExpenseReminder}
       />
+
+      <AnimatePresence>
+        {isSoundSettingsOpen && (
+          <SoundSettingsModal onClose={() => setIsSoundSettingsOpen(false)} />
+        )}
+      </AnimatePresence>
 
 
       {/* Global Loading Overlay */}

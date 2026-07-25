@@ -10,6 +10,7 @@ import { ClassSession } from '../../types';
 import { AudioRecorder } from './AudioRecorder';
 import { Button } from '../ui/Button';
 import RichTextEditor from '../ui/RichTextEditor';
+import { soundEffects } from '../../utils/soundEffects';
 
 type MascotSpecies = 'owl' | 'dolphin' | 'parrot';
 
@@ -25,87 +26,18 @@ interface DuolingoQuizProps {
   onClose: () => void;
 }
 
-// Synthesis audio engine for Duolingo-style motivational game sounds
+// Synthesis audio engine delegating to customizable soundEffects manager
 const playSynthSound = (type: 'correct' | 'wrong' | 'complete' | 'click' | 'popup') => {
-  try {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextClass) return;
-    const ctx = new AudioContextClass();
-    const now = ctx.currentTime;
-
-    if (type === 'click') {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(600, now);
-      osc.frequency.exponentialRampToValueAtTime(300, now + 0.05);
-      gain.gain.setValueAtTime(0.04, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-      osc.start(now);
-      osc.stop(now + 0.05);
-    } else if (type === 'popup') {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(350, now);
-      osc.frequency.exponentialRampToValueAtTime(700, now + 0.08);
-      gain.gain.setValueAtTime(0.05, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.start(now);
-      osc.stop(now + 0.08);
-    } else if (type === 'correct') {
-      // Sparkling Duolingo-style arpeggio (C5 -> E5 -> G5 -> C6)
-      const notes = [523.25, 659.25, 783.99, 1046.50];
-      notes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.07);
-        gain.gain.setValueAtTime(0.08, now + idx * 0.07);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.35);
-        osc.start(now + idx * 0.07);
-        osc.stop(now + idx * 0.07 + 0.35);
-      });
-    } else if (type === 'wrong') {
-      // Soft warning buzzer chords
-      const freqs = [180, 175];
-      freqs.forEach((freq) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(freq, now);
-        osc.frequency.linearRampToValueAtTime(freq - 40, now + 0.25);
-        gain.gain.setValueAtTime(0.07, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-        osc.start(now);
-        osc.stop(now + 0.25);
-      });
-    } else if (type === 'complete') {
-      // Victory arpeggiated chord
-      const victoryNotes = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
-      victoryNotes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
-        gain.gain.setValueAtTime(0.07, now + idx * 0.09);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.6);
-        osc.start(now + idx * 0.09);
-        osc.stop(now + idx * 0.09 + 0.6);
-      });
-    }
-  } catch (e) {
-    console.warn("Synth audio play failed:", e);
+  if (type === 'correct') {
+    soundEffects.playCorrect();
+  } else if (type === 'wrong') {
+    soundEffects.playWrong();
+  } else if (type === 'complete') {
+    soundEffects.playQuizComplete();
+  } else if (type === 'click') {
+    soundEffects.playClick();
+  } else if (type === 'popup') {
+    soundEffects.playTab();
   }
 };
 

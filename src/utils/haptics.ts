@@ -80,6 +80,13 @@ class HapticsManager {
   notificationWarning() {
     this.vibrate([25, 50, 25]);
   }
+
+  /**
+   * Error notification pattern
+   */
+  notificationError() {
+    this.vibrate([30, 40, 30, 40, 30]);
+  }
 }
 
 export const haptics = new HapticsManager();

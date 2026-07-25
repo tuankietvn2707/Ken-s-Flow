@@ -12,7 +12,7 @@ import {
   QrCode, CreditCard, Copy, ExternalLink, ShieldCheck, Maximize2, Bell, BellOff,
   Eye, EyeOff, Search, Award, Home, ChevronDown, User, MapPin, GraduationCap, Briefcase,
   Camera, ArrowUp, Smile, Sparkles, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Mic, Square,
-  Flame, Trophy, Coins
+  Flame, Trophy, Coins, Volume2
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -24,6 +24,7 @@ import { type ClassValue, clsx } from "clsx"
 import { toast } from 'sonner';
 import { downloadBase64File } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
+import { SoundSettingsModal } from './SoundSettingsModal';
 import ClientPortal from './ClientPortal';
 import { HistoryTab } from './student-portal/HistoryTab';
 import { PaymentTab } from './student-portal/PaymentTab';
@@ -36,6 +37,7 @@ import { useSystemNotifications } from '../hooks/useSystemNotifications';
 
 export default function StudentPortal({ tutorId, studentId }: Props) {
   const [student, setStudent] = useState<Student | null>(null);
+  const [isSoundSettingsOpen, setIsSoundSettingsOpen] = useState(false);
   const [classes, setClasses] = useState<ClassSession[]>([]);
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(null);
   const [paymentError, setPaymentError] = useState<string>('');
@@ -1398,6 +1400,13 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             </div>
 
             <div className="flex items-center gap-2 border-l border-slate-100 pl-2">
+              <button
+                onClick={() => setIsSoundSettingsOpen(true)}
+                className="w-9 h-9 rounded-full bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-600 hover:text-amber-600 hover:bg-amber-50 hover:border-amber-200 transition-all cursor-pointer shadow-xs active:scale-95"
+                title="Cài đặt hiệu ứng âm thanh"
+              >
+                <Volume2 className="w-4 h-4" />
+              </button>
               <StudentNotificationBell tutorId={tutorId} studentId={studentId} onNavigateToHomework={handleNavigateToHomework} />
               <div 
                 onClick={() => setActivePortalTab('profile')}
@@ -2491,9 +2500,16 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.11.2</span>
+          <span>Version v1.11.5</span>
         </div>
       </footer>
+
+      {/* Sound Settings Modal */}
+      <AnimatePresence>
+        {isSoundSettingsOpen && (
+          <SoundSettingsModal onClose={() => setIsSoundSettingsOpen(false)} />
+        )}
+      </AnimatePresence>
 
       {/* Scroll to Top Button (Mobile) */}
       <AnimatePresence>

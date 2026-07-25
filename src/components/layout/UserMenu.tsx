@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { History, Smartphone, Bell, Lock, LogOut } from 'lucide-react';
+import { History, Smartphone, Bell, Lock, LogOut, Volume2 } from 'lucide-react';
 import { SetPasswordModal } from '../auth/SetPasswordModal';
 
 export function UserMenu({ 
@@ -8,13 +8,15 @@ export function UserMenu({
   handleLogout, 
   onViewHistory, 
   onShowInstallGuide, 
-  onOpenNotificationSettings
+  onOpenNotificationSettings,
+  onOpenSoundSettings
 }: { 
   user: any, 
   handleLogout: () => void, 
   onViewHistory: () => void, 
   onShowInstallGuide?: () => void, 
-  onOpenNotificationSettings?: () => void
+  onOpenNotificationSettings?: () => void,
+  onOpenSoundSettings?: () => void
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -122,6 +124,19 @@ export function UserMenu({
                 >
                   <div className="p-1.5 bg-slate-100 rounded-lg text-slate-500"><Bell className="w-4 h-4" /></div>
                   Cài đặt thông báo
+                </button>
+              )}
+
+              {onOpenSoundSettings && (
+                <button
+                  onClick={() => {
+                    setIsOpen(false);
+                    onOpenSoundSettings();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-sky-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                >
+                  <div className="p-1.5 bg-amber-100 rounded-lg text-amber-600"><Volume2 className="w-4 h-4" /></div>
+                  Cài đặt hiệu ứng Âm thanh
                 </button>
               )}
 
