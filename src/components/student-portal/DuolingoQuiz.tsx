@@ -169,11 +169,39 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     setIncorrectQuestionIds([]);
     setReviewRoundActive(false);
     setRoundNumber(1);
-    setCurrentIndex(0);
+    
+    // Auto-navigate to first unanswered question if returning to a draft homework
+    if (initialShuffledQuestions && initialShuffledQuestions.length > 0) {
+      const firstUnanswered = initialShuffledQuestions.findIndex(q => {
+        if (!q) return false;
+        const qType = q.type || 'multiple-choice';
+        if (qType === 'multiple-choice') {
+          return quizAnswers[q.id] === undefined || quizAnswers[q.id] === -1;
+        } else if (qType === 'cloze') {
+          const val = quizAnswers[q.id];
+          try {
+            const obj = JSON.parse(String(val || '{}'));
+            return Object.keys(obj).length === 0;
+          } catch (e) {
+            return true;
+          }
+        } else {
+          return quizAnswers[q.id] === undefined || String(quizAnswers[q.id]).trim() === '';
+        }
+      });
+      if (firstUnanswered !== -1) {
+        setCurrentIndex(firstUnanswered);
+      } else {
+        setCurrentIndex(0);
+      }
+    } else {
+      setCurrentIndex(0);
+    }
+
     setFirstAttemptWrongIds([]);
     setEditingQuestionId(null);
     setAnimatedCorrectCount(0);
-  }, [initialShuffledQuestions]);
+  }, [cls.id]);
 
   const isQuestionAnswered = (q: any) => {
     if (!q) return false;
@@ -498,10 +526,12 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   const currentTextValue = quizAnswers[currentQuestion?.id] || '';
 
   // Calculate completeness progress
-  const answeredCount = correctQuestionIds.length;
+  const answeredCount = (cls.homeworkQuiz || []).filter(q => isQuestionAnswered(q)).length;
   const totalUniqueQuestions = cls.homeworkQuiz?.length || 1;
-  const progressPercentage = Math.min(100, Math.round((correctQuestionIds.length / totalUniqueQuestions) * 100));
-  const remainingCount = Math.max(0, totalUniqueQuestions - correctQuestionIds.length);
+  const progressPercentage = showScoreCard || answeredCount >= totalUniqueQuestions 
+    ? 100 
+    : Math.min(100, Math.round((answeredCount / totalUniqueQuestions) * 100));
+  const remainingCount = Math.max(0, totalUniqueQuestions - answeredCount);
 
   // Slide transition variants for motion
   const slideVariants = {
@@ -641,19 +671,19 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                       const isCorrect = currentQuestion.correctOptionIndex === oIndex;
 
                       // Duolingo colors after checking
-                      let cardBorder = 'border-slate-200 border-b-6 hover:border-slate-300 bg-white';
+                      let cardBorder = 'border-slate-200 border-b-8 hover:border-sky-300 bg-white hover:bg-sky-50/20';
                       if (isActive) {
-                        cardBorder = 'border-sky-500 border-b-6 bg-sky-50/50 shadow-md';
+                        cardBorder = 'border-sky-500 border-b-8 bg-sky-50 shadow-md ring-2 ring-sky-200/50';
                       }
                       if (isChecked) {
                         if (isActive && isCorrect) {
-                          cardBorder = 'border-emerald-500 border-b-6 bg-emerald-50/40 text-emerald-900';
+                          cardBorder = 'border-emerald-500 border-b-8 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-200/50 shadow-md';
                         } else if (isActive && !isCorrect) {
-                          cardBorder = 'border-rose-500 border-b-6 bg-rose-50/40 text-rose-900';
+                          cardBorder = 'border-rose-500 border-b-8 bg-rose-50 text-rose-900 ring-2 ring-rose-200/50 shadow-md';
                         } else if (isCorrect) {
-                          cardBorder = 'border-emerald-500 border-b-6 bg-emerald-50/20';
+                          cardBorder = 'border-emerald-400 border-b-8 bg-emerald-50/40 opacity-80';
                         } else {
-                          cardBorder = 'border-slate-100 border-b-6 bg-slate-50/20 text-slate-300 opacity-60';
+                          cardBorder = 'border-slate-100 border-b-8 bg-slate-50 text-slate-400 opacity-50';
                         }
                       }
 
@@ -661,7 +691,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                         <motion.button
                           key={oIndex}
                           whileHover={!isChecked ? { scale: 1.02, y: -2 } : {}}
-                          whileTap={!isChecked ? { scale: 0.98, y: 1 } : {}}
+                          whileTap={!isChecked ? { scale: 0.98, y: 2 } : {}}
                           disabled={isChecked}
                           type="button"
                           onClick={() => {
@@ -671,25 +701,25 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                             setMascotState('excited');
                             setTimeout(() => setMascotState('idle'), 1200);
                           }}
-                          className={`w-full p-6 rounded-3xl border-2 text-center flex flex-col items-center justify-between gap-3 transition-all cursor-pointer relative overflow-hidden group min-h-[170px] ${cardBorder}`}
+                          className={`w-full p-6 sm:p-8 rounded-[28px] border-2 text-center flex flex-col items-center justify-center gap-4 transition-all cursor-pointer relative overflow-hidden group min-h-[180px] ${cardBorder}`}
                         >
-                          <div className="absolute top-3 left-3 w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs transition-all border bg-slate-100 text-slate-500 border-slate-200">
+                          <div className={`absolute top-4 left-4 w-8 h-8 rounded-xl flex items-center justify-center font-black text-sm transition-all border-2 ${isActive ? 'bg-sky-100 text-sky-700 border-sky-200' : 'bg-slate-50 text-slate-400 border-slate-200 group-hover:border-sky-200 group-hover:text-sky-500'}`}>
                             {label}
                           </div>
 
                           <OptionParticles active={isActive} />
 
-                          <div className="text-5xl my-2 select-none filter drop-shadow-sm group-hover:scale-110 transition-transform z-10 relative">
+                          <div className="text-5xl sm:text-6xl my-2 select-none filter drop-shadow-sm group-hover:scale-110 transition-transform z-10 relative">
                             {emoji}
                           </div>
                           
-                          <span className={`text-sm sm:text-base font-black tracking-tight leading-tight block ${isActive ? 'text-sky-950' : 'text-slate-700'}`}>
+                          <span className={`text-base sm:text-xl md:text-2xl font-black tracking-tight leading-snug block z-10 relative px-2 ${isActive ? (isChecked ? (isCorrect ? 'text-emerald-950' : 'text-rose-950') : 'text-sky-950') : 'text-slate-700 group-hover:text-sky-900'}`}>
                             {opt}
                           </span>
 
                           {isActive && (
-                            <div className="absolute right-3 top-3 w-5 h-5 bg-sky-500 text-white rounded-full flex items-center justify-center shadow-xs">
-                              <Check className="w-3 h-3 stroke-[3]" />
+                            <div className={`absolute right-4 top-4 w-7 h-7 text-white rounded-full flex items-center justify-center shadow-sm ${isChecked ? (isCorrect ? 'bg-emerald-500' : 'bg-rose-500') : 'bg-sky-500'}`}>
+                              <Check className="w-4 h-4 stroke-[3]" />
                             </div>
                           )}
                         </motion.button>
@@ -699,8 +729,8 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                 )}
 
                 {currentType === 'fill-blank' && (
-                  <div className="space-y-4">
-                    <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Nhập câu trả lời của bạn</p>
+                  <div className="space-y-4 max-w-2xl mx-auto">
+                    <p className="text-sm font-black text-slate-400 uppercase tracking-widest text-center mb-6">Nhập câu trả lời của bạn</p>
                     <input
                       type="text"
                       placeholder="Gõ đáp án chính xác tại đây..."
@@ -709,14 +739,14 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                         const text = e.target.value;
                         setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: text }));
                       }}
-                      className="w-full px-6 py-4.5 rounded-2xl border-2 border-slate-200 text-lg font-extrabold focus:outline-none focus:ring-4 focus:ring-sky-100 focus:border-sky-400 transition-all bg-white text-slate-800"
+                      className="w-full px-8 py-6 rounded-3xl border-2 border-slate-200 text-xl md:text-3xl font-black text-center focus:outline-none focus:ring-4 focus:ring-sky-200/50 focus:border-sky-400 transition-all bg-slate-50/50 hover:bg-white text-sky-950 placeholder-slate-300 shadow-sm"
                     />
                   </div>
                 )}
 
                 {currentType === 'cloze' && (
-                  <div className="space-y-6">
-                    <div className="text-base font-extrabold text-slate-700 leading-loose whitespace-pre-wrap bg-slate-50/50 border border-slate-200 p-6 rounded-2xl shadow-sm">
+                  <div className="space-y-8">
+                    <div className="text-lg md:text-2xl font-extrabold text-slate-700 leading-loose md:leading-loose whitespace-pre-wrap bg-white border-2 border-slate-100 p-8 md:p-10 rounded-[32px] shadow-sm">
                       {(() => {
                         const text = currentQuestion.questionText || '';
                         const parts = text.split(/(\[\d+\])/g);
@@ -896,7 +926,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                               initial={{ scale: 0.8, opacity: 0 }}
                               animate={{ scale: 1, opacity: 1 }}
                               whileHover={{ scale: 1.05 }}
-                              className="px-3.5 py-1.5 bg-sky-500 text-white text-sm font-black rounded-xl shadow-xs border border-sky-500 hover:bg-sky-600 transition-colors cursor-pointer"
+                              className="px-5 py-2.5 md:px-6 md:py-3 bg-sky-500 text-white text-base md:text-lg font-black rounded-2xl shadow-sm border-2 border-sky-600 border-b-4 border-b-sky-700 hover:bg-sky-600 transition-all cursor-pointer active:translate-y-1 active:border-b-2"
                             >
                               {word}
                             </motion.button>
@@ -938,10 +968,10 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                                 }}
                                 whileHover={!isUsed ? { scale: 1.05, y: -2 } : {}}
                                 whileTap={!isUsed ? { scale: 0.95 } : {}}
-                                className={`px-4.5 py-2.5 text-sm font-black rounded-2xl border-2 transition-all ${
+                                className={`px-5 py-2.5 md:px-6 md:py-3 text-base md:text-lg font-black rounded-2xl transition-all ${
                                   isUsed
                                     ? 'bg-slate-200/50 border-slate-200 text-transparent select-none pointer-events-none opacity-20'
-                                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:shadow-md cursor-pointer shadow-xs'
+                                    : 'bg-white text-slate-800 border-2 border-slate-200 border-b-4 border-b-slate-300 hover:border-sky-300 hover:bg-sky-50/50 cursor-pointer shadow-xs active:translate-y-1 active:border-b-2'
                                 }`}
                               >
                                 {word}
@@ -1002,29 +1032,30 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <h3 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight">Cổng Học Viên Hoàn Tất! 🎉</h3>
-                <p className="text-slate-500 font-bold max-w-md mx-auto leading-relaxed text-sm">
+              <div className="space-y-3">
+                <h3 className="text-3xl md:text-4xl font-black bg-clip-text text-transparent bg-gradient-to-r from-emerald-600 via-sky-600 to-indigo-600 tracking-tight drop-shadow-sm pb-1">Cổng Bài Tập Hoàn Tất! 🎉</h3>
+                <p className="text-slate-600 font-bold max-w-md mx-auto leading-relaxed text-[15px]">
                   Chúc mừng bạn đã hoàn thành bài tập lần này một cách xuất sắc! Hãy xem lại kết quả chi tiết bên dưới nhé.
                 </p>
               </div>
 
               {/* Ticking score counter display for auto-graded questions */}
-              <div className="bg-gradient-to-br from-indigo-50 to-sky-50 border border-indigo-100/60 p-5 rounded-3xl text-center space-y-3 shadow-inner">
-                <h4 className="text-xs font-black text-indigo-950 uppercase tracking-wider">
+              <div className="bg-gradient-to-br from-indigo-50/80 to-sky-50/80 border-2 border-indigo-100 p-8 rounded-3xl text-center space-y-4 shadow-sm relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+                <h4 className="text-sm font-black text-indigo-900 uppercase tracking-widest relative z-10">
                   Kết quả Trắc nghiệm tự động ⚡
                 </h4>
-                <div className="flex justify-center items-baseline gap-2">
+                <div className="flex justify-center items-baseline gap-3 relative z-10">
                   <motion.span 
-                    className="text-5xl font-black text-indigo-600 font-mono"
+                    className="text-6xl md:text-7xl font-black text-indigo-600 font-mono drop-shadow-sm"
                     animate={{ scale: [1.1, 1] }}
                     transition={{ duration: 0.2 }}
                   >
                     {animatedCorrectCount}
                   </motion.span>
-                  <span className="text-xl text-slate-400 font-bold font-mono">/ {autoGradedQuestions.length} câu đúng</span>
+                  <span className="text-2xl md:text-3xl text-slate-400 font-bold font-mono">/ {autoGradedQuestions.length} câu đúng</span>
                 </div>
-                <p className="text-[11px] font-bold text-indigo-700/80">
+                <p className="text-xs md:text-sm font-bold text-indigo-700/80 relative z-10 max-w-sm mx-auto">
                   {animatedCorrectCount === autoGradedQuestions.length && autoGradedQuestions.length > 0
                     ? 'Tuyệt đỉnh phản xạ! Bạn đạt điểm số tuyệt đối trắc nghiệm rồi! 👑🔥' 
                     : 'Bộ não của bạn đã nỗ lực vô cùng xuất sắc! Hãy tiếp tục phát huy nhé!'}
@@ -1033,29 +1064,29 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
 
               {/* Subjective/Essay questions list (Mục chờ chấm) */}
               {subjectiveQuestions.length > 0 && (
-                <div className="space-y-4 pt-4 border-t border-slate-100 text-left">
+                <div className="space-y-5 pt-8 border-t-2 border-slate-100 text-left">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
-                      <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-3 h-3 rounded-full bg-amber-500 animate-pulse shadow-sm shadow-amber-200" />
+                      <h4 className="text-sm font-black text-slate-800 uppercase tracking-widest">
                         MỤC CHỜ CHẤM (Tự luận & Ghi âm) ⏳
                       </h4>
                     </div>
-                    <span className="text-[10px] font-black text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                    <span className="text-xs font-black text-amber-700 bg-amber-50 border-2 border-amber-200 px-3 py-1 rounded-lg shadow-sm">
                       {subjectiveQuestions.length} câu
                     </span>
                   </div>
-                  <p className="text-[11px] font-bold text-slate-400">
+                  <p className="text-xs font-bold text-slate-500">
                     Bạn có thể trực tiếp xem lại, chỉnh sửa nội dung bài viết tự luận hoặc thu âm lại trước khi nộp bài chính thức.
                   </p>
                   
-                  <div className="space-y-3">
+                  <div className="space-y-4 mt-2">
                     {subjectiveQuestions.map((q) => {
                       const isEditing = editingQuestionId === q.id;
                       const answer = quizAnswers[q.id] || '';
                       
                       return (
-                        <div key={q.id} className="text-left bg-slate-50 border border-slate-200/60 p-4 rounded-2xl space-y-3 transition-all hover:bg-slate-50/80">
+                        <div key={q.id} className="text-left bg-white border-2 border-slate-200 p-5 rounded-2xl space-y-4 transition-all hover:border-sky-300 hover:shadow-md shadow-sm">
                           <div className="flex justify-between items-start gap-4">
                             <div>
                               <span className="text-[10px] font-black text-indigo-600 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
@@ -1265,10 +1296,10 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                   type="button"
                   disabled={currentIndex === 0}
                   onClick={handlePrev}
-                  className={`px-5 py-3 rounded-2xl font-black text-sm border-2 transition-all flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-5 py-3 rounded-2xl font-black text-sm border-2 border-b-4 transition-all flex items-center gap-1.5 cursor-pointer ${
                     currentIndex === 0 
-                      ? 'border-slate-100 text-slate-300 pointer-events-none' 
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      ? 'border-slate-100 border-b-slate-200 text-slate-300 pointer-events-none' 
+                      : 'border-slate-200 border-b-slate-300 text-slate-600 hover:bg-slate-50 active:translate-y-0.5 active:border-b-2'
                   }`}
                 >
                   <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
@@ -1282,7 +1313,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                     handleSubmitQuiz(cls, true);
                   }}
                   disabled={submittingAnswer}
-                  className="hidden sm:flex px-4 py-3 rounded-2xl text-xs font-black bg-amber-50 border-2 border-amber-200 text-amber-700 hover:bg-amber-100 transition-all items-center gap-1 cursor-pointer"
+                  className="hidden sm:flex px-4 py-3 rounded-2xl text-xs font-black bg-amber-50 border-2 border-b-4 border-amber-200 border-b-amber-300 text-amber-700 hover:bg-amber-100 transition-all items-center gap-1 cursor-pointer active:translate-y-0.5 active:border-b-2"
                   title="Lưu nháp câu trả lời đã điền"
                 >
                   <Clock className="w-4 h-4 text-amber-600" />
@@ -1294,7 +1325,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                 <button
                   type="button"
                   onClick={checkCurrentAnswer}
-                  className="px-10 py-4 rounded-2xl font-black text-sm bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 hover:shadow-md text-white transition-all flex items-center gap-1.5 cursor-pointer active:border-b-0 active:translate-y-1"
+                  className="px-10 py-4 rounded-2xl font-black text-sm bg-emerald-500 hover:bg-emerald-600 border-2 border-emerald-600 border-b-4 border-b-emerald-700 hover:shadow-md text-white transition-all flex items-center gap-1.5 cursor-pointer active:border-b-2 active:translate-y-1"
                 >
                   {currentType === 'essay' || currentType === 'audio' ? 'LƯU ĐÁP ÁN' : 'KIỂM TRA ĐÁP ÁN'}
                   <Check className="w-4 h-4 stroke-[2.5]" />
@@ -1304,7 +1335,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                   type="button"
                   disabled={currentIndex === totalQuestions - 1}
                   onClick={handleNext}
-                  className="px-8 py-3.5 rounded-2xl font-black text-sm bg-slate-100 border-2 border-slate-200 text-slate-400 hover:bg-slate-200 hover:text-slate-600 transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="px-8 py-3.5 rounded-2xl font-black text-sm bg-slate-100 border-2 border-b-4 border-slate-200 border-b-slate-300 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-all flex items-center gap-1.5 cursor-pointer active:translate-y-0.5 active:border-b-2"
                 >
                   BỎ QUA / TIẾP TỤC
                   <ChevronRight className="w-4 h-4 stroke-[2.5]" />

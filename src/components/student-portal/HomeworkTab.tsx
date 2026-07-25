@@ -2,7 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   FileText, Calendar, Download, Send, ChevronDown, Star, Check, Mic, 
-  X, AlertTriangle, Upload, Clock, Paperclip, Award, BookOpen, Play
+  X, AlertTriangle, Upload, Clock, Paperclip, Award, BookOpen, Play, RotateCcw
 } from 'lucide-react';
 import { ClassSession } from '../../types';
 import { AudioRecorder } from './AudioRecorder';
@@ -38,6 +38,7 @@ interface HomeworkTabProps {
   handleSelectHomeworkForSubmission: (cls: ClassSession, type: 'file' | 'quiz') => void;
   handleSubmitQuiz: (cls: ClassSession, isDraft: boolean) => void;
   handleSubmitAnswer: (cls: ClassSession, isDraft: boolean) => void;
+  handleWithdrawSubmission: (cls: ClassSession, type: 'file' | 'quiz') => void;
   handleFileChange: (file: File) => void;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   expandedHomeworkIds: Record<string, boolean>;
@@ -124,6 +125,7 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
   handleSelectHomeworkForSubmission,
   handleSubmitQuiz,
   handleSubmitAnswer,
+  handleWithdrawSubmission,
   handleFileChange,
   fileInputRef,
   expandedHomeworkIds,
@@ -407,6 +409,22 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                         </button>
                       )}
 
+                      {/* Withdraw button for submitted Quiz */}
+                      {hasQuiz && quizSubmitted && (!isSelectedForSubmit || activeHomeworkFormType !== 'quiz') && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleWithdrawSubmission(cls, 'quiz');
+                          }}
+                          className="px-4 py-2.5 text-xs font-black rounded-xl transition-all flex items-center gap-1.5 cursor-pointer border bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200/90 shadow-xs active:scale-95"
+                          title="Rút lại bài làm trắc nghiệm đã nộp để chỉnh sửa và làm lại"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
+                          <span>Rút bài trắc nghiệm để sửa</span>
+                        </button>
+                      )}
+
                       {hasFile && (!cls.studentSubmission || cls.studentSubmission.isDraft) && (!isSelectedForSubmit || activeHomeworkFormType !== 'file') && (
                         <button
                           type="button"
@@ -418,6 +436,22 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                         >
                           <Send className="w-4 h-4" />
                           {cls.studentSubmission?.isDraft ? 'Tiếp tục làm/nộp bài' : 'Nộp bài tự luận/file'}
+                        </button>
+                      )}
+
+                      {/* Withdraw button for submitted File/Essay */}
+                      {hasFile && fileSubmitted && (!isSelectedForSubmit || activeHomeworkFormType !== 'file') && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleWithdrawSubmission(cls, 'file');
+                          }}
+                          className="px-4 py-2.5 text-xs font-black rounded-xl transition-all flex items-center gap-1.5 cursor-pointer border bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200/90 shadow-xs active:scale-95"
+                          title="Rút lại bài làm tự luận đã nộp để chỉnh sửa và nộp lại"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
+                          <span>Rút bài tự luận để sửa</span>
                         </button>
                       )}
 

@@ -29,6 +29,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   const [zoomedQr, setZoomedQr] = useState(false);
   const [qrSecondsRemaining, setQrSecondsRemaining] = useState<number>(300);
   const [qrNonce, setQrNonce] = useState<number>(() => Date.now());
+  const [isQrExpired, setIsQrExpired] = useState<boolean>(false);
   const [isQrRefreshing, setIsQrRefreshing] = useState<boolean>(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
@@ -43,8 +44,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
     const timer = setInterval(() => {
       setQrSecondsRemaining((prev) => {
         if (prev <= 1) {
-          handleRefreshClientQr(true);
-          return 300;
+          setIsQrExpired(true);
+          return 0;
         }
         return prev - 1;
       });
@@ -56,6 +57,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
     setIsQrRefreshing(true);
     setQrNonce(Date.now());
     setQrSecondsRemaining(300);
+    setIsQrExpired(false);
     if (isAuto) {
       toast.info('Đã tự động làm mới mã QR động để bảo mật giao dịch!');
     } else {
@@ -351,21 +353,25 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
     return mapping[id.toLowerCase()] || id.toUpperCase();
   };
 
-  const getTransferNote = () => {
+  const getTransferNote = (suffix?: string) => {
     if (!paymentSettings || !student) return '';
     const template = paymentSettings.transferNoteTemplate || 'TTHocphi [Tên học sinh]';
-    return template.replace(/\[Tên học sinh\]/g, studentFullName)
+    let base = template.replace(/\[Tên học sinh\]/g, studentFullName)
                    .normalize("NFD")
                    .replace(/[\u0300-\u036f]/g, "")
                    .replace(/đ/g, 'd')
                    .replace(/Đ/g, 'D')
                    .replace(/[^a-zA-Z0-9 ]/g, '')
                    .toUpperCase();
+    if (suffix) {
+      base += ` ${suffix}`;
+    }
+    return base;
   };
 
   const downloadQrCode = async () => {
     if (!paymentSettings) return;
-    const qrUrl = `https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`;
+    const qrUrl = `https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote(qrNonce.toString().slice(-4)))}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`;
     try {
       const response = await fetch(qrUrl);
       const blob = await response.blob();
@@ -399,7 +405,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         type: 'payment',
         message: `${studentFullName || 'Khách hàng'} đã báo chuyển khoản thanh toán số tiền ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(unpaidTotal || 0)} cho ${unpaidClassesCount} buổi học/phiên dịch vụ.`,
         amount: unpaidTotal || 0,
-        transferNote: getTransferNote() || 'THANH TOAN',
+        transferNote: getTransferNote(qrNonce.toString().slice(-4)) || 'THANH TOAN',
         timestamp: new Date().toISOString(),
         status: 'pending',
         classesCount: Number(unpaidClassesCount) || 0,
@@ -1095,11 +1101,11 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                           <div className="p-3.5 bg-gradient-to-r from-amber-50 to-orange-50/50 rounded-2xl border border-amber-200/80 flex items-center justify-between gap-2 shadow-xs">
                             <div>
                               <span className="text-xs font-bold text-amber-800 uppercase tracking-tight block">Nội dung chuyển khoản chuẩn:</span>
-                              <span className="text-slate-900 font-mono font-extrabold text-base tracking-wide">{getTransferNote()}</span>
+                              <span className="text-slate-900 font-mono font-extrabold text-base tracking-wide">{getTransferNote(qrNonce.toString().slice(-4))}</span>
                             </div>
                             <button
                               type="button"
-                              onClick={() => copyToClipboard(getTransferNote(), 'nội dung chuyển khoản', 'note')}
+                              onClick={() => copyToClipboard(getTransferNote(qrNonce.toString().slice(-4)), 'nội dung chuyển khoản', 'note')}
                               className="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer border-none shrink-0"
                             >
                               {copiedField === 'note' ? (
@@ -1132,9 +1138,11 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                             <Lock className="w-3.5 h-3.5" />
                             <span className="font-extrabold">Mã QR Động Bảo Mật</span>
                           </div>
-                          <div className="flex items-center gap-1 font-mono font-black text-sky-700 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-100">
-                            <Clock className="w-3.5 h-3.5 animate-pulse text-sky-600" />
-                            <span>{formatQrTime(qrSecondsRemaining)}</span>
+                          <div className={`flex items-center gap-1 font-mono font-black text-xs px-2 py-0.5 rounded-lg border ${
+                            isQrExpired ? 'bg-rose-50 text-rose-600 border-rose-200 animate-pulse' : 'bg-sky-50 text-sky-700 border-sky-100'
+                          }`}>
+                            <Clock className="w-3.5 h-3.5 text-sky-600" />
+                            <span>{isQrExpired ? 'HẾT HẠN' : formatQrTime(qrSecondsRemaining)}</span>
                           </div>
                         </div>
 
@@ -1142,27 +1150,49 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                         <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden mb-3">
                           <div 
                             className={`h-full transition-all duration-1000 ${
-                              qrSecondsRemaining < 60 ? 'bg-rose-500' : qrSecondsRemaining < 120 ? 'bg-amber-500' : 'bg-emerald-500'
+                              isQrExpired ? 'bg-rose-500' : qrSecondsRemaining < 60 ? 'bg-rose-500' : qrSecondsRemaining < 120 ? 'bg-amber-500' : 'bg-emerald-500'
                             }`}
-                            style={{ width: `${(qrSecondsRemaining / 300) * 100}%` }}
+                            style={{ width: `${isQrExpired ? 0 : (qrSecondsRemaining / 300) * 100}%` }}
                           />
                         </div>
 
                         {/* QR Image Frame */}
                         <div 
                           className="relative group cursor-zoom-in overflow-hidden rounded-2xl w-full flex justify-center bg-white border border-slate-200 p-3 shadow-inner"
-                          onClick={() => setZoomedQr(true)}
+                          onClick={() => {
+                            if (!isQrExpired) setZoomedQr(true);
+                          }}
                         >
                           <img
-                            src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`}
+                            src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote(qrNonce.toString().slice(-4)))}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`}
                             alt="VietQR Payment"
-                            className={`w-48 h-48 sm:w-52 sm:h-52 object-contain transition-all group-hover:scale-105 duration-200 ${isQrRefreshing ? 'opacity-30 blur-xs' : 'opacity-100'}`}
+                            className={`w-48 h-48 sm:w-52 sm:h-52 object-contain transition-all group-hover:scale-105 duration-200 ${
+                              isQrExpired ? 'filter blur-md opacity-20' : isQrRefreshing ? 'opacity-30 blur-xs' : 'opacity-100'
+                            }`}
                             referrerPolicy="no-referrer"
                           />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center text-white rounded-2xl font-bold text-xs gap-1.5">
-                            <Maximize2 className="w-5 h-5" />
-                            <span>Phóng to QR</span>
-                          </div>
+
+                          {/* Expired Overlay */}
+                          {isQrExpired ? (
+                            <div 
+                              onClick={() => handleRefreshClientQr(false)}
+                              className="absolute inset-0 bg-slate-900/80 backdrop-blur-xs flex flex-col items-center justify-center p-4 text-center text-white cursor-pointer rounded-2xl group/overlay"
+                            >
+                              <div className="w-11 h-11 rounded-full bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300 mb-2 group-hover/overlay:scale-110 transition-transform">
+                                <Lock className="w-6 h-6" />
+                              </div>
+                              <p className="text-sm font-black text-rose-200">Mã QR đã hết hạn!</p>
+                              <p className="text-xs text-slate-300 mt-1 font-medium leading-tight px-2">Bấm vào đây để tạo mã QR động mới nhằm giữ an toàn thông tin.</p>
+                              <div className="mt-3 px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-md">
+                                <RefreshCw className="w-3.5 h-3.5" /> Tạo mã mới
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center text-white rounded-2xl font-bold text-xs gap-1.5">
+                              <Maximize2 className="w-5 h-5" />
+                              <span>Phóng to QR</span>
+                            </div>
+                          )}
                         </div>
 
                         {/* Refresh & Security Action Row */}
@@ -1271,7 +1301,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.11.7</span>
+          <span>Version v1.12.0</span>
         </div>
       </footer>
 
@@ -1536,13 +1566,22 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
               </button>
 
               <h4 className="text-sm font-black text-slate-800 mb-4 mt-2">MÃ QR THANH TOÁN VIETQR CHUẨN</h4>
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 inline-block">
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 inline-block relative">
                 <img
-                  src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
+                  src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote(qrNonce.toString().slice(-4)))}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`}
                   alt="VietQR Zoomed"
-                  className="w-72 h-72 object-contain mx-auto"
+                  className={`w-72 h-72 object-contain mx-auto ${isQrExpired ? 'filter blur-md opacity-20' : ''}`}
                   referrerPolicy="no-referrer"
                 />
+                {isQrExpired && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-4">
+                    <div className="bg-slate-900/90 text-rose-300 px-6 py-4 rounded-2xl flex flex-col items-center text-center backdrop-blur-sm shadow-xl">
+                      <Lock className="w-8 h-8 mb-3 opacity-80" />
+                      <p className="font-bold text-lg text-rose-200">Mã QR đã hết hạn!</p>
+                      <p className="text-sm text-slate-300 mt-2 max-w-[250px]">Đóng để tải lại mã QR động bảo mật mới.</p>
+                    </div>
+                  </div>
+                )}
               </div>
               <p className="text-xs text-slate-500 font-bold mt-4 leading-relaxed px-4">
                 Quét bằng app ngân hàng bất kỳ để hoàn thành chuyển khoản an toàn.

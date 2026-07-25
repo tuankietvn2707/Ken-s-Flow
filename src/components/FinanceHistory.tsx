@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronRight, Clock, FileSpreadsheet, CheckCircle, Trash2, AlertTriangle } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Clock, FileSpreadsheet, CheckCircle, Trash2, AlertTriangle } from 'lucide-react';
 import { FinanceHistoryRecord, formatVND } from '../types';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
@@ -14,7 +14,21 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<FinanceHistoryRecord | null>(null);
   const [deletingRecordId, setDeletingRecordId] = useState<string | null>(null);
 
-  const groupedHistory = financeHistory.reduce((acc, record) => {
+  const itemsPerPage = 8;
+  const [currentPage, setCurrentPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(financeHistory.length / itemsPerPage));
+
+  React.useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [financeHistory.length, totalPages, currentPage]);
+
+  const paginatedHistory = React.useMemo(() => {
+    return financeHistory.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  }, [financeHistory, currentPage, itemsPerPage]);
+
+  const groupedHistory = paginatedHistory.reduce((acc, record) => {
     const dateStr = new Date(record.timestamp).toISOString().split('T')[0];
     const month = dateStr.substring(0, 7); // YYYY-MM
     if (!acc[month]) acc[month] = [];
@@ -113,6 +127,60 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
               </motion.div>
             ))}
           </div>
+          
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between mt-8 pt-6 border-t border-sky-100/30">
+              <p className="text-sm font-medium text-sky-900/60">
+                Hiển thị {((currentPage - 1) * itemsPerPage) + 1} - {Math.min(currentPage * itemsPerPage, financeHistory.length)} trong {financeHistory.length}
+              </p>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={currentPage === 1}
+                  className="h-9 w-9 p-0 rounded-xl"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </Button>
+                
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+                  if (page !== 1 && page !== totalPages && Math.abs(page - currentPage) > 1) {
+                    if (page === currentPage - 2 || page === currentPage + 2) {
+                      return <span key={page} className="px-1 text-slate-400">...</span>;
+                    }
+                    return null;
+                  }
+                  return (
+                    <Button
+                      key={page}
+                      variant={currentPage === page ? 'default' : 'ghost'}
+                      onClick={() => setCurrentPage(page)}
+                      className={`h-9 w-9 p-0 rounded-xl text-sm font-bold transition-all ${
+                        currentPage === page 
+                          ? 'bg-sky-500 text-white shadow-sm' 
+                          : 'text-sky-700 hover:bg-sky-50'
+                      }`}
+                    >
+                      {page}
+                    </Button>
+                  )
+                })}
+
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={currentPage === totalPages}
+                  className="h-9 w-9 p-0 rounded-xl"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </Button>
+              </div>
+            </div>
+          )}
+
         </div>
       </div>
       </motion.div>

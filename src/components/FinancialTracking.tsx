@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Student, ClassSession, formatVND, parseDateSafe } from '../types';
-import { CheckCircle, RotateCcw, CreditCard, QrCode, Save, Sparkles, AlertCircle, Check, ToggleLeft, Copy, GraduationCap, Briefcase, TrendingUp, Users } from 'lucide-react';
+import { CheckCircle, RotateCcw, CreditCard, QrCode, Save, Sparkles, AlertCircle, Check, ToggleLeft, Copy, GraduationCap, Briefcase, TrendingUp, Users, Clock, Lock, RefreshCw, ShieldCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Button } from './ui/Button';
 import { NumberTicker } from './ui/NumberTicker';
@@ -56,6 +56,49 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
   const [transferNoteTemplate, setTransferNoteTemplate] = useState('TTHocphi [Tên học sinh]');
   const [enabled, setEnabled] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Dynamic QR countdown timer state for teacher payment preview
+  const QR_SESSION_SECONDS = 300; // 5 minutes cycle
+  const [qrSecondsRemaining, setQrSecondsRemaining] = useState<number>(QR_SESSION_SECONDS);
+  const [qrNonce, setQrNonce] = useState<number>(() => Date.now());
+  const [isQrExpired, setIsQrExpired] = useState<boolean>(false);
+  const [isQrRefreshing, setIsQrRefreshing] = useState<boolean>(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setQrSecondsRemaining((prev) => {
+        if (prev <= 1) {
+          setIsQrExpired(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleResetTeacherQr = (isAuto = false) => {
+    setIsQrRefreshing(true);
+    setQrNonce(Date.now());
+    setQrSecondsRemaining(QR_SESSION_SECONDS);
+    setIsQrExpired(false);
+
+    if (isAuto) {
+      toast.info('Mã QR động đã tự động cập nhật phiên bảo mật mới!');
+    } else {
+      toast.success('Đã làm mới mã QR động bảo mật thành công!');
+    }
+
+    setTimeout(() => {
+      setIsQrRefreshing(false);
+    }, 400);
+  };
+
+  const formatQrTime = (totalSecs: number) => {
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
 
   const tutorId = auth.currentUser?.uid;
 
@@ -164,6 +207,32 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
 
   const studentFinancials = allFinancials.filter(f => f.student.role !== 'client');
   const clientFinancials = allFinancials.filter(f => f.student.role === 'client');
+
+  // Pagination for students
+  const [studentPage, setStudentPage] = useState(1);
+  const studentsPerPage = 10;
+  const totalStudentPages = Math.max(1, Math.ceil(studentFinancials.length / studentsPerPage));
+  
+  useEffect(() => {
+    if (studentPage > totalStudentPages) setStudentPage(totalStudentPages);
+  }, [studentFinancials.length, totalStudentPages, studentPage]);
+
+  const paginatedStudentFinancials = React.useMemo(() => {
+    return studentFinancials.slice((studentPage - 1) * studentsPerPage, studentPage * studentsPerPage);
+  }, [studentFinancials, studentPage, studentsPerPage]);
+
+  // Pagination for clients
+  const [clientPage, setClientPage] = useState(1);
+  const clientsPerPage = 10;
+  const totalClientPages = Math.max(1, Math.ceil(clientFinancials.length / clientsPerPage));
+
+  useEffect(() => {
+    if (clientPage > totalClientPages) setClientPage(totalClientPages);
+  }, [clientFinancials.length, totalClientPages, clientPage]);
+
+  const paginatedClientFinancials = React.useMemo(() => {
+    return clientFinancials.slice((clientPage - 1) * clientsPerPage, clientPage * clientsPerPage);
+  }, [clientFinancials, clientPage, clientsPerPage]);
 
   const hasClients = students.some(s => s.role === 'client');
 
@@ -370,7 +439,7 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            {studentFinancials.map(({ student, totalUnpaidSessions, totalOwed, potentialRevenue, unpaidClassIds, unpaidClasses, hasPaidClasses }) => (
+            {paginatedStudentFinancials.map(({ student, totalUnpaidSessions, totalOwed, potentialRevenue, unpaidClassIds, unpaidClasses, hasPaidClasses }) => (
               <motion.div
                 key={student.id}
                 initial={{ opacity: 0, y: 12 }}
@@ -479,6 +548,59 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                 </div>
               </motion.div>
             ))}
+            
+            {/* Student Pagination Controls */}
+            {totalStudentPages > 1 && (
+              <div className="flex items-center justify-between mt-4 bg-white/50 border border-slate-200/60 p-3 rounded-[16px]">
+                <p className="text-sm font-medium text-slate-500">
+                  Hiển thị {((studentPage - 1) * studentsPerPage) + 1} - {Math.min(studentPage * studentsPerPage, studentFinancials.length)} trong {studentFinancials.length}
+                </p>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setStudentPage(prev => Math.max(1, prev - 1))}
+                    disabled={studentPage === 1}
+                    className="h-8 w-8 p-0 rounded-lg"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </Button>
+                  
+                  {Array.from({ length: totalStudentPages }, (_, i) => i + 1).map((page) => {
+                    if (page !== 1 && page !== totalStudentPages && Math.abs(page - studentPage) > 1) {
+                      if (page === studentPage - 2 || page === studentPage + 2) {
+                        return <span key={page} className="px-1 text-slate-400">...</span>;
+                      }
+                      return null;
+                    }
+                    return (
+                      <Button
+                        key={page}
+                        variant={studentPage === page ? 'default' : 'ghost'}
+                        onClick={() => setStudentPage(page)}
+                        className={`h-8 w-8 p-0 rounded-lg text-sm font-bold transition-all ${
+                          studentPage === page 
+                            ? 'bg-sky-500 text-white shadow-sm' 
+                            : 'text-slate-500 hover:bg-slate-100'
+                        }`}
+                      >
+                        {page}
+                      </Button>
+                    )
+                  })}
+
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setStudentPage(prev => Math.min(totalStudentPages, prev + 1))}
+                    disabled={studentPage === totalStudentPages}
+                    className="h-8 w-8 p-0 rounded-lg"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -496,8 +618,8 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
               <p className="text-sm font-bold text-slate-400">No clients found.</p>
             </div>
           ) : (
-            <div className="flex flex-col gap-4">
-              {clientFinancials.map(({ student, totalUnpaidSessions, totalOwed, potentialRevenue, unpaidClassIds, unpaidClasses, hasPaidClasses }) => (
+          <div className="flex flex-col gap-4">
+              {paginatedClientFinancials.map(({ student, totalUnpaidSessions, totalOwed, potentialRevenue, unpaidClassIds, unpaidClasses, hasPaidClasses }) => (
                 <motion.div
                   key={student.id}
                   initial={{ opacity: 0, y: 12 }}
@@ -586,6 +708,59 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                   </div>
                 </motion.div>
               ))}
+              
+              {/* Client Pagination Controls */}
+              {totalClientPages > 1 && (
+                <div className="flex items-center justify-between mt-4 bg-white/50 border border-slate-200/60 p-3 rounded-[16px]">
+                  <p className="text-sm font-medium text-slate-500">
+                    Hiển thị {((clientPage - 1) * clientsPerPage) + 1} - {Math.min(clientPage * clientsPerPage, clientFinancials.length)} trong {clientFinancials.length}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setClientPage(prev => Math.max(1, prev - 1))}
+                      disabled={clientPage === 1}
+                      className="h-8 w-8 p-0 rounded-lg"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </Button>
+                    
+                    {Array.from({ length: totalClientPages }, (_, i) => i + 1).map((page) => {
+                      if (page !== 1 && page !== totalClientPages && Math.abs(page - clientPage) > 1) {
+                        if (page === clientPage - 2 || page === clientPage + 2) {
+                          return <span key={page} className="px-1 text-slate-400">...</span>;
+                        }
+                        return null;
+                      }
+                      return (
+                        <Button
+                          key={page}
+                          variant={clientPage === page ? 'default' : 'ghost'}
+                          onClick={() => setClientPage(page)}
+                          className={`h-8 w-8 p-0 rounded-lg text-sm font-bold transition-all ${
+                            clientPage === page 
+                              ? 'bg-indigo-500 text-white shadow-sm' 
+                              : 'text-slate-500 hover:bg-slate-100'
+                          }`}
+                        >
+                          {page}
+                        </Button>
+                      )
+                    })}
+
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setClientPage(prev => Math.min(totalClientPages, prev + 1))}
+                      disabled={clientPage === totalClientPages}
+                      className="h-8 w-8 p-0 rounded-lg"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -721,35 +896,93 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
 
           {/* Preview QR card */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center border-t lg:border-t-0 lg:border-l border-slate-100 pt-6 lg:pt-0 lg:pl-8">
-            <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-1.5">
+            <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-sky-500 animate-pulse" /> Live Preview (Demo Scan for 100k VND)
             </h4>
             
             {bankId && accountNo && accountName ? (
-              <div className="bg-slate-50/50 p-6 rounded-3xl border border-slate-100 flex flex-col items-center max-w-[280px] w-full text-center shadow-inner relative group">
+              <div className="bg-slate-50/50 p-5 rounded-3xl border border-slate-200/80 flex flex-col items-center max-w-[300px] w-full text-center shadow-sm relative group">
+                
+                {/* Security Header & Timer Badge */}
+                <div className="w-full mb-3 flex items-center justify-between bg-white px-3 py-2 rounded-2xl border border-slate-200/90 shadow-xs text-xs font-bold text-slate-700">
+                  <div className="flex items-center gap-1.5 text-emerald-700">
+                    <Lock className="w-3.5 h-3.5" />
+                    <span className="font-extrabold text-[11px]">QR Động Bảo Mật</span>
+                  </div>
+                  <div className={`flex items-center gap-1 font-mono font-black text-xs px-2 py-0.5 rounded-lg border ${
+                    isQrExpired ? 'bg-rose-50 text-rose-600 border-rose-200 animate-pulse' : 'bg-sky-50 text-sky-700 border-sky-100'
+                  }`}>
+                    <Clock className="w-3.5 h-3.5 text-sky-600" />
+                    <span>{isQrExpired ? 'HẾT HẠN' : formatQrTime(qrSecondsRemaining)}</span>
+                  </div>
+                </div>
+
+                {/* Progress bar */}
+                <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden mb-3">
+                  <div 
+                    className={`h-full transition-all duration-1000 ${
+                      isQrExpired ? 'bg-rose-500' : qrSecondsRemaining < 60 ? 'bg-rose-500' : qrSecondsRemaining < 120 ? 'bg-amber-500' : 'bg-emerald-500'
+                    }`}
+                    style={{ width: `${isQrExpired ? 0 : (qrSecondsRemaining / QR_SESSION_SECONDS) * 100}%` }}
+                  />
+                </div>
+
                 <button 
                   type="button"
-                  className="absolute top-2 right-2 p-1.5 bg-sky-100/60 text-sky-700 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer border-none outline-none" 
+                  className="absolute top-2 right-2 p-1.5 bg-sky-100/60 text-sky-700 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer border-none outline-none z-10" 
                   title="Copy Demo Link" 
                   onClick={() => {
-                    navigator.clipboard.writeText(`https://img.vietqr.io/image/${getVietQrBankId(bankId)}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi&accountName=${encodeURIComponent(accountName)}`);
+                    navigator.clipboard.writeText(`https://img.vietqr.io/image/${getVietQrBankId(bankId)}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi%20${qrNonce.toString().slice(-4)}&accountName=${encodeURIComponent(accountName)}&t=${qrNonce}`);
                     toast.success('Copied demo QR link!');
                   }}
                 >
                   <Copy className="w-3.5 h-3.5" />
                 </button>
                 
-                <div className="bg-white/80 backdrop-blur-xl p-3 rounded-2xl border border-slate-100 shadow-md">
+                {/* QR Container with Expired Overlay */}
+                <div className="relative bg-white/80 backdrop-blur-xl p-3 rounded-2xl border border-slate-200 shadow-md w-full flex justify-center overflow-hidden">
                   <img
-                    src={`https://img.vietqr.io/image/${getVietQrBankId(bankId)}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi&accountName=${encodeURIComponent(accountName)}`}
+                    src={`https://img.vietqr.io/image/${getVietQrBankId(bankId)}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi%20${qrNonce.toString().slice(-4)}&accountName=${encodeURIComponent(accountName)}&t=${qrNonce}`}
                     alt="VietQR Demo Preview"
-                    className="w-44 h-44 object-contain rounded-xl"
+                    className={`w-44 h-44 object-contain rounded-xl transition-all duration-300 ${
+                      isQrExpired ? 'filter blur-md opacity-20' : isQrRefreshing ? 'opacity-30 blur-xs' : 'opacity-100'
+                    }`}
                   />
+
+                  {/* Expired overlay when countdown reaches 0 */}
+                  {isQrExpired && (
+                    <div 
+                      onClick={() => handleResetTeacherQr(false)}
+                      className="absolute inset-0 bg-slate-900/80 backdrop-blur-xs flex flex-col items-center justify-center p-3 text-center text-white cursor-pointer rounded-2xl group/overlay"
+                    >
+                      <div className="w-10 h-10 rounded-full bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300 mb-2 group-hover/overlay:scale-110 transition-transform">
+                        <Lock className="w-5 h-5" />
+                      </div>
+                      <p className="text-xs font-black text-rose-200">Mã QR đã hết hạn!</p>
+                      <p className="text-[10px] text-slate-300 mt-1 font-medium leading-tight">Nhấn vào đây để làm mới mã mới an toàn</p>
+                      <div className="mt-2.5 px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-[11px] font-bold flex items-center gap-1 shadow-sm">
+                        <RefreshCw className="w-3 h-3" /> Tạo mã mới
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div className="mt-4">
-                  <p className="text-xs font-black text-slate-800 tracking-tight uppercase">{accountName}</p>
-                  <p className="text-[10px] font-bold text-sky-600 mt-1 uppercase">{POPULAR_BANKS.find(b => b.id === bankId)?.name.split('(')[0].trim()}</p>
-                  <p className="text-[11px] font-mono font-medium text-slate-500 mt-0.5">{accountNo}</p>
+
+                <div className="mt-3 w-full flex items-center justify-between text-xs">
+                  <div>
+                    <p className="text-xs font-black text-slate-800 tracking-tight uppercase text-left">{accountName}</p>
+                    <p className="text-[10px] font-bold text-sky-600 mt-0.5 uppercase text-left">{POPULAR_BANKS.find(b => b.id === bankId)?.name.split('(')[0].trim()}</p>
+                  </div>
+                  
+                  <button
+                    type="button"
+                    onClick={() => handleResetTeacherQr(false)}
+                    disabled={isQrRefreshing}
+                    className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-extrabold text-[11px] rounded-xl border border-sky-200/80 transition-all flex items-center gap-1 cursor-pointer shrink-0 active:scale-95"
+                    title="Cập nhật reset mã QR ngay lập tức"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isQrRefreshing ? 'animate-spin' : ''}`} />
+                    <span>{isQrExpired ? 'Tạo mã mới' : 'Làm mới'}</span>
+                  </button>
                 </div>
               </div>
             ) : (

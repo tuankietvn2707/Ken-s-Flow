@@ -442,7 +442,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
         }
       }
 
-      const options = mimeType ? { mimeType } : undefined;
+      const options = mimeType ? { mimeType, audioBitsPerSecond: 16000 } : { audioBitsPerSecond: 16000 };
       
       // We ALWAYS record the native clean stream to guarantee stable, noise-free, ultra-clear audio quality
       let finalRecordingStream = stream;

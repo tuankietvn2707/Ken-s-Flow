@@ -15,12 +15,17 @@ interface PaymentTabProps {
   setShowFee: (show: boolean) => void;
   unpaidTotal: number;
   getVietQrBankId: (bankId: string) => string;
-  getTransferNote: () => string;
+  getTransferNote: (suffix?: string) => string;
   setZoomedQr: (zoom: boolean) => void;
   downloadQrCode: () => void;
   pendingNotification: any;
   handleConfirmPayment: () => void;
   submittingPayment: boolean;
+  qrNonce: number;
+  isExpired: boolean;
+  isRefreshing: boolean;
+  secondsRemaining: number;
+  handleRefreshQr: (isAuto: boolean) => void;
 }
 
 const QR_SESSION_SECONDS = 300; // 5 minutes security expiration cycle
@@ -38,42 +43,13 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({
   pendingNotification,
   handleConfirmPayment,
   submittingPayment,
+  qrNonce,
+  isExpired,
+  isRefreshing,
+  secondsRemaining,
+  handleRefreshQr,
 }) => {
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(QR_SESSION_SECONDS);
-  const [qrNonce, setQrNonce] = useState<number>(() => Date.now());
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
-
-  // Countdown timer effect
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          handleRefreshQr(true);
-          return QR_SESSION_SECONDS;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  const handleRefreshQr = (isAuto = false) => {
-    setIsRefreshing(true);
-    setQrNonce(Date.now());
-    setSecondsRemaining(QR_SESSION_SECONDS);
-
-    if (isAuto) {
-      toast.info('Đã tự động cập nhật mã QR động bảo mật mới!');
-    } else {
-      toast.success('Đã tạo mã QR động mới!');
-    }
-
-    setTimeout(() => {
-      setIsRefreshing(false);
-    }, 400);
-  };
 
   const copyToClipboard = (text: string, label: string, fieldKey: string) => {
     navigator.clipboard.writeText(text);
@@ -212,11 +188,11 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({
                   <div className="p-3.5 bg-gradient-to-r from-amber-50 to-orange-50/50 rounded-2xl border border-amber-200/80 flex items-center justify-between gap-2 shadow-xs">
                     <div>
                       <span className="text-xs font-bold text-amber-800 uppercase tracking-tight block">Nội dung chuyển khoản chuẩn:</span>
-                      <span className="text-slate-900 font-mono font-extrabold text-base tracking-wide">{getTransferNote()}</span>
+                      <span className="text-slate-900 font-mono font-extrabold text-base tracking-wide">{getTransferNote(qrNonce.toString().slice(-4))}</span>
                     </div>
                     <button
                       type="button"
-                      onClick={() => copyToClipboard(getTransferNote(), 'nội dung chuyển khoản', 'note')}
+                      onClick={() => copyToClipboard(getTransferNote(qrNonce.toString().slice(-4)), 'nội dung chuyển khoản', 'note')}
                       className="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer border-none shrink-0"
                     >
                       {copiedField === 'note' ? (
@@ -249,9 +225,11 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({
                     <Lock className="w-3.5 h-3.5" />
                     <span className="font-extrabold">Mã QR Động Bảo Mật</span>
                   </div>
-                  <div className="flex items-center gap-1 font-mono font-black text-sky-700 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-100">
-                    <Clock className="w-3.5 h-3.5 animate-pulse text-sky-600" />
-                    <span>{formatTime(secondsRemaining)}</span>
+                  <div className={`flex items-center gap-1 font-mono font-black text-xs px-2 py-0.5 rounded-lg border ${
+                    isExpired ? 'bg-rose-50 text-rose-600 border-rose-200 animate-pulse' : 'bg-sky-50 text-sky-700 border-sky-100'
+                  }`}>
+                    <Clock className="w-3.5 h-3.5 text-sky-600" />
+                    <span>{isExpired ? 'HẾT HẠN' : formatTime(secondsRemaining)}</span>
                   </div>
                 </div>
 
@@ -259,27 +237,49 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({
                 <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden mb-3">
                   <div 
                     className={`h-full transition-all duration-1000 ${
-                      secondsRemaining < 60 ? 'bg-rose-500' : secondsRemaining < 120 ? 'bg-amber-500' : 'bg-emerald-500'
+                      isExpired ? 'bg-rose-500' : secondsRemaining < 60 ? 'bg-rose-500' : secondsRemaining < 120 ? 'bg-amber-500' : 'bg-emerald-500'
                     }`}
-                    style={{ width: `${progressPercent}%` }}
+                    style={{ width: `${isExpired ? 0 : progressPercent}%` }}
                   />
                 </div>
 
                 {/* QR Image Frame */}
                 <div 
                   className="relative group cursor-zoom-in overflow-hidden rounded-2xl w-full flex justify-center bg-white border border-slate-200 p-3 shadow-inner"
-                  onClick={() => setZoomedQr(true)}
+                  onClick={() => {
+                    if (!isExpired) setZoomedQr(true);
+                  }}
                 >
                   <img
-                    src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`}
+                    src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote(qrNonce.toString().slice(-4)))}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`}
                     alt="VietQR Dynamic Payment Code"
-                    className={`w-48 h-48 sm:w-52 sm:h-52 object-contain transition-all group-hover:scale-105 duration-200 ${isRefreshing ? 'opacity-30 blur-xs' : 'opacity-100'}`}
+                    className={`w-48 h-48 sm:w-52 sm:h-52 object-contain transition-all group-hover:scale-105 duration-200 ${
+                      isExpired ? 'filter blur-md opacity-20' : isRefreshing ? 'opacity-30 blur-xs' : 'opacity-100'
+                    }`}
                     referrerPolicy="no-referrer"
                   />
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center text-white rounded-2xl font-bold text-xs gap-1.5">
-                    <Maximize2 className="w-5 h-5" />
-                    <span>Phóng to QR</span>
-                  </div>
+
+                  {/* Expired Overlay */}
+                  {isExpired ? (
+                    <div 
+                      onClick={() => handleRefreshQr(false)}
+                      className="absolute inset-0 bg-slate-900/80 backdrop-blur-xs flex flex-col items-center justify-center p-4 text-center text-white cursor-pointer rounded-2xl group/overlay"
+                    >
+                      <div className="w-11 h-11 rounded-full bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300 mb-2 group-hover/overlay:scale-110 transition-transform">
+                        <Lock className="w-6 h-6" />
+                      </div>
+                      <p className="text-sm font-black text-rose-200">Mã QR đã hết hạn!</p>
+                      <p className="text-xs text-slate-300 mt-1 font-medium leading-tight px-2">Bấm vào đây để tạo mã QR động mới nhằm giữ an toàn thông tin.</p>
+                      <div className="mt-3 px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-md">
+                        <RefreshCw className="w-3.5 h-3.5" /> Tạo mã mới
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center text-white rounded-2xl font-bold text-xs gap-1.5">
+                      <Maximize2 className="w-5 h-5" />
+                      <span>Phóng to QR</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Refresh & Security Action Row */}

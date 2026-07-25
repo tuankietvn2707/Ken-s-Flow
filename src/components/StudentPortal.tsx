@@ -45,7 +45,42 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [showFee, setShowFee] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [zoomedQr, setZoomedQr] = useState(false);
+  const QR_SESSION_SECONDS = 300;
+  const [qrNonce, setQrNonce] = useState<number>(() => Date.now());
+  const [isQrExpired, setIsQrExpired] = useState<boolean>(false);
+  const [isQrRefreshing, setIsQrRefreshing] = useState<boolean>(false);
+  const [qrSecondsRemaining, setQrSecondsRemaining] = useState<number>(QR_SESSION_SECONDS);
   const [pendingNotification, setPendingNotification] = useState<any>(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setQrSecondsRemaining((prev) => {
+        if (prev <= 1) {
+          setIsQrExpired(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleRefreshQr = (isAuto = false) => {
+    setIsQrRefreshing(true);
+    setQrNonce(Date.now());
+    setQrSecondsRemaining(QR_SESSION_SECONDS);
+    setIsQrExpired(false);
+
+    if (isAuto) {
+      toast.info('Đã tự động cập nhật mã QR động bảo mật mới!');
+    } else {
+      toast.success('Đã làm mới mã QR động thành công!');
+    }
+
+    setTimeout(() => {
+      setIsQrRefreshing(false);
+    }, 400);
+  };
   const [submittingPayment, setSubmittingPayment] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -749,21 +784,25 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     return mapping[id.toLowerCase()] || id.toUpperCase();
   };
 
-  const getTransferNote = () => {
+  const getTransferNote = (suffix?: string) => {
     if (!paymentSettings || !student) return '';
     const template = paymentSettings.transferNoteTemplate || 'TTHocphi [Tên học sinh]';
-    return template.replace(/\[Tên học sinh\]/g, studentFullName)
+    let base = template.replace(/\[Tên học sinh\]/g, studentFullName)
                    .normalize("NFD")
                    .replace(/[\u0300-\u036f]/g, "")
                    .replace(/đ/g, 'd')
                    .replace(/Đ/g, 'D')
                    .replace(/[^a-zA-Z0-9 ]/g, '')
                    .toUpperCase();
+    if (suffix) {
+      base += ` ${suffix}`;
+    }
+    return base;
   };
 
   const downloadQrCode = async () => {
     if (!paymentSettings) return;
-    const qrUrl = `https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`;
+    const qrUrl = `https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote(qrNonce.toString().slice(-4)))}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`;
     try {
       const response = await fetch(qrUrl);
       const blob = await response.blob();
@@ -1178,12 +1217,17 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     try {
       const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
       
+      // Clean up undefined values which cause Firestore errors
+      const safeAnswers = Object.fromEntries(
+        Object.entries(quizAnswers).filter(([_, v]) => v !== undefined)
+      );
+
       let quizSubmission: any;
       let autoFeedback: any = null;
 
       if (isDraft) {
         quizSubmission = {
-          answers: quizAnswers,
+          answers: safeAnswers,
           submittedAt: new Date().toISOString(),
           score: 'Bản nháp',
           isDraft: true
@@ -1243,7 +1287,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         }
 
         quizSubmission = {
-          answers: quizAnswers,
+          answers: safeAnswers,
           submittedAt: new Date().toISOString(),
           score: scoreStr,
           isDraft: false
@@ -1281,9 +1325,48 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       toast.success(isDraft ? 'Đã lưu bản nháp thành công!' : 'Đã nộp bài thành công!');
     } catch (err: any) {
       console.error('Error submitting quiz answers:', err);
-      setFileError('Có lỗi xảy ra khi xử lý. Vui lòng thử lại.');
+      setFileError('Có lỗi xảy ra khi xử lý: ' + (err?.message || 'Vui lòng thử lại. Có thể do kích thước file ghi âm quá lớn.'));
     } finally {
       setSubmittingAnswer(false);
+    }
+  };
+
+  const handleWithdrawSubmission = async (cls: ClassSession, type: 'file' | 'quiz') => {
+    try {
+      const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
+      if (type === 'quiz' && cls.studentQuizSubmission) {
+        const updatedSubmission = {
+          ...cls.studentQuizSubmission,
+          isDraft: true,
+          score: 'Bản nháp'
+        };
+        await updateDoc(classRef, {
+          studentQuizSubmission: updatedSubmission
+        });
+        setClasses(prev => prev.map(c => c.id === cls.id ? {
+          ...c,
+          studentQuizSubmission: updatedSubmission
+        } : c));
+        toast.success('Đã rút lại bài trắc nghiệm! Bạn có thể chỉnh sửa và nộp lại.');
+        handleSelectHomeworkForSubmission(cls, 'quiz');
+      } else if (type === 'file' && cls.studentSubmission) {
+        const updatedSubmission = {
+          ...cls.studentSubmission,
+          isDraft: true
+        };
+        await updateDoc(classRef, {
+          studentSubmission: updatedSubmission
+        });
+        setClasses(prev => prev.map(c => c.id === cls.id ? {
+          ...c,
+          studentSubmission: updatedSubmission
+        } : c));
+        toast.success('Đã rút lại bài nộp tự luận! Bạn có thể chỉnh sửa và nộp lại.');
+        handleSelectHomeworkForSubmission(cls, 'file');
+      }
+    } catch (err: any) {
+      console.error('Error withdrawing submission:', err);
+      toast.error('Có lỗi khi rút bài nộp: ' + (err?.message || 'Vui lòng thử lại.'));
     }
   };
 
@@ -1717,6 +1800,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 handleSelectHomeworkForSubmission={handleSelectHomeworkForSubmission}
                 handleSubmitQuiz={handleSubmitQuiz}
                 handleSubmitAnswer={handleSubmitAnswer}
+                handleWithdrawSubmission={handleWithdrawSubmission}
                 handleFileChange={handleFileChange}
                 fileInputRef={fileInputRef}
                 expandedHomeworkIds={expandedHomeworkIds}
@@ -1748,6 +1832,11 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 pendingNotification={pendingNotification}
                 handleConfirmPayment={handleConfirmPayment}
                 submittingPayment={submittingPayment}
+                qrNonce={qrNonce}
+                isExpired={isQrExpired}
+                isRefreshing={isQrRefreshing}
+                secondsRemaining={qrSecondsRemaining}
+                handleRefreshQr={handleRefreshQr}
               />
             </motion.div>
           </div>
@@ -2044,10 +2133,19 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               <h3 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider mb-4 mt-2">Mã QR Thanh Toán</h3>
               
               <img
-                src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote())}&accountName=${encodeURIComponent(paymentSettings.accountName)}`}
+                src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote(qrNonce.toString().slice(-4)))}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`}
                 alt="VietQR Payment Code Large"
-                className="w-72 h-72 object-contain rounded-xl border border-slate-100 shadow-inner"
+                className={`w-72 h-72 object-contain rounded-xl border border-slate-100 shadow-inner ${isQrExpired ? 'filter blur-md opacity-20' : ''}`}
               />
+              {isQrExpired && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-10">
+                  <div className="bg-slate-900/90 text-rose-300 px-6 py-4 rounded-2xl flex flex-col items-center text-center backdrop-blur-sm shadow-xl">
+                    <Lock className="w-8 h-8 mb-3 opacity-80" />
+                    <p className="font-bold text-lg text-rose-200">Mã QR đã hết hạn!</p>
+                    <p className="text-sm text-slate-300 mt-2 max-w-[250px]">Đóng để tải lại mã QR động bảo mật mới.</p>
+                  </div>
+                </div>
+              )}
 
               <p className="text-xs text-slate-500 text-center font-medium mt-4 px-2 leading-relaxed">
                 Quét mã bằng ứng dụng ngân hàng của bạn, hoặc tải xuống điện thoại để thanh toán nhanh chóng.
@@ -2500,7 +2598,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.11.7</span>
+          <span>Version v1.12.0</span>
         </div>
       </footer>
 
