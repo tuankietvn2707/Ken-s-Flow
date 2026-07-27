@@ -76,24 +76,19 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({
       <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-[28px] p-6 text-white shadow-lg border border-blue-800/40 relative overflow-hidden">
         <div className="absolute -right-6 -bottom-6 w-36 h-36 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-3.5 flex-1 min-w-0">
             <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0 shadow-inner">
               <Receipt className="w-6 h-6 text-sky-300" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-black text-xl sm:text-2xl tracking-wide text-white">PHIẾU THANH TOÁN HỌC PHÍ</h3>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-400/20 border border-sky-300/30 text-sky-200 uppercase tracking-wider">
-                  VietQR Động
-                </span>
-              </div>
-              <p className="text-sky-100/80 text-xs sm:text-sm mt-0.5 font-medium">
+            <div className="min-w-0">
+              <h3 className="font-black text-xl sm:text-2xl tracking-wide text-white truncate w-full whitespace-normal sm:whitespace-nowrap leading-tight pb-0.5">PHIẾU THANH TOÁN HỌC PHÍ</h3>
+              <p className="text-sky-100/80 text-xs sm:text-sm font-medium mt-1 truncate">
                 Mã hóa tự động 100% - An toàn, chính xác và tiện lợi
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/15 shrink-0 self-start sm:self-auto">
+          <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/15 shrink-0 self-start sm:self-auto shadow-sm">
             <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
             <span className="text-xs font-bold text-white">Xác thực mã QR mã hóa</span>
           </div>

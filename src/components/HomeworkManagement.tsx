@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
-import { BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic } from 'lucide-react';
+import { BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { downloadBase64File, safeAtob } from '../lib/utils';
@@ -403,6 +403,39 @@ export default function HomeworkManagement({ students, classes, updateClass, add
       setShowDeleteConfirm(false);
     } catch (error) {
       console.error('Error deleting homework:', error);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleReturnSubmission = async (cls: ClassSession) => {
+    if (!window.confirm("Bạn có chắc chắn muốn trả lại bài làm để học sinh làm lại? Học sinh sẽ có thể tiếp tục làm và sửa lại bài.")) {
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const updatedClass: ClassSession = { ...cls };
+      
+      if (updatedClass.studentQuizSubmission) {
+        updatedClass.studentQuizSubmission = {
+          ...updatedClass.studentQuizSubmission,
+          isDraft: true,
+          score: 'Bản nháp'
+        };
+      }
+      if (updatedClass.studentSubmission) {
+        updatedClass.studentSubmission = {
+          ...updatedClass.studentSubmission,
+          isDraft: true
+        };
+      }
+      
+      await updateClass(updatedClass);
+      soundEffects.playPopup();
+      toast.success('Đã trả lại bài làm cho học viên thành công!');
+    } catch (error) {
+      console.error("Error returning submission:", error);
+      toast.error('Lỗi khi trả lại bài làm.');
     } finally {
       setSubmitting(false);
     }
@@ -1498,9 +1531,19 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                               </div>
                             )}
 
-                            <div className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
-                              <Check className="w-3.5 h-3.5" />
-                              Đã nộp lúc {new Date(selectedClass.studentSubmission.submittedAt || '').toLocaleString('vi-VN')}
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4">
+                              <div className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+                                <Check className="w-3.5 h-3.5" />
+                                Đã nộp lúc {new Date(selectedClass.studentSubmission.submittedAt || '').toLocaleString('vi-VN')}
+                              </div>
+                              <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={() => handleReturnSubmission(selectedClass)}
+                                className="px-3 py-1.5 bg-amber-50 text-amber-700 rounded-xl text-xs font-bold hover:bg-amber-100 transition-colors border border-amber-200 shadow-sm flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" /> Trả lại bài làm
+                              </button>
                             </div>
                           </div>
                         )
@@ -1593,7 +1636,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                           </div>
                         ) : (
                           <div className="space-y-4">
-                          <div className="bg-emerald-50/20 border border-emerald-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="bg-emerald-50/20 border border-emerald-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                             <div>
                               <p className="text-sm font-black text-emerald-800 flex items-center gap-1">
                                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -1611,9 +1654,19 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                 )}
                               </div>
                             </div>
-                            <span className="text-[10px] font-bold text-slate-400 self-end sm:self-center">
-                              Nộp lúc: {new Date(selectedClass.studentQuizSubmission.submittedAt).toLocaleString('vi-VN')}
-                            </span>
+                            <div className="flex flex-col items-end gap-2 shrink-0">
+                              <span className="text-[10px] font-bold text-slate-400">
+                                Nộp lúc: {new Date(selectedClass.studentQuizSubmission.submittedAt).toLocaleString('vi-VN')}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={() => handleReturnSubmission(selectedClass)}
+                                className="px-3 py-1.5 bg-amber-50 text-amber-700 rounded-xl text-xs font-bold hover:bg-amber-100 transition-colors border border-amber-200 shadow-sm flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" /> Trả lại bài làm
+                              </button>
+                            </div>
                           </div>
 
                           <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">

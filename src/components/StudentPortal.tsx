@@ -24,7 +24,6 @@ import { type ClassValue, clsx } from "clsx"
 import { toast } from 'sonner';
 import { downloadBase64File } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
-import { SoundSettingsModal } from './SoundSettingsModal';
 import ClientPortal from './ClientPortal';
 import { HistoryTab } from './student-portal/HistoryTab';
 import { PaymentTab } from './student-portal/PaymentTab';
@@ -37,7 +36,6 @@ import { useSystemNotifications } from '../hooks/useSystemNotifications';
 
 export default function StudentPortal({ tutorId, studentId }: Props) {
   const [student, setStudent] = useState<Student | null>(null);
-  const [isSoundSettingsOpen, setIsSoundSettingsOpen] = useState(false);
   const [classes, setClasses] = useState<ClassSession[]>([]);
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(null);
   const [paymentError, setPaymentError] = useState<string>('');
@@ -1483,13 +1481,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             </div>
 
             <div className="flex items-center gap-2 border-l border-slate-100 pl-2">
-              <button
-                onClick={() => setIsSoundSettingsOpen(true)}
-                className="w-9 h-9 rounded-full bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-600 hover:text-amber-600 hover:bg-amber-50 hover:border-amber-200 transition-all cursor-pointer shadow-xs active:scale-95"
-                title="Cài đặt hiệu ứng âm thanh"
-              >
-                <Volume2 className="w-4 h-4" />
-              </button>
               <StudentNotificationBell tutorId={tutorId} studentId={studentId} onNavigateToHomework={handleNavigateToHomework} />
               <div 
                 onClick={() => setActivePortalTab('profile')}
@@ -1517,20 +1508,20 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           >
           
           {/* A. WELCOME GREETING BANNER */}
-          <div className="bg-gradient-to-r from-sky-400 to-indigo-500 rounded-3xl p-6 text-white shadow-md relative overflow-hidden flex flex-col md:flex-row items-center gap-6 border-b-4 border-indigo-600">
+          <div className="bg-gradient-to-r from-sky-200 to-emerald-200 rounded-3xl p-6 text-slate-800 shadow-md relative overflow-hidden flex flex-col md:flex-row items-center gap-6 border-b-4 border-emerald-300">
             {/* Background elements */}
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10" />
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full blur-xl -ml-6 -mb-6" />
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/40 rounded-full blur-2xl -mr-10 -mt-10" />
+            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/40 rounded-full blur-xl -ml-6 -mb-6" />
             
-            <div className="relative shrink-0 bg-white/20 p-4 rounded-2xl border-2 border-white/30 shadow-inner text-4xl">
+            <div className="relative shrink-0 bg-white/50 p-4 rounded-2xl border-2 border-white/60 shadow-inner text-4xl">
               🎓
             </div>
 
             <div className="flex-1 text-center md:text-left space-y-2">
-              <h3 className="text-xl font-extrabold tracking-tight">
+              <h3 className="text-xl font-extrabold tracking-tight text-slate-800">
                 {`Chào mừng ${student?.name || 'học viên'} quay trở lại!`}
               </h3>
-              <p className="text-sm font-medium text-white/90 leading-relaxed">
+              <p className="text-sm font-medium text-slate-700 leading-relaxed">
                 Chúc bạn có một ngày học tập thật hiệu quả và tràn đầy năng lượng! Hãy khám phá bài tập và lịch sử học tập của bạn ở bên dưới nhé. ✨
               </p>
             </div>
@@ -1613,10 +1604,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             })()}
           </div>
 
-          {/* D. SEARCH BOX & PROGRESS ROW */}
+          {/* D. SEARCH BOX */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center border-t border-slate-100 pt-5 mt-2">
             {/* Search */}
-            <div className="md:col-span-6 relative w-full">
+            <div className="md:col-span-12 relative w-full">
               <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-slate-400">
                 <Search className="w-4 h-4" />
               </div>
@@ -1638,29 +1629,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   Xóa
                 </button>
               )}
-            </div>
-
-            {/* Progress Gauge */}
-            <div className="md:col-span-6 flex items-center justify-between sm:justify-end gap-4 bg-slate-50 border-2 border-slate-200/90 p-2.5 rounded-2xl shadow-xs">
-              <div className="text-left">
-                <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-widest leading-none">LỘ TRÌNH ĐĂNG KÝ</p>
-                <p className="text-xs sm:text-sm font-black text-slate-800 mt-1">Trình độ: <span className="text-sky-600">{student?.currentLevel || 'Tiêu chuẩn'}</span></p>
-                <p className="text-[11px] text-slate-500 font-bold mt-0.5">{completedHomeworkCount}/{totalHomeworkCount} nhiệm vụ học tập</p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className="relative w-11 h-11 flex items-center justify-center shrink-0">
-                  <svg className="w-full h-full transform -rotate-90">
-                    <circle cx="22" cy="22" r="18" stroke="#e2e8f0" strokeWidth="4" fill="transparent" />
-                    <circle cx="22" cy="22" r="18" stroke="#0ea5e9" strokeWidth="4" fill="transparent" 
-                      strokeDasharray={2 * Math.PI * 18}
-                      strokeDashoffset={2 * Math.PI * 18 * (1 - homeworkProgressPercent / 100)}
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <span className="absolute text-[10px] font-black text-slate-700">{homeworkProgressPercent}%</span>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -1719,7 +1687,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               <div className="bg-sky-50 border-2 border-sky-100/60 p-4 rounded-2xl text-center">
                 <p className="text-[10px] text-sky-600 font-black uppercase tracking-widest">Học phí đồng bộ</p>
                 <p className="text-sm font-black text-sky-900 mt-1">
-                  {student?.fee ? formatVND(student.fee) : '300.000'}đ<span className="text-[9px] text-sky-700 font-bold">/buổi</span>
+                  {student?.fee ? formatVND(student.fee) : '300.000 đ'}<span className="text-[9px] text-sky-700 font-bold ml-0.5">/buổi</span>
                 </p>
               </div>
               <div className="bg-emerald-50 border-2 border-emerald-100/60 p-4 rounded-2xl text-center">
@@ -2598,16 +2566,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.12.0</span>
+          <span>Version v1.12.2</span>
         </div>
       </footer>
-
-      {/* Sound Settings Modal */}
-      <AnimatePresence>
-        {isSoundSettingsOpen && (
-          <SoundSettingsModal onClose={() => setIsSoundSettingsOpen(false)} />
-        )}
-      </AnimatePresence>
 
       {/* Scroll to Top Button (Mobile) */}
       <AnimatePresence>

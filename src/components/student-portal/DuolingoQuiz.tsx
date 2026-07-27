@@ -108,7 +108,42 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   }, [currentIndex]);
 
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward');
-  const [showScoreCard, setShowScoreCard] = useState(false);
+  const [showScoreCard, setShowScoreCard] = useState(() => {
+    if (cls.studentQuizSubmission?.isDraft && cls.studentQuizSubmission.answers && cls.homeworkQuiz) {
+      const draftAnswers = cls.studentQuizSubmission.answers;
+      let correctCount = 0;
+      cls.homeworkQuiz.forEach(q => {
+        const qType = q.type || 'multiple-choice';
+        const studentAns = draftAnswers[q.id];
+        if (studentAns === undefined || studentAns === null || studentAns === '') return;
+        
+        let correct = false;
+        if (qType === 'multiple-choice') {
+          correct = studentAns === q.correctOptionIndex;
+        } else if (qType === 'fill-blank') {
+          correct = String(studentAns).trim().toLowerCase() === String(q.correctText || '').trim().toLowerCase();
+        } else if (qType === 'ordering') {
+          const normalize = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "").replace(/\s+/g, " ").trim();
+          correct = normalize(String(studentAns)) === normalize(String(q.correctText || ''));
+        } else if (qType === 'cloze') {
+          try {
+            const obj = JSON.parse(String(studentAns || '{}'));
+            correct = true;
+            for (let i = 0; i < (q.clozeAnswers || []).length; i++) {
+              if ((obj[i] || '').trim().toLowerCase() !== (q.clozeAnswers[i] || '').trim().toLowerCase()) {
+                correct = false; break;
+              }
+            }
+          } catch (e) { correct = false; }
+        } else {
+          if (String(studentAns).trim() !== '') correct = true;
+        }
+        if (correct) correctCount++;
+      });
+      if (correctCount === cls.homeworkQuiz.length && cls.homeworkQuiz.length > 0) return true;
+    }
+    return false;
+  });
   const [currentMascotMessage, setCurrentMascotMessage] = useState(MOTIVATIONAL_MESSAGES[0]);
   const [mascotState, setMascotState] = useState<'idle' | 'excited' | 'thinking' | 'victory'>('idle');
   const [mascotSpecies, setMascotSpecies] = useState<MascotSpecies>(() => {
@@ -122,19 +157,70 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   const [currentPraise, setCurrentPraise] = useState<string>('');
 
   // Shuffled questions generated ONCE on mount and stable for this session
-  const initialShuffledQuestions = useMemo(() => {
-    if (!cls.homeworkQuiz || cls.homeworkQuiz.length === 0) return [];
-    return [...cls.homeworkQuiz].sort(() => Math.random() - 0.5);
-  }, [cls.id]);
+  const { initialShuffledQuestions, initialCorrectIds } = useMemo(() => {
+    if (!cls.homeworkQuiz || cls.homeworkQuiz.length === 0) return { initialShuffledQuestions: [], initialCorrectIds: [] };
+    
+    // Check if returning to a draft
+    if (cls.studentQuizSubmission?.isDraft && cls.studentQuizSubmission.answers) {
+      const draftAnswers = cls.studentQuizSubmission.answers;
+      const correctIds: string[] = [];
+      const uncorrectQuestions = cls.homeworkQuiz.filter(q => {
+        const qType = q.type || 'multiple-choice';
+        const studentAns = draftAnswers[q.id];
+        
+        if (studentAns === undefined || studentAns === null || studentAns === '') return true;
+        
+        let correct = false;
+        if (qType === 'multiple-choice') {
+          correct = studentAns === q.correctOptionIndex;
+        } else if (qType === 'fill-blank') {
+          correct = String(studentAns).trim().toLowerCase() === String(q.correctText || '').trim().toLowerCase();
+        } else if (qType === 'ordering') {
+          const normalize = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "").replace(/\s+/g, " ").trim();
+          correct = normalize(String(studentAns)) === normalize(String(q.correctText || ''));
+        } else if (qType === 'cloze') {
+          try {
+            const obj = JSON.parse(String(studentAns || '{}'));
+            correct = true;
+            for (let i = 0; i < (q.clozeAnswers || []).length; i++) {
+              if ((obj[i] || '').trim().toLowerCase() !== (q.clozeAnswers[i] || '').trim().toLowerCase()) {
+                correct = false;
+                break;
+              }
+            }
+          } catch (e) {
+            correct = false;
+          }
+        } else {
+          if (String(studentAns).trim() !== '') {
+            correct = true;
+          }
+        }
+        
+        if (correct) {
+          correctIds.push(q.id);
+        }
+        
+        return !correct;
+      });
+
+      return {
+        initialShuffledQuestions: uncorrectQuestions.length > 0 ? uncorrectQuestions : [...cls.homeworkQuiz],
+        initialCorrectIds: correctIds
+      };
+    }
+    
+    return {
+      initialShuffledQuestions: [...cls.homeworkQuiz],
+      initialCorrectIds: []
+    };
+  }, [cls.id, cls.studentQuizSubmission]);
 
   // Active list of questions being answered (gets reduced to incorrect ones during review rounds)
-  const [activeQuestions, setActiveQuestions] = useState<any[]>(() => {
-    if (!cls.homeworkQuiz || cls.homeworkQuiz.length === 0) return [];
-    return [...cls.homeworkQuiz].sort(() => Math.random() - 0.5);
-  });
+  const [activeQuestions, setActiveQuestions] = useState<any[]>(initialShuffledQuestions);
 
   // Keep track of which question IDs have been answered correctly at any point
-  const [correctQuestionIds, setCorrectQuestionIds] = useState<string[]>([]);
+  const [correctQuestionIds, setCorrectQuestionIds] = useState<string[]>(initialCorrectIds);
   // Keep track of which question IDs were answered incorrectly in the CURRENT round
   const [incorrectQuestionIds, setIncorrectQuestionIds] = useState<string[]>([]);
   const [reviewRoundActive, setReviewRoundActive] = useState<boolean>(false);
@@ -165,7 +251,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   // Sync if class session changes
   useEffect(() => {
     setActiveQuestions(initialShuffledQuestions);
-    setCorrectQuestionIds([]);
+    setCorrectQuestionIds(initialCorrectIds);
     setIncorrectQuestionIds([]);
     setReviewRoundActive(false);
     setRoundNumber(1);
@@ -235,32 +321,6 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       setCheckedState(answered ? 'selected' : 'idle');
     }
   }, [currentIndex, activeQuestions, quizAnswers, checkedState]);
-
-  // Define OptionParticles component above getEmojiForOption
-  const OptionParticles = ({ active }: { active: boolean }) => {
-    if (!active) return null;
-    return (
-      <div className="absolute inset-0 pointer-events-none z-10 flex items-center justify-center">
-        {[...Array(12)].map((_, i) => {
-          const angle = (i * 30) * (Math.PI / 180);
-          const radius = 50 + Math.random() * 40;
-          const x = Math.cos(angle) * radius;
-          const y = Math.sin(angle) * radius;
-          
-          return (
-            <motion.div
-              key={i}
-              initial={{ x: 0, y: 0, scale: 0, opacity: 1 }}
-              animate={{ x, y, scale: [0, 1.5, 0], opacity: [1, 1, 0] }}
-              transition={{ duration: 0.6, ease: "easeOut" }}
-              className={`absolute w-3 h-3 rounded-full ${i % 3 === 0 ? 'bg-sky-400' : i % 3 === 1 ? 'bg-emerald-400' : 'bg-amber-400'}`}
-              style={{ boxShadow: '0 0 10px currentColor' }}
-            />
-          );
-        })}
-      </div>
-    );
-  };
 
   const getEmojiForOption = (text: string) => {
     const lowercase = text.toLowerCase().trim();
@@ -475,26 +535,34 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   }
 
   const handleNext = () => {
+    // Clear wrong answer from state before moving on so they start fresh next time
+    if (currentQuestion && !isAnswerCorrect && ['multiple-choice', 'fill-blank', 'cloze', 'ordering'].includes(currentType)) {
+      setQuizAnswers(prev => {
+        const next = { ...prev };
+        delete next[currentQuestion.id];
+        return next;
+      });
+    }
+
     if (currentIndex < totalQuestions - 1) {
       setDirection('forward');
       playSynthSound('click');
       setCurrentIndex(prev => prev + 1);
     } else {
-      // End of current round! Check if we have incorrect questions queued up to repeat.
-      if (incorrectQuestionIds.length > 0) {
+      // End of current round! Check if we have remaining questions queued up to repeat.
+      const remainingQuestions = (cls.homeworkQuiz || []).filter(q => !correctQuestionIds.includes(q.id));
+
+      if (remainingQuestions.length > 0) {
         playSynthSound('popup');
         toast.info(
           <div className="flex flex-col gap-1 text-left">
             <span className="font-extrabold text-slate-900 text-sm">💡 Bắt đầu vòng ôn tập!</span>
-            <span className="text-xs text-slate-600 font-bold">Ôn tập lại {incorrectQuestionIds.length} câu trả lời chưa đúng nhé!</span>
+            <span className="text-xs text-slate-600 font-bold">Ôn tập lại {remainingQuestions.length} câu chưa chính xác nhé!</span>
           </div>,
           { duration: 4500 }
         );
 
-        // Filter original questions to find the incorrect ones
-        const incorrectQuestions = (cls.homeworkQuiz || []).filter(q => incorrectQuestionIds.includes(q.id));
-
-        setActiveQuestions(incorrectQuestions);
+        setActiveQuestions(remainingQuestions);
         setIncorrectQuestionIds([]); // Reset queue for this next round
         setReviewRoundActive(true);
         setRoundNumber(prev => prev + 1);
@@ -526,7 +594,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   const currentTextValue = quizAnswers[currentQuestion?.id] || '';
 
   // Calculate completeness progress
-  const answeredCount = (cls.homeworkQuiz || []).filter(q => isQuestionAnswered(q)).length;
+  const answeredCount = correctQuestionIds.length;
   const totalUniqueQuestions = cls.homeworkQuiz?.length || 1;
   const progressPercentage = showScoreCard || answeredCount >= totalUniqueQuestions 
     ? 100 
@@ -594,7 +662,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
             </div>
             
             <span className="font-mono text-xs font-black text-slate-400 shrink-0 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200/50">
-              {currentIndex + 1} / {totalQuestions}
+              {Math.min(answeredCount, totalUniqueQuestions)} / {totalUniqueQuestions}
             </span>
           </div>
 
@@ -673,13 +741,13 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                       // Duolingo colors after checking
                       let cardBorder = 'border-slate-200 border-b-8 hover:border-sky-300 bg-white hover:bg-sky-50/20';
                       if (isActive) {
-                        cardBorder = 'border-sky-500 border-b-8 bg-sky-50 shadow-md ring-2 ring-sky-200/50';
+                        cardBorder = 'border-sky-500 border-b-8 bg-sky-50 ring-4 ring-sky-300/40 shadow-[0_0_30px_rgba(56,189,248,0.5)]';
                       }
                       if (isChecked) {
                         if (isActive && isCorrect) {
-                          cardBorder = 'border-emerald-500 border-b-8 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-200/50 shadow-md';
+                          cardBorder = 'border-emerald-500 border-b-8 bg-emerald-50 text-emerald-900 ring-4 ring-emerald-300/40 shadow-[0_0_30px_rgba(52,211,153,0.5)]';
                         } else if (isActive && !isCorrect) {
-                          cardBorder = 'border-rose-500 border-b-8 bg-rose-50 text-rose-900 ring-2 ring-rose-200/50 shadow-md';
+                          cardBorder = 'border-rose-500 border-b-8 bg-rose-50 text-rose-900 ring-4 ring-rose-300/40 shadow-[0_0_30px_rgba(251,113,133,0.5)]';
                         } else if (isCorrect) {
                           cardBorder = 'border-emerald-400 border-b-8 bg-emerald-50/40 opacity-80';
                         } else {
@@ -706,8 +774,6 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                           <div className={`absolute top-4 left-4 w-8 h-8 rounded-xl flex items-center justify-center font-black text-sm transition-all border-2 ${isActive ? 'bg-sky-100 text-sky-700 border-sky-200' : 'bg-slate-50 text-slate-400 border-slate-200 group-hover:border-sky-200 group-hover:text-sky-500'}`}>
                             {label}
                           </div>
-
-                          <OptionParticles active={isActive} />
 
                           <div className="text-5xl sm:text-6xl my-2 select-none filter drop-shadow-sm group-hover:scale-110 transition-transform z-10 relative">
                             {emoji}
@@ -1023,19 +1089,64 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               className="w-full bg-white border border-slate-200 rounded-[36px] p-6 sm:p-10 text-center space-y-6 shadow-xl shadow-slate-100 max-w-2xl mx-auto"
             >
-               <div className="flex flex-col items-center justify-center gap-1 py-4">
-                <div className="relative w-24 h-24 rounded-full bg-amber-50 border-4 border-amber-400/20 flex items-center justify-center text-amber-500 shadow-lg shadow-amber-100 animate-bounce">
-                  <Trophy className="w-12 h-12 stroke-[2]" />
-                  <div className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center text-white text-[10px] font-black">
-                    ★
-                  </div>
+               <div className="relative flex flex-col items-center justify-center gap-1 py-4">
+                {/* Sparkling star particles surrounding the trophy */}
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <motion.div
+                    animate={{ scale: [0.8, 1.25, 0.8], opacity: [0.4, 1, 0.4] }}
+                    transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
+                    className="absolute -top-1 left-1/3 text-amber-400"
+                  >
+                    <Sparkles className="w-6 h-6 fill-amber-300" />
+                  </motion.div>
+                  <motion.div
+                    animate={{ scale: [1.2, 0.7, 1.2], opacity: [0.3, 0.9, 0.3] }}
+                    transition={{ repeat: Infinity, duration: 2.5, ease: "easeInOut", delay: 0.5 }}
+                    className="absolute top-1 right-1/3 text-yellow-400"
+                  >
+                    <Sparkles className="w-5 h-5 fill-yellow-200" />
+                  </motion.div>
+                  <motion.div
+                    animate={{ scale: [0.9, 1.3, 0.9], opacity: [0.5, 1, 0.5] }}
+                    transition={{ repeat: Infinity, duration: 1.8, ease: "easeInOut", delay: 0.8 }}
+                    className="absolute -bottom-1 left-1/4 text-emerald-400"
+                  >
+                    <Sparkles className="w-5 h-5 fill-emerald-200" />
+                  </motion.div>
+                  <motion.div
+                    animate={{ scale: [1.1, 0.8, 1.1], opacity: [0.4, 1, 0.4] }}
+                    transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut", delay: 1.2 }}
+                    className="absolute bottom-1 right-1/4 text-sky-400"
+                  >
+                    <Sparkles className="w-5 h-5 fill-sky-200" />
+                  </motion.div>
+                </div>
+
+                {/* Static Trophy with repeating Mirror/Glass Sheen Sweep effect */}
+                <div className="relative w-28 h-28 rounded-full bg-gradient-to-br from-amber-100 via-amber-50 to-yellow-100 border-4 border-amber-300/80 flex items-center justify-center text-amber-500 shadow-xl shadow-amber-200/50 overflow-hidden">
+                  {/* Repeating Glass Mirror Sweep Line */}
+                  <motion.div
+                    className="absolute inset-0 bg-gradient-to-r from-transparent via-white/80 to-transparent -skew-x-25 pointer-events-none"
+                    initial={{ x: '-150%' }}
+                    animate={{ x: ['-150%', '150%'] }}
+                    transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut", repeatDelay: 0.8 }}
+                  />
+
+                  <Trophy className="w-14 h-14 stroke-[2.2] relative z-10 text-amber-500 drop-shadow-sm" />
                 </div>
               </div>
 
               <div className="space-y-3">
-                <h3 className="text-3xl md:text-4xl font-black bg-clip-text text-transparent bg-gradient-to-r from-emerald-600 via-sky-600 to-indigo-600 tracking-tight drop-shadow-sm pb-1">Cổng Bài Tập Hoàn Tất! 🎉</h3>
-                <p className="text-slate-600 font-bold max-w-md mx-auto leading-relaxed text-[15px]">
-                  Chúc mừng bạn đã hoàn thành bài tập lần này một cách xuất sắc! Hãy xem lại kết quả chi tiết bên dưới nhé.
+                {/* Running Animated Gradient Title */}
+                <motion.h3 
+                  className="text-2xl sm:text-3xl md:text-4xl font-black bg-gradient-to-r from-emerald-600 via-sky-600 via-indigo-600 via-amber-500 to-emerald-600 bg-[length:200%_100%] bg-clip-text text-transparent tracking-tight leading-tight pb-1"
+                  animate={{ backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'] }}
+                  transition={{ repeat: Infinity, duration: 4, ease: "linear" }}
+                >
+                  Chúc Mừng Bạn Đã Hoàn Thành Bài Tập! 🎉
+                </motion.h3>
+                <p className="text-slate-600 font-bold max-w-md mx-auto leading-relaxed text-sm md:text-base">
+                  Bạn đã hoàn thành xuất sắc tất cả các câu hỏi! Hãy kiểm tra lại kết quả bên dưới trước khi bấm nộp bài chính thức nhé.
                 </p>
               </div>
 
@@ -1065,14 +1176,14 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
               {/* Subjective/Essay questions list (Mục chờ chấm) */}
               {subjectiveQuestions.length > 0 && (
                 <div className="space-y-5 pt-8 border-t-2 border-slate-100 text-left">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-3 h-3 rounded-full bg-amber-500 animate-pulse shadow-sm shadow-amber-200" />
-                      <h4 className="text-sm font-black text-slate-800 uppercase tracking-widest">
+                  <div className="flex flex-row items-start justify-between gap-3 w-full">
+                    <div className="flex items-start gap-2 flex-1">
+                      <div className="w-3 h-3 rounded-full bg-amber-500 animate-pulse shadow-sm shadow-amber-200 shrink-0 mt-1" />
+                      <h4 className="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wide">
                         MỤC CHỜ CHẤM (Tự luận & Ghi âm) ⏳
                       </h4>
                     </div>
-                    <span className="text-xs font-black text-amber-700 bg-amber-50 border-2 border-amber-200 px-3 py-1 rounded-lg shadow-sm">
+                    <span className="text-xs font-black text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg shadow-xs shrink-0 whitespace-nowrap">
                       {subjectiveQuestions.length} câu
                     </span>
                   </div>
@@ -1087,26 +1198,40 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                       
                       return (
                         <div key={q.id} className="text-left bg-white border-2 border-slate-200 p-5 rounded-2xl space-y-4 transition-all hover:border-sky-300 hover:shadow-md shadow-sm">
-                          <div className="flex justify-between items-start gap-4">
-                            <div>
-                              <span className="text-[10px] font-black text-indigo-600 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                                {q.type === 'audio' ? 'Ghi âm phát âm 🎙️' : 'Điền từ tự luận ✍️'}
-                              </span>
-                              <h5 className="font-extrabold text-slate-800 text-sm mt-1.5">{q.questionText}</h5>
+                          <div className="space-y-3 w-full">
+                            <div className="flex items-start sm:items-center justify-between gap-3 w-full">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-black text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2.5 sm:px-3 py-1 rounded-xl uppercase tracking-wider whitespace-nowrap">
+                                  {q.type === 'audio' ? (
+                                    <>
+                                      <Mic className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                                      <span>Ghi âm phát âm</span>
+                                    </>
+                                  ) : (
+                                    <span>Điền từ tự luận ✍️</span>
+                                  )}
+                                </span>
+                              </div>
+                              
+                              {!isEditing && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSynthSound('click');
+                                    setEditingQuestionId(q.id);
+                                  }}
+                                  className="text-xs font-black text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1.5 rounded-xl transition-all cursor-pointer shrink-0 whitespace-nowrap"
+                                >
+                                  Xem & Chỉnh sửa
+                                </button>
+                              )}
                             </div>
-                            
-                            {!isEditing && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  playSynthSound('click');
-                                  setEditingQuestionId(q.id);
-                                }}
-                                className="text-xs font-black text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1.5 rounded-xl transition-all cursor-pointer shrink-0"
-                              >
-                                Xem & Chỉnh sửa
-                              </button>
-                            )}
+
+                            <div className="w-full">
+                              <h5 className="font-extrabold text-slate-800 text-sm md:text-base leading-relaxed break-words w-full text-justify hyphens-auto">
+                                {q.questionText}
+                              </h5>
+                            </div>
                           </div>
 
                           {isEditing ? (
@@ -1169,14 +1294,16 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                                 )
                               ) : (
                                 answer ? (
-                                  <div className="flex items-center gap-3 bg-white p-2 rounded-xl border border-slate-200/50">
-                                    <div className="w-8 h-8 rounded-full bg-sky-50 flex items-center justify-center text-sky-600">
-                                      <Play className="w-4 h-4 stroke-[2.5]" />
+                                  <div className="bg-slate-50 border border-slate-200/80 p-3.5 rounded-2xl space-y-2 mt-1">
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-6 h-6 rounded-full bg-sky-100 flex items-center justify-center text-sky-600 shrink-0">
+                                        <Volume2 className="w-3.5 h-3.5" />
+                                      </div>
+                                      <span className="text-[11px] font-black text-slate-600 uppercase tracking-wide">
+                                        File âm thanh đã ghi
+                                      </span>
                                     </div>
-                                    <div className="flex-1 min-w-0">
-                                      <p className="text-[9px] font-black text-slate-400 uppercase">File âm thanh đã ghi</p>
-                                      <audio src={answer} controls className="h-8 w-full max-w-xs mt-1" />
-                                    </div>
+                                    <audio src={answer} controls className="w-full h-10 rounded-xl focus:outline-none" />
                                   </div>
                                 ) : (
                                   <span className="text-slate-400 italic">Chưa thu âm câu trả lời</span>

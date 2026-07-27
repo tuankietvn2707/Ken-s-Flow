@@ -838,23 +838,8 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
               </div>
             </div>
 
-            {/* Timer / Advanced Switch panel */}
+            {/* Timer panel */}
             <div className="flex items-center gap-2 shrink-0">
-              {/* Studio Quality DSP badge indicator */}
-              <button
-                type="button"
-                onClick={() => setUseDsp(prev => !prev)}
-                className={`px-3 py-1.5 rounded-xl border text-[10px] font-black flex items-center gap-1.5 transition-all select-none ${
-                  useDsp 
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' 
-                    : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200/60'
-                }`}
-                title="Nhấn để bật/tắt bộ lọc giảm tạp âm và tăng cường giọng hát/nói"
-              >
-                <Zap className={`w-3.5 h-3.5 ${useDsp ? 'text-emerald-500 fill-emerald-400 animate-pulse' : 'text-slate-400'}`} />
-                <span>GIẢM ỒN HIFI {useDsp ? 'BẬT' : 'TẮT'}</span>
-              </button>
-
               {isRecording && (
                 <div className="px-3.5 py-1.5 bg-rose-50 border border-rose-100 rounded-xl font-mono text-xs font-black text-rose-600 flex items-center gap-1.5">
                   <span className={`w-2 h-2 rounded-full ${isPaused ? 'bg-amber-400' : 'bg-rose-500 animate-ping'}`} />
@@ -1206,60 +1191,6 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
                   style={{
                     background: `linear-gradient(to right, #06b6d4 0%, #06b6d4 ${(currentTime / (effectiveDuration || 1)) * 100}%, #e2e8f0 ${(currentTime / (effectiveDuration || 1)) * 100}%, #e2e8f0 100%)`
                   }}
-                />
-              </div>
-            </div>
-
-            {/* Quick Speed controls and Mute options */}
-            <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 w-full md:w-auto pt-3 md:pt-0 border-t border-slate-200/50 md:border-t-0 shrink-0">
-              
-              {/* Playback HIFI DSP Toggle Button */}
-              <button
-                type="button"
-                onClick={() => setUseDsp(prev => !prev)}
-                className={`px-3 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 transition-all select-none cursor-pointer ${
-                  useDsp 
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 animate-pulse' 
-                    : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200/60'
-                }`}
-                title="Nhấn để bật/tắt bộ lọc giảm tạp âm và tăng cường giọng nói trong thời gian thực"
-              >
-                <Zap className={`w-3.5 h-3.5 ${useDsp ? 'text-emerald-500 fill-emerald-400' : 'text-slate-400'}`} />
-                <span>GIẢM ỒN HIFI {useDsp ? 'BẬT' : 'TẮT'}</span>
-              </button>
-
-              {/* Playback speed switcher */}
-              <button
-                type="button"
-                onClick={changePlaybackSpeed}
-                className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-800 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 select-none cursor-pointer border border-slate-200"
-                title="Thay đổi tốc độ nghe lại"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-500 fill-amber-400 animate-pulse" />
-                <span>{playbackSpeed}x</span>
-              </button>
-
-              {/* Volume block */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={toggleMute}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg transition-all"
-                >
-                  {isMuted || volume === 0 ? (
-                    <VolumeX className="w-4.5 h-4.5 text-rose-500" />
-                  ) : (
-                    <Volume2 className="w-4.5 h-4.5 text-slate-600" />
-                  )}
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={isMuted ? 0 : volume}
-                  onChange={handleVolumeChange}
-                  className="w-20 h-1 bg-slate-200 accent-slate-500 rounded-lg appearance-none cursor-pointer"
                 />
               </div>
             </div>
