@@ -1,5 +1,6 @@
 interface Props { tutorId: string; studentId: string; }
 import { StudentNotificationBell } from "./student-portal/StudentNotificationBell";
+import { SparkleIcon } from './SparkleIcon';
 import { DefaultAvatar } from "./ui/DefaultAvatar";
 import React, { useState, useEffect, useRef } from 'react';
 import { db } from '../firebase';
@@ -12,7 +13,7 @@ import {
   QrCode, CreditCard, Copy, ExternalLink, ShieldCheck, Maximize2, Bell, BellOff,
   Eye, EyeOff, Search, Award, Home, ChevronDown, User, MapPin, GraduationCap, Briefcase,
   Camera, ArrowUp, Smile, Sparkles, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Mic, Square,
-  Flame, Trophy, Coins, Volume2
+  Flame, Trophy, Coins, Volume2, DollarSign, Activity
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -1393,9 +1394,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] pb-28 sm:pb-16 font-sans selection:bg-sky-200 text-slate-800">
+    <div style={{ fontFamily: "'Nunito', sans-serif" }} className="min-h-screen bg-[#F7FAFF] bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-sky-50/40 via-[#F7FAFF] to-[#F7FAFF] pb-28 sm:pb-16 selection:bg-[#3D8BFF]/20 text-[#1B2745]">
       {/* 1. TUTORFLOW PREMIUM CLEAN & STURDY WHITE HEADER */}
-      <header className="bg-white border-b-2 border-slate-200/80 sticky top-0 z-40 px-4 md:px-6 py-3.5 md:py-4 shadow-xs pt-safe">
+      <header className="bg-white/80 backdrop-blur-xl border-b border-[#5A8CDC]/15 sticky top-0 z-40 px-4 md:px-6 py-3.5 md:py-4 shadow-[0_4px_12px_rgba(42,84,170,0.03)] pt-safe">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 w-full">
           
           {/* LEFT: Logo & Brand */}
@@ -1412,17 +1413,15 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
           {/* CENTER: Desktop Navigation Bar */}
           <div className="hidden md:flex flex-1 items-center justify-center pointer-events-auto z-20">
-            <div className="flex items-center bg-slate-50 border border-slate-200/80 rounded-full shadow-inner p-1.5 gap-1 transition-all duration-300">
+            <div className="flex items-center gap-3 transition-all duration-300">
               {[
-                { id: 'home', icon: Home, label: 'Trang chủ', color: 'text-sky-700', activeBg: 'from-sky-50 to-indigo-50 border-sky-200/50', badgeColor: 'bg-sky-500' },
-                { id: 'history', icon: BookOpen, label: 'Lịch sử', color: 'text-amber-700', activeBg: 'from-amber-50 to-orange-50 border-amber-200/50', badgeColor: 'bg-amber-500' },
-                { id: 'homework', icon: Target, label: 'Bài tập', badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length, color: 'text-indigo-700', activeBg: 'from-indigo-50 to-violet-50 border-indigo-200/50', badgeColor: 'bg-indigo-500' },
-                { id: 'payment', icon: Gem, label: 'Thanh toán', color: 'text-emerald-700', activeBg: 'from-emerald-50 to-teal-50 border-emerald-200/50', badgeColor: 'bg-emerald-500' },
-                { id: 'profile', icon: User, label: 'Hồ sơ', color: 'text-rose-700', activeBg: 'from-rose-50 to-pink-50 border-rose-200/50', badgeColor: 'bg-rose-500' }
+                { id: 'home', icon: Home, label: 'Trang chủ', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-sky-500' },
+                { id: 'history', icon: BookOpen, label: 'Lịch sử', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-amber-500' },
+                { id: 'homework', icon: Target, label: 'Bài tập', badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length, color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-indigo-500' },
+                { id: 'payment', icon: Gem, label: 'Thanh toán', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-emerald-500' },
+                { id: 'profile', icon: User, label: 'Hồ sơ', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-rose-500' }
               ].map(tab => {
                 const isActive = activePortalTab === tab.id;
-                const isHovered = hoveredTabId === tab.id;
-                const isExpanded = isActive || isHovered;
                 const Icon = tab.icon;
                 return (
                   <button
@@ -1432,39 +1431,17 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       setCurrentPage(1);
                       if (tab.id === 'payment') setShowFee(true);
                     }}
-                    onMouseEnter={() => setHoveredTabId(tab.id)}
-                    onMouseLeave={() => setHoveredTabId(null)}
-                    className={`relative flex items-center rounded-full text-xs lg:text-sm font-extrabold transition-all duration-300 ease-out cursor-pointer outline-none border-none bg-transparent origin-center hover:scale-[1.08] hover:-translate-y-0.5 active:scale-95 ${
-                      isExpanded ? 'px-4 py-2' : 'px-3 py-2'
-                    } ${
-                      isActive ? tab.color : 'text-slate-500 hover:text-slate-800'
+                    className={`relative flex items-center justify-center w-12 h-12 rounded-full transition-all duration-300 ease-out cursor-pointer outline-none border hover:scale-[1.08] hover:-translate-y-0.5 active:scale-95 shadow-[0_4px_12px_rgba(18,38,63,0.03),inset_0_2px_4px_rgba(255,255,255,0.5)] ${
+                      isActive ? 'bg-gradient-to-b from-white to-[#F8FCFF] border-[#3D8BFF]/20 shadow-[0_6px_16px_rgba(61,139,255,0.1),inset_0_2px_4px_rgba(255,255,255,0.9)]' : 'bg-white/40 backdrop-blur-md border-transparent hover:bg-white/60 hover:border-[#5A8CDC]/15'
                     }`}
                     title={tab.label}
                   >
-                    {isActive && (
-                      <motion.div
-                        layoutId="activePortalTabPill"
-                        className={`absolute inset-0 bg-gradient-to-r ${tab.activeBg} rounded-full border shadow-[0_2px_12px_rgba(14,165,233,0.08)]`}
-                        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                      />
-                    )}
-                    <span className="relative z-10 flex items-center whitespace-nowrap">
-                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'stroke-[2.5]' : 'stroke-2'}`} />
-                      <span 
-                        className={`transition-all duration-300 ease-in-out overflow-hidden flex items-center ${
-                          isExpanded 
-                            ? 'max-w-40 opacity-100 ml-1.5' 
-                            : 'max-w-0 opacity-0 pointer-events-none ml-0'
-                        }`}
-                      >
-                        <span>{tab.label}</span>
-                      </span>
-                    </span>
-                    {tab.badge ? (
-                      <span className={`absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black shadow-sm text-white ${tab.badgeColor}`}>
+                    <Icon className={`w-5 h-5 stroke-[2] ${isActive ? tab.color : 'text-[#7A93B2]'}`} />
+                    {!!tab.badge && tab.badge > 0 && (
+                      <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#3D8BFF] border-2 border-white rounded-full flex items-center justify-center text-[9px] font-black shadow-sm text-white">
                         {tab.badge > 9 ? '9+' : tab.badge}
                       </span>
-                    ) : null}
+                    )}
                   </button>
                 );
               })}
@@ -1605,11 +1582,11 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           </div>
 
           {/* D. SEARCH BOX */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center border-t border-slate-100 pt-5 mt-2">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center pt-5 mt-2">
             {/* Search */}
             <div className="md:col-span-12 relative w-full">
               <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-slate-400">
-                <Search className="w-4 h-4" />
+                <Search className="w-4 h-4 stroke-[2.5]" />
               </div>
               <input
                 type="text"
@@ -1619,12 +1596,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="w-full pl-11 pr-12 py-2.5 bg-white hover:bg-slate-50 focus:bg-white border-2 border-slate-200/90 focus:border-sky-500 text-slate-800 rounded-2xl text-sm font-extrabold transition-all placeholder-slate-400 outline-none shadow-xs"
+                className="w-full pl-11 pr-12 py-3 bg-white/80 backdrop-blur-md hover:bg-white focus:bg-white border border-[#5A8CDC]/15 focus:border-[#3D8BFF] text-[#1B2745] rounded-[24px] text-sm font-semibold transition-all placeholder-slate-400 outline-none shadow-[inset_0_2px_4px_rgba(0,0,0,0.02),0_4px_12px_rgba(42,84,170,0.03)]"
               />
               {searchQuery && (
                 <button 
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 font-extrabold text-xs bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg border-none"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 font-bold text-[10px] bg-slate-100/80 hover:bg-slate-200 px-2.5 py-1 rounded-full border-none uppercase tracking-wider"
                 >
                   Xóa
                 </button>
@@ -1633,15 +1610,15 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           </div>
 
           {/* E. ACTION BUTTONS */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4 mt-6">
             <button
               onClick={() => {
                 setActivePortalTab('history');
                 setCurrentPage(1);
               }}
-              className="bg-sky-500 text-white border-2 border-sky-600 shadow-[0_4px_0_0_#0284c7] active:translate-y-[4px] active:shadow-none hover:-translate-y-[1px] hover:shadow-[0_5px_0_0_#0284c7] px-4 py-5 rounded-2xl font-black uppercase tracking-wider text-xs sm:text-sm transition-all flex flex-col items-center justify-center gap-3 animate-pulse"
+              className="bg-gradient-to-b from-[#3D8BFF] to-[#2563EB] text-white border border-[#3D8BFF]/50 shadow-[0_6px_18px_rgba(18,38,63,0.08),0_20px_45px_rgba(42,84,170,0.10),inset_0_-2px_6px_rgba(255,255,255,0.2)] active:scale-[0.98] hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(18,38,63,0.12),0_24px_54px_rgba(42,84,170,0.15),inset_0_2px_6px_rgba(255,255,255,0.3)] px-4 py-5 rounded-[28px] font-bold uppercase tracking-wider text-xs sm:text-sm transition-all duration-300 flex flex-col items-center justify-center gap-3"
             >
-              <BookOpen className="w-8 h-8 text-sky-100" />
+              <BookOpen className="w-8 h-8 text-sky-100 stroke-[2]" />
               <span>Lịch sử học tập</span>
             </button>
             
@@ -1650,9 +1627,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 setActivePortalTab('homework');
                 setCurrentPage(1);
               }}
-              className="bg-white text-slate-700 border-2 border-slate-200 shadow-[0_4px_0_0_#cbd5e1] active:translate-y-[4px] active:shadow-none hover:-translate-y-[1px] hover:shadow-[0_5px_0_0_#cbd5e1] px-4 py-5 rounded-2xl font-black uppercase tracking-wider text-xs sm:text-sm transition-all flex flex-col items-center justify-center gap-3 relative"
+              className="bg-white text-[#1B2745] border border-[#5A8CDC]/15 shadow-[0_6px_18px_rgba(18,38,63,0.08),0_20px_45px_rgba(42,84,170,0.10),inset_0_-2px_6px_rgba(255,255,255,0.85)] active:scale-[0.98] hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(18,38,63,0.12),0_24px_54px_rgba(42,84,170,0.15),inset_0_2px_6px_rgba(255,255,255,1)] px-4 py-5 rounded-[28px] font-bold uppercase tracking-wider text-xs sm:text-sm transition-all duration-300 flex flex-col items-center justify-center gap-3 relative"
             >
-              <FileText className="w-8 h-8 text-slate-400" />
+              <FileText className="w-8 h-8 text-[#3D8BFF] stroke-[2]" />
               <span>Bài tập về nhà</span>
               {homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length > 0 && (
                 <span className="absolute -top-2 -right-2 w-7 h-7 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center text-[11px] font-black text-white animate-bounce">
@@ -1665,34 +1642,78 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
 
           {/* G. SYNCHRONIZED STUDENT INFO CARD */}
-          <div className="bg-white border-2 border-slate-200 rounded-3xl p-6 shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 left-6 w-2 h-8 bg-sky-500 rounded-b-md"></div>
-            <h3 className="text-[13px] font-black text-sky-600 uppercase tracking-widest pl-5 mb-6">Thông Tin Học Sinh</h3>
-            <div className="flex flex-col sm:flex-row items-center gap-6 mt-2">
-              <div className="w-24 h-30 bg-gradient-to-b from-slate-50 to-slate-100 border-2 border-slate-200 rounded-2xl flex items-center justify-center text-5xl shadow-inner relative overflow-hidden shrink-0">
-                {student && <DefaultAvatar gender={student.gender} />}
+          <div className="bg-white/80 backdrop-blur-xl border border-[#5A8CDC]/15 rounded-[30px] p-8 shadow-[0_6px_18px_rgba(18,38,63,0.08),0_20px_45px_rgba(42,84,170,0.10),inset_0_-2px_6px_rgba(255,255,255,0.85)] relative overflow-hidden mt-8 transition-transform duration-500 hover:-translate-y-[2px]">
+            {/* Ambient Glow */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-[#8FD3FF]/10 rounded-full blur-[60px] pointer-events-none"></div>
+            
+            {/* Floating Sparkles */}
+            {[...Array(8)].map((_, i) => (
+              <motion.div
+                key={i}
+                className="absolute text-sky-400 opacity-0 pointer-events-none"
+                style={{
+                  top: `${15 + Math.random() * 70}%`,
+                  left: `${15 + Math.random() * 70}%`,
+                  width: `${6 + Math.random() * 4}px`,
+                  height: `${6 + Math.random() * 4}px`,
+                }}
+                animate={{
+                  y: [0, -3, 0],
+                  scale: [0.9, 1.1, 0.9],
+                  opacity: [0, 0.4, 0]
+                }}
+                transition={{
+                  duration: 4 + Math.random() * 3,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                  delay: Math.random() * 2
+                }}
+              >
+                <SparkleIcon className="w-full h-full" />
+              </motion.div>
+            ))}
+
+            <h3 className="text-[13px] font-bold text-[#3D8BFF] uppercase tracking-[0.02em] mb-8 text-center relative z-10">Thông Tin Học Sinh</h3>
+            
+            <div className="flex flex-col items-center gap-5 mt-2 relative z-10">
+              <div className="relative">
+                {/* Halo Ring */}
+                <div className="absolute -inset-4 bg-gradient-to-tr from-[#A9D8FF]/30 to-white/70 rounded-[36px] blur-md"></div>
+                
+                <div className="w-28 h-32 bg-gradient-to-b from-[#F8FCFF] to-[#BFE2FF] border-4 border-white/90 rounded-[32px] flex items-center justify-center text-6xl shadow-[0_8px_16px_rgba(61,139,255,0.15),inset_0_4px_12px_rgba(255,255,255,1)] relative overflow-hidden shrink-0 z-10 transition-transform duration-500 hover:scale-[1.02]">
+                  {student && <DefaultAvatar gender={student.gender} />}
+                </div>
               </div>
-              <div className="text-center sm:text-left space-y-1">
-                <h4 className="text-xl font-black text-slate-900 tracking-tight">{studentFullName}</h4>
-                <p className="text-xs text-slate-500 font-bold bg-slate-50 inline-block px-3 py-1 rounded-full border border-slate-200">
-                  {student?.currentLevel || 'Trình độ Tiêu chuẩn'}
-                </p>
-                <div className="text-xs font-semibold text-slate-500 mt-1">
-                  Mã học viên: <span className="font-mono text-slate-700">{studentId}</span>
+
+              <div className="text-center space-y-2.5">
+                <h4 className="text-2xl font-black text-[#1B2745] tracking-tight mt-2">{studentFullName}</h4>
+                <div className="inline-block bg-white/75 backdrop-blur-[20px] border-2 border-white px-4 py-1.5 rounded-full shadow-[0_4px_12px_rgba(61,139,255,0.1)]">
+                  <p className="text-[13px] text-[#3D8BFF] font-bold">
+                    {student?.currentLevel || 'Trình độ Tiêu chuẩn'}
+                  </p>
+                </div>
+                <div className="text-[11px] font-bold text-slate-400 mt-2">
+                  Mã học viên: <span className="font-mono text-slate-500">{studentId}</span>
                 </div>
               </div>
             </div>
             
-            <div className="grid grid-cols-2 gap-4 mt-8">
-              <div className="bg-sky-50 border-2 border-sky-100/60 p-4 rounded-2xl text-center">
-                <p className="text-[10px] text-sky-600 font-black uppercase tracking-widest">Học phí đồng bộ</p>
-                <p className="text-sm font-black text-sky-900 mt-1">
-                  {student?.fee ? formatVND(student.fee) : '300.000 đ'}<span className="text-[9px] text-sky-700 font-bold ml-0.5">/buổi</span>
+            <div className="grid grid-cols-2 gap-4 mt-8 relative z-10">
+              <div className="bg-gradient-to-b from-white to-[#F8FCFF] border-2 border-[#5A8CDC]/10 border-b-[6px] border-b-[#5A8CDC]/20 p-4 rounded-[24px] text-center shadow-sm flex flex-col items-center gap-1 active:translate-y-[4px] active:border-b-2 hover:-translate-y-1 transition-all cursor-default">
+                <div className="w-6 h-6 rounded-full bg-[#3D8BFF]/10 flex items-center justify-center mb-1">
+                  <DollarSign className="w-3.5 h-3.5 text-[#3D8BFF] stroke-[2.5]" />
+                </div>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Học phí</p>
+                <p className="text-[15px] font-black text-[#1B2745] mt-0.5">
+                  {student?.fee ? formatVND(student.fee) : '300.000 đ'}<span className="text-[10px] text-slate-400 font-bold ml-1">/buổi</span>
                 </p>
               </div>
-              <div className="bg-emerald-50 border-2 border-emerald-100/60 p-4 rounded-2xl text-center">
-                <p className="text-[10px] text-emerald-600 font-black uppercase tracking-widest">Trạng thái</p>
-                <p className="text-sm font-black text-emerald-900 mt-1">Học chính thức</p>
+              <div className="bg-gradient-to-b from-white to-[#F2FCF7] border-2 border-[#52C98B]/10 border-b-[6px] border-b-[#52C98B]/20 p-4 rounded-[24px] text-center shadow-sm flex flex-col items-center gap-1 active:translate-y-[4px] active:border-b-2 hover:-translate-y-1 transition-all cursor-default">
+                <div className="w-6 h-6 rounded-full bg-[#52C98B]/10 flex items-center justify-center mb-1">
+                  <Activity className="w-3.5 h-3.5 text-[#52C98B] stroke-[2.5]" />
+                </div>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Trạng thái</p>
+                <p className="text-[15px] font-black text-[#52C98B] mt-0.5">Học chính thức</p>
               </div>
             </div>
           </div>
@@ -2524,15 +2545,15 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         )}
       </AnimatePresence>
       
-      {/* BOTTOM NAV BAR (Duolingo Style for Mobile) */}
+      {/* BOTTOM NAV BAR (Apple Education Style for Mobile) */}
       {!activeHomeworkFormType && !selectedHomeworkId && (
-        <nav className="sm:hidden fixed bottom-0 left-0 right-0 bg-white border-t-2 border-slate-200/80 z-50 flex items-center justify-around pb-safe pt-2 px-2 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+        <nav className="sm:hidden fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-t border-[#5A8CDC]/15 z-50 flex items-center justify-around pb-safe pt-2 px-2 shadow-[0_-10px_25px_rgba(42,84,170,0.05)]">
           {[
-            { id: 'home', icon: Home, label: 'Trang chủ', color: 'text-sky-500', bg: 'bg-sky-50', border: 'border-sky-200' },
-            { id: 'history', icon: BookOpen, label: 'Lịch sử', color: 'text-amber-500', bg: 'bg-amber-50', border: 'border-amber-200' },
-            { id: 'homework', icon: Target, label: 'Bài tập', badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length, color: 'text-indigo-500', bg: 'bg-indigo-50', border: 'border-indigo-200' },
-            { id: 'payment', icon: Gem, label: 'Thanh toán', color: 'text-emerald-500', bg: 'bg-emerald-50', border: 'border-emerald-200' },
-            { id: 'profile', icon: User, label: 'Hồ sơ', color: 'text-rose-500', bg: 'bg-rose-50', border: 'border-rose-200' }
+            { id: 'home', icon: Home, label: 'Trang chủ' },
+            { id: 'history', icon: BookOpen, label: 'Lịch sử' },
+            { id: 'homework', icon: Target, label: 'Bài tập', badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length },
+            { id: 'payment', icon: Gem, label: 'Thanh toán' },
+            { id: 'profile', icon: User, label: 'Hồ sơ' }
           ].map(tab => {
             const isActive = activePortalTab === tab.id;
             const Icon = tab.icon;
@@ -2544,14 +2565,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   setCurrentPage(1);
                   if (tab.id === 'payment') setShowFee(true);
                 }}
-                className="flex flex-col items-center justify-center p-1 relative w-full max-w-[76px] transition-transform active:scale-90"
+                className="flex flex-col items-center justify-center p-1 relative w-full max-w-[76px] transition-transform active:scale-95"
               >
-                <div className={`p-2.5 rounded-[20px] transition-all border-2 ${isActive ? `${tab.bg} ${tab.border} shadow-[0_2px_0_0_rgba(0,0,0,0.05)]` : 'border-transparent bg-transparent hover:bg-slate-50'}`}>
-                  <Icon className={`w-8 h-8 ${isActive ? `${tab.color} stroke-[2.5]` : 'text-slate-400 stroke-[2.5]'}`} />
+                <div className={`p-2.5 rounded-[20px] transition-all duration-300 ${isActive ? 'bg-gradient-to-b from-[#3D8BFF] to-[#2563EB] shadow-[0_4px_12px_rgba(61,139,255,0.4),inset_0_2px_4px_rgba(255,255,255,0.3)]' : 'bg-transparent'}`}>
+                  <Icon className={`w-7 h-7 stroke-[2.2] transition-colors ${isActive ? 'text-white' : 'text-[#7A93B2]'}`} />
                 </div>
                 
                 {!!tab.badge && tab.badge > 0 && (
-                  <span className="absolute top-1 right-2 w-4 h-4 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center text-[8px] font-black text-white animate-bounce">
+                  <span className="absolute top-1 right-2 w-4 h-4 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center text-[8px] font-black text-white animate-bounce shadow-sm">
                     {tab.badge}
                   </span>
                 )}
@@ -2566,7 +2587,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.12.2</span>
+          <span>Version v1.12.4</span>
         </div>
       </footer>
 
