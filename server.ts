@@ -45,35 +45,40 @@ Bạn bắt buộc phải tạo xen kẽ hoặc phân bổ đều giữa các d�
 5. Dạng sắp xếp câu (type: "ordering"): Yêu cầu học sinh sắp xếp các từ xáo trộn thành câu tiếng Anh hoàn chỉnh, đúng ngữ pháp. Đặt câu dịch tiếng Việt trong "questionText" (ví dụ: "Tôi muốn gọi một tách trà."). Đặt câu tiếng Anh hoàn chỉnh chính xác trong "correctText" (ví dụ: "I would like to order a cup of tea."). Đặt danh sách mảng chứa các từ tiếng Anh đơn lẻ của câu đó nhưng đã được xáo trộn ngẫu nhiên vào trường "options" (ví dụ: ["order", "tea.", "I", "like", "would", "a", "of", "to", "cup"]).
 
 Trả về KẾT QUẢ DUY NHẤT LÀ MỘT CHUỖI JSON HỢP LỆ (không có markdown formatting, không có backticks, không giải thích).
-Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${questionCount} phần tử câu hỏi. Mỗi câu hỏi tuân theo một trong các định dạng mẫu sau:
+Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${questionCount} phần tử câu hỏi. Mỗi câu hỏi cần CÓ THÊM TRƯỜNG "explanation" chứa lời giải thích tiếng Việt ngắn gọn cho đáp án đúng (có thể dùng markdown in đậm **từ khóa**). Mỗi câu hỏi tuân theo một trong các định dạng mẫu sau:
 
 [
   {
     "type": "multiple-choice",
     "questionText": "Câu hỏi trắc nghiệm...",
     "options": ["Đáp án A", "Đáp án B", "Đáp án C", "Đáp án D"],
-    "correctOptionIndex": 0
+    "correctOptionIndex": 0,
+    "explanation": "Lý do vì sao **Đáp án A** là lựa chọn chính xác dựa trên ngữ cảnh..."
   },
   {
     "type": "fill-blank",
     "questionText": "The weather is very ... today.",
-    "correctText": "hot"
+    "correctText": "hot",
+    "explanation": "**hot** là tính từ chỉ thời tiết phù hợp trong câu này."
   },
   {
     "type": "cloze",
     "questionText": "I study English [1] because [2] is interesting.",
     "options": ["every day", "math", "it", "music"],
-    "clozeAnswers": ["every day", "it"]
+    "clozeAnswers": ["every day", "it"],
+    "explanation": "Vị trí [1] cần trạng từ chỉ thời gian **every day**, vị trí [2] cần đại từ **it** thay thế cho English."
   },
   {
     "type": "audio",
-    "questionText": "Hãy luyện đọc to câu sau: 'Learning English is fun and rewarding!'"
+    "questionText": "Hãy luyện đọc to câu sau: 'Learning English is fun and rewarding!'",
+    "explanation": "Chú ý phát âm nối âm ở từ **is** và **fun**."
   },
   {
     "type": "ordering",
     "questionText": "Tôi học tiếng Anh mỗi ngày.",
     "correctText": "I study English every day",
-    "options": ["English", "every", "study", "I", "day"]
+    "options": ["English", "every", "study", "I", "day"],
+    "explanation": "Cấu trúc Chủ ngữ + Động từ + Tân ngữ: **I study English** + trạng ngữ **every day**."
   }
 ]`;
 
@@ -154,6 +159,45 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
     }
 
     res.status(500).json({ error: error.message || "Lỗi khi tạo quiz bằng AI" });
+  }
+});
+
+
+app.post("/api/explain-question", async (req, res) => {
+  try {
+    const { question } = req.body;
+    const apiKey = process.env.USER_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(401).json({ error: "Vui lòng cấu hình USER_GEMINI_API_KEY" });
+    }
+    const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
+    
+    let questionText = question.questionText || "";
+    let correctText = question.correctText || "";
+    if (question.type === 'multiple-choice') {
+      correctText = question.options ? question.options[question.correctOptionIndex || 0] : "";
+    } else if (question.type === 'cloze') {
+      correctText = (question.clozeAnswers || []).join(", ");
+    } else if (question.type === 'ordering') {
+      correctText = question.correctText || "";
+    }
+
+    const prompt = `Hãy giải thích ngắn gọn, dễ hiểu và cực kỳ chính xác tại sao đáp án "${correctText}" lại là đáp án đúng cho câu hỏi "${questionText}". 
+Yêu cầu:
+- Viết bằng tiếng Việt.
+- Rất ngắn gọn (1-3 câu).
+- Bạn có thể dùng markdown để in đậm (**text**) hoặc gạch chân (__text__) các từ khóa quan trọng để học sinh dễ nhớ.
+- Tuyệt đối không sinh thêm câu hỏi hay đáp án khác, chỉ tập trung giải thích lý do.`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.6-flash',
+      contents: [{ role: 'user', parts: [{ text: prompt }] }]
+    });
+
+    res.json({ explanation: response.text });
+  } catch (error: any) {
+    console.error("AI Explain error:", error);
+    res.status(500).json({ error: error.message || "Lỗi AI" });
   }
 });
 

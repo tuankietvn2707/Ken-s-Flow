@@ -130,6 +130,7 @@ export interface QuizQuestion {
   correctOptionIndex?: number; // 0, 1, 2, 3
   correctText?: string;
   clozeAnswers?: string[]; // Answers for cloze paragraph blanks in order
+  explanation?: string; // Explanation for the correct answer
 }
 
 export const formatVND = (amount: number | string | undefined | null) => {

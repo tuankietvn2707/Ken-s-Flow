@@ -1,0 +1,101 @@
+                                      {(q.options || []).length === 0 ? (
+                                        <span className="text-xs text-slate-400 italic">Nhập đáp án tiếng Anh để tự động tạo hộp từ...</span>
+                                      ) : (
+                                        (q.options || []).map((word, wIdx) => (
+                                          <span key={wIdx} className="px-2.5 py-1 bg-white border border-slate-200 text-xs font-bold text-indigo-950 rounded-lg shadow-2xs">
+                                            {word}
+                                          </span>
+                                        ))
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+
+                              {currentType === 'cloze' && (
+                                <div className="space-y-4 border border-sky-100 bg-sky-50/10 rounded-2xl p-4">
+                                  <div className="bg-sky-50 border border-sky-100 p-3 rounded-xl">
+                                    <p className="text-xs font-bold text-sky-850 flex items-center gap-1">
+                                      <HelpCircle className="w-4 h-4 text-sky-600 shrink-0" />
+                                      Hướng dẫn làm Đoạn văn điền khuyết
+                                    </p>
+                                    <p className="text-[10.5px] text-sky-700/90 font-medium mt-1 leading-relaxed">
+                                      Trong đoạn văn đề bài ở trên, hãy nhập các ký hiệu <span className="font-extrabold text-sky-900 bg-sky-100 px-1 rounded">[1]</span>, <span className="font-extrabold text-sky-900 bg-sky-100 px-1 rounded">[2]</span>, <span className="font-extrabold text-sky-900 bg-sky-100 px-1 rounded">[3]</span>... tại các vị trí bạn muốn tạo ô trống. Sau đó khai báo đáp án đúng cho từng ô trống đó ở bên dưới.
+                                    </p>
+                                  </div>
+
+                                  <div className="space-y-2.5">
+                                    <div className="flex items-center justify-between">
+                                      <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Danh sách Đáp án đúng</label>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setQuizQuestions(prev => prev.map((item, idx) => {
+                                            if (idx === qIndex) {
+                                              return {
+                                                ...item,
+                                                clozeAnswers: [...(item.clozeAnswers || ['']), '']
+                                              };
+                                            }
+                                            return item;
+                                          }));
+                                        }}
+                                        className="text-[11px] font-bold text-sky-600 hover:text-sky-700 hover:underline flex items-center gap-1"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" /> Thêm ô trống
+                                      </button>
+                                    </div>
+                                    {(q.clozeAnswers || ['']).map((ans, aIndex) => (
+                                      <div key={aIndex} className="flex items-center gap-2">
+                                        <span className="w-6 h-6 shrink-0 bg-sky-100 text-sky-800 text-[10px] font-black rounded flex items-center justify-center">
+                                          [{aIndex + 1}]
+                                        </span>
+                                        <input
+                                          type="text"
+                                          placeholder={`Nhập đáp án đúng cho ô [${aIndex + 1}]...`}
+                                          value={ans}
+                                          onChange={(e) => {
+                                            const text = e.target.value;
+                                            setQuizQuestions(prev => prev.map((item, idx) => {
+                                              if (idx === qIndex) {
+                                                const newAns = [...(item.clozeAnswers || [''])];
+                                                newAns[aIndex] = text;
+                                                return { ...item, clozeAnswers: newAns };
+                                              }
+                                              return item;
+                                            }));
+                                          }}
+                                          className="w-full px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50/30 text-xs font-semibold focus:outline-none focus:border-sky-400 transition-all"
+                                        />
+                                        {(q.clozeAnswers || ['']).length > 1 && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setQuizQuestions(prev => prev.map((item, idx) => {
+                                                if (idx === qIndex) {
+                                                  const newAns = [...(item.clozeAnswers || [''])];
+                                                  newAns.splice(aIndex, 1);
+                                                  return { ...item, clozeAnswers: newAns };
+                                                }
+                                                return item;
+                                              }));
+                                            }}
+                                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors shrink-0"
+                                          >
+                                            <Trash2 className="w-4 h-4" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+
+                                  <div className="space-y-1.5 border-t border-sky-100 pt-3">
+                                    <div className="flex items-center justify-between">
+                                      <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Hộp từ vựng gợi ý (Options) - Có thể chứa từ nhiễu</label>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setQuizQuestions(prev => prev.map((item, idx) => {
+                                            if (idx === qIndex) {
+                                              return {
+                                                ...item,

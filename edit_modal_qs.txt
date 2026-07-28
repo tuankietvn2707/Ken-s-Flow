@@ -1,0 +1,301 @@
+                        ) : (
+                          <div className="space-y-3">
+                            {quizQuestions.map((q, qIndex) => {
+                              const currentType = q.type || 'multiple-choice';
+                              return (
+                                <div key={q.id} className="bg-white border border-slate-100 rounded-xl p-3 relative space-y-2.5 shadow-xs">
+                                  <div className="flex justify-between items-center border-b border-slate-50 pb-1.5">
+                                    <span className="text-[11px] font-black text-sky-700 uppercase tracking-wider">
+                                      Câu {qIndex + 1}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setQuizQuestions(prev => prev.filter((_, idx) => idx !== qIndex));
+                                      }}
+                                      className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer border-none bg-transparent"
+                                    >
+                                      <X className="w-4 h-4" />
+                                    </button>
+                                  </div>
+
+                                  <div className="space-y-1">
+                                    <label className="text-[10px] font-bold text-slate-400">Loại câu hỏi</label>
+                                    <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
+                                      {[
+                                        { id: 'multiple-choice', label: 'Trắc nghiệm' },
+                                        { id: 'fill-blank', label: 'Điền từ' },
+                                        { id: 'cloze', label: 'Đoạn văn' },
+                                        { id: 'ordering', label: 'Sắp xếp câu' },
+                                        { id: 'essay', label: 'Tự luận' },
+                                        { id: 'audio', label: 'Ghi âm' }
+                                      ].map(type => {
+                                        const isSelected = currentType === type.id;
+                                        return (
+                                          <button
+                                            key={type.id}
+                                            type="button"
+                                            onClick={() => {
+                                              setQuizQuestions(prev => prev.map((item, idx) => {
+                                                if (idx === qIndex) {
+                                                  return {
+                                                    ...item,
+                                                    type: type.id as any,
+                                                    options: type.id === 'multiple-choice' 
+                                                      ? (item.options || ['', '', '', '']) 
+                                                      : (type.id === 'cloze' || type.id === 'ordering') 
+                                                        ? (item.options || []) 
+                                                        : [],
+                                                    correctOptionIndex: type.id === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
+                                                    correctText: (type.id === 'fill-blank' || type.id === 'ordering') ? (item.correctText ?? '') : undefined,
+                                                    clozeAnswers: type.id === 'cloze' ? (item.clozeAnswers || ['']) : undefined
+                                                  };
+                                                }
+                                                return item;
+                                              }));
+                                            }}
+                                            className={`py-1 px-2 rounded-lg border text-[10px] font-bold transition-all cursor-pointer text-center ${
+                                              isSelected 
+                                                ? 'bg-sky-500 text-white border-sky-500 shadow-xs font-black'
+                                                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                                            }`}
+                                          >
+                                            {type.label}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  <div className="space-y-1">
+                                    <label className="text-[10px] font-bold text-slate-400">
+                                      {currentType === 'cloze' ? 'Đoạn văn đề bài (Sử dụng [1], [2]... để làm ô trống)' : 'Nội dung câu hỏi'}
+                                    </label>
+                                    {currentType === 'cloze' ? (
+                                      <textarea
+                                        placeholder="London is the [1] of England..."
+                                        value={q.questionText}
+                                        onChange={(e) => {
+                                          const text = e.target.value;
+                                          setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
+                                        }}
+                                        rows={3}
+                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-sky-400 bg-slate-50/30 resize-y"
+                                      />
+                                    ) : (
+                                      <input
+                                        type="text"
+                                        placeholder="Ví dụ: Tính 2 + 2 = ?"
+                                        value={q.questionText}
+                                        onChange={(e) => {
+                                          const text = e.target.value;
+                                          setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
+                                        }}
+                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-sky-400 bg-slate-50/30"
+                                      />
+                                    )}
+                                  </div>
+
+                                  {currentType === 'multiple-choice' && (
+                                    <div className="space-y-1.5">
+                                      <label className="text-[10px] font-bold text-slate-400">Các đáp án lựa chọn & Chọn đáp án ĐÚNG</label>
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        {(q.options || ['', '', '', '']).map((opt, oIndex) => {
+                                          const label = String.fromCharCode(65 + oIndex);
+                                          const isCorrect = q.correctOptionIndex === oIndex;
+                                          return (
+                                            <div key={oIndex} className="flex items-center gap-1.5">
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, correctOptionIndex: oIndex } : item));
+                                                }}
+                                                className={`w-6 h-6 shrink-0 text-[10px] font-black rounded-lg border transition-all flex items-center justify-center cursor-pointer border-solid ${
+                                                  isCorrect 
+                                                    ? 'bg-emerald-500 text-white border-emerald-500 shadow-xs' 
+                                                    : 'bg-white text-slate-500 border-slate-200'
+                                                }`}
+                                              >
+                                                {label}
+                                              </button>
+                                              <input
+                                                type="text"
+                                                placeholder={`Đáp án ${label}...`}
+                                                value={opt}
+                                                onChange={(e) => {
+                                                  const text = e.target.value;
+                                                  setQuizQuestions(prev => prev.map((item, idx) => {
+                                                    if (idx === qIndex) {
+                                                      const newOpts = [...(item.options || ['', '', '', ''])];
+                                                      newOpts[oIndex] = text;
+                                                      return { ...item, options: newOpts };
+                                                    }
+                                                    return item;
+                                                    }));
+                                                }}
+                                                className={`w-full px-2 py-1 rounded-lg border text-[11px] font-semibold focus:outline-none transition-all ${
+                                                  isCorrect 
+                                                    ? 'border-emerald-200 bg-emerald-50/10 text-emerald-950 font-bold' 
+                                                    : 'border-slate-200 bg-white'
+                                                }`}
+                                              />
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {currentType === 'fill-blank' && (
+                                    <div className="space-y-1">
+                                      <label className="text-[10px] font-bold text-emerald-600">Đáp án chính xác (Điền từ)</label>
+                                      <input
+                                        type="text"
+                                        placeholder="Nhập đáp án đúng..."
+                                        value={q.correctText || ''}
+                                        onChange={(e) => {
+                                          const text = e.target.value;
+                                          setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, correctText: text } : item));
+                                        }}
+                                        className="w-full px-3 py-2 rounded-xl border border-emerald-200 text-xs font-semibold focus:outline-none bg-emerald-50/5 text-emerald-950"
+                                      />
+                                    </div>
+                                  )}
+
+                                  {currentType === 'ordering' && (
+                                    <div className="space-y-3 border border-indigo-100 bg-indigo-50/10 rounded-2xl p-4">
+                                      <div className="bg-indigo-50/50 border border-indigo-100 p-3 rounded-xl">
+                                        <p className="text-xs font-bold text-indigo-900 flex items-center gap-1">
+                                          <HelpCircle className="w-4 h-4 text-indigo-600 shrink-0" />
+                                          Hướng dẫn Sắp xếp câu (Ordering)
+                                        </p>
+                                        <p className="text-[10.5px] text-indigo-700/90 font-medium mt-1 leading-relaxed">
+                                          Nhập câu dịch tiếng Việt ở mục <b>Nội dung câu hỏi</b>. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.
+                                        </p>
+                                      </div>
+
+                                      <div className="space-y-1">
+                                        <label className="text-[10px] font-bold text-indigo-600">Đáp án tiếng Anh chính xác</label>
+                                        <input
+                                          type="text"
+                                          placeholder="Ví dụ: I would like to order a cup of tea."
+                                          value={q.correctText || ''}
+                                          onChange={(e) => {
+                                            const text = e.target.value;
+                                            const words = text.split(/\s+/).map(w => w.trim().replace(/^[.,\/#!$%\^&\*;:{}=\-_`~()?]+|[.,\/#!$%\^&\*;:{}=\-_`~()?]+$/g, "")).filter(w => w !== '');
+                                            setQuizQuestions(prev => prev.map((item, idx) => {
+                                              if (idx === qIndex) {
+                                                return { ...item, correctText: text, options: words };
+                                              }
+                                              return item;
+                                            }));
+                                          }}
+                                          className="w-full px-3 py-2 rounded-xl border border-indigo-200 text-xs font-semibold focus:outline-none focus:border-indigo-400 bg-white text-slate-950"
+                                        />
+                                      </div>
+
+                                      <div className="space-y-1">
+                                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                          Các từ trong hộp xáo trộn ({ (q.options || []).length } từ)
+                                        </label>
+                                        <div className="flex flex-wrap gap-1.5 p-2 bg-slate-50 rounded-xl border border-slate-100">
+                                          {(q.options || []).length === 0 ? (
+                                            <span className="text-[10px] text-slate-400 italic">Nhập đáp án tiếng Anh để tự động tạo hộp từ...</span>
+                                          ) : (
+                                            (q.options || []).map((word, wIdx) => (
+                                              <span key={wIdx} className="px-2.5 py-1 bg-white border border-slate-200 text-xs font-bold text-indigo-950 rounded-lg shadow-2xs">
+                                                {word}
+                                              </span>
+                                            ))
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {currentType === 'cloze' && (
+                                    <div className="space-y-2 border border-sky-100 bg-sky-50/10 rounded-xl p-2.5">
+                                      <div className="flex items-center justify-between">
+                                        <label className="text-[10px] font-bold text-slate-500">Danh sách Đáp án đúng</label>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setQuizQuestions(prev => prev.map((item, idx) => {
+                                              if (idx === qIndex) {
+                                                return {
+                                                  ...item,
+                                                  clozeAnswers: [...(item.clozeAnswers || ['']), '']
+                                                };
+                                              }
+                                              return item;
+                                            }));
+                                          }}
+                                          className="text-[10px] font-bold text-sky-600 hover:underline flex items-center gap-0.5 border-none bg-transparent cursor-pointer"
+                                        >
+                                          <Plus className="w-3 h-3" /> Thêm ô
+                                        </button>
+                                      </div>
+                                      {(q.clozeAnswers || ['']).map((ans, aIndex) => (
+                                        <div key={aIndex} className="flex items-center gap-1.5">
+                                          <span className="w-5 h-5 shrink-0 bg-sky-100 text-sky-850 text-[9px] font-black rounded flex items-center justify-center">
+                                            [{aIndex + 1}]
+                                          </span>
+                                          <input
+                                            type="text"
+                                            placeholder={`Đáp án ô [${aIndex + 1}]...`}
+                                            value={ans}
+                                            onChange={(e) => {
+                                              const text = e.target.value;
+                                              setQuizQuestions(prev => prev.map((item, idx) => {
+                                                if (idx === qIndex) {
+                                                  const newAnswers = [...(item.clozeAnswers || [''])];
+                                                  newAnswers[aIndex] = text;
+                                                  return { ...item, clozeAnswers: newAnswers };
+                                                }
+                                                return item;
+                                              }));
+                                            }}
+                                            className="w-full px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold"
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setQuizQuestions(prev => prev.map((item, idx) => {
+                                                if (idx === qIndex) {
+                                                  const newAnswers = (item.clozeAnswers || ['']).filter((_, aIdx) => aIdx !== aIndex);
+                                                  return { ...item, clozeAnswers: newAnswers.length > 0 ? newAnswers : [''] };
+                                                }
+                                                return item;
+                                              }));
+                                            }}
+                                            className="text-rose-500 hover:text-rose-700 font-bold text-xs p-1 cursor-pointer border-none bg-transparent"
+                                          >
+                                            <X className="w-3.5 h-3.5" />
+                                          </button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {editFileError && (
+                      <p className="text-xs font-bold text-rose-500 mt-1 flex items-center gap-1 animate-pulse">
+                        <AlertCircle className="w-3.5 h-3.5" />
+                        {editFileError}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditing(false)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-700 bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer border-none bg-transparent"
+                    >
+                      Hủy
