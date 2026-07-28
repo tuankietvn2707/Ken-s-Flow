@@ -939,9 +939,33 @@ export default function HomeworkManagement({ students, classes, updateClass, add
 
 
                         {quizQuestions.length === 0 ? (
-                          <div className="border border-dashed border-sky-100 bg-white rounded-2xl p-6 text-center text-slate-400">
-                            <HelpCircle className="w-7 h-7 text-sky-300 mx-auto mb-1.5" />
-                            <p className="text-xs font-bold text-sky-900/80">Chưa tạo câu hỏi trắc nghiệm</p>
+                          <div 
+                            className="border-2 border-dashed border-sky-200 bg-white rounded-2xl p-6 text-center text-slate-400 relative hover:bg-sky-50 transition-colors group cursor-pointer"
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              const file = e.dataTransfer.files?.[0];
+                              if (file) {
+                                const reader = new FileReader();
+                                reader.onload = (event) => {
+                                  setQuizGenFile({
+                                    name: file.name,
+                                    type: file.type,
+                                    data: event.target?.result as string
+                                  });
+                                };
+                                reader.readAsDataURL(file);
+                              }
+                            }}
+                            onClick={() => quizGenFileInputRef.current?.click()}
+                          >
+                            <HelpCircle className="w-7 h-7 text-sky-300 mx-auto mb-1.5 group-hover:text-sky-500 transition-colors" />
+                            <p className="text-xs font-bold text-sky-900/80 group-hover:text-sky-700 transition-colors">Chưa tạo câu hỏi trắc nghiệm</p>
+                            <p className="text-[10px] font-semibold text-slate-400 mt-1">Bấm hoặc <b>Kéo thả file vào đây</b> để AI tạo đề</p>
                           </div>
                         ) : (
                           <div className="space-y-3">
@@ -2294,10 +2318,33 @@ export default function HomeworkManagement({ students, classes, updateClass, add
 
 
                     {quizQuestions.length === 0 ? (
-                      <div className="border border-dashed border-sky-100 bg-white rounded-2xl p-8 text-center text-slate-400">
-                        <HelpCircle className="w-8 h-8 text-sky-300 mx-auto mb-2" />
-                        <p className="text-sm font-bold text-sky-900/80">Chưa tạo câu hỏi trắc nghiệm</p>
-                        <p className="text-xs font-semibold text-slate-400 mt-1">Bấm nút "Thêm câu hỏi" để thiết lập đề bài.</p>
+                      <div 
+                        className="border-2 border-dashed border-sky-200 bg-white rounded-2xl p-8 text-center text-slate-400 relative hover:bg-sky-50 hover:border-sky-300 transition-colors group cursor-pointer"
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const file = e.dataTransfer.files?.[0];
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onload = (event) => {
+                              setQuizGenFile({
+                                name: file.name,
+                                type: file.type,
+                                data: event.target?.result as string
+                              });
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                        onClick={() => quizGenFileInputRef.current?.click()}
+                      >
+                        <HelpCircle className="w-8 h-8 text-sky-300 mx-auto mb-2 group-hover:scale-110 transition-transform" />
+                        <p className="text-sm font-bold text-sky-900/80 group-hover:text-sky-700 transition-colors">Chưa tạo câu hỏi trắc nghiệm</p>
+                        <p className="text-xs font-semibold text-slate-400 mt-1">Bấm nút "Thêm câu hỏi" hoặc <b>Kéo thả file tài liệu (PDF, Word) vào đây</b> để AI tạo đề</p>
                       </div>
                     ) : (
                       <div className="space-y-4">
@@ -2667,7 +2714,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                 ) : (
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1.5">Homework File (Optional)</label>
-                    <div className="border-2 border-dashed border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 transition-colors relative">
+                    <div className="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center hover:bg-slate-50 transition-colors relative group">
                       <input
                         type="file"
                         onChange={(e) => {
@@ -2689,9 +2736,10 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                           <FileText className="w-4 h-4" /> {assignFile.name}
                         </div>
                       ) : (
-                        <div className="text-slate-400 font-medium text-sm flex flex-col items-center gap-1">
-                          <Upload className="w-5 h-5 mb-1" />
-                          Attach PDF/Word/Image
+                        <div className="text-slate-400 font-medium text-sm flex flex-col items-center gap-2">
+                          <Upload className="w-6 h-6 mb-1 group-hover:scale-110 transition-transform text-slate-300 group-hover:text-sky-500" />
+                          <span className="group-hover:text-sky-700 transition-colors font-bold">Kéo thả file đính kèm vào đây</span>
+                          <span className="text-xs font-semibold text-slate-400">hoặc bấm để chọn (PDF, Word, Ảnh)</span>
                         </div>
                       )}
                     </div>
