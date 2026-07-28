@@ -432,7 +432,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
       }
       
       await updateClass(updatedClass);
-      soundEffects.playPopup();
+      soundEffects.playQuizComplete();
       toast.success('Đã trả lại bài làm cho học viên thành công!');
     } catch (error) {
       console.error("Error returning submission:", error);

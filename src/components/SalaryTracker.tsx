@@ -138,15 +138,18 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
 
   const autoFillInsurances = () => {
     const base = Number(parseComma(baseSalary)) || 0;
-    if (base > 0) {
-      setBhxh(formatComma(base * 0.08));
-      setBhyt(formatComma(base * 0.015));
-      setBhtn(formatComma(base * 0.01));
+    const totalAllowances = allowances.reduce((acc, curr) => acc + (Number(parseComma(String(curr.amount))) || 0), 0);
+    const totalIncomeForInsurance = base + totalAllowances;
+    
+    if (totalIncomeForInsurance > 0) {
+      setBhxh(formatComma(totalIncomeForInsurance * 0.08));
+      setBhyt(formatComma(totalIncomeForInsurance * 0.015));
+      setBhtn(formatComma(totalIncomeForInsurance * 0.01));
     }
   };
 
-  const previewGross = (Number(parseComma(baseSalary)) || 0) + (Number(parseComma(bonus)) || 0) + allowances.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
-  const previewDeductions = (Number(parseComma(bhxh)) || 0) + (Number(parseComma(bhyt)) || 0) + (Number(parseComma(bhtn)) || 0) + (Number(parseComma(incomeTax)) || 0) + otherDeductions.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+  const previewGross = (Number(parseComma(baseSalary)) || 0) + (Number(parseComma(bonus)) || 0) + allowances.reduce((acc, curr) => acc + (Number(parseComma(String(curr.amount))) || 0), 0);
+  const previewDeductions = (Number(parseComma(bhxh)) || 0) + (Number(parseComma(bhyt)) || 0) + (Number(parseComma(bhtn)) || 0) + (Number(parseComma(incomeTax)) || 0) + otherDeductions.reduce((acc, curr) => acc + (Number(parseComma(String(curr.amount))) || 0), 0);
   const previewNet = previewGross - previewDeductions;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -500,8 +503,10 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-emerald-700 font-bold uppercase tracking-wider text-sm mb-2">
-                <Plus className="w-6 h-6 bg-emerald-100 text-emerald-600 p-1 rounded-lg" /> INCOMES
+              <div className="flex items-center justify-between font-bold uppercase tracking-wider text-sm mb-2 min-h-[34px]">
+                <div className="flex items-center gap-2 text-emerald-700">
+                  <Plus className="w-6 h-6 bg-emerald-100 text-emerald-600 p-1 rounded-lg" /> INCOMES
+                </div>
               </div>
               
               <div className="bg-emerald-50/40 p-5 rounded-2xl border border-emerald-100/60 shadow-sm space-y-5 relative overflow-hidden">
@@ -539,7 +544,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
             </div>
 
             <div className="space-y-4">
-               <div className="flex items-center justify-between font-bold uppercase tracking-wider text-sm mb-2">
+               <div className="flex items-center justify-between font-bold uppercase tracking-wider text-sm mb-2 min-h-[34px]">
                 <div className="flex items-center gap-2 text-rose-700"><DollarSign className="w-6 h-6 bg-rose-100 text-rose-600 p-1.5 rounded-lg" /> DEDUCTIONS</div>
                 <button type="button" onClick={autoFillInsurances} title="Auto calc Social (8%), Health (1.5%), Unemployment (1%)" className="text-xs bg-rose-50 border border-rose-200 shadow-sm text-rose-600 px-2.5 py-1.5 rounded-lg hover:bg-rose-100 font-bold flex items-center gap-1.5 transition-colors"><Calculator className="w-3.5 h-3.5"/> Auto Calc Insurances</button>
               </div>

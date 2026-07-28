@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { Button } from './ui/Button';
 import { NumberTicker } from './ui/NumberTicker';
 import ReceiptModal from './ReceiptModal';
+import TransferBillModal from './TransferBillModal';
 import SuccessAnimation from './SuccessAnimation';
 import { db, auth } from '../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -37,6 +38,7 @@ interface Props {
 
 export default function FinancialTracking({ students, classes, markClassesAsPaid, undoLastPayment }: Props) {
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
+  const [isTransferBillOpen, setIsTransferBillOpen] = useState(false);
   const [receiptData, setReceiptData] = useState<{
     student: Student;
     totalUnpaidSessions: number;
@@ -530,6 +532,29 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                   </Button>
                   <Button
                     type="button"
+                    variant="outline"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (unpaidClasses.length === 0) return;
+                      setReceiptData({
+                        student,
+                        totalUnpaidSessions,
+                        potentialRevenue,
+                        totalOwed,
+                        unpaidClassIds,
+                        unpaidClasses
+                      });
+                      setIsTransferBillOpen(true);
+                    }}
+                    disabled={unpaidClasses.length === 0}
+                    className="h-10 px-4 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                  >
+                    <QrCode className="w-4 h-4 mr-1.5" />
+                    In Bill
+                  </Button>
+                  <Button
+                    type="button"
                     variant={unpaidClasses.length > 0 ? 'default' : 'secondary'}
                     onClick={(e) => {
                       e.preventDefault();
@@ -687,6 +712,29 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
                       className="h-10 w-10 text-slate-500 border-2 active:translate-y-[3px]"
                     >
                       <RotateCcw className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (unpaidClasses.length === 0) return;
+                        setReceiptData({
+                          student,
+                          totalUnpaidSessions,
+                          potentialRevenue,
+                          totalOwed,
+                          unpaidClassIds,
+                          unpaidClasses
+                        });
+                        setIsTransferBillOpen(true);
+                      }}
+                      disabled={unpaidClasses.length === 0}
+                      className="h-10 px-4 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                    >
+                      <QrCode className="w-4 h-4 mr-1.5" />
+                      In Bill
                     </Button>
                     <Button
                       type="button"
@@ -1001,6 +1049,18 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
         onClose={() => setIsReceiptModalOpen(false)}
         receiptData={receiptData}
         getPronoun={getPronoun}
+      />
+
+      <TransferBillModal 
+        isOpen={isTransferBillOpen}
+        onClose={() => setIsTransferBillOpen(false)}
+        receiptData={receiptData}
+        getPronoun={getPronoun}
+        bankId={bankId}
+        accountNo={accountNo}
+        accountName={accountName}
+        qrTemplate={qrTemplate}
+        getVietQrBankId={getVietQrBankId}
       />
 
       <SuccessAnimation 
