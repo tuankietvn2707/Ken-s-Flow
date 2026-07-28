@@ -99,7 +99,7 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
       }
 
       response = await ai.models.generateContent({
-        model: 'gemini-3.6-flash',
+        model: 'gemini-2.5-flash',
         contents: [
           {
             role: 'user',
@@ -121,7 +121,7 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
       });
     } else {
       response = await ai.models.generateContent({
-        model: 'gemini-3.6-flash',
+        model: 'gemini-2.5-flash',
         contents: [
           {
             role: 'user',
@@ -190,7 +190,7 @@ Yêu cầu:
 - Tuyệt đối không sinh thêm câu hỏi hay đáp án khác, chỉ tập trung giải thích lý do.`;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.6-flash',
+      model: 'gemini-2.5-flash',
       contents: [{ role: 'user', parts: [{ text: prompt }] }]
     });
 
