@@ -662,6 +662,14 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                   );
                                 })}
                               </div>
+                              {q.explanation && (
+                                <div className="mt-2.5 p-3 rounded-xl bg-sky-50/80 border border-sky-100 text-sky-950 text-xs leading-relaxed text-justify w-full">
+                                  <span className="font-bold block mb-1 uppercase text-[10px] tracking-wider text-sky-700">💡 Giải thích đáp án:</span>
+                                  <div className="font-medium" dangerouslySetInnerHTML={{ 
+                                    __html: q.explanation.replace(/\*\*(.*?)\*\*/g, '<strong class="font-black">$1</strong>').replace(/__(.*?)__/g, '<strong class="font-black">$1</strong>').replace(/\n/g, '<br/>') 
+                                  }} />
+                                </div>
+                              )}
                             </div>
                           );
                         } else if (qType === 'fill-blank') {
@@ -682,6 +690,14 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                   </div>
                                 )}
                               </div>
+                              {q.explanation && (
+                                <div className="mt-2.5 p-3 rounded-xl bg-sky-50/80 border border-sky-100 text-sky-950 text-xs leading-relaxed text-justify w-full">
+                                  <span className="font-bold block mb-1 uppercase text-[10px] tracking-wider text-sky-700">💡 Giải thích đáp án:</span>
+                                  <div className="font-medium" dangerouslySetInnerHTML={{ 
+                                    __html: q.explanation.replace(/\*\*(.*?)\*\*/g, '<strong class="font-black">$1</strong>').replace(/__(.*?)__/g, '<strong class="font-black">$1</strong>').replace(/\n/g, '<br/>') 
+                                  }} />
+                                </div>
+                              )}
                             </div>
                           );
                         } else if (qType === 'ordering') {
@@ -709,6 +725,14 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                   </div>
                                 )}
                               </div>
+                              {q.explanation && (
+                                <div className="mt-2.5 p-3 rounded-xl bg-sky-50/80 border border-sky-100 text-sky-950 text-xs leading-relaxed text-justify w-full">
+                                  <span className="font-bold block mb-1 uppercase text-[10px] tracking-wider text-sky-700">💡 Giải thích đáp án:</span>
+                                  <div className="font-medium" dangerouslySetInnerHTML={{ 
+                                    __html: q.explanation.replace(/\*\*(.*?)\*\*/g, '<strong class="font-black">$1</strong>').replace(/__(.*?)__/g, '<strong class="font-black">$1</strong>').replace(/\n/g, '<br/>') 
+                                  }} />
+                                </div>
+                              )}
                             </div>
                           );
                         } else if (qType === 'cloze') {
@@ -756,6 +780,14 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                   return <span key={partIdx}>{part}</span>;
                                 })}
                               </div>
+                              {q.explanation && (
+                                <div className="mt-2.5 p-3 rounded-xl bg-sky-50/80 border border-sky-100 text-sky-950 text-xs leading-relaxed text-justify w-full">
+                                  <span className="font-bold block mb-1 uppercase text-[10px] tracking-wider text-sky-700">💡 Giải thích đáp án:</span>
+                                  <div className="font-medium" dangerouslySetInnerHTML={{ 
+                                    __html: q.explanation.replace(/\*\*(.*?)\*\*/g, '<strong class="font-black">$1</strong>').replace(/__(.*?)__/g, '<strong class="font-black">$1</strong>').replace(/\n/g, '<br/>') 
+                                  }} />
+                                </div>
+                              )}
                             </div>
                           );
                         } else if (qType === 'audio') {
@@ -825,6 +857,14 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                 <div className="mt-2 text-[10px] font-bold text-sky-500 flex items-center gap-1 bg-sky-50 px-2 py-1 rounded-md w-fit">
                                   <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>
                                   Đang chờ giáo viên chấm điểm trực tiếp và nhận xét
+                                </div>
+                              )}
+                              {q.explanation && (
+                                <div className="mt-2.5 p-3 rounded-xl bg-sky-50/80 border border-sky-100 text-sky-950 text-xs leading-relaxed text-justify w-full">
+                                  <span className="font-bold block mb-1 uppercase text-[10px] tracking-wider text-sky-700">💡 Gợi ý / Giải thích đáp án:</span>
+                                  <div className="font-medium" dangerouslySetInnerHTML={{ 
+                                    __html: q.explanation.replace(/\*\*(.*?)\*\*/g, '<strong class="font-black">$1</strong>').replace(/__(.*?)__/g, '<strong class="font-black">$1</strong>').replace(/\n/g, '<br/>') 
+                                  }} />
                                 </div>
                               )}
                             </div>
@@ -901,6 +941,14 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                 <div className="mt-2 text-[10px] font-bold text-sky-500 flex items-center gap-1 bg-sky-50 px-2 py-1 rounded-md w-fit">
                                   <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>
                                   Đang chờ giáo viên chấm điểm trực tiếp và nhận xét
+                                </div>
+                              )}
+                              {q.explanation && (
+                                <div className="mt-2.5 p-3 rounded-xl bg-sky-50/80 border border-sky-100 text-sky-950 text-xs leading-relaxed text-justify w-full">
+                                  <span className="font-bold block mb-1 uppercase text-[10px] tracking-wider text-sky-700">💡 Gợi ý / Giải thích đáp án:</span>
+                                  <div className="font-medium" dangerouslySetInnerHTML={{ 
+                                    __html: q.explanation.replace(/\*\*(.*?)\*\*/g, '<strong class="font-black">$1</strong>').replace(/__(.*?)__/g, '<strong class="font-black">$1</strong>').replace(/\n/g, '<br/>') 
+                                  }} />
                                 </div>
                               )}
                             </div>

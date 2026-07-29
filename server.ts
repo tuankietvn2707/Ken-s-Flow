@@ -30,7 +30,7 @@ app.post("/api/generate-quiz", async (req, res) => {
     
     const questionCount = count ? parseInt(count, 10) : 5;
     
-    const systemInstruction = `Bạn là một giáo viên chuyên nghiệp và cực kỳ cẩn thận. Nhiệm vụ của bạn là tạo các câu hỏi bài tập (quiz) chính xác cho học sinh.
+    const systemInstruction = `Bạn là một giáo viên chuyên nghiệp và cực kỳ cẩn thận. Nhiệm vụ của bạn là tạo các câu hỏi bài tập (quiz) chính xác cho học sinh. BẮT BUỘC MỖI CÂU HỎI TẠO RA ĐỀU PHẢI CÓ GIẢI THÍCH ĐÁP ÁN RÕ RÀNG (trường "explanation").
 ${fileData ? "BẮT BUỘC TUYỆT ĐỐI: Mọi câu hỏi, câu trả lời, từ vựng, ngữ pháp, các câu ví dụ tiếng Anh/tiếng Việt PHẢI được lấy TRỰC TIẾP từ tài liệu/hình ảnh được đính kèm. KHÔNG ĐƯỢC tự bịa ra kiến thức hoặc lấy các câu ví dụ chung chung nằm ngoài tài liệu đính kèm. Bạn phải đọc và phân tích tài liệu đính kèm thật kỹ trước khi tạo câu hỏi." : "Hãy tạo các câu hỏi bám sát theo chủ đề được yêu cầu."}`;
 
     let prompt = `Bạn là một giáo viên chuyên nghiệp. Hãy tạo đúng chính xác ${questionCount} câu hỏi bài tập (quiz) dựa trên nội dung tài liệu đính kèm hoặc chủ đề được chỉ định: "${topic || 'Bài tập tổng hợp'}".
@@ -45,7 +45,7 @@ Bạn bắt buộc phải tạo xen kẽ hoặc phân bổ đều giữa các d�
 5. Dạng sắp xếp câu (type: "ordering"): Yêu cầu học sinh sắp xếp các từ xáo trộn thành câu tiếng Anh hoàn chỉnh, đúng ngữ pháp. Đặt câu dịch tiếng Việt trong "questionText" (ví dụ: "Tôi muốn gọi một tách trà."). Đặt câu tiếng Anh hoàn chỉnh chính xác trong "correctText" (ví dụ: "I would like to order a cup of tea."). Đặt danh sách mảng chứa các từ tiếng Anh đơn lẻ của câu đó nhưng đã được xáo trộn ngẫu nhiên vào trường "options" (ví dụ: ["order", "tea.", "I", "like", "would", "a", "of", "to", "cup"]).
 
 Trả về KẾT QUẢ DUY NHẤT LÀ MỘT CHUỖI JSON HỢP LỆ (không có markdown formatting, không có backticks, không giải thích).
-Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${questionCount} phần tử câu hỏi. Mỗi câu hỏi cần CÓ THÊM TRƯỜNG "explanation" chứa lời giải thích tiếng Việt ngắn gọn cho đáp án đúng (có thể dùng markdown in đậm **từ khóa**). Mỗi câu hỏi tuân theo một trong các định dạng mẫu sau:
+Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${questionCount} phần tử câu hỏi. MỌI CÂU HỎI TRONG MẢNG BẮT BUỘC CÓ TRƯỜNG "explanation" chứa lời giải thích tiếng Việt ngắn gọn, dễ hiểu cho đáp án đúng (dùng markdown in đậm **từ khóa** để làm nổi bật). Tuyệt đối không để trống "explanation". Mỗi câu hỏi tuân theo một trong các định dạng mẫu sau:
 
 [
   {
@@ -185,6 +185,7 @@ app.post("/api/explain-question", async (req, res) => {
     const prompt = `Hãy giải thích ngắn gọn, dễ hiểu và cực kỳ chính xác tại sao đáp án "${correctText}" lại là đáp án đúng cho câu hỏi "${questionText}". 
 Yêu cầu:
 - Viết bằng tiếng Việt.
+- Giải thích theo kiểu kiến thức chung thực tế, tự nhiên và mang tính ứng dụng cao thay vì trích dẫn tài liệu lý thuyết một cách cứng nhắc (ví dụ: thay vì ghi "Dựa trên mục 2...", hãy nói "Trong giao tiếp thực tế, khi giới thiệu tên, bạn có thể dùng cụm: Hi, my name is...").
 - Rất ngắn gọn (1-3 câu).
 - Bạn có thể dùng markdown để in đậm (**text**) hoặc gạch chân (__text__) các từ khóa quan trọng để học sinh dễ nhớ.
 - Tuyệt đối không sinh thêm câu hỏi hay đáp án khác, chỉ tập trung giải thích lý do.`;
