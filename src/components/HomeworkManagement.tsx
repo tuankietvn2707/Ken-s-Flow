@@ -67,6 +67,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
   const [downloadingFileId, setDownloadingFileId] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<number>(0);
 
+  
   const handleGenerateQuiz = async () => {
     setIsGeneratingQuiz(true);
     setAssignError('');
@@ -937,6 +938,17 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                             </button>
                             
                             {!quizGenFile && (
+                              <button
+                                type="button"
+                                onClick={handleGenerateQuiz}
+                                disabled={isGeneratingQuiz || !editTopic}
+                                className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
+                              >
+                                <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
+                                Tạo từ Chủ đề
+                              </button>
+                            )}
+                            {false && (
                               <button
                                 type="button"
                                 onClick={handleGenerateQuiz}
@@ -2366,6 +2378,18 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                         </button>
                         
                         {!quizGenFile && (
+                          <button
+                            type="button"
+                            onClick={handleGenerateQuiz}
+                            disabled={isGeneratingQuiz || !assignTopic}
+                            className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
+                          >
+                            <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
+                            Tạo từ Chủ đề
+                          </button>
+                        )}
+                        {/* Dummy */}
+                        {false && (
                           <button
                             type="button"
                             onClick={handleGenerateQuiz}
