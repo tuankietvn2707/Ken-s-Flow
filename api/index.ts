@@ -8,6 +8,32 @@ dotenv.config();
 const app = express();
 app.use(express.json({ limit: "50mb" }));
 
+function pcmToWav(pcmBuffer: Buffer, sampleRate: number = 24000, numChannels: number = 1, bitsPerSample: number = 16): Buffer {
+  const header = Buffer.alloc(44);
+  const dataSize = pcmBuffer.length;
+  const fileSize = dataSize + 36;
+  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+  const blockAlign = (numChannels * bitsPerSample) / 8;
+
+  header.write('RIFF', 0);
+  header.writeUInt32LE(fileSize, 4);
+  header.write('WAVE', 8);
+
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+
+  header.write('data', 36);
+  header.writeUInt32LE(dataSize, 40);
+
+  return Buffer.concat([header, pcmBuffer]);
+}
+
 // API routes FIRST
 app.post("/api/generate-quiz", async (req, res) => {
   try {
@@ -43,6 +69,7 @@ Bạn bắt buộc phải tạo xen kẽ hoặc phân bổ đều giữa các d�
 3. Dạng điền từ vào đoạn văn (type: "cloze"): Một đoạn văn có các chỗ trống được đánh số dạng [1], [2], [3],... Học sinh chọn từ trong hộp từ gợi ý (options) để điền vào. Có trường "clozeAnswers" là một mảng chuỗi chứa đáp án đúng cho từng vị trí theo thứ tự [1], [2], [3],... và trường "options" chứa danh sách tất cả các từ gợi ý để chọn (bao gồm đáp án đúng và một số từ gây nhiễu).
 4. Dạng tự luận / ghi âm phát âm (type: "audio"): Câu hỏi yêu cầu học sinh luyện đọc một câu tiếng Anh/tiếng Việt hoặc trình bày phát âm và ghi âm giọng đọc lại.
 5. Dạng sắp xếp câu (type: "ordering"): Yêu cầu học sinh sắp xếp các từ xáo trộn thành câu tiếng Anh hoàn chỉnh, đúng ngữ pháp. Đặt câu dịch tiếng Việt trong "questionText" (ví dụ: "Tôi muốn gọi một tách trà."). Đặt câu tiếng Anh hoàn chỉnh chính xác trong "correctText" (ví dụ: "I would like to order a cup of tea."). Đặt danh sách mảng chứa các từ tiếng Anh đơn lẻ của câu đó nhưng đã được xáo trộn ngẫu nhiên vào trường "options" (ví dụ: ["order", "tea.", "I", "like", "would", "a", "of", "to", "cup"]).
+6. Dạng nghe và điền (type: "listen-fill"): Câu hỏi âm thanh nghe và điền từ. Học sinh sẽ lắng nghe đoạn âm thanh câu tiếng Anh và sắp xếp các từ xáo trộn thành câu đúng. Đặt câu tiếng Anh hoàn chỉnh trong "correctText" (ví dụ: "Nice to meet you"). Đặt các từ đơn xáo trộn trong "options" (ví dụ: ["meet", "Nice", "you", "to"]). Đặt "questionText" là "Lắng nghe và sắp xếp các từ thành câu đúng:".
 
 Trả về KẾT QUẢ DUY NHẤT LÀ MỘT CHUỖI JSON HỢP LỆ (không có markdown formatting, không có backticks, không giải thích).
 Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${questionCount} phần tử câu hỏi. MỌI CÂU HỎI TRONG MẢNG BẮT BUỘC CÓ TRƯỜNG "explanation" chứa lời giải thích tiếng Việt ngắn gọn, dễ hiểu cho đáp án đúng (dùng markdown in đậm **từ khóa** để làm nổi bật). Tuyệt đối không để trống "explanation". Mỗi câu hỏi tuân theo một trong các định dạng mẫu sau:
@@ -79,19 +106,25 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
     "correctText": "I study English every day",
     "options": ["English", "every", "study", "I", "day"],
     "explanation": "Cấu trúc Chủ ngữ + Động từ + Tân ngữ: **I study English** + trạng ngữ **every day**."
+  },
+  {
+    "type": "listen-fill",
+    "questionText": "Lắng nghe và sắp xếp các từ thành câu đúng:",
+    "correctText": "Nice to meet you",
+    "options": ["meet", "Nice", "you", "to"],
+    "explanation": "Câu tiếng Anh đúng trong đoạn audio là **Nice to meet you**."
   }
 ]`;
 
     let response;
     
     if (fileData && fileType && (fileType.startsWith('image/') || fileType === 'application/pdf')) {
-      // Robust base64 cleaning to prevent "The string did not match the expected pattern" error
       let cleanBase64 = fileData;
       if (cleanBase64.includes(',')) {
         cleanBase64 = cleanBase64.split(',')[1];
       }
-      cleanBase64 = cleanBase64.replace(/\s/g, ''); // Remove spaces, tabs, newlines
-      cleanBase64 = cleanBase64.replace(/-/g, '+').replace(/_/g, '/'); // URL-safe to standard base64
+      cleanBase64 = cleanBase64.replace(/\s/g, '');
+      cleanBase64 = cleanBase64.replace(/-/g, '+').replace(/_/g, '/');
       
       const padNeeded = (4 - (cleanBase64.length % 4)) % 4;
       if (padNeeded > 0) {
@@ -144,16 +177,43 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
     try {
       quizData = JSON.parse(text);
     } catch (e) {
-      // Try to clean up markdown if any
       const cleanedText = text.replace(/```json/g, '').replace(/```/g, '').trim();
       quizData = JSON.parse(cleanedText);
+    }
+
+    if (Array.isArray(quizData)) {
+      for (const q of quizData) {
+        if ((q.type === 'listen-fill' || q.type === 'audio') && q.correctText && !q.audioData) {
+          try {
+            const ttsResp = await ai.models.generateContent({
+              model: "gemini-3.1-flash-tts-preview",
+              contents: [{ parts: [{ text: `Please speak with a natural British English accent: ${q.correctText}` }] }],
+              config: {
+                responseModalities: ["AUDIO"],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: "Kore" }
+                  }
+                }
+              }
+            });
+            const inlineData = ttsResp.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+            if (inlineData?.data) {
+              const pcmBuffer = Buffer.from(inlineData.data, 'base64');
+              const wavBuffer = pcmToWav(pcmBuffer, 24000, 1, 16);
+              q.audioData = wavBuffer.toString('base64');
+            }
+          } catch (e) {
+            console.warn("TTS pre-generation failed for quiz question:", e);
+          }
+        }
+      }
     }
 
     res.json(quizData);
   } catch (error: any) {
     console.error("AI Generation error:", error);
     
-    // Check for API Key invalid error
     if (error.message && error.message.includes('API key not valid')) {
        return res.status(401).json({ error: "API Key không hợp lệ. Vui lòng tạo key mới trên Google AI Studio và đặt tên là USER_GEMINI_API_KEY trong phần Secrets." });
     }
@@ -178,14 +238,14 @@ app.post("/api/explain-question", async (req, res) => {
       correctText = question.options ? question.options[question.correctOptionIndex || 0] : "";
     } else if (question.type === 'cloze') {
       correctText = (question.clozeAnswers || []).join(", ");
-    } else if (question.type === 'ordering') {
+    } else if (question.type === 'ordering' || question.type === 'listen-fill') {
       correctText = question.correctText || "";
     }
 
     const prompt = `Hãy giải thích ngắn gọn, dễ hiểu và cực kỳ chính xác tại sao đáp án "${correctText}" lại là đáp án đúng cho câu hỏi "${questionText}". 
 Yêu cầu:
 - Viết bằng tiếng Việt.
-- Giải thích theo kiểu kiến thức chung thực tế, tự nhiên và mang tính ứng dụng cao thay vì trích dẫn tài liệu lý thuyết một cách cứng nhắc (ví dụ: thay vì ghi "Dựa trên mục 2...", hãy nói "Trong giao tiếp thực tế, khi giới thiệu tên, bạn có thể dùng cụm: Hi, my name is...").
+- Giải thích theo kiểu kiến thức chung thực tế, tự nhiên và mang tính ứng dụng cao thay vì trích dẫn tài liệu lý thuyết một cách cứng nhắc.
 - Rất ngắn gọn (1-3 câu).
 - Bạn có thể dùng markdown để in đậm (**text**) hoặc gạch chân (__text__) các từ khóa quan trọng để học sinh dễ nhớ.
 - Tuyệt đối không sinh thêm câu hỏi hay đáp án khác, chỉ tập trung giải thích lý do.`;
@@ -202,5 +262,46 @@ Yêu cầu:
   }
 });
 
+
+app.post("/api/tts", async (req, res) => {
+  try {
+    const { text, gender } = req.body;
+    const apiKey = process.env.USER_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(401).json({ error: "Vui lòng cấu hình USER_GEMINI_API_KEY" });
+    }
+    const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
+    
+    let voiceName = gender === 'Male' ? 'Puck' : 'Kore';
+    
+    const response = await ai.models.generateContent({
+      model: "gemini-3.1-flash-tts-preview",
+      contents: [{ parts: [{ text: `Please speak with a natural British English accent: ${text}` }] }],
+      config: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName }
+          }
+        }
+      }
+    });
+    
+    const inlineData = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+    const base64Audio = inlineData?.data;
+    
+    if (base64Audio) {
+      const pcmBuffer = Buffer.from(base64Audio, 'base64');
+      const wavBuffer = pcmToWav(pcmBuffer, 24000, 1, 16);
+      const wavBase64 = wavBuffer.toString('base64');
+      res.json({ audioData: wavBase64 });
+    } else {
+      res.status(500).json({ error: "No audio generated" });
+    }
+  } catch (error: any) {
+    console.error("TTS error:", error);
+    res.status(500).json({ error: error.message || "Lỗi tạo TTS" });
+  }
+});
 
 export default app;

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Download, Share2, Printer, Landmark, Copy, Check, QrCode } from 'lucide-react';
 import { Student, ClassSession, formatVND } from '../types';
@@ -40,6 +40,21 @@ export default function TransferBillModal({
 }: Props) {
   const receiptRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
+
+  // Handle Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        onClose();
+      }
+    };
+    
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+      return () => window.removeEventListener('keydown', handleKeyDown);
+    }
+  }, [isOpen, onClose]);
+
   
   if (!isOpen || !receiptData) return null;
 
@@ -134,12 +149,12 @@ export default function TransferBillModal({
             className="w-full max-w-4xl flex flex-col my-auto relative"
           >
             {/* Close Button placed outside */}
-            <div className="flex justify-end mb-3 print:hidden">
+            <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-[100] print:hidden">
                 <button 
                   onClick={onClose}
-                  className="p-2.5 bg-white/20 hover:bg-white/40 text-white rounded-full transition-colors backdrop-blur-md"
+                  className="p-3 bg-slate-900/40 hover:bg-slate-900/70 text-white rounded-full transition-all backdrop-blur-md shadow-lg"
                 >
-                  <X className="w-6 h-6" />
+                  <X className="w-7 h-7" />
                 </button>
             </div>
 

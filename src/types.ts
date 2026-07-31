@@ -125,12 +125,13 @@ export interface ClassSession {
 export interface QuizQuestion {
   id: string;
   questionText: string;
-  type?: 'multiple-choice' | 'fill-blank' | 'essay' | 'cloze' | 'audio' | 'ordering';
+  type?: 'multiple-choice' | 'fill-blank' | 'essay' | 'cloze' | 'audio' | 'ordering' | 'listen-fill';
   options?: string[];
   correctOptionIndex?: number; // 0, 1, 2, 3
   correctText?: string;
   clozeAnswers?: string[]; // Answers for cloze paragraph blanks in order
   explanation?: string; // Explanation for the correct answer
+  audioData?: string; // Base64 WAV audio for listen-fill questions
 }
 
 export const formatVND = (amount: number | string | undefined | null) => {

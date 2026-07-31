@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
-import { BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw } from 'lucide-react';
+import { Volume2, BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { downloadBase64File, safeAtob } from '../lib/utils';
@@ -12,12 +12,42 @@ import { addDoc, collection, getDocs } from 'firebase/firestore';
 import { HomeworkStats } from './homework/HomeworkStats';
 import { StudentSelector } from './homework/StudentSelector';
 import { soundEffects } from '../utils/soundEffects';
+import { playTextToSpeech } from '../utils/audioUtils';
+
+const ensureQuizAudioData = async (questions: QuizQuestion[]): Promise<QuizQuestion[]> => {
+  if (!questions || questions.length === 0) return questions;
+  return Promise.all(
+    questions.map(async (q) => {
+      if ((q.type === 'listen-fill' || q.type === 'audio') && q.correctText && !q.audioData) {
+        try {
+          const res = await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: q.correctText, gender: 'Female' })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.audioData) {
+              return { ...q, audioData: data.audioData };
+            }
+          }
+        } catch (e) {
+          console.warn('Could not pre-generate audio for question:', e);
+        }
+      }
+      return q;
+    })
+  );
+};
+
 
 interface Props {
   students: Student[];
   classes: ClassSession[];
   updateClass: (cls: ClassSession) => Promise<void>;
 }
+
+
 
 export default function HomeworkManagement({ students, classes, updateClass, addClass }: Props & { addClass?: (cls: ClassSession) => Promise<void> }) {
   const [showAssignModal, setShowAssignModal] = useState(false);
@@ -89,7 +119,8 @@ export default function HomeworkManagement({ students, classes, updateClass, add
           correctOptionIndex: q.correctOptionIndex || 0,
           correctText: q.correctText || '',
           clozeAnswers: q.clozeAnswers || [],
-          explanation: q.explanation || ''
+          explanation: q.explanation || '',
+          audioData: q.audioData || undefined
         };
       });
 
@@ -277,11 +308,12 @@ export default function HomeworkManagement({ students, classes, updateClass, add
 
     setSubmitting(true);
     try {
+      const processedQuiz = editHasQuiz ? await ensureQuizAudioData(quizQuestions) : null as any;
       const updatedClass: ClassSession = {
         ...cls,
         topic: editTopic.trim(),
         homeworkFile: editHasQuiz ? null as any : (editFile || null as any),
-        homeworkQuiz: editHasQuiz ? quizQuestions : null as any
+        homeworkQuiz: processedQuiz
       };
       await updateClass(updatedClass);
       soundEffects.playSuccess();
@@ -998,7 +1030,8 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                         { id: 'cloze', label: 'Đoạn văn' },
                                         { id: 'ordering', label: 'Sắp xếp câu' },
                                         { id: 'essay', label: 'Tự luận' },
-                                        { id: 'audio', label: 'Ghi âm' }
+                                        { id: 'audio', label: 'Ghi âm' },
+                                    { id: 'listen-fill', label: 'Nghe & Điền' }
                                       ].map(type => {
                                         const isSelected = currentType === type.id;
                                         return (
@@ -1039,7 +1072,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
 
                                   <div className="space-y-1">
                                     <label className="text-[10px] font-bold text-slate-400">
-                                      {currentType === 'cloze' ? 'Đoạn văn đề bài (Sử dụng [1], [2]... để làm ô trống)' : 'Nội dung câu hỏi'}
+                                      {currentType === 'cloze' ? 'Đoạn văn đề bài (Sử dụng [1], [2]... để làm ô trống)' : currentType === 'listen-fill' ? 'Nội dung câu hỏi (Không bắt buộc, ví dụ: Hãy nghe và điền câu)' : 'Nội dung câu hỏi'}
                                     </label>
                                     {currentType === 'cloze' ? (
                                       <textarea
@@ -1132,18 +1165,54 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                     </div>
                                   )}
 
-                                  {currentType === 'ordering' && (
+                                  {(currentType === 'ordering' || currentType === 'listen-fill') && (
                                     <div className="space-y-3 border border-indigo-100 bg-indigo-50/10 rounded-2xl p-4">
                                       <div className="bg-indigo-50/50 border border-indigo-100 p-3 rounded-xl">
                                         <p className="text-xs font-bold text-indigo-900 flex items-center gap-1">
                                           <HelpCircle className="w-4 h-4 text-indigo-600 shrink-0" />
-                                          Hướng dẫn Sắp xếp câu (Ordering)
+                                          Hướng dẫn {currentType === 'ordering' ? 'Sắp xếp câu (Ordering)' : 'Nghe và Điền (Listen & Fill)'}
                                         </p>
                                         <p className="text-[10.5px] text-indigo-700/90 font-medium mt-1 leading-relaxed">
-                                          Nhập câu dịch tiếng Việt ở mục <b>Nội dung câu hỏi</b>. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.
+                                          {currentType === 'ordering' ? 'Nhập câu dịch tiếng Việt ở mục Nội dung câu hỏi. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.' : 'Hệ thống sẽ tự động chuyển câu tiếng Anh bên dưới thành âm thanh giọng đọc AI (TTS) khi học sinh làm bài. Bạn có thể bấm nút Phát thử bên dưới để kiểm tra âm thanh.'}
                                         </p>
                                       </div>
-
+                                      {currentType === 'listen-fill' && (
+                                        <div className="flex items-center justify-between bg-sky-50 border border-sky-200/80 p-3 rounded-xl mb-3">
+                                          <div className="flex items-center gap-2 text-sky-900 text-xs font-bold">
+                                            <Volume2 className="w-4 h-4 text-sky-600 shrink-0 animate-pulse" />
+                                            <span>Âm thanh AI:</span>
+                                          </div>
+                                          <div className="flex gap-2">
+                                            <button
+                                              type="button"
+                                              onClick={async () => {
+                                                const newAudio = await playTextToSpeech(q.correctText || '', 1.0, q.audioData);
+                                                if (newAudio && !q.audioData) {
+                                                  setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
+                                                }
+                                              }}
+                                              disabled={!q.correctText}
+                                              className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 disabled:opacity-40 text-white font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
+                                            >
+                                              <Volume2 className="w-3.5 h-3.5" />
+                                              ▶ Nghe thử
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={async () => {
+                                                const newAudio = await playTextToSpeech(q.correctText || '', 0.5, q.audioData);
+                                                if (newAudio && !q.audioData) {
+                                                  setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
+                                                }
+                                              }}
+                                              disabled={!q.correctText}
+                                              className="px-2.5 py-1.5 bg-sky-100 hover:bg-sky-200 disabled:opacity-40 text-sky-700 font-bold text-xs rounded-lg transition-all flex items-center gap-1 cursor-pointer active:scale-95"
+                                            >
+                                              🐢 Chậm
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
                                       <div className="space-y-1">
                                         <label className="text-[10px] font-bold text-indigo-600">Đáp án tiếng Anh chính xác</label>
                                         <input
@@ -2151,7 +2220,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-colors"
                   >
                     <option value="">Select Student</option>
-                    {students.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {students.filter(s => s.status !== 'inactive' && s.role !== 'client').map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </div>
 
@@ -2390,7 +2459,8 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                     { id: 'cloze', label: 'Đoạn văn điền từ' },
                                     { id: 'ordering', label: 'Sắp xếp câu' },
                                     { id: 'essay', label: 'Tự luận' },
-                                    { id: 'audio', label: 'Ghi âm' }
+                                    { id: 'audio', label: 'Ghi âm' },
+                                    { id: 'listen-fill', label: 'Nghe & Điền' }
                                   ].map(type => {
                                     const isSelected = currentType === type.id;
                                     return (
@@ -2431,7 +2501,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
 
                               <div className="space-y-1.5">
                                 <label className="text-[11px] font-bold text-slate-400">
-                                  {currentType === 'cloze' ? 'Đoạn văn đề bài (Dùng ký hiệu [1], [2], [3]... để làm ô trống)' : 'Nội dung câu hỏi'}
+                                  {currentType === 'cloze' ? 'Đoạn văn đề bài (Dùng ký hiệu [1], [2], [3]... để làm ô trống)' : currentType === 'listen-fill' ? 'Nội dung câu hỏi (Không bắt buộc)' : 'Nội dung câu hỏi'}
                                 </label>
                                 {currentType === 'cloze' ? (
                                   <textarea
@@ -2524,18 +2594,54 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                 </div>
                               )}
 
-                              {currentType === 'ordering' && (
+                              {(currentType === 'ordering' || currentType === 'listen-fill') && (
                                 <div className="space-y-3 border border-indigo-100 bg-indigo-50/10 rounded-2xl p-4">
                                   <div className="bg-indigo-50/50 border border-indigo-100 p-3 rounded-xl">
                                     <p className="text-xs font-bold text-indigo-900 flex items-center gap-1">
                                       <HelpCircle className="w-4 h-4 text-indigo-600 shrink-0" />
-                                      Hướng dẫn Sắp xếp câu (Ordering)
+                                      Hướng dẫn {currentType === 'ordering' ? 'Sắp xếp câu (Ordering)' : 'Nghe và Điền (Listen & Fill)'}
                                     </p>
                                     <p className="text-[10.5px] text-indigo-700/90 font-medium mt-1 leading-relaxed">
-                                      Nhập câu dịch tiếng Việt ở mục <b>Nội dung câu hỏi</b>. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.
+                                      {currentType === 'ordering' ? 'Nhập câu dịch tiếng Việt ở mục Nội dung câu hỏi. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.' : 'Hệ thống sẽ tự động chuyển câu tiếng Anh bên dưới thành âm thanh giọng đọc AI (TTS) khi học sinh làm bài. Bạn có thể bấm nút Phát thử bên dưới để kiểm tra âm thanh.'}
                                     </p>
                                   </div>
-
+                                  {currentType === 'listen-fill' && (
+                                    <div className="flex items-center justify-between bg-sky-50 border border-sky-200/80 p-3 rounded-xl mb-3">
+                                      <div className="flex items-center gap-2 text-sky-900 text-xs font-bold">
+                                        <Volume2 className="w-4 h-4 text-sky-600 shrink-0 animate-pulse" />
+                                        <span>Âm thanh AI:</span>
+                                      </div>
+                                      <div className="flex gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={async () => {
+                                            const newAudio = await playTextToSpeech(q.correctText || '', 1.0, q.audioData);
+                                            if (newAudio && !q.audioData) {
+                                              setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
+                                            }
+                                          }}
+                                          disabled={!q.correctText}
+                                          className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 disabled:opacity-40 text-white font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
+                                        >
+                                          <Volume2 className="w-3.5 h-3.5" />
+                                          ▶ Nghe thử
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={async () => {
+                                            const newAudio = await playTextToSpeech(q.correctText || '', 0.5, q.audioData);
+                                            if (newAudio && !q.audioData) {
+                                              setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
+                                            }
+                                          }}
+                                          disabled={!q.correctText}
+                                          className="px-2.5 py-1.5 bg-sky-100 hover:bg-sky-200 disabled:opacity-40 text-sky-700 font-bold text-xs rounded-lg transition-all flex items-center gap-1 cursor-pointer active:scale-95"
+                                        >
+                                          🐢 Chậm
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
                                   <div className="space-y-1">
                                     <label className="text-[11px] font-bold text-indigo-600">Đáp án tiếng Anh chính xác</label>
                                     <input
@@ -2820,6 +2926,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                           return 'hw_' + Math.random().toString(36).substring(2, 15) + '_' + Date.now().toString(36);
                         };
                         const newHomeworkId = generateUUID();
+                        const processedQuiz = hasHomeworkQuiz ? await ensureQuizAudioData(quizQuestions) : undefined;
                         await addClass({
                           id: newHomeworkId,
                           studentId: assignStudentId,
@@ -2830,7 +2937,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                           isSupplementary: true,
                           isPaid: true,
                           homeworkFile: (!hasHomeworkQuiz && assignFile) ? assignFile : undefined,
-                          homeworkQuiz: hasHomeworkQuiz ? quizQuestions : undefined
+                          homeworkQuiz: processedQuiz
                         });
                         
                         if (auth.currentUser) {

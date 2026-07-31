@@ -26,6 +26,9 @@ import { toast } from 'sonner';
 import { downloadBase64File } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
 import ClientPortal from './ClientPortal';
+import { DashboardTab } from './student-portal/DashboardTab';
+import { ProfileTab } from './student-portal/ProfileTab';
+
 import { HistoryTab } from './student-portal/HistoryTab';
 import { PaymentTab } from './student-portal/PaymentTab';
 import { HomeworkTab } from './student-portal/HomeworkTab';
@@ -1481,243 +1484,21 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: activePortalTab === 'home' ? 1 : 0, y: activePortalTab === 'home' ? 0 : 8 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6"
+            className="w-full"
           >
-          
-          {/* A. WELCOME GREETING BANNER */}
-          <div className="bg-gradient-to-r from-sky-200 to-emerald-200 rounded-3xl p-6 text-slate-800 shadow-md relative overflow-hidden flex flex-col md:flex-row items-center gap-6 border-b-4 border-emerald-300">
-            {/* Background elements */}
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/40 rounded-full blur-2xl -mr-10 -mt-10" />
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/40 rounded-full blur-xl -ml-6 -mb-6" />
-            
-            <div className="relative shrink-0 bg-white/50 p-4 rounded-2xl border-2 border-white/60 shadow-inner text-4xl">
-              🎓
-            </div>
-
-            <div className="flex-1 text-center md:text-left space-y-2">
-              <h3 className="text-xl font-extrabold tracking-tight text-slate-800">
-                {`Chào mừng ${student?.name || 'học viên'} quay trở lại!`}
-              </h3>
-              <p className="text-sm font-medium text-slate-700 leading-relaxed">
-                Chúc bạn có một ngày học tập thật hiệu quả và tràn đầy năng lượng! Hãy khám phá bài tập và lịch sử học tập của bạn ở bên dưới nhé. ✨
-              </p>
-            </div>
-          </div>
-
-          {/* B. WEEKLY SCHEDULE BOARD (LỊCH HỌC ĐÃ ĐỒNG BỘ) */}
-          <div className="bg-white border-2 border-slate-200 rounded-3xl p-6 shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 left-6 w-2 h-8 bg-amber-500 rounded-b-md"></div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2 pl-5">
-                <Calendar className="w-5 h-5 text-amber-500" />
-                <h3 className="text-[13px] font-black text-slate-800 uppercase tracking-widest">
-                  Lịch học tuần này (Từ giáo viên)
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowWeeklyScheduleModal(true)}
-                className="text-xs font-bold text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl transition-all cursor-pointer border-none outline-none flex items-center gap-1.5"
-              >
-                Xem chi tiết
-              </button>
-            </div>
-
-            {(() => {
-              const currentWeekStart = getWeekStart(new Date());
-              const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === currentWeekStart && e.confirmed);
-              
-              const formatEventDateTime = (startDateTimeStr: string) => {
-                if (!startDateTimeStr) return { dayName: 'Lịch học', dateStr: '', timeStr: '' };
-                const d = new Date(startDateTimeStr);
-                const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-                const dayName = days[d.getDay()];
-                const dateStr = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
-                const timeStr = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-                return { dayName, dateStr, timeStr };
-              };
-
-              if (activeSyncedEvents.length === 0) {
-                return (
-                  <div className="p-4 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 flex flex-col items-center justify-center">
-                    <p className="text-xs font-bold text-slate-500">Chưa có lịch học nào được chốt tuần này</p>
-                    <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">
-                      Lịch học được sắp xếp và xác nhận bởi giáo viên sẽ hiển thị tự động tại đây.
-                    </p>
-                  </div>
-                );
-              }
-
-              return (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {activeSyncedEvents.map((event) => {
-                    const { dayName, dateStr, timeStr } = formatEventDateTime(event.startDateTime);
-                    return (
-                      <div 
-                        key={event.id}
-                        className="bg-emerald-50/20 border-2 border-emerald-100/50 hover:border-emerald-200 rounded-2xl p-4 flex items-center justify-between gap-3 transition-all hover:shadow-xs"
-                      >
-                        <div className="min-w-0 flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-emerald-100/80 text-emerald-600 flex items-center justify-center shrink-0">
-                            <ShieldCheck className="w-5 h-5" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-extrabold text-slate-800 text-sm">{dayName}</span>
-                              <span className="text-[10px] text-slate-400 font-bold bg-slate-100 px-1.5 py-0.5 rounded-md">{dateStr}</span>
-                            </div>
-                            <p className="text-xs text-slate-500 font-medium truncate mt-1">{event.summary}</p>
-                          </div>
-                        </div>
-                        <div className="shrink-0 flex flex-col items-end">
-                          <span className="font-mono text-xs font-extrabold text-[#154398] bg-blue-50/80 px-2.5 py-1 rounded-lg border border-blue-100/50">
-                            {timeStr}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })()}
-          </div>
-
-          {/* D. SEARCH BOX */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center pt-5 mt-2">
-            {/* Search */}
-            <div className="md:col-span-12 relative w-full">
-              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-slate-400">
-                <Search className="w-4 h-4 stroke-[2.5]" />
-              </div>
-              <input
-                type="text"
-                placeholder="Tìm kiếm chủ đề, bài tập..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="w-full pl-11 pr-12 py-3 bg-white/80 backdrop-blur-md hover:bg-white focus:bg-white border border-[#5A8CDC]/15 focus:border-[#3D8BFF] text-[#1B2745] rounded-[24px] text-sm font-semibold transition-all placeholder-slate-400 outline-none shadow-[inset_0_2px_4px_rgba(0,0,0,0.02),0_4px_12px_rgba(42,84,170,0.03)]"
-              />
-              {searchQuery && (
-                <button 
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 font-bold text-[10px] bg-slate-100/80 hover:bg-slate-200 px-2.5 py-1 rounded-full border-none uppercase tracking-wider"
-                >
-                  Xóa
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* E. ACTION BUTTONS */}
-          <div className="grid grid-cols-2 gap-4 mt-6">
-            <button
-              onClick={() => {
-                setActivePortalTab('history');
-                setCurrentPage(1);
-              }}
-              className="bg-gradient-to-b from-[#3D8BFF] to-[#2563EB] text-white border border-[#3D8BFF]/50 shadow-[0_6px_18px_rgba(18,38,63,0.08),0_20px_45px_rgba(42,84,170,0.10),inset_0_-2px_6px_rgba(255,255,255,0.2)] active:scale-[0.98] hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(18,38,63,0.12),0_24px_54px_rgba(42,84,170,0.15),inset_0_2px_6px_rgba(255,255,255,0.3)] px-4 py-5 rounded-[28px] font-bold uppercase tracking-wider text-xs sm:text-sm transition-all duration-300 flex flex-col items-center justify-center gap-3"
-            >
-              <BookOpen className="w-8 h-8 text-sky-100 stroke-[2]" />
-              <span>Lịch sử học tập</span>
-            </button>
-            
-            <button
-              onClick={() => {
-                setActivePortalTab('homework');
-                setCurrentPage(1);
-              }}
-              className="bg-white text-[#1B2745] border border-[#5A8CDC]/15 shadow-[0_6px_18px_rgba(18,38,63,0.08),0_20px_45px_rgba(42,84,170,0.10),inset_0_-2px_6px_rgba(255,255,255,0.85)] active:scale-[0.98] hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(18,38,63,0.12),0_24px_54px_rgba(42,84,170,0.15),inset_0_2px_6px_rgba(255,255,255,1)] px-4 py-5 rounded-[28px] font-bold uppercase tracking-wider text-xs sm:text-sm transition-all duration-300 flex flex-col items-center justify-center gap-3 relative"
-            >
-              <FileText className="w-8 h-8 text-[#3D8BFF] stroke-[2]" />
-              <span>Bài tập về nhà</span>
-              {homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length > 0 && (
-                <span className="absolute -top-2 -right-2 w-7 h-7 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center text-[11px] font-black text-white animate-bounce">
-                  {homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length}
-                </span>
-              )}
-            </button>
-          </div>
-
-
-
-          {/* G. SYNCHRONIZED STUDENT INFO CARD */}
-          <div className="bg-white/80 backdrop-blur-xl border border-[#5A8CDC]/15 rounded-[30px] p-8 shadow-[0_6px_18px_rgba(18,38,63,0.08),0_20px_45px_rgba(42,84,170,0.10),inset_0_-2px_6px_rgba(255,255,255,0.85)] relative overflow-hidden mt-8 transition-transform duration-500 hover:-translate-y-[2px]">
-            {/* Ambient Glow */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-[#8FD3FF]/10 rounded-full blur-[60px] pointer-events-none"></div>
-            
-            {/* Floating Sparkles */}
-            {[...Array(8)].map((_, i) => (
-              <motion.div
-                key={i}
-                className="absolute text-sky-400 opacity-0 pointer-events-none"
-                style={{
-                  top: `${15 + Math.random() * 70}%`,
-                  left: `${15 + Math.random() * 70}%`,
-                  width: `${6 + Math.random() * 4}px`,
-                  height: `${6 + Math.random() * 4}px`,
-                }}
-                animate={{
-                  y: [0, -3, 0],
-                  scale: [0.9, 1.1, 0.9],
-                  opacity: [0, 0.4, 0]
-                }}
-                transition={{
-                  duration: 4 + Math.random() * 3,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                  delay: Math.random() * 2
-                }}
-              >
-                <SparkleIcon className="w-full h-full" />
-              </motion.div>
-            ))}
-
-            <h3 className="text-[13px] font-bold text-[#3D8BFF] uppercase tracking-[0.02em] mb-8 text-center relative z-10">Thông Tin Học Sinh</h3>
-            
-            <div className="flex flex-col items-center gap-5 mt-2 relative z-10">
-              <div className="relative">
-                {/* Halo Ring */}
-                <div className="absolute -inset-4 bg-gradient-to-tr from-[#A9D8FF]/30 to-white/70 rounded-[36px] blur-md"></div>
-                
-                <div className="w-28 h-32 bg-gradient-to-b from-[#F8FCFF] to-[#BFE2FF] border-4 border-white/90 rounded-[32px] flex items-center justify-center text-6xl shadow-[0_8px_16px_rgba(61,139,255,0.15),inset_0_4px_12px_rgba(255,255,255,1)] relative overflow-hidden shrink-0 z-10 transition-transform duration-500 hover:scale-[1.02]">
-                  {student && <DefaultAvatar gender={student.gender} />}
-                </div>
-              </div>
-
-              <div className="text-center space-y-2.5">
-                <h4 className="text-2xl font-black text-[#1B2745] tracking-tight mt-2">{studentFullName}</h4>
-                <div className="inline-block bg-white/75 backdrop-blur-[20px] border-2 border-white px-4 py-1.5 rounded-full shadow-[0_4px_12px_rgba(61,139,255,0.1)]">
-                  <p className="text-[13px] text-[#3D8BFF] font-bold">
-                    {student?.currentLevel || 'Trình độ Tiêu chuẩn'}
-                  </p>
-                </div>
-                <div className="text-[11px] font-bold text-slate-400 mt-2">
-                  Mã học viên: <span className="font-mono text-slate-500">{studentId}</span>
-                </div>
-              </div>
-            </div>
-            
-            <div className="grid grid-cols-2 gap-4 mt-8 relative z-10">
-              <div className="bg-gradient-to-b from-white to-[#F8FCFF] border-2 border-[#5A8CDC]/10 border-b-[6px] border-b-[#5A8CDC]/20 p-4 rounded-[24px] text-center shadow-sm flex flex-col items-center gap-1 active:translate-y-[4px] active:border-b-2 hover:-translate-y-1 transition-all cursor-default">
-                <div className="w-6 h-6 rounded-full bg-[#3D8BFF]/10 flex items-center justify-center mb-1">
-                  <DollarSign className="w-3.5 h-3.5 text-[#3D8BFF] stroke-[2.5]" />
-                </div>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Học phí</p>
-                <p className="text-[15px] font-black text-[#1B2745] mt-0.5">
-                  {student?.fee ? formatVND(student.fee) : '300.000 đ'}<span className="text-[10px] text-slate-400 font-bold ml-1">/buổi</span>
-                </p>
-              </div>
-              <div className="bg-gradient-to-b from-white to-[#F2FCF7] border-2 border-[#52C98B]/10 border-b-[6px] border-b-[#52C98B]/20 p-4 rounded-[24px] text-center shadow-sm flex flex-col items-center gap-1 active:translate-y-[4px] active:border-b-2 hover:-translate-y-1 transition-all cursor-default">
-                <div className="w-6 h-6 rounded-full bg-[#52C98B]/10 flex items-center justify-center mb-1">
-                  <Activity className="w-3.5 h-3.5 text-[#52C98B] stroke-[2.5]" />
-                </div>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Trạng thái</p>
-                <p className="text-[15px] font-black text-[#52C98B] mt-0.5">Học chính thức</p>
-              </div>
-            </div>
-          </div>
-
+            <DashboardTab
+              student={student}
+              studentId={studentId}
+              studentFullName={studentFullName}
+              setShowWeeklyScheduleModal={setShowWeeklyScheduleModal}
+              getWeekStart={getWeekStart}
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              setCurrentPage={setCurrentPage}
+              setActivePortalTab={setActivePortalTab}
+              homeworkSessions={homeworkSessions}
+              formatVND={formatVND}
+            />
           </motion.div>
         </div>
       )}
@@ -1838,215 +1619,17 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: activePortalTab === 'profile' ? 1 : 0, y: activePortalTab === 'profile' ? 0 : 8 }}
               transition={{ duration: 0.18, ease: "easeOut" }}
-              className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-32"
+              className="w-full"
             >
-            <div className="flex items-center gap-4 mb-6">
-              <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-sky-100 text-sky-600 shrink-0">
-                <User className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-black text-xl tracking-tight text-sky-950">
-                  Thông Tin Học Viên
-                </h3>
-                <p className="text-xs text-slate-500 font-medium tracking-wide">
-                  Hồ sơ cá nhân và lộ trình học tập
-                </p>
-              </div>
-            </div>
-            
-            {/* Top overview card */}
-                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] flex flex-col sm:flex-row items-center gap-6">
-                  <div 
-                    className="w-28 h-36 bg-gradient-to-b from-slate-50 to-slate-100 border-2 border-slate-100 rounded-2xl overflow-hidden flex items-center justify-center text-6xl shrink-0 shadow-xs relative ring-4 ring-slate-50"
-                  >
-                    <span className="select-none filter drop-shadow-xs w-full h-full flex items-center justify-center">
-                      <DefaultAvatar gender={student.gender} />
-                    </span>
-                  </div>
-                  
-                  <div className="text-center sm:text-left space-y-2 flex-1">
-                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <span className="px-2.5 py-1 text-[10px] font-extrabold uppercase rounded-lg tracking-wider border bg-sky-50 text-sky-700 border-sky-100/60 flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-sky-500 inline-block"></span>
-                        Học viên chính thức
-                      </span>
-                    </div>
-                    <h4 className="text-2xl font-black text-slate-900 leading-tight tracking-tight">{studentFullName}</h4>
-                    <p className="text-sm text-slate-500 font-bold flex items-center justify-center sm:justify-start gap-1.5">
-                      <Briefcase className="w-4 h-4 text-slate-400" />
-                      Nghề nghiệp: 
-                      <span className="text-slate-800 font-extrabold">{student.occupation || 'Chưa cập nhật'}</span>
-                    </p>
-                  </div>
-                </div>
-
-                {/* Styled Columns Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  
-                  {/* Left Column Card: Cooperation & Basic Info */}
-                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] space-y-4">
-                    <h5 className="font-extrabold text-xs px-3 py-1.5 rounded-xl inline-flex items-center gap-2 bg-sky-50 text-sky-700">
-                      <span className="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-                      Thông Tin Đào Tạo
-                    </h5>
-
-                    <div className="space-y-3.5 text-sm">
-                      <div className="flex justify-between items-center py-1 border-b border-slate-50">
-                        <span className="text-slate-400 font-bold">Trạng thái</span>
-                        <span className="font-extrabold px-2.5 py-0.5 rounded-full text-xs bg-sky-50 text-sky-600">
-                          Học chính thức
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-50">
-                        <span className="text-slate-400 font-bold">Mã đối tác</span>
-                        <span className="text-slate-800 font-mono font-bold">TF-{student.id.substring(0, 8).toUpperCase()}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1">
-                        <span className="text-slate-400 font-bold">Phân nhóm</span>
-                        <span className="text-slate-900 font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-4 h-4 text-sky-500" />
-                          Lớp Chuyên Sâu
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right Column Card: Personal Details & Custom Badges */}
-                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] space-y-4">
-                    <h5 className="font-extrabold text-xs px-3 py-1.5 rounded-xl inline-flex items-center gap-2 bg-teal-50 text-teal-600">
-                      <span className="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
-                      Thông Tin Cá Nhân
-                    </h5>
-
-                    <div className="space-y-3.5 text-sm">
-                      <div className="flex justify-between items-center py-1 border-b border-slate-50">
-                        <span className="text-slate-400 font-bold">Năm sinh / Giới tính</span>
-                        <span className="text-slate-800 font-bold">
-                          {student.birthYear || '—'} / {student.gender === 'Female' ? 'Nữ' : student.gender === 'Male' ? 'Nam' : (student.gender || '—')}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-50">
-                        <span className="text-slate-400 font-bold">
-                          Trình độ hiện tại
-                        </span>
-                        <span className="font-extrabold px-2.5 py-0.5 rounded-full text-xs bg-amber-50 text-amber-600">
-                          {student.currentLevel || '—'}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center py-1">
-                        <span className="text-slate-400 font-bold">
-                          Mục tiêu
-                        </span>
-                        <span className="font-extrabold px-2.5 py-0.5 rounded-full text-xs bg-teal-50 text-teal-500">
-                          {student.goal || '—'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
-
-                {/* Schedule & Description Notes: Full Width Luxury Card */}
-                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] space-y-4 text-slate-700">
-                  <h6 className="font-extrabold text-xs px-3 py-1.5 rounded-xl inline-flex items-center gap-2 bg-slate-100/80 text-slate-700">
-                    <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                    Lịch trình & Định hướng thống nhất
-                  </h6>
-                  <div className="flex items-center gap-3 bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
-                    <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 border border-sky-100/60">
-                      <Calendar className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">
-                        Lịch học cố định hàng tuần
-                      </p>
-                      <p className="text-sm font-extrabold text-slate-800 mt-0.5">
-                        {student.schedule || 'Thống nhất theo từng buổi'}
-                      </p>
-                    </div>
-                  </div>
-                  
-                  {student.notes && (
-                    <div className="pt-2">
-                      <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-2">
-                        Định hướng chương trình học
-                      </p>
-                      <div className="bg-slate-50/40 p-4 rounded-2xl border border-slate-100/60 text-xs md:text-sm text-slate-600 font-medium leading-relaxed italic relative pl-8">
-                        <span className="absolute left-3 top-3 text-2xl text-teal-200/80 font-serif leading-none select-none">“</span>
-                        {student.notes}
-                        <span className="absolute right-3 bottom-1 text-2xl text-teal-200/80 font-serif leading-none select-none">”</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Mobile Notification & Background Sync Card */}
-                <div className="bg-gradient-to-tr from-sky-50 to-indigo-50/40 rounded-3xl p-6 border border-sky-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] space-y-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center border border-sky-200/40">
-                      <Smartphone className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="font-extrabold text-sm text-slate-900 uppercase tracking-tight">KÍCH HOẠT THÔNG BÁO & CHẠY NGẦM TRÊN ĐIỆN THOẠI</h4>
-                      <p className="text-xs text-slate-500 font-medium">Kích hoạt quyền để hệ thống thêm tùy chọn thông báo vào Cài đặt iOS/Android</p>
-                    </div>
-                  </div>
-                  
-                  <div className="text-xs text-slate-600 leading-relaxed space-y-2 text-left">
-                    <p className="font-semibold">
-                      💡 <strong>Mẹo quan trọng cho iPhone/iPad:</strong> Mặc định mục <strong className="text-slate-800">"Thông báo"</strong> và <strong className="text-slate-800">"Làm mới ứng dụng trong nền" (Background App Refresh)</strong> sẽ bị iOS ẩn đi trong phần Cài đặt máy.
-                    </p>
-                    <p className="font-semibold">
-                      Chỉ sau khi bạn nhấn vào nút <strong className="text-sky-600">"Yêu cầu quyền thông báo"</strong> bên dưới và chọn <strong className="text-emerald-600">Cho phép (Allow)</strong>, Apple mới tự động bổ sung đầy đủ các mục này vào màn hình Cài đặt cho ứng dụng!
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2.5">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const res = await requestSysPermission();
-                        if (res === 'granted') {
-                          sendSysTestNotification();
-                          alert('Cấp quyền thành công! Đã gửi thông báo thử nghiệm. Bạn có thể kiểm tra Cài đặt của iPhone ngay bây giờ!');
-                        } else {
-                          alert('Chưa bật được thông báo. Vui lòng kiểm tra quyền cài đặt trình duyệt hoặc hệ thống.');
-                        }
-                      }}
-                      className="flex-1 py-3 px-4 bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-xs rounded-2xl transition-all shadow-xs cursor-pointer border-none text-center"
-                    >
-                      {sysPermission === 'granted' ? '🔔 Gửi thông báo thử nghiệm' : '✨ Yêu cầu quyền thông báo'}
-                    </button>
-                    {sysPermission === 'granted' && (
-                      <div className="flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-2xl text-xs font-black">
-                        <Check className="w-4 h-4" /> Đã cấp quyền
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-
-                {/* Footer and controls */}
-                <div className="bg-slate-50 border-t border-slate-100 p-5 flex justify-between gap-3 rounded-b-[32px] items-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleInstallClick();
-                    }}
-                    className="flex items-center gap-2 px-4 py-3 text-sky-600 bg-sky-50 hover:bg-sky-100 rounded-2xl transition-all cursor-pointer font-bold text-xs"
-                  >
-                    <Smartphone className="w-4 h-4" />
-                    <span className="hidden sm:inline">Hướng dẫn cài đặt & sử dụng</span>
-                    <span className="sm:hidden">HD Cài đặt</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActivePortalTab('home')}
-                    className="px-6 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 hover:text-slate-800 text-xs font-bold rounded-2xl transition-all cursor-pointer border-none shadow-xs"
-                  >
-                    Quay lại Trang Chủ
-                  </button>
-                </div>
+            <ProfileTab
+              student={student}
+              studentFullName={studentFullName}
+              sysPermission={sysPermission}
+              requestSysPermission={requestSysPermission}
+              sendSysTestNotification={sendSysTestNotification}
+              handleInstallClick={handleInstallClick}
+              setActivePortalTab={setActivePortalTab}
+            />
 
             </motion.div>
           </div>
@@ -2587,7 +2170,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.13.11</span>
+          <span>Version v1.13.25</span>
         </div>
       </footer>
 

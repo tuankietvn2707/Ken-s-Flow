@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { 
@@ -7,10 +7,22 @@ import {
   Send, ListPlus, Flame, Smile, GraduationCap, Trophy
 } from 'lucide-react';
 import { ClassSession } from '../../types';
+import { MultipleChoiceQuestion } from './quiz/MultipleChoiceQuestion';
+import { FillBlankQuestion } from './quiz/FillBlankQuestion';
+import { ClozeQuestion } from './quiz/ClozeQuestion';
+import { OrderingQuestion } from './quiz/OrderingQuestion';
+import { EssayQuestion } from './quiz/EssayQuestion';
+import { AudioQuestion } from './quiz/AudioQuestion';
+import { QuizFooter } from './quiz/QuizFooter';
+
+import { QuizHeader } from './quiz/QuizHeader';
+
+
 import { AudioRecorder } from './AudioRecorder';
 import { Button } from '../ui/Button';
 import RichTextEditor from '../ui/RichTextEditor';
 import { soundEffects } from '../../utils/soundEffects';
+import { playTextToSpeech } from '../../utils/audioUtils';
 
 type MascotSpecies = 'owl' | 'dolphin' | 'parrot';
 
@@ -379,6 +391,47 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
 
   const totalQuestions = activeQuestions.length;
   const currentQuestion = activeQuestions[currentIndex] || activeQuestions[0] || null;
+  const [isPlaying, setIsPlaying] = useState(false);
+  const visualizerRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  // Reset visualizer when playing stops
+  useEffect(() => {
+    if (!isPlaying && visualizerRefs.current) {
+      visualizerRefs.current.forEach(el => {
+        if (el) el.style.height = '20%';
+      });
+    }
+  }, [isPlaying]);
+
+  const handleAudioData = (data: Uint8Array) => {
+    if (!visualizerRefs.current) return;
+    for (let i = 0; i < 12; i++) {
+      const el = visualizerRefs.current[i];
+      if (el) {
+        // Use bins 1-12 to avoid very low frequency rumbling
+        const val = data[i + 1] || 0;
+        const height = 20 + (val / 255) * 80;
+        el.style.height = `${height}%`;
+      }
+    }
+  };
+
+  // Auto-play audio when opening a listen-fill or audio question
+  useEffect(() => {
+    if (currentQuestion && (currentQuestion.type === 'listen-fill' || currentQuestion.type === 'audio')) {
+      const textToPlay = currentQuestion.correctText || currentQuestion.questionText || '';
+      if (textToPlay) {
+        setIsPlaying(true);
+        playTextToSpeech(
+          textToPlay, 
+          1.0, 
+          currentQuestion.audioData, 
+          (playing) => setIsPlaying(playing),
+          handleAudioData
+        );
+      }
+    }
+  }, [currentIndex, currentQuestion?.id]);
 
   const checkCurrentAnswer = () => {
     if (!currentQuestion) return;
@@ -399,7 +452,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       if (!correct) {
         details = `Đáp án đúng là: "${correctAns}"`;
       }
-    } else if (currentType === 'ordering') {
+    } else if (currentType === 'ordering' || currentType === 'listen-fill') {
       const studentAns = String(quizAnswers[currentQuestion.id] || '').trim();
       const correctAns = String(currentQuestion.correctText || '').trim();
       // Normalize both: strip punctuation and extra spaces, convert to lowercase
@@ -587,7 +640,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   const currentType = useMemo(() => {
     if (!currentQuestion) return 'multiple-choice';
     const rawType = currentQuestion.type || 'multiple-choice';
-    return ['multiple-choice', 'fill-blank', 'cloze', 'ordering', 'essay', 'audio'].includes(rawType) ? rawType : 'multiple-choice';
+    return ['multiple-choice', 'fill-blank', 'cloze', 'ordering', 'essay', 'audio', 'listen-fill'].includes(rawType) ? rawType : 'multiple-choice';
   }, [currentQuestion]);
 
   const selectedOpt = quizAnswers[currentQuestion?.id];
@@ -631,55 +684,15 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   return (
     <div className="fixed inset-0 bg-[#fbfcfd] z-50 overflow-y-auto flex flex-col justify-between font-sans select-none">
       
+      
       {/* 1. DUOLINGO STYLE TOP BAR */}
-      <header className="bg-white border-b border-slate-200/80 sticky top-0 z-50 py-4 px-6 md:px-12 flex items-center justify-between gap-6 max-w-5xl mx-auto w-full">
-        {/* Close/Pause button */}
-        <button
-          type="button"
-          onClick={() => {
-            playSynthSound('click');
-            onClose();
-          }}
-          className="flex items-center gap-2 px-3 py-2 md:px-4 hover:bg-slate-100 rounded-full text-slate-500 hover:text-slate-700 transition-all cursor-pointer font-bold border border-slate-200"
-          title="Tạm dừng làm bài"
-        >
-          <X className="w-5 h-5 stroke-[2.5]" />
-          <span className="hidden md:inline">Tạm dừng</span>
-        </button>
-
-        {/* Dynamic Progress Bar & Remaining Counter */}
-        <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-          <div className="flex-1 flex items-center gap-3">
-            <div className="flex-1 bg-slate-100 rounded-full h-4 overflow-hidden relative shadow-inner">
-              <motion.div 
-                className="bg-gradient-to-r from-emerald-400 to-green-500 h-full rounded-full"
-                initial={{ width: 0 }}
-                animate={{ width: `${progressPercentage}%` }}
-                transition={{ type: 'spring', stiffness: 100, damping: 15 }}
-              />
-              {/* Spark animation */}
-              <div className="absolute top-0 bottom-0 right-0 bg-white/20 w-8 animate-shimmer" />
-            </div>
-            
-            <span className="font-mono text-xs font-black text-slate-400 shrink-0 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200/50">
-              {Math.min(answeredCount, totalUniqueQuestions)} / {totalUniqueQuestions}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 bg-rose-50 text-rose-600 px-3 py-1 rounded-full border border-rose-200/50 shadow-xs" title="Số câu chưa hoàn thành">
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-              <span className="font-black text-[11px] whitespace-nowrap">
-                {remainingCount > 0 ? `Còn ${remainingCount} câu` : 'Hoàn thành! 🎉'}
-              </span>
-            </div>
-            <div className="hidden md:flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200/50" title="Số câu đã làm đúng/xong">
-              <Check className="w-3.5 h-3.5 text-emerald-500 stroke-[3]" />
-              <span className="font-black text-[11px] whitespace-nowrap">{answeredCount} Đã làm</span>
-            </div>
-          </div>
-        </div>
-      </header>
+      <QuizHeader
+        onClose={onClose}
+        progressPercentage={progressPercentage}
+        answeredCount={answeredCount}
+        totalUniqueQuestions={totalUniqueQuestions}
+        remainingCount={remainingCount}
+      />
 
       {/* 2. MAIN WORKSPACE */}
       <main className="flex-1 max-w-3xl mx-auto w-full px-6 py-8 flex flex-col justify-start items-center gap-6">
@@ -718,365 +731,85 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                   {currentType === 'fill-blank' && 'Điền từ tự luận ✍️'}
                   {currentType === 'cloze' && 'Điền khuyết văn bản 📝'}
                   {currentType === 'ordering' && 'Sắp xếp câu tiếng Anh 🧩'}
+                  {currentType === 'listen-fill' && 'Nghe và điền (Listening) 🎧'}
                   {currentType === 'essay' && 'Trình bày tự luận 📖'}
                   {currentType === 'audio' && 'Ghi âm phát âm 🎙️'}
                 </span>
 
                 <h2 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight leading-snug">
-                  {currentType === 'ordering' ? 'Dịch và sắp xếp các từ thành câu đúng:' : currentQuestion.questionText}
+                  {currentType === 'ordering' ? 'Dịch và sắp xếp các từ thành câu đúng:' : currentType === 'listen-fill' ? 'Lắng nghe và sắp xếp các từ thành câu đúng:' : currentQuestion.questionText}
                 </h2>
               </div>
 
+              
               {/* INTERACTIVE INPUTS AREA BASED ON QUESTION TYPE */}
               <div className="mt-8 bg-white border border-slate-200 shadow-xs rounded-[32px] p-6 md:p-8">
                 {currentType === 'multiple-choice' && (
-                  <div className="grid grid-cols-2 gap-4">
-                    {(currentQuestion.options || ['', '', '', '']).map((opt: string, oIndex: number) => {
-                      const label = String.fromCharCode(65 + oIndex);
-                      const isActive = selectedOpt === oIndex;
-                      const emoji = getEmojiForOption(opt);
-                      const isChecked = checkedState === 'checked';
-                      const isCorrect = currentQuestion.correctOptionIndex === oIndex;
-
-                      // Duolingo colors after checking
-                      let cardBorder = 'border-slate-200 border-b-8 hover:border-sky-300 bg-white hover:bg-sky-50/20';
-                      if (isActive) {
-                        cardBorder = 'border-sky-500 border-b-8 bg-sky-50 ring-4 ring-sky-300/40 shadow-[0_0_30px_rgba(56,189,248,0.5)]';
-                      }
-                      if (isChecked) {
-                        if (isActive && isCorrect) {
-                          cardBorder = 'border-emerald-500 border-b-8 bg-emerald-50 text-emerald-900 ring-4 ring-emerald-300/40 shadow-[0_0_30px_rgba(52,211,153,0.5)]';
-                        } else if (isActive && !isCorrect) {
-                          cardBorder = 'border-rose-500 border-b-8 bg-rose-50 text-rose-900 ring-4 ring-rose-300/40 shadow-[0_0_30px_rgba(251,113,133,0.5)]';
-                        } else if (isCorrect) {
-                          cardBorder = 'border-emerald-400 border-b-8 bg-emerald-50/40 opacity-80';
-                        } else {
-                          cardBorder = 'border-slate-100 border-b-8 bg-slate-50 text-slate-400 opacity-50';
-                        }
-                      }
-
-                      return (
-                        <motion.button
-                          key={oIndex}
-                          whileHover={!isChecked ? { scale: 1.02, y: -2 } : {}}
-                          whileTap={!isChecked ? { scale: 0.98, y: 2 } : {}}
-                          disabled={isChecked}
-                          type="button"
-                          onClick={() => {
-                            playSynthSound('click');
-                            setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: oIndex }));
-                            setCheckedState('selected');
-                            setMascotState('excited');
-                            setTimeout(() => setMascotState('idle'), 1200);
-                          }}
-                          className={`w-full p-6 sm:p-8 rounded-[28px] border-2 text-center flex flex-col items-center justify-center gap-4 transition-all cursor-pointer relative overflow-hidden group min-h-[180px] ${cardBorder}`}
-                        >
-                          <div className={`absolute top-4 left-4 w-8 h-8 rounded-xl flex items-center justify-center font-black text-sm transition-all border-2 ${isActive ? 'bg-sky-100 text-sky-700 border-sky-200' : 'bg-slate-50 text-slate-400 border-slate-200 group-hover:border-sky-200 group-hover:text-sky-500'}`}>
-                            {label}
-                          </div>
-
-                          <div className="text-5xl sm:text-6xl my-2 select-none filter drop-shadow-sm group-hover:scale-110 transition-transform z-10 relative">
-                            {emoji}
-                          </div>
-                          
-                          <span className={`text-base sm:text-xl md:text-2xl font-black tracking-tight leading-snug block z-10 relative px-2 ${isActive ? (isChecked ? (isCorrect ? 'text-emerald-950' : 'text-rose-950') : 'text-sky-950') : 'text-slate-700 group-hover:text-sky-900'}`}>
-                            {opt}
-                          </span>
-
-                          {isActive && (
-                            <div className={`absolute right-4 top-4 w-7 h-7 text-white rounded-full flex items-center justify-center shadow-sm ${isChecked ? (isCorrect ? 'bg-emerald-500' : 'bg-rose-500') : 'bg-sky-500'}`}>
-                              <Check className="w-4 h-4 stroke-[3]" />
-                            </div>
-                          )}
-                        </motion.button>
-                      );
-                    })}
-                  </div>
+                  <MultipleChoiceQuestion
+                    question={currentQuestion}
+                    selectedOpt={selectedOpt}
+                    checkedState={checkedState}
+                    onOptionSelect={(oIndex) => {
+                      playSynthSound('click');
+                      setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: oIndex }));
+                      setCheckedState('selected');
+                      setMascotState('excited');
+                      setTimeout(() => setMascotState('idle'), 1200);
+                    }}
+                  />
                 )}
-
+                
                 {currentType === 'fill-blank' && (
-                  <div className="space-y-4 max-w-2xl mx-auto">
-                    <p className="text-sm font-black text-slate-400 uppercase tracking-widest text-center mb-6">Nhập câu trả lời của bạn</p>
-                    <input
-                      type="text"
-                      placeholder="Gõ đáp án chính xác tại đây..."
-                      value={String(currentTextValue)}
-                      onChange={(e) => {
-                        const text = e.target.value;
-                        setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: text }));
-                      }}
-                      className="w-full px-8 py-6 rounded-3xl border-2 border-slate-200 text-xl md:text-3xl font-black text-center focus:outline-none focus:ring-4 focus:ring-sky-200/50 focus:border-sky-400 transition-all bg-slate-50/50 hover:bg-white text-sky-950 placeholder-slate-300 shadow-sm"
-                    />
-                  </div>
+                  <FillBlankQuestion
+                    question={currentQuestion}
+                    value={String(currentTextValue || '')}
+                    onChange={(val) => setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: val }))}
+                  />
                 )}
 
                 {currentType === 'cloze' && (
-                  <div className="space-y-8">
-                    <div className="text-lg md:text-2xl font-extrabold text-slate-700 leading-loose md:leading-loose whitespace-pre-wrap bg-white border-2 border-slate-100 p-8 md:p-10 rounded-[32px] shadow-sm">
-                      {(() => {
-                        const text = currentQuestion.questionText || '';
-                        const parts = text.split(/(\[\d+\])/g);
-                        let answersObj: { [key: string]: string } = {};
-                        try {
-                          answersObj = JSON.parse(String(currentTextValue || '{}'));
-                        } catch (e) {}
-
-                        // Find first empty blank to auto-highlight if none is selected
-                        const correctAnswers = currentQuestion.clozeAnswers || [];
-                        let activeIdx = selectedBlankIndex;
-                        if (activeIdx === null) {
-                          for (let i = 0; i < correctAnswers.length; i++) {
-                            if (!answersObj[i]) {
-                              activeIdx = i;
-                              break;
-                            }
-                          }
-                          if (activeIdx === null) activeIdx = 0; // fallback to first
-                        }
-
-                        return parts.map((part, partIdx) => {
-                          const match = part.match(/^\[(\d+)\]$/);
-                          if (match) {
-                            const blankNum = parseInt(match[1]);
-                            const blankIdx = blankNum - 1;
-                            const selectedWord = answersObj[blankIdx] || '';
-                            const isActive = activeIdx === blankIdx;
-                            
-                            return (
-                              <button
-                                key={partIdx}
-                                type="button"
-                                onClick={() => {
-                                  playSynthSound('click');
-                                  if (selectedWord) {
-                                    // If already filled, click to CLEAR it (put word back in bank)
-                                    const newObj = { ...answersObj };
-                                    delete newObj[blankIdx];
-                                    setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: JSON.stringify(newObj) }));
-                                    setSelectedBlankIndex(blankIdx);
-                                  } else {
-                                    // Just select this blank as active target
-                                    setSelectedBlankIndex(blankIdx);
-                                  }
-                                }}
-                                className={`inline-flex items-center justify-center min-w-[75px] h-9 mx-1 px-3 py-1 text-sm font-black rounded-xl border-2 transition-all align-middle cursor-pointer ${
-                                  selectedWord
-                                    ? 'bg-sky-500 border-sky-500 text-white shadow-md transform hover:scale-[1.03]'
-                                    : isActive
-                                      ? 'border-dashed border-sky-500 bg-sky-50 text-sky-600 animate-pulse ring-2 ring-sky-200'
-                                      : 'border-dashed border-slate-300 bg-slate-50 text-slate-400 hover:border-slate-400'
-                                }`}
-                              >
-                                {selectedWord || `[${blankNum}]`}
-                              </button>
-                            );
-                          }
-                          return <span key={partIdx}>{part}</span>;
-                        });
-                      })()}
-                    </div>
-
-                    {/* Word Bank Display */}
-                    <div className="space-y-3">
-                      <div className="flex justify-between items-center">
-                        <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Hộp từ vựng gợi ý (Word Bank)</p>
-                        <span className="text-[10px] bg-sky-100 text-sky-800 font-extrabold px-2.5 py-0.5 rounded-full">Chạm từ để điền</span>
-                      </div>
-                      <div className="flex flex-wrap gap-2.5 p-4 bg-slate-50 rounded-2xl border border-slate-200 min-h-[80px]">
-                        {(currentQuestion.options || []).length === 0 ? (
-                          <span className="text-xs m-auto text-slate-400 font-bold italic">Không có từ gợi ý trong hộp</span>
-                        ) : (
-                          (() => {
-                            let answersObj: { [key: string]: string } = {};
-                            try {
-                              answersObj = JSON.parse(String(currentTextValue || '{}'));
-                            } catch (e) {}
-
-                            return (currentQuestion.options || []).map((word: string, wIdx: number) => {
-                              const isUsed = Object.values(answersObj).includes(word);
-                              
-                              return (
-                                <motion.button 
-                                  key={wIdx} 
-                                  type="button"
-                                  onClick={() => {
-                                    if (isUsed) return;
-                                    playSynthSound('click');
-
-                                    const correctAnswers = currentQuestion.clozeAnswers || [];
-                                    let blankToFill: number | null = selectedBlankIndex;
-                                    
-                                    if (blankToFill === null || answersObj[blankToFill]) {
-                                      let found = null;
-                                      for (let i = 0; i < correctAnswers.length; i++) {
-                                        if (!answersObj[i]) {
-                                          found = i;
-                                          break;
-                                        }
-                                      }
-                                      if (found !== null) {
-                                        blankToFill = found;
-                                      } else {
-                                        blankToFill = blankToFill ?? 0;
-                                      }
-                                    }
-
-                                    const newObj = { ...answersObj, [blankToFill]: word };
-                                    setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: JSON.stringify(newObj) }));
-
-                                    let nextEmptyIdx: number | null = null;
-                                    for (let i = 0; i < correctAnswers.length; i++) {
-                                      if (!newObj[i]) {
-                                        nextEmptyIdx = i;
-                                        break;
-                                      }
-                                    }
-                                    setSelectedBlankIndex(nextEmptyIdx);
-                                  }}
-                                  whileHover={!isUsed ? { scale: 1.05, y: -2 } : {}}
-                                  whileTap={!isUsed ? { scale: 0.95 } : {}}
-                                  className={`px-4 py-2.5 text-sm font-black rounded-2xl border-2 transition-all ${
-                                    isUsed 
-                                      ? 'bg-slate-100 text-slate-300 border-slate-200 line-through opacity-40 cursor-not-allowed shadow-none' 
-                                      : 'bg-white text-sky-600 border-sky-100 hover:border-sky-300 hover:shadow-md cursor-pointer shadow-sm'
-                                  }`}
-                                >
-                                  {word}
-                                </motion.button>
-                              );
-                            });
-                          })()
-                        )}
-                      </div>
-                    </div>
-                  </div>
+                  <ClozeQuestion
+                    question={currentQuestion}
+                    value={String(currentTextValue || '')}
+                    onChange={(val) => setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: val }))}
+                    selectedBlankIndex={selectedBlankIndex}
+                    setSelectedBlankIndex={setSelectedBlankIndex}
+                  />
                 )}
 
-                {currentType === 'ordering' && (
-                  <div className="space-y-6">
-                    {/* Vietnamese Prompt */}
-                    <div className="bg-sky-50 border border-sky-100 p-5 rounded-2xl flex items-start gap-3.5 shadow-xs">
-                      <div className="w-10 h-10 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
-                        <Volume2 className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-black text-sky-800 uppercase tracking-widest mb-1">Dịch câu này sang tiếng Anh</p>
-                        <p className="text-lg font-extrabold text-slate-800 leading-tight">{currentQuestion.questionText}</p>
-                      </div>
-                    </div>
-
-                    {/* Student Selection Destination Box */}
-                    <div className="space-y-2">
-                      <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Câu trả lời của bạn</p>
-                      <div className="min-h-[70px] w-full p-4 rounded-2xl border-2 border-dashed border-slate-200 bg-white flex flex-wrap gap-2 items-center">
-                        {(() => {
-                          const selectedWords = currentTextValue ? String(currentTextValue).split(' ').filter(Boolean) : [];
-                          
-                          if (selectedWords.length === 0) {
-                            return <p className="text-slate-400 text-sm font-bold italic m-auto">Chạm các từ bên dưới để ghép thành câu đúng...</p>;
-                          }
-
-                          return selectedWords.map((word, index) => (
-                            <motion.button
-                              key={index}
-                              type="button"
-                              onClick={() => {
-                                playSynthSound('click');
-                                const nextWords = [...selectedWords];
-                                nextWords.splice(index, 1);
-                                setQuizAnswers(prev => ({ 
-                                  ...prev, 
-                                  [currentQuestion.id]: nextWords.join(' ') 
-                                }));
-                              }}
-                              initial={{ scale: 0.8, opacity: 0 }}
-                              animate={{ scale: 1, opacity: 1 }}
-                              whileHover={{ scale: 1.05 }}
-                              className="px-5 py-2.5 md:px-6 md:py-3 bg-sky-500 text-white text-base md:text-lg font-black rounded-2xl shadow-sm border-2 border-sky-600 border-b-4 border-b-sky-700 hover:bg-sky-600 transition-all cursor-pointer active:translate-y-1 active:border-b-2"
-                            >
-                              {word}
-                            </motion.button>
-                          ));
-                        })()}
-                      </div>
-                    </div>
-
-                    {/* Scrambled Word Bank Box */}
-                    <div className="space-y-3">
-                      <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Hộp từ vựng xáo trộn</p>
-                      <div className="flex flex-wrap gap-2.5 p-4 bg-slate-50 rounded-2xl border border-slate-200 min-h-[90px] justify-center items-center">
-                        {(() => {
-                          const options = currentQuestion.options || [];
-                          const selectedWords = currentTextValue ? String(currentTextValue).split(' ').filter(Boolean) : [];
-                          
-                          const usedIndices: number[] = [];
-                          selectedWords.forEach(word => {
-                            const idx = options.findIndex((w, i) => w === word && !usedIndices.includes(i));
-                            if (idx !== -1) {
-                              usedIndices.push(idx);
-                            }
-                          });
-
-                          return options.map((word, index) => {
-                            const isUsed = usedIndices.includes(index);
-                            return (
-                              <motion.button
-                                key={index}
-                                type="button"
-                                disabled={isUsed}
-                                onClick={() => {
-                                  playSynthSound('click');
-                                  const nextWords = [...selectedWords, word];
-                                  setQuizAnswers(prev => ({ 
-                                    ...prev, 
-                                    [currentQuestion.id]: nextWords.join(' ') 
-                                  }));
-                                }}
-                                whileHover={!isUsed ? { scale: 1.05, y: -2 } : {}}
-                                whileTap={!isUsed ? { scale: 0.95 } : {}}
-                                className={`px-5 py-2.5 md:px-6 md:py-3 text-base md:text-lg font-black rounded-2xl transition-all ${
-                                  isUsed
-                                    ? 'bg-slate-200/50 border-slate-200 text-transparent select-none pointer-events-none opacity-20'
-                                    : 'bg-white text-slate-800 border-2 border-slate-200 border-b-4 border-b-slate-300 hover:border-sky-300 hover:bg-sky-50/50 cursor-pointer shadow-xs active:translate-y-1 active:border-b-2'
-                                }`}
-                              >
-                                {word}
-                              </motion.button>
-                            );
-                          });
-                        })()}
-                      </div>
-                    </div>
-                  </div>
+                {(currentType === 'ordering' || currentType === 'listen-fill') && (
+                  <OrderingQuestion
+                    question={currentQuestion}
+                    value={String(currentTextValue || '')}
+                    onChange={(val) => setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: val }))}
+                    type={currentType as any}
+                    isPlaying={isPlaying}
+                    setIsPlaying={setIsPlaying}
+                    playAudio={(rate, onStateChange, onData) => {
+                      playTextToSpeech(
+                        currentQuestion.correctText || '', 
+                        rate, 
+                        currentQuestion.audioData, 
+                        onStateChange,
+                        onData
+                      );
+                    }}
+                    visualizerRefs={visualizerRefs}
+                  />
                 )}
 
                 {currentType === 'essay' && (
-                  <div className="space-y-4">
-                    <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Viết nội dung tự luận</p>
-                    <RichTextEditor
-                      value={String(currentTextValue)}
-                      onChange={(val) => {
-                        setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: val }));
-                      }}
-                      placeholder="Trình bày bài viết của bạn tại đây... (Hỗ trợ định dạng in đậm, nghiêng, kích thước)"
-                      minHeight="200px"
-                    />
-                  </div>
+                  <EssayQuestion
+                    value={String(currentTextValue || '')}
+                    onChange={(val) => setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: val }))}
+                  />
                 )}
 
                 {currentType === 'audio' && (
-                  <div className="space-y-4">
-                    <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Thu âm bài phát âm trực tiếp</p>
-                    <AudioRecorder
-                      onAudioSave={(base64Data) => {
-                        setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: base64Data }));
-                      }}
-                      savedAudioBase64={String(currentTextValue)}
-                      onClearAudio={() => {
-                        setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: '' }));
-                      }}
-                    />
-                  </div>
+                  <AudioQuestion
+                    value={String(currentTextValue || '')}
+                    onChange={(val) => setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: val }))}
+                  />
                 )}
               </div>
 
@@ -1447,58 +1180,18 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
           </AnimatePresence>
 
           {checkedState !== 'checked' && (
-            <footer className="bg-white border-t border-slate-200/80 py-4 sm:py-6 px-4 sm:px-6 md:px-12 max-w-5xl mx-auto w-full flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={currentIndex === 0}
-                  onClick={handlePrev}
-                  className={`px-4 sm:px-5 py-3 rounded-2xl font-black text-[13px] sm:text-sm border-2 border-b-4 transition-all flex items-center justify-center whitespace-nowrap gap-1.5 cursor-pointer ${
-                    currentIndex === 0 
-                      ? 'border-slate-100 border-b-slate-200 text-slate-300 pointer-events-none' 
-                      : 'border-slate-200 border-b-slate-300 text-slate-600 hover:bg-slate-50 active:translate-y-0.5 active:border-b-2'
-                  }`}
-                >
-                  <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
-                  QUAY LẠI
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSynthSound('click');
-                    handleSubmitQuiz(cls, true);
-                  }}
-                  disabled={submittingAnswer}
-                  className="hidden sm:flex px-4 py-3 rounded-2xl text-xs font-black bg-amber-50 border-2 border-b-4 border-amber-200 border-b-amber-300 text-amber-700 hover:bg-amber-100 transition-all items-center justify-center whitespace-nowrap gap-1 cursor-pointer active:translate-y-0.5 active:border-b-2"
-                  title="Lưu nháp câu trả lời đã điền"
-                >
-                  <Clock className="w-4 h-4 text-amber-600" />
-                  LƯU NHÁP TẠM
-                </button>
-              </div>
-
-              {checkedState === 'selected' ? (
-                <button
-                  type="button"
-                  onClick={checkCurrentAnswer}
-                  className="px-5 sm:px-10 py-3.5 sm:py-4 rounded-2xl font-black text-[13px] sm:text-sm bg-emerald-500 hover:bg-emerald-600 border-2 border-emerald-600 border-b-4 border-b-emerald-700 hover:shadow-md text-white transition-all flex items-center justify-center whitespace-nowrap gap-1.5 cursor-pointer active:border-b-2 active:translate-y-1"
-                >
-                  {currentType === 'essay' || currentType === 'audio' ? 'LƯU ĐÁP ÁN' : 'KIỂM TRA ĐÁP ÁN'}
-                  <Check className="w-4 h-4 stroke-[2.5]" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={currentIndex === totalQuestions - 1}
-                  onClick={handleNext}
-                  className="px-4 sm:px-8 py-3.5 rounded-2xl font-black text-[13px] sm:text-sm bg-slate-100 border-2 border-b-4 border-slate-200 border-b-slate-300 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-all flex items-center justify-center whitespace-nowrap gap-1.5 cursor-pointer active:translate-y-0.5 active:border-b-2"
-                >
-                  BỎ QUA / TIẾP TỤC
-                  <ChevronRight className="w-4 h-4 stroke-[2.5]" />
-                </button>
-              )}
-            </footer>
+            <QuizFooter
+              currentIndex={currentIndex}
+              totalQuestions={totalQuestions}
+              checkedState={checkedState}
+              currentType={currentType}
+              submittingAnswer={submittingAnswer}
+              handlePrev={handlePrev}
+              handleNext={handleNext}
+              checkCurrentAnswer={checkCurrentAnswer}
+              handleSubmitQuiz={handleSubmitQuiz}
+              cls={cls}
+            />
           )}
         </div>
       )}
