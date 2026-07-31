@@ -284,7 +284,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
             return true;
           }
         } else {
-          return quizAnswers[q.id] === undefined || String(quizAnswers[q.id]).trim() === '';
+          return quizAnswers[q.id] === undefined || String(quizAnswers[q.id]).trim() === '' || String(quizAnswers[q.id]) === '-1';
         }
       });
       if (firstUnanswered !== -1) {
@@ -315,7 +315,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
         return false;
       }
     } else {
-      return quizAnswers[q.id] !== undefined && String(quizAnswers[q.id]).trim() !== '';
+      return quizAnswers[q.id] !== undefined && String(quizAnswers[q.id]).trim() !== '' && String(quizAnswers[q.id]) !== '-1';
     }
   };
 
@@ -644,7 +644,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   }, [currentQuestion]);
 
   const selectedOpt = quizAnswers[currentQuestion?.id];
-  const currentTextValue = quizAnswers[currentQuestion?.id] || '';
+  const currentTextValue = String(quizAnswers[currentQuestion?.id]) === '-1' ? '' : (quizAnswers[currentQuestion?.id] || '');
 
   // Calculate completeness progress
   const answeredCount = correctQuestionIds.length;

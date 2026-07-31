@@ -1017,7 +1017,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         const qType = q.type || 'multiple-choice';
         if (qType === 'cloze') {
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? '{}';
-        } else if (qType === 'fill-blank' || qType === 'essay' || qType === 'audio' || qType === 'ordering') {
+        } else if (qType === 'fill-blank' || qType === 'essay' || qType === 'audio' || qType === 'ordering' || qType === 'listen-fill') {
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? '';
         } else {
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? -1;
@@ -1204,7 +1204,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           }
         } else {
           const val = quizAnswers[q.id];
-          return val === undefined || val === null || String(val).trim() === '';
+          return val === undefined || val === null || String(val).trim() === '' || String(val) === '-1';
         }
       });
 
@@ -1248,9 +1248,18 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             }
           } else if (qType === 'fill-blank') {
             gradableCount++;
-            const studentAns = String(quizAnswers[q.id] || '').trim().toLowerCase();
-            const correctAns = String(q.correctText || '').trim().toLowerCase();
-            if (studentAns === correctAns) {
+            const studentAns = String(quizAnswers[q.id] || '').trim();
+            const correctAns = String(q.correctText || '').trim();
+            const normalize = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_~()?]/g, "").replace(/\s+/g, " ").trim();
+            if (normalize(studentAns) === normalize(correctAns)) {
+              correctCount++;
+            }
+          } else if (qType === 'ordering' || qType === 'listen-fill') {
+            gradableCount++;
+            const studentAns = String(quizAnswers[q.id] || '').trim();
+            const correctAns = String(q.correctText || '').trim();
+            const normalize = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_~()?]/g, "").replace(/\s+/g, " ").trim();
+            if (normalize(studentAns) === normalize(correctAns)) {
               correctCount++;
             }
           } else if (qType === 'cloze') {
@@ -1260,9 +1269,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               const answers = q.clozeAnswers || [];
               answers.forEach((correctAns, idx) => {
                 gradableCount++;
-                const studentWord = String(obj[idx] || '').trim().toLowerCase();
-                const correctWord = String(correctAns || '').trim().toLowerCase();
-                if (studentWord === correctWord) {
+                const studentWord = String(obj[idx] || '').trim();
+                const correctWord = String(correctAns || '').trim();
+                const normalize = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_~()?]/g, "").replace(/\s+/g, " ").trim();
+                if (normalize(studentWord) === normalize(correctWord)) {
                   correctCount++;
                 }
               });
@@ -2170,7 +2180,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.13.27</span>
+          <span>Version v1.13.28</span>
         </div>
       </footer>
 
