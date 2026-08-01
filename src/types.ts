@@ -228,3 +228,15 @@ export interface PaymentSettings {
   transferNoteTemplate?: string;
   enabled?: boolean;
 }
+
+export interface WorkCheckIn {
+  id: string;
+  date: string; // YYYY-MM-DD
+  checkInTime: string; // HH:mm e.g. "08:00"
+  checkOutTime: string; // HH:mm e.g. "17:30"
+  hoursWorked: number; // e.g. 8 or 8.5
+  shiftType?: 'morning' | 'afternoon' | 'full_day';
+  workType: 'company' | 'ot' | 'remote' | 'teaching';
+  notes?: string;
+  createdAt?: string;
+}
