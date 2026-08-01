@@ -417,6 +417,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   };
 
   // Auto-play audio when opening a listen-fill or audio question
+  /* 
   useEffect(() => {
     if (currentQuestion && (currentQuestion.type === 'listen-fill' || currentQuestion.type === 'audio')) {
       const textToPlay = currentQuestion.correctText || currentQuestion.questionText || '';
@@ -432,6 +433,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       }
     }
   }, [currentIndex, currentQuestion?.id]);
+  */
 
   const checkCurrentAnswer = () => {
     if (!currentQuestion) return;

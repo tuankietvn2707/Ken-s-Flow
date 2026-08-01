@@ -1182,38 +1182,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const handleSubmitQuiz = async (cls: ClassSession, isDraft: boolean = false) => {
     if (!cls.homeworkQuiz) return;
     
-    if (!isDraft) {
-      // Check if all questions are answered
-      const unanswered = cls.homeworkQuiz.filter(q => {
-        const qType = q.type || 'multiple-choice';
-        if (qType === 'multiple-choice') {
-          return quizAnswers[q.id] === undefined || quizAnswers[q.id] === -1;
-        } else if (qType === 'cloze') {
-          const val = quizAnswers[q.id];
-          try {
-            const obj = JSON.parse(String(val || '{}'));
-            const expectedCount = (q.clozeAnswers || []).length;
-            for (let i = 0; i < expectedCount; i++) {
-              if (!obj[i] || String(obj[i]).trim() === '') {
-                return true; // unanswered
-              }
-            }
-            return false;
-          } catch (e) {
-            return true;
-          }
-        } else {
-          const val = quizAnswers[q.id];
-          return val === undefined || val === null || String(val).trim() === '' || String(val) === '-1';
-        }
-      });
-
-      if (unanswered.length > 0) {
-        setFileError('Vui lòng hoàn thành tất cả câu hỏi trước khi nộp bài.');
-        return;
-      }
-    }
-
     setSubmittingAnswer(true);
     setFileError('');
     try {
@@ -2180,7 +2148,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.13.28</span>
+          <span>Version v1.13.29</span>
         </div>
       </footer>
 

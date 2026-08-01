@@ -45,13 +45,11 @@ export const QuizHeader: React.FC<Props> = ({
         <div className="flex-1 flex items-center gap-3">
           <div className="flex-1 bg-slate-100 rounded-full h-4 overflow-hidden relative shadow-inner">
             <motion.div 
-              className="bg-gradient-to-r from-emerald-400 to-green-500 h-full rounded-full"
+              className="bg-gradient-to-r from-emerald-400 to-green-500 h-full rounded-full progress-shimmer"
               initial={{ width: 0 }}
               animate={{ width: `${progressPercentage}%` }}
               transition={{ type: 'spring', stiffness: 100, damping: 15 }}
             />
-            {/* Spark animation */}
-            <div className="absolute top-0 bottom-0 right-0 bg-white/20 w-8 animate-shimmer" />
           </div>
           
           <span className="font-mono text-xs font-black text-slate-400 shrink-0 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200/50">
