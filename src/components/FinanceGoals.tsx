@@ -132,7 +132,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                   <label className="block text-xs font-bold text-sky-950/60 uppercase tracking-widest mb-1.5 pl-1">Target Amount (VNĐ)</label>
                   <Input
                     type="text" 
-                    placeholder="0 đ" 
+                    placeholder="0" 
                     value={goalTargetStr} 
                     onChange={e => {
                       const val = e.target.value.replace(/[^0-9]/g, '');
@@ -187,8 +187,8 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                   </div>
                   
                   <div className="flex justify-between text-[13px] mb-2 font-bold whitespace-nowrap">
-                    <span className="text-sky-950">{formatNumber(goal.currentAmount)} đ</span>
-                    <span className="text-sky-900/50">{formatNumber(goal.targetAmount)} đ</span>
+                    <span className="text-sky-950">{formatNumber(goal.currentAmount)} VNĐ</span>
+                    <span className="text-sky-900/50">{formatNumber(goal.targetAmount)} VNĐ</span>
                   </div>
                   
                   <div className="w-full bg-sky-100/50 rounded-full h-2.5 mb-4 inset-shadow-sm overflow-hidden border border-sky-200/30">

@@ -267,7 +267,7 @@ export function NotificationMenu({
                                 <p className="text-xs text-slate-400 mt-1 font-medium">
                                   {n.timestamp ? new Date(n.timestamp).toLocaleString('vi-VN') : 'Mới'}
                                 </p>
-                                {n.status === 'pending' && n.type !== 'homework_submit' && n.type !== 'expense_reminder' && (
+                                {n.status === 'pending' && n.type === 'payment' && (
                                   <div className="flex gap-2 mt-3">
                                     <button
                                       onClick={(e) => { e.stopPropagation(); onConfirm(n); }}

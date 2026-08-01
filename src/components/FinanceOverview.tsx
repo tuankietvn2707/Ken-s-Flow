@@ -10,21 +10,77 @@ import { Wallet, Banknote, Briefcase, TrendingUp, TrendingDown, LayoutList, Acti
 
 const COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#60a5fa', '#818cf8', '#f87171', '#fb923c', '#2dd4bf'];
 
-export function DashboardCard({ title, amount, mainColor, accentColor, icon: Icon, glowColor, trend, trendValue }: { title: string, amount: number, mainColor: string, accentColor: string, icon: any, glowColor: string, trend?: 'up'|'down', trendValue?: string }) {
+export function DashboardCard({ title, amount, mainColor, accentColor, icon: Icon, glowColor, trend, trendValue, colorTheme = "sky" }: { title: string, amount: number, mainColor: string, accentColor: string, icon: any, glowColor: string, trend?: 'up'|'down', trendValue?: string, colorTheme?: "sky" | "emerald" | "blue" | "rose" | "violet" | "amber" }) {
+  const hoverBorderColor = {
+    "sky": "hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)]",
+    "emerald": "hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(52,211,153,0.25)]",
+    "blue": "hover:border-blue-400 hover:border-b-blue-500 hover:shadow-[0_20px_40px_-10px_rgba(59,130,246,0.25)]",
+    "rose": "hover:border-rose-400 hover:border-b-rose-500 hover:shadow-[0_20px_40px_-10px_rgba(244,63,94,0.25)]",
+    "violet": "hover:border-violet-400 hover:border-b-violet-500 hover:shadow-[0_20px_40px_-10px_rgba(139,92,246,0.25)]",
+    "amber": "hover:border-amber-400 hover:border-b-amber-500 hover:shadow-[0_20px_40px_-10px_rgba(251,191,36,0.25)]"
+  }[colorTheme];
+
+  const hoverIconColor = {
+    "sky": "group-hover:text-sky-700",
+    "emerald": "group-hover:text-emerald-700",
+    "blue": "group-hover:text-blue-700",
+    "rose": "group-hover:text-rose-700",
+    "violet": "group-hover:text-violet-700",
+    "amber": "group-hover:text-amber-700"
+  }[colorTheme];
+
+  const bgGradient = {
+    "sky": "from-sky-400 to-sky-500 border-sky-300/40 group-hover:shadow-sky-500/30",
+    "emerald": "from-emerald-400 to-emerald-500 border-emerald-300/40 group-hover:shadow-emerald-500/30",
+    "blue": "from-blue-400 to-blue-500 border-blue-300/40 group-hover:shadow-blue-500/30",
+    "rose": "from-rose-400 to-rose-500 border-rose-300/40 group-hover:shadow-rose-500/30",
+    "violet": "from-violet-400 to-violet-500 border-violet-300/40 group-hover:shadow-violet-500/30",
+    "amber": "from-amber-400 to-amber-500 border-amber-300/40 group-hover:shadow-amber-500/30"
+  }[colorTheme];
+  
+  const circleGradient = {
+    "sky": "from-sky-200/50 to-sky-100/10",
+    "emerald": "from-emerald-200/50 to-emerald-100/10",
+    "blue": "from-blue-200/50 to-blue-100/10",
+    "rose": "from-rose-200/50 to-rose-100/10",
+    "violet": "from-violet-200/50 to-violet-100/10",
+    "amber": "from-amber-200/50 to-amber-100/10"
+  }[colorTheme];
+
+  const titleHoverColor = {
+    "sky": "group-hover:text-sky-700",
+    "emerald": "group-hover:text-emerald-700",
+    "blue": "group-hover:text-blue-700",
+    "rose": "group-hover:text-rose-700",
+    "violet": "group-hover:text-violet-700",
+    "amber": "group-hover:text-amber-700"
+  }[colorTheme];
+  
+  const valueHoverColor = {
+    "sky": "group-hover:text-sky-600",
+    "emerald": "group-hover:text-emerald-600",
+    "blue": "group-hover:text-blue-600",
+    "rose": "group-hover:text-rose-600",
+    "violet": "group-hover:text-violet-600",
+    "amber": "group-hover:text-amber-600"
+  }[colorTheme];
+
   return (
     <motion.div
-      whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-      className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] relative overflow-hidden group"
+      whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+      className={`bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] ${hoverBorderColor} transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] relative overflow-hidden group cursor-pointer`}
     >
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+      <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${circleGradient} rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg`}></div>
       <div className="bg-noise rounded-[24px]"></div>
       <div className="relative z-10 flex flex-col h-full justify-between w-full">
         <div className="flex justify-between items-center w-full mb-3">
           <div className="flex items-center gap-3">
-            <div className={`p-2.5 rounded-xl ${accentColor} border-2 border-slate-100`}>
-              <Icon className={`w-5 h-5 ${mainColor}`} />
+            <div className={`p-3 rounded-2xl bg-gradient-to-br ${bgGradient} text-white border-2 group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300`}>
+              <Icon className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>
-              <span className="text-xs font-black text-slate-500 uppercase tracking-widest font-mono">{title}</span>
+              <span className={`text-xs font-black text-slate-500 ${titleHoverColor} uppercase tracking-widest font-mono transition-colors`}>{title}</span>
             </div>
           </div>
           {trend && (
@@ -35,7 +91,7 @@ export function DashboardCard({ title, amount, mainColor, accentColor, icon: Ico
           )}
         </div>
         <div className="flex items-baseline justify-between mt-2">
-          <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+          <span className={`text-3xl lg:text-4xl font-mono font-black text-slate-800 ${valueHoverColor} tracking-tight transition-colors duration-300`}>
             <NumberTicker value={amount} isCurrency={true} />
           </span>
         </div>
@@ -177,13 +233,13 @@ export default function FinanceOverview({
           className="grid grid-cols-1 md:grid-cols-3 gap-6"
         >
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } } }}>
-            <DashboardCard title="Total Balance" amount={currentBalance} mainColor="text-sky-600" accentColor="bg-sky-50 border-sky-100" glowColor="text-sky-500" icon={Wallet} />
+            <DashboardCard title="Total Balance" amount={currentBalance} mainColor="text-sky-600" accentColor="bg-sky-50 border-sky-100" glowColor="text-sky-500" icon={Wallet} colorTheme="sky" />
           </motion.div>
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } } }}>
-            <DashboardCard title="Cash" amount={currentCashBalance} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={Banknote} />
+            <DashboardCard title="Cash" amount={currentCashBalance} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={Banknote} colorTheme="emerald" />
           </motion.div>
           <motion.div variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } } }}>
-            <DashboardCard title="Banking" amount={currentBankingBalance} mainColor="text-blue-600" accentColor="bg-blue-50 border-blue-100" glowColor="text-blue-500" icon={Briefcase} />
+            <DashboardCard title="Banking" amount={currentBankingBalance} mainColor="text-blue-600" accentColor="bg-blue-50 border-blue-100" glowColor="text-blue-500" icon={Briefcase} colorTheme="blue" />
           </motion.div>
         </motion.div>
  
@@ -191,8 +247,8 @@ export default function FinanceOverview({
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.4 }}
           className="grid grid-cols-1 md:grid-cols-2 gap-6"
         >
-          <DashboardCard title="Total Income" amount={totalIncome} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={TrendingUp} trend="up" />
-          <DashboardCard title="Total Expenses" amount={totalExpense} mainColor="text-rose-600" accentColor="bg-rose-50 border-rose-100" glowColor="text-rose-500" icon={TrendingDown} trend="down" />
+          <DashboardCard title="Total Income" amount={totalIncome} mainColor="text-emerald-600" accentColor="bg-emerald-50 border-emerald-100" glowColor="text-emerald-500" icon={TrendingUp} trend="up" colorTheme="emerald" />
+          <DashboardCard title="Total Expenses" amount={totalExpense} mainColor="text-rose-600" accentColor="bg-rose-50 border-rose-100" glowColor="text-rose-500" icon={TrendingDown} trend="down" colorTheme="rose" />
         </motion.div>
       </div>
 
@@ -201,7 +257,10 @@ export default function FinanceOverview({
         initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.5 }}
         className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8"
       >
-        <div className="bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300/90 shadow-[0_8px_24px_rgba(0,0,0,0.02)] rounded-[32px] p-8 h-[400px] flex flex-col relative overflow-hidden group">
+        <motion.div 
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-slate-400 hover:border-b-slate-500 hover:shadow-[0_20px_40px_-10px_rgba(148,163,184,0.25)] transition-shadow transition-colors duration-300 rounded-[32px] p-8 h-[400px] flex flex-col relative overflow-hidden"
+        >
           <div className="bg-noise rounded-[32px]"></div>
           <div className="relative z-10 flex flex-col h-full">
             <div className="flex items-center gap-3 mb-8">
@@ -250,9 +309,12 @@ export default function FinanceOverview({
               )}
             </div>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300/90 shadow-[0_8px_24px_rgba(0,0,0,0.02)] rounded-[32px] p-8 h-[400px] flex flex-col relative overflow-hidden group">
+        <motion.div 
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-slate-400 hover:border-b-slate-500 hover:shadow-[0_20px_40px_-10px_rgba(148,163,184,0.25)] transition-shadow transition-colors duration-300 rounded-[32px] p-8 h-[400px] flex flex-col relative overflow-hidden"
+        >
           <div className="bg-noise rounded-[32px]"></div>
           <div className="relative z-10 flex flex-col h-full">
             <div className="flex items-center gap-3 mb-8">
@@ -313,7 +375,7 @@ export default function FinanceOverview({
               )}
             </div>
           </div>
-        </div>
+        </motion.div>
       </motion.div>
     </>
   );

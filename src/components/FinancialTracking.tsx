@@ -325,8 +325,8 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* Card 1: Expected Revenue */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[160px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-indigo-400 hover:border-b-indigo-500 hover:shadow-[0_20px_40px_-10px_rgba(99,102,241,0.25)] rounded-[28px] p-6 flex flex-col justify-between min-h-[165px] transition-all duration-300 cursor-pointer"
         >
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
@@ -351,8 +351,8 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
 
         {/* Card 2: Revenue Collected */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[160px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(16,185,129,0.25)] rounded-[28px] p-6 flex flex-col justify-between min-h-[165px] transition-all duration-300 cursor-pointer"
         >
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
@@ -377,8 +377,8 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
 
         {/* Card 3: Outstanding Tuition */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[160px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-amber-400 hover:border-b-amber-500 hover:shadow-[0_20px_40px_-10px_rgba(245,158,11,0.25)] rounded-[28px] p-6 flex flex-col justify-between min-h-[165px] transition-all duration-300 cursor-pointer"
         >
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
@@ -403,8 +403,8 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
 
         {/* Card 4: Unpaid Students Count */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[160px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-rose-400 hover:border-b-rose-500 hover:shadow-[0_20px_40px_-10px_rgba(225,29,72,0.25)] rounded-[28px] p-6 flex flex-col justify-between min-h-[165px] transition-all duration-300 cursor-pointer"
         >
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">

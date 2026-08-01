@@ -238,29 +238,32 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
         {/* Card 1: Latest Net Income */}
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer"
         >
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-sky-200/50 to-sky-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+
           <div className="bg-noise rounded-[24px]"></div>
           <div className="relative z-10 flex flex-col h-full justify-between w-full">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-sky-50 border-2 border-slate-100 text-sky-600">
-                <Banknote className="h-5 w-5" />
+              <div className="p-3 rounded-2xl bg-gradient-to-br from-sky-400 to-sky-500 text-white border-2 border-sky-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 transition-transform duration-300">
+                <Banknote className="h-5 w-5 stroke-[2.5]" />
               </div>
               <div className="flex flex-col text-left">
-                <span className="text-xs font-black text-slate-500 uppercase tracking-widest font-mono">Latest Net Income</span>
-                <span className="text-[13px] font-semibold text-slate-400 mt-0.5">Thu nhập ròng gần nhất</span>
+                <span className="text-xs font-black text-slate-500 group-hover:text-sky-700 uppercase tracking-widest font-mono transition-colors">Latest Net Income</span>
+                <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Thu nhập ròng gần nhất</span>
               </div>
             </div>
             <div className="mt-6 flex items-baseline justify-between">
               {latestSlip ? (
-                <span className="text-xs text-sky-600/80 font-bold bg-sky-50 px-2.5 py-1 rounded-lg flex items-center gap-1 border border-sky-100">
+                <span className="text-xs text-sky-700 font-extrabold bg-sky-50 group-hover:bg-sky-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl flex items-center gap-1 border-2 border-sky-100 transition-all duration-300">
                   <Calendar className="w-3 h-3" /> Tháng {latestSlip.month}
                 </span>
               ) : (
-                <span className="text-xs text-sky-600/80 font-bold bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-100">Chưa có dữ liệu</span>
+                <span className="text-xs text-sky-700 font-extrabold bg-sky-50 px-2.5 py-1 rounded-xl border-2 border-sky-100 transition-all duration-300">Chưa có dữ liệu</span>
               )}
-              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 group-hover:text-sky-600 tracking-tight transition-colors duration-300">
                 <NumberTicker value={latestNet} isCurrency={true} />
               </span>
             </div>
@@ -270,23 +273,26 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
         {/* Card 2: 6-Month Average */}
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(52,211,153,0.25)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer"
         >
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-emerald-200/50 to-emerald-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+
           <div className="bg-noise rounded-[24px]"></div>
           <div className="relative z-10 flex flex-col h-full justify-between w-full">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-emerald-50 border-2 border-slate-100 text-emerald-600">
-                <TrendingUp className="h-5 w-5" />
+              <div className="p-3 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-500 text-white border-2 border-emerald-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-emerald-500/30 transition-transform duration-300">
+                <TrendingUp className="h-5 w-5 stroke-[2.5]" />
               </div>
               <div className="flex flex-col text-left">
-                <span className="text-xs font-black text-slate-500 uppercase tracking-widest font-mono">6-Month Average</span>
-                <span className="text-[13px] font-semibold text-slate-400 mt-0.5">Trung bình 6 tháng</span>
+                <span className="text-xs font-black text-slate-500 group-hover:text-emerald-700 uppercase tracking-widest font-mono transition-colors">6-Month Average</span>
+                <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Trung bình 6 tháng</span>
               </div>
             </div>
             <div className="mt-6 flex items-baseline justify-between">
-              <span className="text-xs text-emerald-600/80 font-bold bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">Định kỳ</span>
-              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+              <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 group-hover:bg-emerald-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-emerald-100 transition-all duration-300">Định kỳ</span>
+              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 group-hover:text-emerald-600 tracking-tight transition-colors duration-300">
                 <NumberTicker value={averageNet} isCurrency={true} />
               </span>
             </div>
@@ -296,23 +302,26 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
         {/* Card 3: Personal Income Tax */}
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] transition-all"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] hover:border-rose-400 hover:border-b-rose-500 hover:shadow-[0_20px_40px_-10px_rgba(244,63,94,0.25)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer"
         >
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-rose-200/50 to-rose-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+
           <div className="bg-noise rounded-[24px]"></div>
           <div className="relative z-10 flex flex-col h-full justify-between w-full">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-rose-50 border-2 border-slate-100 text-rose-600">
-                <Receipt className="h-5 w-5" />
+              <div className="p-3 rounded-2xl bg-gradient-to-br from-rose-400 to-rose-500 text-white border-2 border-rose-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-rose-500/30 transition-transform duration-300">
+                <Receipt className="h-5 w-5 stroke-[2.5]" />
               </div>
               <div className="flex flex-col text-left">
-                <span className="text-xs font-black text-slate-500 uppercase tracking-widest font-mono">Personal Income Tax</span>
-                <span className="text-[13px] font-semibold text-slate-400 mt-0.5">Thuế TNCN năm {currentYearStr}</span>
+                <span className="text-xs font-black text-slate-500 group-hover:text-rose-700 uppercase tracking-widest font-mono transition-colors">Personal Income Tax</span>
+                <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Thuế TNCN năm {currentYearStr}</span>
               </div>
             </div>
             <div className="mt-6 flex items-baseline justify-between">
-              <span className="text-xs text-rose-600/80 font-bold bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-100">Tổng lũy kế</span>
-              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+              <span className="text-xs text-rose-700 font-extrabold bg-rose-50 group-hover:bg-rose-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-rose-100 transition-all duration-300">Tổng lũy kế</span>
+              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 group-hover:text-rose-600 tracking-tight transition-colors duration-300">
                 <NumberTicker value={currentYearTax} isCurrency={true} />
               </span>
             </div>

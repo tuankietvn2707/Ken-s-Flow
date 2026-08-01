@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Banknote, PartyPopper, Flame, Zap, Sparkles, ChevronRight, Gift, Trophy } from 'lucide-react';
+import { Banknote, PartyPopper, Flame, Zap, Sparkles, Coins, TrendingUp } from 'lucide-react';
 
 interface TimeLeft {
   days: number;
@@ -26,6 +26,7 @@ export function PaydayCountdown() {
   const [isPayday, setIsPayday] = useState(false);
   const [cheerCount, setCheerCount] = useState(0);
   const [particles, setParticles] = useState<Array<{ id: number; x: number; y: number; emoji: string }>>([]);
+  const [moneyIconClickCount, setMoneyIconClickCount] = useState(0);
 
   useEffect(() => {
     const calculateTime = () => {
@@ -39,7 +40,6 @@ export function PaydayCountdown() {
       let previousPayday = new Date(year, month - 1, 10, 0, 0, 0);
 
       if (now.getTime() >= targetPayday.getTime()) {
-        // If today is past the 10th
         if (date === 10) {
           setIsPayday(true);
         } else {
@@ -116,13 +116,29 @@ export function PaydayCountdown() {
     }, 1000);
   };
 
+  const handleMoneyLogoClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    setMoneyIconClickCount((prev) => prev + 1);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const emojis = ['🪙', '💵', '✨', '💰'];
+    const newParticles = Array.from({ length: 5 }).map((_, i) => ({
+      id: Date.now() + i + Math.random(),
+      x: e.clientX - rect.left + (Math.random() * 30 - 15),
+      y: e.clientY - rect.top,
+      emoji: emojis[Math.floor(Math.random() * emojis.length)],
+    }));
+    setParticles((prev) => [...prev.slice(-15), ...newParticles]);
+    setTimeout(() => {
+      setParticles((prev) => prev.filter((p) => !newParticles.some((np) => np.id === p.id)));
+    }, 1000);
+  };
+
   const getMascotMessage = () => {
-    if (isPayday) return '🎉 TIN TIN! Lương đã về tài khoản rồi nha! Đi ăn ăn mừng thôi nào!';
-    if (timeLeft.days === 0) return '⚡ CHỈ CÒN VÀI GIỜ NỮA! Chuẩn bị tinh thần đón "lúa" về làng!';
-    if (timeLeft.days <= 3) return '🚀 SẮP ĐẾN RỒI! Đếm ngược từng giây phút, cố gắng lên bạn ơi!';
-    if (timeLeft.days <= 7) return '🔥 Còn chưa đầy 1 tuần nữa thôi! Giữ vững phong độ làm việc nhé!';
-    if (timeLeft.progressPercent >= 50) return '📈 Đã đi được hơn nửa quãng đường đến ngày nhận lương rồi!';
-    return '💪 Tháng mới khởi đầu tràn đầy năng lượng! Tích lũy chuỗi chăm chỉ nào!';
+    if (isPayday) return '🎉 HEY! Your salary has landed in your account! Time to celebrate!';
+    if (timeLeft.days === 0) return '⚡ ONLY A FEW HOURS LEFT! Get ready for payday!';
+    if (timeLeft.days <= 3) return '🚀 ALMOST THERE! Counting down every single second!';
+    if (timeLeft.days <= 7) return '🔥 Less than a week to go! Keep up the awesome work!';
+    if (timeLeft.progressPercent >= 50) return '📈 Over halfway to payday! Keep pushing forward!';
+    return '💪 Starting the month with strong energy & focus!';
   };
 
   return (
@@ -145,42 +161,54 @@ export function PaydayCountdown() {
       {/* Header Banner Section */}
       <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-6 border-b-2 border-white/20">
         
-        {/* Left Mascot & Title */}
+        {/* Left Money Logo & Title */}
         <div className="flex items-center gap-4 sm:gap-5">
           <motion.div
+            whileHover={{ scale: 1.12, rotate: 6 }}
+            whileTap={{ scale: 0.92, rotate: -12 }}
+            onClick={handleMoneyLogoClick}
             animate={
               isPayday
                 ? { scale: [1, 1.15, 1], rotate: [0, 8, -8, 0] }
                 : { y: [0, -6, 0] }
             }
-            transition={{ repeat: Infinity, duration: isPayday ? 1.2 : 2.5, ease: 'easeInOut' }}
-            className={`relative flex-shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-[24px] border-4 border-b-[8px] flex items-center justify-center shadow-lg ${
+            transition={{ repeat: Infinity, duration: isPayday ? 1.2 : 3, ease: 'easeInOut' }}
+            className={`relative flex-shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-[24px] border-4 border-b-[8px] flex items-center justify-center shadow-xl cursor-pointer select-none group transition-all ${
               isPayday
-                ? 'bg-amber-400 border-amber-600 border-b-amber-700 text-amber-950'
-                : 'bg-emerald-400 border-emerald-600 border-b-emerald-800 text-emerald-950'
+                ? 'bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 border-amber-600 border-b-amber-800 text-amber-950'
+                : 'bg-gradient-to-br from-emerald-300 via-emerald-400 to-teal-500 border-emerald-600 border-b-emerald-900 text-emerald-950'
             }`}
           >
+            {/* Interactive Shine Ring on Hover */}
+            <div className="absolute inset-0 rounded-[20px] bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
+
             {isPayday ? (
-              <PartyPopper className="w-9 h-9 sm:w-11 sm:h-11 animate-bounce" />
+              <PartyPopper className="w-9 h-9 sm:w-11 sm:h-11 animate-bounce drop-shadow-md" />
             ) : (
-              <Banknote className="w-9 h-9 sm:w-11 sm:h-11" />
+              <Banknote className="w-9 h-9 sm:w-11 sm:h-11 drop-shadow-md group-hover:scale-110 transition-transform" />
             )}
             
-            <span className="absolute -bottom-2 -right-2 px-2 py-0.5 text-[11px] font-black tracking-wider uppercase bg-yellow-400 text-slate-900 border-2 border-slate-900 rounded-full shadow-sm">
-              MÙNG 10
+            <span className="absolute -bottom-2.5 -right-2 px-2.5 py-0.5 text-[10px] font-black tracking-widest uppercase bg-yellow-400 text-slate-900 border-2 border-slate-900 rounded-full shadow-md group-hover:bg-amber-300 transition-colors">
+              10TH
             </span>
+
+            {moneyIconClickCount > 0 && (
+              <span className="absolute -top-3 -left-2 px-1.5 py-0.5 bg-amber-300 text-slate-900 border border-slate-900 rounded-full text-[10px] font-black animate-bounce shadow-sm">
+                +{moneyIconClickCount}
+              </span>
+            )}
           </motion.div>
 
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/30 text-xs font-black uppercase tracking-wider mb-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
-              <span>Đếm ngược lương hàng tháng</span>
+              <Sparkles className="w-3.5 h-3.5 text-yellow-300 animate-spin" style={{ animationDuration: '6s' }} />
+              <span>MONTHLY PAYDAY COUNTDOWN</span>
             </div>
             <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${isPayday ? 'text-amber-950' : 'text-white'}`}>
-              {isPayday ? 'Hôm Nay Là Ngày Lương Về! 🎉' : 'Thời Gian Tới Ngày Lương'}
+              {isPayday ? 'Today is Payday! 🎉' : 'Time Until Payday'}
             </h2>
             <p className={`text-sm font-bold mt-0.5 ${isPayday ? 'text-amber-900/80' : 'text-emerald-100/90'}`}>
-              Cố định 10 tây hàng tháng • Tự động cập nhật
+              Fixed on the 10th monthly • Auto-updated
             </p>
           </div>
         </div>
@@ -188,13 +216,13 @@ export function PaydayCountdown() {
         {/* Right Cheer Interactive Button */}
         <div className="relative flex items-center gap-3 w-full md:w-auto justify-end">
           <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+            whileHover={{ scale: 1.06, y: -2 }}
+            whileTap={{ scale: 0.94 }}
             onClick={handleCheer}
-            className="relative overflow-hidden w-full md:w-auto px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-black border-4 border-b-[6px] border-amber-600 border-b-amber-700 shadow-lg cursor-pointer flex items-center justify-center gap-2 transition-all active:translate-y-1 active:border-b-2"
+            className="relative overflow-hidden w-full md:w-auto px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-amber-950 font-black border-4 border-b-[6px] border-amber-600 border-b-amber-800 shadow-lg cursor-pointer flex items-center justify-center gap-2 transition-all active:translate-y-1 active:border-b-2"
           >
-            <Zap className="w-5 h-5 text-amber-950 fill-amber-950" />
-            <span>Tiếp năng lượng!</span>
+            <Zap className="w-5 h-5 text-amber-950 fill-amber-950 animate-pulse" />
+            <span>Boost Energy!</span>
             {cheerCount > 0 && (
               <span className="px-2 py-0.5 bg-amber-950 text-amber-300 rounded-full text-xs font-black">
                 +{cheerCount}
@@ -228,16 +256,16 @@ export function PaydayCountdown() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             
             {/* Days Block */}
-            <FlipCard BlockValue={timeLeft.days} Label="NGÀY" AccentColor="bg-sky-400 border-sky-600 border-b-sky-700 text-sky-950" />
+            <FlipCard BlockValue={timeLeft.days} Label="DAYS" AccentColor="bg-sky-400 border-sky-600 border-b-sky-700 text-sky-950" />
 
             {/* Hours Block */}
-            <FlipCard BlockValue={timeLeft.hours} Label="GIỜ" AccentColor="bg-amber-400 border-amber-600 border-b-amber-700 text-amber-950" />
+            <FlipCard BlockValue={timeLeft.hours} Label="HOURS" AccentColor="bg-amber-400 border-amber-600 border-b-amber-700 text-amber-950" />
 
             {/* Minutes Block */}
-            <FlipCard BlockValue={timeLeft.minutes} Label="PHÚT" AccentColor="bg-purple-400 border-purple-600 border-b-purple-700 text-purple-950" />
+            <FlipCard BlockValue={timeLeft.minutes} Label="MINS" AccentColor="bg-purple-400 border-purple-600 border-b-purple-700 text-purple-950" />
 
             {/* Seconds Block */}
-            <FlipCard BlockValue={timeLeft.seconds} Label="GIÂY" AccentColor="bg-rose-400 border-rose-600 border-b-rose-700 text-rose-950" />
+            <FlipCard BlockValue={timeLeft.seconds} Label="SECS" AccentColor="bg-rose-400 border-rose-600 border-b-rose-700 text-rose-950" />
 
           </div>
         ) : (
@@ -247,21 +275,21 @@ export function PaydayCountdown() {
             className="p-6 bg-white/20 backdrop-blur-md border-4 border-amber-500 border-b-[8px] rounded-3xl text-center shadow-inner"
           >
             <div className="text-5xl sm:text-6xl mb-2">💸 💰 🎁</div>
-            <h3 className="text-2xl font-black text-amber-950">LƯƠNG ĐÃ ĐƯỢC CHUYỂN BẢO VỆ TÀI KHOẢN!</h3>
+            <h3 className="text-2xl font-black text-amber-950">PAYCHECK HAS BEEN DEPOSITED TO YOUR ACCOUNT!</h3>
             <p className="text-sm font-bold text-amber-900 mt-1">
-              Hãy kiểm tra tài khoản ngân hàng của bạn ngay hôm nay. Chúc bạn có một tháng làm việc tuyệt vời!
+              Please check your bank account today. Have a wonderful month ahead!
             </p>
           </motion.div>
         )}
       </div>
 
-      {/* Duolingo Progress Bar & Speech Bubble */}
+      {/* Progress Bar & Status Speech Bubble */}
       <div className="relative z-10 mt-6 pt-5 border-t border-white/20 flex flex-col md:flex-row items-center justify-between gap-4">
         
-        {/* Speech Bubble */}
+        {/* Status Speech Bubble without owl */}
         <div className="flex items-center gap-3 w-full md:w-auto">
-          <div className="w-10 h-10 rounded-2xl bg-white/20 border-2 border-white/30 flex items-center justify-center text-xl flex-shrink-0 shadow-sm">
-            🦉
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-400 border-2 border-white/40 flex items-center justify-center text-amber-950 flex-shrink-0 shadow-md">
+            <Coins className="w-5 h-5" />
           </div>
           <div className="relative bg-white/95 text-slate-800 text-xs sm:text-sm font-black px-4 py-2.5 rounded-2xl border-2 border-slate-200 border-b-4 border-b-slate-300 shadow-md flex-1">
             {getMascotMessage()}
@@ -273,7 +301,7 @@ export function PaydayCountdown() {
           <div className="flex justify-between items-center text-xs font-black mb-1.5 uppercase tracking-wider text-emerald-100">
             <span className="flex items-center gap-1">
               <Flame className="w-3.5 h-3.5 text-amber-300 fill-amber-300 animate-pulse" />
-              Tiến độ tháng
+              Monthly Progress
             </span>
             <span className="text-yellow-300">{timeLeft.progressPercent}%</span>
           </div>
@@ -295,13 +323,13 @@ export function PaydayCountdown() {
   );
 }
 
-// 3D Duolingo Flip/Pop Digit Card Component
+// 3D Pop Digit Card Component
 function FlipCard({ BlockValue, Label, AccentColor }: { BlockValue: number; Label: string; AccentColor: string }) {
   const formattedValue = String(BlockValue).padStart(2, '0');
 
   return (
     <div className="flex flex-col items-center">
-      <div className="relative w-full aspect-4/3 sm:aspect-square max-h-32 flex items-center justify-center bg-white border-4 border-slate-200 border-b-[10px] border-b-slate-300 rounded-[24px] shadow-lg overflow-hidden group hover:scale-[1.02] transition-transform">
+      <div className="relative w-full aspect-4/3 sm:aspect-square max-h-32 flex items-center justify-center bg-white border-4 border-slate-200 border-b-[10px] border-b-slate-300 rounded-[24px] shadow-lg overflow-hidden group hover:scale-[1.03] transition-transform">
         
         {/* Top Accent Strip */}
         <div className={`absolute top-0 inset-x-0 h-2 ${AccentColor.split(' ')[0]}`}></div>

@@ -87,11 +87,13 @@ export default function StudentManagement({ students, addStudent, updateStudent,
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* Card 1: Active Students */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] cursor-pointer overflow-hidden relative"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-sky-400 to-sky-500 p-3 rounded-2xl text-white border-2 border-sky-300/40">
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-sky-200/50 to-sky-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+          <div className="flex items-center gap-3 relative z-10">
+            <div className="bg-gradient-to-br from-sky-400 to-sky-500 p-3 rounded-2xl text-white border-2 border-sky-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 transition-transform duration-300">
               <Users className="h-5 w-5 stroke-[2.5]" />
             </div>
             <div>
@@ -109,11 +111,13 @@ export default function StudentManagement({ students, addStudent, updateStudent,
 
         {/* Card 2: Total Clients */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-violet-400 hover:border-b-violet-500 hover:shadow-[0_20px_40px_-10px_rgba(139,92,246,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] cursor-pointer overflow-hidden relative"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-violet-400 to-violet-500 p-3 rounded-2xl text-white border-2 border-violet-300/40">
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-violet-200/50 to-violet-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+          <div className="flex items-center gap-3 relative z-10">
+            <div className="bg-gradient-to-br from-violet-400 to-violet-500 p-3 rounded-2xl text-white border-2 border-violet-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-violet-500/30 transition-transform duration-300">
               <UserCheck className="h-5 w-5 stroke-[2.5]" />
             </div>
             <div>
@@ -131,11 +135,13 @@ export default function StudentManagement({ students, addStudent, updateStudent,
 
         {/* Card 3: Unpaid Accounts */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-amber-400 hover:border-b-amber-500 hover:shadow-[0_20px_40px_-10px_rgba(251,191,36,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] cursor-pointer overflow-hidden relative"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40">
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-amber-200/50 to-amber-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+          <div className="flex items-center gap-3 relative z-10">
+            <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 transition-transform duration-300">
               <Wallet className="h-5 w-5 stroke-[2.5]" />
             </div>
             <div>
@@ -153,11 +159,13 @@ export default function StudentManagement({ students, addStudent, updateStudent,
 
         {/* Card 4: Total Capacity */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(52,211,153,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] cursor-pointer overflow-hidden relative"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40">
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-emerald-200/50 to-emerald-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+          <div className="flex items-center gap-3 relative z-10">
+            <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-emerald-500/30 transition-transform duration-300">
               <Banknote className="h-5 w-5 stroke-[2.5]" />
             </div>
             <div>

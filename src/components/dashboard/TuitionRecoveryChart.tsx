@@ -35,14 +35,24 @@ export default function TuitionRecoveryChart({
   const yearNum = selectedMonth.split('-')[0];
 
   return (
-    <div className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:border-slate-300 hover:border-b-slate-400 hover:shadow-[0_16px_36px_rgba(0,0,0,0.04)] transition-all duration-300 relative overflow-hidden">
+    <motion.div 
+      whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+      className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-slate-400 hover:border-b-slate-500 hover:shadow-[0_20px_40px_-10px_rgba(148,163,184,0.25)] transition-shadow transition-colors duration-300 rounded-[32px] lg:col-span-1 flex flex-col relative overflow-hidden"
+    >
       <div className="bg-noise rounded-[32px]"></div>
       <div className="p-8 flex-1 min-h-[500px] flex flex-col relative z-10">
-        <div className="flex justify-between items-center mb-8 gap-4">
-          <h3 className="text-xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-            <span className="p-2 bg-emerald-50 border-2 border-emerald-100 rounded-xl text-emerald-500 text-sm">📊</span>
-            {hasClients ? 'Revenue Recovery' : 'Tuition Recovery'}
-          </h3>
+        <div className="flex justify-between items-center mb-8 gap-4 flex-wrap">
+          <div className="inline-flex items-center gap-3 px-4 py-2.5 bg-gradient-to-r from-emerald-50 via-teal-50/60 to-cyan-50/40 border-2 border-emerald-200/90 shadow-2xs rounded-2xl">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600 p-1.5 flex items-center justify-center shadow-xs shrink-0 border border-white/50">
+              <svg className="w-full h-full text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" strokeOpacity="0.4" />
+                <path d="M12 3a9 9 0 0 1 9 9" />
+              </svg>
+            </div>
+            <h3 className="text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-800">
+              {hasClients ? 'Revenue Recovery' : 'Tuition Recovery'}
+            </h3>
+          </div>
           <div className="bg-sky-50 text-sky-700 text-xs font-black px-3.5 py-2 rounded-xl border-2 border-sky-150 shadow-2xs">
             Month {monthNum}, {yearNum}
           </div>
@@ -169,6 +179,6 @@ export default function TuitionRecoveryChart({
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

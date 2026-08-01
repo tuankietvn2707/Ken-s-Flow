@@ -376,62 +376,71 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
               });
 
               return Object.entries(groupedClasses).map(([monthYear, monthClasses]) => (
-                <Card key={monthYear} className="overflow-hidden rounded-[24px] border-sky-100 shadow-[0_4px_16px_rgba(14,165,233,0.03)] bg-white/80 backdrop-blur-xl">
-                  <button
-                    onClick={() => toggleMonth(monthYear)}
-                    className="w-full px-8 py-5 flex justify-between items-center bg-transparent hover:bg-sky-50/50 transition-colors"
-                  >
-                    <div className="font-extrabold text-sky-950 text-lg">
-                      {monthYear} <span className="opacity-60 font-medium ml-2 text-[15px]">({monthClasses.length} sessions)</span>
-                    </div>
-                    <div className="bg-white/80 backdrop-blur-xl p-2 rounded-xl shadow-sm border border-sky-50">
-                      {expandedMonths[monthYear] ? (
-                        <ChevronUp className="w-5 h-5 text-sky-600" />
-                      ) : (
-                        <ChevronDown className="w-5 h-5 text-sky-600" />
-                      )}
-                    </div>
-                  </button>
-                  {expandedMonths[monthYear] && (
-                    <CardContent className="p-6 space-y-5 bg-sky-50/30 border-t border-sky-100">
-                      {monthClasses.map(({ cls, idx }) => renderClassCard(cls, idx, true))}
-                    </CardContent>
-                  )}
-                </Card>
+                <motion.div
+                  key={monthYear}
+                  whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+                >
+                  <Card className="overflow-hidden rounded-[24px] border-sky-100 shadow-[0_4px_16px_rgba(14,165,233,0.03)] bg-white/80 backdrop-blur-xl group hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)] transition-all duration-300">
+                    <button
+                      onClick={() => toggleMonth(monthYear)}
+                      className="w-full px-8 py-5 flex justify-between items-center bg-transparent transition-colors"
+                    >
+                      <div className="font-extrabold text-sky-950 text-lg group-hover:text-sky-700 transition-colors">
+                        {monthYear} <span className="opacity-60 font-medium ml-2 text-[15px]">({monthClasses.length} sessions)</span>
+                      </div>
+                      <div className="bg-white/80 backdrop-blur-xl p-2 rounded-xl shadow-sm border border-sky-50 group-hover:bg-sky-50 transition-colors">
+                        {expandedMonths[monthYear] ? (
+                          <ChevronUp className="w-5 h-5 text-sky-600" />
+                        ) : (
+                          <ChevronDown className="w-5 h-5 text-sky-600" />
+                        )}
+                      </div>
+                    </button>
+                    {expandedMonths[monthYear] && (
+                      <CardContent className="p-6 space-y-5 bg-sky-50/30 border-t border-sky-100">
+                        {monthClasses.map(({ cls, idx }) => renderClassCard(cls, idx, true))}
+                      </CardContent>
+                    )}
+                  </Card>
+                </motion.div>
               ));
             })()}
           </div>
         </div>
 
-        <Card className="p-8 bg-gradient-to-r from-sky-50 to-blue-50 border-sky-100/60 shadow-[0_8px_32px_rgba(14,165,233,0.05)] rounded-[32px] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <div>
-            <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">Financial Summary</p>
-            <div className="flex items-baseline gap-3">
-              <p className="text-3xl font-extrabold text-sky-950 tracking-tight">{formatVND(getUnpaidAmount())}</p>
-              <p className="text-[15px] font-medium text-sky-700/80 bg-white px-3 py-1 rounded-full border border-sky-100/50 ">
-                ({classes.filter(c => c.studentId === student.id && !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0)} {classes.some(c => c.studentId === student.id && c.type === 'exam_solve') ? 'items' : 'sessions'} unpaid)
-              </p>
+        <motion.div
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        >
+          <Card className="p-8 bg-gradient-to-r from-sky-50 to-blue-50 border-sky-100/60 shadow-[0_8px_32px_rgba(14,165,233,0.05)] rounded-[32px] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 hover:border-sky-400 hover:border-b-[6px] hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)] transition-all duration-300">
+            <div>
+              <p className="text-[11px] font-bold text-sky-600/80 uppercase tracking-widest mb-1.5">Financial Summary</p>
+              <div className="flex items-baseline gap-3">
+                <p className="text-3xl font-extrabold text-sky-950 tracking-tight">{formatVND(getUnpaidAmount())}</p>
+                <p className="text-[15px] font-medium text-sky-700/80 bg-white px-3 py-1 rounded-full border border-sky-100/50 ">
+                  ({classes.filter(c => c.studentId === student.id && !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0)} {classes.some(c => c.studentId === student.id && c.type === 'exam_solve') ? 'items' : 'sessions'} unpaid)
+                </p>
+              </div>
             </div>
-          </div>
-          {markClassesAsPaid && getUnpaidAmount() > 0 && (
-            <Button 
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const unpaid = classes.filter(c => c.studentId === student.id && !c.isPaid);
-                const unpaidIds = unpaid.map(c => c.id);
-                if (unpaidIds.length > 0) {
-                  const duration = unpaid.reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
-                  markClassesAsPaid(student.id, unpaidIds, student.name, duration * student.fee, duration);
-                }
-              }}
-              className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-[0_8px_24px_rgba(16,185,129,0.3)] hover:shadow-[0_12px_32px_rgba(16,185,129,0.4)] whitespace-nowrap px-8 py-3 rounded-[20px] text-[15px] font-bold transition-all duration-300 hover:scale-105"
-            >
-              Mark as Paid
-            </Button>
-          )}
-        </Card>
+            {markClassesAsPaid && getUnpaidAmount() > 0 && (
+              <Button 
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const unpaid = classes.filter(c => c.studentId === student.id && !c.isPaid);
+                  const unpaidIds = unpaid.map(c => c.id);
+                  if (unpaidIds.length > 0) {
+                    const duration = unpaid.reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
+                    markClassesAsPaid(student.id, unpaidIds, student.name, duration * student.fee, duration);
+                  }
+                }}
+                className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-[0_8px_24px_rgba(16,185,129,0.3)] hover:shadow-[0_12px_32px_rgba(16,185,129,0.4)] whitespace-nowrap px-8 py-3 rounded-[20px] text-[15px] font-bold transition-all duration-300 hover:scale-105"
+              >
+                Mark as Paid
+              </Button>
+            )}
+          </Card>
+        </motion.div>
       </div>
 
 

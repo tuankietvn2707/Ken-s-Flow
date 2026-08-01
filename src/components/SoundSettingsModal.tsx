@@ -18,43 +18,43 @@ interface SoundItemDef {
 const SOUND_ITEMS: SoundItemDef[] = [
   {
     key: 'click',
-    label: 'Âm thanh Click nút bấm',
-    description: 'Phát khi người dùng bấm vào các nút bấm trong ứng dụng',
+    label: 'Button Click Sound',
+    description: 'Plays when clicking buttons throughout the application',
     icon: '🔘',
     color: 'bg-sky-100 border-sky-300 text-sky-700',
   },
   {
     key: 'quizComplete',
-    label: 'Âm thanh Hoàn thành bài tập',
-    description: 'Phát khi nộp bài tập hoặc kết thúc lượt làm quiz',
+    label: 'Quiz Completion Sound',
+    description: 'Plays upon submitting assignments or finishing quiz attempts',
     icon: '🏆',
     color: 'bg-amber-100 border-amber-300 text-amber-700',
   },
   {
     key: 'correct',
-    label: 'Âm thanh Trả lời ĐÚNG',
-    description: 'Phát khi chọn đúng đáp án bài tập hoặc câu hỏi trắc nghiệm',
+    label: 'Correct Answer Sound',
+    description: 'Plays when selecting the correct answer in quizzes',
     icon: '🎉',
     color: 'bg-emerald-100 border-emerald-300 text-emerald-700',
   },
   {
     key: 'wrong',
-    label: 'Âm thanh Trả lời SAI',
-    description: 'Phát khi chọn sai đáp án bài tập',
+    label: 'Wrong Answer Sound',
+    description: 'Plays when selecting an incorrect answer in quizzes',
     icon: '💥',
     color: 'bg-rose-100 border-rose-300 text-rose-700',
   },
   {
     key: 'success',
-    label: 'Âm thanh Thao tác Thành công',
-    description: 'Phát khi lưu dữ liệu, thêm mới hoặc hoàn thành hành động',
+    label: 'Action Success Sound',
+    description: 'Plays when saving data, adding new records or completing actions',
     icon: '✨',
     color: 'bg-purple-100 border-purple-300 text-purple-700',
   },
   {
     key: 'delete',
-    label: 'Âm thanh Xóa dữ liệu',
-    description: 'Phát khi bấm nút xóa học viên, buổi học hoặc bài tập',
+    label: 'Deletion Sound',
+    description: 'Plays when deleting students, lessons or assignments',
     icon: '🗑️',
     color: 'bg-slate-100 border-slate-300 text-slate-700',
   },
@@ -128,7 +128,7 @@ export function SoundSettingsModal({ onClose }: Props) {
     if (!file) return;
 
     if (file.size > 8 * 1024 * 1024) {
-      alert('File âm thanh quá lớn! Vui lòng chọn file dung lượng nhỏ hơn 8MB.');
+      alert('Audio file too large! Please choose a file smaller than 8MB.');
       return;
     }
 
@@ -192,10 +192,10 @@ export function SoundSettingsModal({ onClose }: Props) {
             </div>
             <div>
               <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-                Cài Đặt Âm Thanh Tùy Chỉnh
+                Custom Sound Settings
               </h2>
               <p className="text-xs sm:text-sm font-bold text-sky-100">
-                Tải file âm thanh thủ công cho các nút bấm & hiệu ứng bài tập
+                Upload custom audio files for button clicks & assignment sound effects
               </p>
             </div>
           </div>
@@ -233,9 +233,9 @@ export function SoundSettingsModal({ onClose }: Props) {
               </button>
 
               <div>
-                <span className="text-base font-black text-slate-800">Hiệu ứng âm thanh</span>
+                <span className="text-base font-black text-slate-800">Sound Effects</span>
                 <p className="text-xs font-bold text-slate-500">
-                  {enabled ? 'Đang BẬT tất cả hiệu ứng' : 'Đang TẮT âm thanh ứng dụng'}
+                  {enabled ? 'All sound effects ENABLED' : 'App sound effects DISABLED'}
                 </p>
               </div>
             </div>
@@ -264,7 +264,7 @@ export function SoundSettingsModal({ onClose }: Props) {
           <div className="space-y-4">
             <h3 className="text-sm font-black text-slate-400 uppercase tracking-wider flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-500" />
-              <span>Danh Sách Hiệu Ứng Âm Thanh</span>
+              <span>Sound Effects List</span>
             </h3>
 
             <div className="space-y-3">
@@ -295,11 +295,11 @@ export function SoundSettingsModal({ onClose }: Props) {
                             <span className="text-sm font-black text-slate-800">{item.label}</span>
                             {hasCustom ? (
                               <span className="px-2 py-0.5 text-[10px] font-black uppercase bg-amber-200 text-amber-900 rounded-full border border-amber-300">
-                                File Tùy Chỉnh
+                                Custom File
                               </span>
                             ) : (
                               <span className="px-2 py-0.5 text-[10px] font-bold uppercase bg-slate-100 text-slate-500 rounded-full">
-                                Mặc định
+                                Default
                               </span>
                             )}
                           </div>
@@ -324,16 +324,16 @@ export function SoundSettingsModal({ onClose }: Props) {
                               ? 'bg-rose-500 text-white border-rose-600 border-b-rose-700'
                               : 'bg-indigo-50 text-indigo-700 border-indigo-200 border-b-indigo-300 hover:bg-indigo-100'
                           }`}
-                          title="Nghe thử âm thanh"
+                          title="Preview sound"
                         >
                           {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-                          <span>{isPlaying ? 'Dừng' : 'Nghe thử'}</span>
+                          <span>{isPlaying ? 'Stop' : 'Preview'}</span>
                         </button>
 
                         {/* Custom Audio Upload Button */}
                         <label className="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border-2 border-emerald-300 border-b-4 border-b-emerald-400 hover:bg-emerald-100 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5 active:translate-y-0.5">
                           <Upload className="w-3.5 h-3.5" />
-                          <span>Tải File</span>
+                          <span>Upload File</span>
                           <input
                             type="file"
                             accept="audio/mp3,audio/wav,audio/ogg,audio/m4a,audio/*"
@@ -348,7 +348,7 @@ export function SoundSettingsModal({ onClose }: Props) {
                             type="button"
                             onClick={() => handleResetItem(item.key)}
                             className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 border-2 border-slate-300 border-b-4 border-b-slate-400 transition-all cursor-pointer"
-                            title="Xóa file tùy chỉnh, khôi phục mặc định"
+                            title="Reset to default sound"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                           </button>
@@ -368,7 +368,7 @@ export function SoundSettingsModal({ onClose }: Props) {
         {/* Footer */}
         <div className="p-6 bg-slate-50 border-t-2 border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs font-bold text-slate-500">
-            Hỗ trợ định dạng âm thanh `.mp3`, `.wav`, `.ogg`, `.m4a`.
+            Supports `.mp3`, `.wav`, `.ogg`, `.m4a` audio formats.
           </p>
 
           <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -377,7 +377,7 @@ export function SoundSettingsModal({ onClose }: Props) {
               onClick={onClose}
               className="px-5 py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-black text-sm border-2 border-slate-300 border-b-4 border-b-slate-400 transition-all cursor-pointer active:translate-y-0.5"
             >
-              Hủy bỏ
+              Cancel
             </button>
 
             <button
@@ -389,12 +389,12 @@ export function SoundSettingsModal({ onClose }: Props) {
               {savedSuccess ? (
                 <>
                   <CheckCircle2 className="w-5 h-5" />
-                  <span>Đã Lưu Thành Công!</span>
+                  <span>Saved Successfully!</span>
                 </>
               ) : (
                 <>
                   <Check className="w-5 h-5" />
-                  <span>LƯU CÀI ĐẶT AM THANH</span>
+                  <span>SAVE SOUND SETTINGS</span>
                 </>
               )}
             </button>

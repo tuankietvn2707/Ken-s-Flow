@@ -193,9 +193,9 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         layout
         variants={cardVariants}
         exit={{ opacity: 0, scale: 0.95 }}
-        whileHover={{ scale: 1.015, y: -4, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
-        className={`bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] hover:border-slate-300 hover:border-b-slate-400 hover:shadow-[0_16px_36px_rgba(0,0,0,0.04)] rounded-[32px] p-6 cursor-pointer group relative overflow-hidden transition-all duration-300 ${student.status === 'inactive' ? 'opacity-70' : ''}`}
+        className={`bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)] rounded-[32px] p-6 cursor-pointer group relative overflow-hidden transition-shadow transition-colors duration-300 ${student.status === 'inactive' ? 'opacity-70' : ''}`}
         onClick={() => onSelect(student)}
       >
         {/* Floating gradient circle in top-right */}
@@ -207,7 +207,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         <div className="flex justify-between items-start mb-4 relative z-10 pl-2">
           <div className="relative">
             <div className={`absolute -inset-1 rounded-2xl bg-gradient-to-br from-${themeColor}-300 to-${themeColor}-100 opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
-            <div className={`relative w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl shadow-sm border border-white/60 ${avatarColorStr} transition-transform duration-300 group-hover:scale-105 group-hover:rotate-6`}>
+            <div className={`relative w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl shadow-md border-2 border-white/60 ${avatarColorStr} transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6 group-hover:shadow-${themeColor}-500/30`}>
               {student.firstName ? student.firstName.charAt(0).toUpperCase() : student.name.charAt(0).toUpperCase()}
             </div>
           </div>

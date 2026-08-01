@@ -144,7 +144,7 @@ export default function Dashboard({
   };
 
   return (
-    <div className="space-y-8 pb-10 relative">
+    <div className="space-y-8 pb-10 relative px-1 sm:px-2 pt-1">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-indigo-100/40 to-transparent rounded-full pointer-events-none -z-10"></div>
       
       <div className="flex flex-col md:flex-row justify-between md:items-end items-start gap-4 mb-2">

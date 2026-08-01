@@ -30,27 +30,27 @@ export default function TransactionForm({ addTransaction }: Props) {
 
       if (type === 'income') {
         if (descLower.includes('lương') || descLower.includes('salary') || descLower.includes('tutor') || descLower.includes('dạy') || descLower.includes('học phí')) {
-          autoCategory = 'Tiền lương';
+          autoCategory = 'Salary';
         } else if (descLower.includes('thưởng') || descLower.includes('bonus')) {
-          autoCategory = 'Tiền thưởng';
+          autoCategory = 'Bonus';
         } else if (descLower.includes('lãi') || descLower.includes('interest')) {
-          autoCategory = 'Đầu tư & Lãi';
+          autoCategory = 'Investment & Interest';
         } else {
-          autoCategory = 'Thu nhập khác';
+          autoCategory = 'Other Income';
         }
       } else {
         if (descLower.includes('ăn') || descLower.includes('uống') || descLower.includes('cafe') || descLower.includes('coffee') || descLower.includes('bánh') || descLower.includes('trà') || descLower.includes('food')) {
-          autoCategory = 'Ăn uống';
+          autoCategory = 'Food & Dining';
         } else if (descLower.includes('mua') || descLower.includes('shopee') || descLower.includes('lazada') || descLower.includes('quần') || descLower.includes('áo') || descLower.includes('shopping')) {
-          autoCategory = 'Mua sắm';
+          autoCategory = 'Shopping';
         } else if (descLower.includes('điện') || descLower.includes('nước') || descLower.includes('internet') || descLower.includes('wifi') || descLower.includes('bill') || descLower.includes('hóa đơn')) {
-          autoCategory = 'Hóa đơn & Tiện ích';
+          autoCategory = 'Bills & Utilities';
         } else if (descLower.includes('xe') || descLower.includes('xăng') || descLower.includes('grab') || descLower.includes('taxi') || descLower.includes('bus') || descLower.includes('di chuyển')) {
-          autoCategory = 'Di chuyển';
+          autoCategory = 'Transportation';
         } else if (descLower.includes('nhà') || descLower.includes('thuê') || descLower.includes('phòng') || descLower.includes('rent')) {
-          autoCategory = 'Nhà cửa';
+          autoCategory = 'Housing';
         } else {
-          autoCategory = 'Chi phí khác';
+          autoCategory = 'Other Expenses';
         }
       }
 

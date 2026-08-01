@@ -20,21 +20,24 @@ export function HomeworkStats({
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
       {/* Card 1: Total Homeworks */}
       <motion.div
-        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-        className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] overflow-hidden relative cursor-pointer"
       >
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-br from-sky-400 to-sky-500 p-3 rounded-2xl text-white border-2 border-sky-300/40">
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-sky-200/50 to-sky-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+
+        <div className="flex items-center gap-3 relative z-10">
+          <div className="bg-gradient-to-br from-sky-400 to-sky-500 p-3 rounded-2xl text-white border-2 border-sky-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 transition-transform duration-300">
             <BookOpen className="h-5 w-5 stroke-[2.5]" />
           </div>
           <div>
-            <span className="text-xs font-black text-sky-600 uppercase tracking-widest font-mono">TOTAL ASSIGNED</span>
-            <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Tổng số bài tập đã giao</span>
+            <span className="text-xs font-black text-sky-600/90 group-hover:text-sky-700 uppercase tracking-widest font-mono transition-colors">TOTAL ASSIGNED</span>
+            <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Tổng số bài tập đã giao</span>
           </div>
         </div>
-        <div className="mt-4 flex items-baseline justify-between">
-          <span className="text-xs text-sky-700 font-extrabold bg-sky-50 px-2.5 py-1 rounded-xl border-2 border-sky-100">Đã giao</span>
-          <span className="text-4xl font-black text-slate-800 tracking-tight">
+        <div className="mt-4 flex items-baseline justify-between relative z-10">
+          <span className="text-xs text-sky-700 font-extrabold bg-sky-50 group-hover:bg-sky-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-sky-100 transition-all duration-300">Đã giao</span>
+          <span className="text-4xl font-black text-slate-800 group-hover:text-sky-600 tracking-tight transition-colors duration-300">
             <NumberTicker value={totalHomeworks} />
           </span>
         </div>
@@ -42,21 +45,24 @@ export function HomeworkStats({
 
       {/* Card 2: Pending Review */}
       <motion.div
-        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-        className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-amber-400 hover:border-b-amber-500 hover:shadow-[0_20px_40px_-10px_rgba(251,191,36,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] overflow-hidden relative cursor-pointer"
       >
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40">
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-amber-200/50 to-amber-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+
+        <div className="flex items-center gap-3 relative z-10">
+          <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 transition-transform duration-300">
             <Clock className="h-5 w-5 stroke-[2.5]" />
           </div>
           <div>
-            <span className="text-xs font-black text-amber-600 uppercase tracking-widest font-mono">PENDING GRADING</span>
-            <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Bài tập đang chờ chấm</span>
+            <span className="text-xs font-black text-amber-600/90 group-hover:text-amber-700 uppercase tracking-widest font-mono transition-colors">PENDING GRADING</span>
+            <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Bài tập đang chờ chấm</span>
           </div>
         </div>
-        <div className="mt-4 flex items-baseline justify-between">
-          <span className="text-xs text-amber-700 font-extrabold bg-amber-50 px-2.5 py-1 rounded-xl border-2 border-amber-100">Chờ chấm</span>
-          <span className="text-4xl font-black text-slate-800 tracking-tight">
+        <div className="mt-4 flex items-baseline justify-between relative z-10">
+          <span className="text-xs text-amber-700 font-extrabold bg-amber-50 group-hover:bg-amber-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-amber-100 transition-all duration-300">Chờ chấm</span>
+          <span className="text-4xl font-black text-slate-800 group-hover:text-amber-600 tracking-tight transition-colors duration-300">
             <NumberTicker value={pendingHomeworks} />
           </span>
         </div>
@@ -64,21 +70,24 @@ export function HomeworkStats({
 
       {/* Card 3: Graded */}
       <motion.div
-        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-        className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(52,211,153,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] overflow-hidden relative cursor-pointer"
       >
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40">
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-emerald-200/50 to-emerald-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+
+        <div className="flex items-center gap-3 relative z-10">
+          <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-emerald-500/30 transition-transform duration-300">
             <CheckCircle2 className="h-5 w-5 stroke-[2.5]" />
           </div>
           <div>
-            <span className="text-xs font-black text-emerald-600 uppercase tracking-widest font-mono">GRADED HOMEWORKS</span>
-            <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Bài tập đã hoàn thành chấm</span>
+            <span className="text-xs font-black text-emerald-600/90 group-hover:text-emerald-700 uppercase tracking-widest font-mono transition-colors">GRADED HOMEWORKS</span>
+            <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Bài tập đã hoàn thành chấm</span>
           </div>
         </div>
-        <div className="mt-4 flex items-baseline justify-between">
-          <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 px-2.5 py-1 rounded-xl border-2 border-emerald-100">Đã chấm</span>
-          <span className="text-4xl font-black text-slate-800 tracking-tight">
+        <div className="mt-4 flex items-baseline justify-between relative z-10">
+          <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 group-hover:bg-emerald-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-emerald-100 transition-all duration-300">Đã chấm</span>
+          <span className="text-4xl font-black text-slate-800 group-hover:text-emerald-600 tracking-tight transition-colors duration-300">
             <NumberTicker value={reviewedHomeworks} />
           </span>
         </div>
@@ -86,21 +95,24 @@ export function HomeworkStats({
 
       {/* Card 4: Not Submitted */}
       <motion.div
-        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-        className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-rose-400 hover:border-b-rose-500 hover:shadow-[0_20px_40px_-10px_rgba(244,63,94,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] overflow-hidden relative cursor-pointer"
       >
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-br from-rose-400 to-rose-500 p-3 rounded-2xl text-white border-2 border-rose-300/40">
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-rose-200/50 to-rose-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+
+        <div className="flex items-center gap-3 relative z-10">
+          <div className="bg-gradient-to-br from-rose-400 to-rose-500 p-3 rounded-2xl text-white border-2 border-rose-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-rose-500/30 transition-transform duration-300">
             <AlertCircle className="h-5 w-5 stroke-[2.5]" />
           </div>
           <div>
-            <span className="text-xs font-black text-rose-600 uppercase tracking-widest font-mono">NOT SUBMITTED</span>
-            <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Chưa nộp / quá hạn</span>
+            <span className="text-xs font-black text-rose-600/90 group-hover:text-rose-700 uppercase tracking-widest font-mono transition-colors">NOT SUBMITTED</span>
+            <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Chưa nộp / quá hạn</span>
           </div>
         </div>
-        <div className="mt-4 flex items-baseline justify-between">
-          <span className="text-xs text-rose-700 font-extrabold bg-rose-50 px-2.5 py-1 rounded-xl border-2 border-rose-100">Chưa nộp</span>
-          <span className="text-4xl font-black text-slate-800 tracking-tight">
+        <div className="mt-4 flex items-baseline justify-between relative z-10">
+          <span className="text-xs text-rose-700 font-extrabold bg-rose-50 group-hover:bg-rose-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-rose-100 transition-all duration-300">Chưa nộp</span>
+          <span className="text-4xl font-black text-slate-800 group-hover:text-rose-600 tracking-tight transition-colors duration-300">
             <NumberTicker value={noSubmissionHomeworks} />
           </span>
         </div>

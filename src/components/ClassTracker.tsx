@@ -448,21 +448,24 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* Card 1: Total Classes */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] overflow-hidden relative cursor-pointer"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-sky-400 to-sky-500 p-3 rounded-2xl text-white border-2 border-sky-300/40">
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-sky-200/50 to-sky-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+          
+          <div className="flex items-center gap-3 relative z-10">
+            <div className="bg-gradient-to-br from-sky-400 to-sky-500 p-3 rounded-2xl text-white border-2 border-sky-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 transition-transform duration-300">
               <Calendar className="h-5 w-5 stroke-[2.5]" />
             </div>
             <div>
-              <span className="text-xs font-black text-sky-600 uppercase tracking-widest font-mono">TOTAL SESSIONS</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Tổng số buổi dạy</span>
+              <span className="text-xs font-black text-sky-600/90 group-hover:text-sky-700 uppercase tracking-widest font-mono transition-colors">TOTAL SESSIONS</span>
+              <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Tổng số buổi dạy</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-sky-700 font-extrabold bg-sky-50 px-2.5 py-1 rounded-xl border-2 border-sky-100">Ghi nhận</span>
-            <span className="text-4xl font-black text-slate-800 tracking-tight">
+          <div className="mt-4 flex items-baseline justify-between relative z-10">
+            <span className="text-xs text-sky-700 font-extrabold bg-sky-50 group-hover:bg-sky-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-sky-100 transition-all duration-300">Ghi nhận</span>
+            <span className="text-4xl font-black text-slate-800 group-hover:text-sky-600 tracking-tight transition-colors duration-300">
               <NumberTicker value={totalClassesRecorded} />
             </span>
           </div>
@@ -470,21 +473,24 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
 
         {/* Card 2: Paid Sessions */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(52,211,153,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] overflow-hidden relative cursor-pointer"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40">
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-emerald-200/50 to-emerald-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+
+          <div className="flex items-center gap-3 relative z-10">
+            <div className="bg-gradient-to-br from-emerald-400 to-emerald-500 p-3 rounded-2xl text-white border-2 border-emerald-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-emerald-500/30 transition-transform duration-300">
               <CheckCircle2 className="h-5 w-5 stroke-[2.5]" />
             </div>
             <div>
-              <span className="text-xs font-black text-emerald-600 uppercase tracking-widest font-mono">PAID SESSIONS</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Đã hoàn thành thu</span>
+              <span className="text-xs font-black text-emerald-600/90 group-hover:text-emerald-700 uppercase tracking-widest font-mono transition-colors">PAID SESSIONS</span>
+              <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Completed payment</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 px-2.5 py-1 rounded-xl border-2 border-emerald-100">Đã thanh toán</span>
-            <span className="text-4xl font-black text-slate-800 tracking-tight">
+          <div className="mt-4 flex items-baseline justify-between relative z-10">
+            <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 group-hover:bg-emerald-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-emerald-100 transition-all duration-300">Paid</span>
+            <span className="text-4xl font-black text-slate-800 group-hover:text-emerald-600 tracking-tight transition-colors duration-300">
               <NumberTicker value={totalPaidClasses} />
             </span>
           </div>
@@ -492,21 +498,24 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
 
         {/* Card 3: Unpaid Sessions */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-amber-400 hover:border-b-amber-500 hover:shadow-[0_20px_40px_-10px_rgba(251,191,36,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] overflow-hidden relative cursor-pointer"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40">
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-amber-200/50 to-amber-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+
+          <div className="flex items-center gap-3 relative z-10">
+            <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-3 rounded-2xl text-white border-2 border-amber-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 transition-transform duration-300">
               <AlertCircle className="h-5 w-5 stroke-[2.5]" />
             </div>
             <div>
-              <span className="text-xs font-black text-amber-600 uppercase tracking-widest font-mono">UNPAID SESSIONS</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Chưa thanh toán</span>
+              <span className="text-xs font-black text-amber-600/90 group-hover:text-amber-700 uppercase tracking-widest font-mono transition-colors">UNPAID SESSIONS</span>
+              <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Pending collection</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-amber-700 font-extrabold bg-amber-50 px-2.5 py-1 rounded-xl border-2 border-amber-100">Đang chờ thu</span>
-            <span className="text-4xl font-black text-slate-800 tracking-tight">
+          <div className="mt-4 flex items-baseline justify-between relative z-10">
+            <span className="text-xs text-amber-700 font-extrabold bg-amber-50 group-hover:bg-amber-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-amber-100 transition-all duration-300">Pending</span>
+            <span className="text-4xl font-black text-slate-800 group-hover:text-amber-600 tracking-tight transition-colors duration-300">
               <NumberTicker value={totalUnpaidClasses} />
             </span>
           </div>
@@ -514,21 +523,24 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
 
         {/* Card 4: Total Revenue */}
         <motion.div
-          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 15 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] rounded-[24px] p-6 flex flex-col justify-between min-h-[140px]"
+          whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+          className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-indigo-400 hover:border-b-indigo-500 hover:shadow-[0_20px_40px_-10px_rgba(99,102,241,0.25)] transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] overflow-hidden relative cursor-pointer"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-indigo-400 to-indigo-500 p-3 rounded-2xl text-white border-2 border-indigo-300/40">
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-indigo-200/50 to-indigo-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+
+          <div className="flex items-center gap-3 relative z-10">
+            <div className="bg-gradient-to-br from-indigo-400 to-indigo-500 p-3 rounded-2xl text-white border-2 border-indigo-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-indigo-500/30 transition-transform duration-300">
               <Banknote className="h-5 w-5 stroke-[2.5]" />
             </div>
             <div>
-              <span className="text-xs font-black text-indigo-600 uppercase tracking-widest font-mono">COLLECTED FEES</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Thực thu dạy & giải đề</span>
+              <span className="text-xs font-black text-indigo-600/90 group-hover:text-indigo-700 uppercase tracking-widest font-mono transition-colors">COLLECTED FEES</span>
+              <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Actual revenue collected</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-xs text-indigo-700 font-extrabold bg-indigo-50 px-2.5 py-1 rounded-xl border-2 border-indigo-100">Đã thu</span>
-            <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+          <div className="mt-4 flex items-baseline justify-between relative z-10">
+            <span className="text-xs text-indigo-700 font-extrabold bg-indigo-50 group-hover:bg-indigo-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-indigo-100 transition-all duration-300">Collected</span>
+            <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 group-hover:text-indigo-600 tracking-tight transition-colors duration-300">
               <NumberTicker value={totalCollectedRevenue} isCurrency />
             </span>
           </div>
@@ -602,7 +614,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                     >
                       <option value="">Select Student or Client...</option>
                       {students.filter(s => s.status !== 'inactive').map(s => (
-                        <option key={s.id} value={s.id}>{s.name} {s.role === 'client' ? '(Khách giải đề)' : ''}</option>
+                        <option key={s.id} value={s.id}>{s.name} {s.role === 'client' ? '(Exam Client)' : ''}</option>
                       ))}
                     </Select>
                   </div>
@@ -636,7 +648,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                             onChange={e => handleHourChange(e.target.value)}
                             className="w-full rounded-[16px] bg-white/80 border border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 px-3 text-sm font-semibold text-slate-700"
                           >
-                            <option value="">Giờ</option>
+                            <option value="">Hour</option>
                             {hoursList.map(h => (
                               <option key={h} value={h}>{h} h</option>
                             ))}
@@ -650,7 +662,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                             className="w-full rounded-[16px] bg-white/80 border border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 px-3 text-sm font-semibold text-slate-700"
                             disabled={!timeHour}
                           >
-                            <option value="">Phút</option>
+                            <option value="">Minute</option>
                             {minutesList.map(m => (
                               <option key={m} value={m}>{m} m</option>
                             ))}
@@ -661,7 +673,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                             type="button"
                             onClick={() => setFormData({ ...formData, time: '' })}
                             className="p-2.5 text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-[14px] transition-all cursor-pointer border border-slate-100 shrink-0"
-                            title="Xóa thời gian"
+                            title="Clear time"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -784,7 +796,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                   {isClientForForm && (
                     <div className="sm:col-span-2 space-y-3 mt-4">
                       <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
-                        File đính kèm / Bàn giao
+                        File Attachment / Delivery
                       </label>
                       <div className="flex flex-wrap gap-4">
                         <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
@@ -799,8 +811,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                             className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
                           />
                           <div className="text-left">
-                            <p className="text-xs font-bold">Đính kèm file (ZIP, PDF, DOC...)</p>
-                            <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Hỗ trợ định dạng zip archive</p>
+                            <p className="text-xs font-bold">Attach File (ZIP, PDF, DOC...)</p>
+                            <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Supports zip archive format</p>
                           </div>
                         </label>
                       </div>
@@ -826,7 +838,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                                   type="button"
                                   onClick={handleDownloadFile}
                                   className="p-2 text-sky-600 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer"
-                                  title="Tải tệp này xuống"
+                                  title="Download this file"
                                   disabled={isDownloading}
                                 >
                                   <Download className="w-4 h-4 animate-pulse-subtle" />
@@ -849,7 +861,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                                 <div className="flex justify-between items-center text-xs">
                                   <span className="font-semibold text-sky-700 flex items-center gap-1">
                                     <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-ping"></span>
-                                    Đang tải lên hệ thống...
+                                    Uploading to system...
                                   </span>
                                   <span className="font-bold text-sky-600">{uploadProgress}%</span>
                                 </div>
@@ -881,8 +893,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                               <div className="w-10 h-10 rounded-full bg-sky-50 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
                                 <Upload className="w-5 h-5 text-sky-500" />
                               </div>
-                              <p className="text-sm font-bold text-sky-900">Click để chọn file</p>
-                              <p className="text-xs font-semibold text-slate-400 mt-1">PDF, Word, Ảnh, Zip Archive (Max 50MB)</p>
+                              <p className="text-sm font-bold text-sky-900">Click to choose file</p>
+                              <p className="text-xs font-semibold text-slate-400 mt-1">PDF, Word, Image, Zip Archive (Max 50MB)</p>
                             </label>
                           </div>
                         )}
@@ -909,8 +921,8 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                               className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
                             />
                             <div className="text-left">
-                              <p className="text-xs font-bold">Giao bài tập trực tuyến</p>
-                              <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Soạn bộ câu hỏi trắc nghiệm, điền khuyết & tự luận</p>
+                              <p className="text-xs font-bold">Assign online homework</p>
+                              <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Create multiple choice, cloze & essay questions</p>
                             </div>
                           </label>
                         </div>
@@ -921,7 +933,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                           <div className="flex justify-between items-center bg-white/80 backdrop-blur-xl p-2.5 rounded-2xl border border-sky-100/50">
                             <label className="block text-sm font-bold text-sky-950 tracking-wide flex items-center gap-1.5">
                               <List className="w-4 h-4 text-sky-600 animate-pulse" />
-                              Câu hỏi Trắc nghiệm ({quizQuestions.length})
+                              Quiz Questions ({quizQuestions.length})
                             </label>
                             <button
                               type="button"
@@ -938,15 +950,15 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                               }}
                               className="px-3 py-1.5 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm"
                             >
-                              <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
+                              <Plus className="w-3.5 h-3.5" /> Add question
                             </button>
                           </div>
 
                           {quizQuestions.length === 0 ? (
                             <div className="border border-dashed border-sky-100 bg-white rounded-2xl p-8 text-center text-slate-400">
                               <HelpCircle className="w-8 h-8 text-sky-300 mx-auto mb-2" />
-                              <p className="text-sm font-bold text-sky-900/80">Chưa tạo câu hỏi trắc nghiệm</p>
-                              <p className="text-xs font-semibold text-slate-400 mt-1">Bấm nút "Thêm câu hỏi" để thiết lập đề bài.</p>
+                              <p className="text-sm font-bold text-sky-900/80">No quiz questions created</p>
+                              <p className="text-xs font-semibold text-slate-400 mt-1">Click "Add question" to set up questions.</p>
                             </div>
                           ) : (
                             <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1">
@@ -1193,7 +1205,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
 
                                         <div className="space-y-1.5 border-t border-slate-100 pt-3">
                                           <div className="flex items-center justify-between">
-                                            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Hộp từ vựng gợi ý (Word Bank)</label>
+                                            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Word Bank Options</label>
                                             <button
                                               type="button"
                                               onClick={() => {
@@ -1209,11 +1221,11 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                                               }}
                                               className="px-2.5 py-1 text-[10px] font-black text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg border border-sky-100 transition-colors cursor-pointer"
                                             >
-                                              Đồng bộ từ đáp án đúng
+                                              Sync from correct answers
                                             </button>
                                           </div>
                                           <p className="text-[10px] text-slate-400 font-medium">
-                                            Nhập các từ hiển thị trong hộp gợi ý, ngăn cách bằng dấu phẩy.
+                                            Enter words to display in word bank, separated by commas.
                                           </p>
                                           <textarea
                                             value={(q.options || []).join(', ')}
@@ -1226,7 +1238,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                                                 return item;
                                               }));
                                             }}
-                                            placeholder="Ví dụ: capital, beautiful, large, small, river"
+                                            placeholder="Example: capital, beautiful, large, small, river"
                                             rows={2}
                                             className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:outline-none focus:border-sky-400 bg-white resize-y"
                                           />
@@ -1236,18 +1248,18 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
 
                                     {currentType === 'essay' && (
                                       <div className="bg-slate-50 border border-slate-100 p-3 rounded-xl text-center">
-                                        <p className="text-xs font-bold text-slate-600">Dạng câu hỏi Tự luận</p>
+                                        <p className="text-xs font-bold text-slate-600">Essay / Short Answer Question</p>
                                         <p className="text-[10px] text-slate-400 font-semibold mt-0.5">
-                                          Học sinh sẽ viết câu trả lời trực tiếp trong ô nhập văn bản. Giáo viên xem bài làm và tự cho điểm/nhận xét sau.
+                                          Students will write their answer directly in the text input. Teachers can review and grade/comment later.
                                         </p>
                                       </div>
                                     )}
 
                                     {currentType === 'audio' && (
                                       <div className="bg-purple-50 border border-purple-100 p-3 rounded-xl text-center">
-                                        <p className="text-xs font-bold text-purple-700">Dạng câu hỏi Ghi âm (Speaking/Listening)</p>
+                                        <p className="text-xs font-bold text-purple-700">Voice Recording Question (Speaking/Listening)</p>
                                         <p className="text-[10px] text-purple-500 font-semibold mt-0.5">
-                                          Học sinh sẽ nhìn đề bài, tự ghi âm giọng nói của mình để làm bài tập. Giáo viên sẽ nghe lại file ghi âm và nhận xét, chấm điểm.
+                                          Students will record their voice audio to complete the exercise. Teachers can listen back, comment, and grade.
                                         </p>
                                       </div>
                                     )}
@@ -1328,7 +1340,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
             </div>
           </div>
           {/* Restructured List Layout (Unified Desktop & Mobile, Apple Web Minimalist) */}
-          <div className="px-4 sm:px-6 md:px-8 py-2 divide-y divide-slate-100 bg-white">
+          <div className="px-4 sm:px-6 md:px-8 py-4 bg-white flex flex-col gap-2">
             {paginatedClasses.length === 0 ? (
               <div className="py-16 text-center text-sm font-semibold text-slate-500 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200" >
                 No classes recorded yet for the selected period.
@@ -1341,11 +1353,12 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
+                  whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
                   transition={{ duration: 0.35, ease: [0.25, 1, 0.5, 1] }}
-                  className="group flex flex-col md:flex-row md:items-center justify-between gap-4 py-5 md:py-6 first:pt-4 last:pb-4 hover:bg-slate-50/30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 transition-colors duration-200"
+                  className="group flex flex-col md:flex-row md:items-center justify-between gap-4 py-5 md:py-6 my-2 bg-white border border-transparent rounded-[24px] hover:border-sky-400 hover:border-b-[4px] hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)] px-4 sm:px-6 md:px-8 transition-all duration-300 cursor-pointer"
                 >
                   {/* Left part: Date, Time & Student Info */}
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 md:gap-5 flex-1 min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 md:gap-5 flex-1 min-w-0 w-full">
                     {/* Date and Time column */}
                     <div className="flex sm:flex-col items-baseline sm:items-start gap-2 sm:gap-0.5 shrink-0 min-w-[125px]">
                       <span className="text-[15px] font-bold text-slate-900 tracking-tight">
@@ -1368,9 +1381,9 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                     </div>
 
                     {/* Topic Name & Attachments */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-col gap-1">
-                        <p className="text-[14px] font-semibold text-slate-800 leading-snug break-words">
+                    <div className="flex-1 min-w-0 w-full">
+                      <div className="flex flex-col gap-1 w-full">
+                        <p className="text-[14px] font-semibold text-slate-800 leading-snug">
                           {cls.type === 'exam_solve' && (
                             <span className="inline-block mr-1.5 px-1.5 py-0.5 bg-violet-100 text-violet-700 text-[9px] rounded font-black uppercase tracking-wider">
                               Exam Solve
@@ -1383,12 +1396,12 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                         <div className="flex flex-wrap gap-1.5 mt-0.5">
                           {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && (
                             <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-purple-50 text-purple-700 border border-purple-100/60">
-                              📝 Trắc nghiệm ({cls.homeworkQuiz.length} câu)
+                              📝 Quiz ({cls.homeworkQuiz.length} Qs)
                             </span>
                           )}
                           {cls.homeworkFile && (
                             <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-blue-50 text-blue-700 border border-blue-100/60">
-                              📎 {getStudentRole(cls.studentId) === 'client' ? 'File đính kèm' : 'File bài tập'}
+                              📎 {getStudentRole(cls.studentId) === 'client' ? 'Attachment' : 'Homework file'}
                             </span>
                           )}
                         </div>

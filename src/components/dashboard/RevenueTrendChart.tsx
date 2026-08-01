@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { motion } from 'motion/react';
 import {
   BarChart,
   Bar,
@@ -69,17 +70,58 @@ const CustomAreaTooltip = ({ active, payload, label }: any) => {
 };
 
 export default function RevenueTrendChart({ data }: RevenueTrendChartProps) {
+  const [timeRange, setTimeRange] = useState<'4m' | 'all'>('4m');
+  const displayedData = timeRange === '4m' ? data.slice(-4) : data;
+
   return (
-    <div className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] lg:col-span-1 flex flex-col hover:-translate-y-1 hover:border-slate-300 hover:border-b-slate-400 hover:shadow-[0_16px_36px_rgba(0,0,0,0.04)] transition-all duration-300 relative overflow-hidden">
+    <motion.div 
+      whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+      className="group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-slate-400 hover:border-b-slate-500 hover:shadow-[0_20px_40px_-10px_rgba(148,163,184,0.25)] transition-shadow transition-colors duration-300 rounded-[32px] lg:col-span-1 flex flex-col relative overflow-hidden"
+    >
       <div className="bg-noise rounded-[32px]"></div>
-      <div className="p-8 flex flex-col h-full min-h-[500px] relative z-10">
-        <h3 className="text-xl font-black text-slate-800 tracking-tight mb-8 flex items-center gap-2">
-          <span className="p-2 bg-sky-50 border-2 border-sky-100 rounded-xl text-sky-500 text-sm">📈</span>
-          Revenue Trend
-        </h3>
+      <div className="p-6 sm:p-8 flex flex-col h-full min-h-[500px] relative z-10">
+        <div className="flex flex-wrap justify-between items-center mb-6 gap-4">
+          {/* Custom title block with full surrounding border & custom non-icon SVG symbol */}
+          <div className="inline-flex items-center gap-3 px-4 py-2.5 bg-gradient-to-r from-sky-50 via-indigo-50/60 to-purple-50/40 border-2 border-sky-200/90 shadow-2xs rounded-2xl">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 via-indigo-500 to-purple-600 p-1.5 flex items-center justify-center shadow-xs shrink-0 border border-white/50">
+              <svg className="w-full h-full text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 17l6-6 4 4 8-8" />
+                <path d="M14 7h7v7" />
+              </svg>
+            </div>
+            <h3 className="text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-sky-700 via-indigo-700 to-purple-700">
+              Revenue Trend
+            </h3>
+          </div>
+
+          {/* Time Range Filter Toggle */}
+          <div className="inline-flex p-1 bg-slate-100/80 border-2 border-slate-200/80 rounded-2xl shadow-inner gap-1">
+            <button
+              onClick={() => setTimeRange('4m')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer ${
+                timeRange === '4m'
+                  ? 'bg-white text-sky-700 shadow-sm border border-slate-200/60 scale-100'
+                  : 'text-slate-500 hover:text-slate-800 hover:bg-white/50'
+              }`}
+            >
+              Last 4 Months
+            </button>
+            <button
+              onClick={() => setTimeRange('all')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer ${
+                timeRange === 'all'
+                  ? 'bg-white text-sky-700 shadow-sm border border-slate-200/60 scale-100'
+                  : 'text-slate-500 hover:text-slate-800 hover:bg-white/50'
+              }`}
+            >
+              All Months
+            </button>
+          </div>
+        </div>
+
         <div className="flex-1 w-full min-h-0">
           <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-            <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <BarChart data={displayedData} margin={{ top: 10, right: 10, left: -20, bottom: 25 }}>
               <defs>
                 <linearGradient id="colorPotential" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#7dd3fc" stopOpacity={0.95}/>
@@ -102,7 +144,7 @@ export default function RevenueTrendChart({ data }: RevenueTrendChartProps) {
                 </filter>
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.4} />
-              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 13, fontWeight: 500 }} dy={15} />
+              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#475569', fontSize: 13, fontWeight: 700 }} height={40} dy={12} />
               <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 13, fontWeight: 500 }} tickFormatter={formatYAxisCurrency} dx={-10} />
               <RechartsTooltip content={<CustomAreaTooltip />} cursor={{ fill: '#f0f9ff', opacity: 0.5, radius: 8 }} />
               <Legend verticalAlign="top" height={40} iconType="circle" wrapperStyle={{ paddingBottom: '24px', fontSize: '13px', fontWeight: 600, color: '#475569' }} />
@@ -113,6 +155,6 @@ export default function RevenueTrendChart({ data }: RevenueTrendChartProps) {
           </ResponsiveContainer>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
