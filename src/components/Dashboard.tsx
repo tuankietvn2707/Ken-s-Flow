@@ -190,7 +190,7 @@ export default function Dashboard({
         initial={{ opacity: 0, y: 20 }} 
         animate={{ opacity: 1, y: 0 }} 
         transition={{ delay: 0.3, duration: 0.8, ease: [0.32, 0.72, 0, 1] }}
-        className="grid grid-cols-1 lg:grid-cols-2 gap-8"
+        className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-10 sm:mt-12 pt-6 border-t border-slate-200/50"
       >
         {/* Revenue Trend Chart sub-component */}
         <RevenueTrendChart data={dynamicRevenueTrendData} />

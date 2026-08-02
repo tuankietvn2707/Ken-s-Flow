@@ -1054,6 +1054,21 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     }
   };
 
+  const sanitizeForFirestore = (data: any): any => {
+    if (data === undefined) return null;
+    if (data === null || typeof data !== 'object') return data;
+    if (Array.isArray(data)) {
+      return data.map(item => sanitizeForFirestore(item)).filter(item => item !== undefined);
+    }
+    const sanitized: Record<string, any> = {};
+    for (const [key, value] of Object.entries(data)) {
+      if (value !== undefined) {
+        sanitized[key] = sanitizeForFirestore(value);
+      }
+    }
+    return sanitized;
+  };
+
   const handleSubmitAnswer = async (cls: ClassSession, isDraft: boolean = false) => {
     if (!isDraft && !answerText.trim() && !answerFile && !answerAudio) {
       setFileError('Vui lòng điền câu trả lời, ghi âm hoặc đính kèm file bài làm.');
@@ -1068,7 +1083,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         text: answerText.trim(),
         submittedAt: new Date().toISOString(),
         isDraft: isDraft,
-        audio: answerAudio
+        audio: answerAudio || null
       };
       
       let toastId: any = null;
@@ -1146,7 +1161,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       }
 
       await updateDoc(classRef, {
-        studentSubmission: submission
+        studentSubmission: sanitizeForFirestore(submission)
       });
       
       if (toastId) toast.dismiss(toastId);
@@ -1288,7 +1303,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         updateData.teacherFeedback = autoFeedback;
       }
 
-      await updateDoc(classRef, updateData);
+      await updateDoc(classRef, sanitizeForFirestore(updateData));
 
       // Send notification to tutor
       await createTutorNotification(cls, isDraft ? 'homework_draft' : 'homework_submit');
@@ -2148,7 +2163,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.14.7</span>
+          <span>Version v1.14.8</span>
         </div>
       </footer>
 

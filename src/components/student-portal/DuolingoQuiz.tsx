@@ -247,7 +247,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
 
   // Auto-graded questions memo
   const autoGradedQuestions = useMemo(() => {
-    return (cls.homeworkQuiz || []).filter(q => ['multiple-choice', 'fill-blank', 'cloze', 'ordering'].includes(q.type || 'multiple-choice'));
+    return (cls.homeworkQuiz || []).filter(q => ['multiple-choice', 'fill-blank', 'cloze', 'ordering', 'listen-fill'].includes(q.type || 'multiple-choice'));
   }, [cls.homeworkQuiz]);
 
   // Subjective questions (Pending / Chờ chấm) memo
@@ -515,7 +515,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       playSynthSound('wrong');
       setMascotState('thinking');
 
-      if (isFirstAttempt && ['multiple-choice', 'fill-blank', 'cloze', 'ordering'].includes(currentType)) {
+      if (isFirstAttempt && ['multiple-choice', 'fill-blank', 'cloze', 'ordering', 'listen-fill'].includes(currentType)) {
         setFirstAttemptWrongIds(prev => [...prev, currentQuestion.id]);
       }
 
@@ -591,7 +591,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
 
   const handleNext = () => {
     // Clear wrong answer from state before moving on so they start fresh next time
-    if (currentQuestion && !isAnswerCorrect && ['multiple-choice', 'fill-blank', 'cloze', 'ordering'].includes(currentType)) {
+    if (currentQuestion && !isAnswerCorrect && ['multiple-choice', 'fill-blank', 'cloze', 'ordering', 'listen-fill'].includes(currentType)) {
       setQuizAnswers(prev => {
         const next = { ...prev };
         delete next[currentQuestion.id];
@@ -733,13 +733,13 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                   {currentType === 'fill-blank' && 'Điền từ tự luận ✍️'}
                   {currentType === 'cloze' && 'Điền khuyết văn bản 📝'}
                   {currentType === 'ordering' && 'Sắp xếp câu tiếng Anh 🧩'}
-                  {currentType === 'listen-fill' && 'Nghe và điền (Listening) 🎧'}
+                  {currentType === 'listen-fill' && 'Nghe & Chép chính tả 🎧'}
                   {currentType === 'essay' && 'Trình bày tự luận 📖'}
                   {currentType === 'audio' && 'Ghi âm phát âm 🎙️'}
                 </span>
 
                 <h2 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight leading-snug">
-                  {currentType === 'ordering' ? 'Dịch và sắp xếp các từ thành câu đúng:' : currentType === 'listen-fill' ? 'Lắng nghe và sắp xếp các từ thành câu đúng:' : currentQuestion.questionText}
+                  {currentType === 'ordering' ? 'Dịch và sắp xếp các từ thành câu đúng:' : currentType === 'listen-fill' ? 'Lắng nghe và chép lại câu tiếng Anh chính xác:' : currentQuestion.questionText}
                 </h2>
               </div>
 

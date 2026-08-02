@@ -2484,7 +2484,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                     { id: 'ordering', label: 'Sắp xếp câu' },
                                     { id: 'essay', label: 'Tự luận' },
                                     { id: 'audio', label: 'Ghi âm' },
-                                    { id: 'listen-fill', label: 'Nghe & Điền' }
+                                    { id: 'listen-fill', label: 'Nghe & Chép chính tả' }
                                   ].map(type => {
                                     const isSelected = currentType === type.id;
                                     return (
@@ -2623,7 +2623,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
                                   <div className="bg-indigo-50/50 border border-indigo-100 p-3 rounded-xl">
                                     <p className="text-xs font-bold text-indigo-900 flex items-center gap-1">
                                       <HelpCircle className="w-4 h-4 text-indigo-600 shrink-0" />
-                                      Hướng dẫn {currentType === 'ordering' ? 'Sắp xếp câu (Ordering)' : 'Nghe và Điền (Listen & Fill)'}
+                                      Hướng dẫn {currentType === 'ordering' ? 'Sắp xếp câu (Ordering)' : 'Nghe và Chép chính tả (Listen & Dictate)'}
                                     </p>
                                     <p className="text-[10.5px] text-indigo-700/90 font-medium mt-1 leading-relaxed">
                                       {currentType === 'ordering' ? 'Nhập câu dịch tiếng Việt ở mục Nội dung câu hỏi. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.' : 'Hệ thống sẽ tự động chuyển câu tiếng Anh bên dưới thành âm thanh giọng đọc AI (TTS) khi học sinh làm bài. Bạn có thể bấm nút Phát thử bên dưới để kiểm tra âm thanh.'}
