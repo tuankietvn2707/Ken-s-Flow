@@ -34,6 +34,7 @@ import { Modal } from './components/ui/Modal';
 import FinanceHistory from './components/FinanceHistory';
 import NotificationSettingsModal from './components/NotificationSettingsModal';
 import { SoundSettingsModal } from './components/SoundSettingsModal';
+import { ThemeSettingsModal, ThemeSettings } from './components/ThemeSettingsModal';
 
 
 
@@ -226,6 +227,18 @@ export default function App() {
 
   const [isGlobalHistoryOpen, setIsGlobalHistoryOpen] = useState(false);
   const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
+  const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
+  const [themeSettings, setThemeSettings] = useState<ThemeSettings>(() => {
+    try {
+      const saved = localStorage.getItem('tutorflow_theme_settings');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return {
+      isNationalDayEnabled: true,
+      subStyle: 'classic-red',
+      activeThemeId: 'national-day'
+    };
+  });
   const [loadingData, setLoadingData] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -1464,6 +1477,7 @@ export default function App() {
                 onShowInstallGuide={handleInstallClick}
                 onOpenNotificationSettings={() => setIsNotificationSettingsOpen(true)}
                 onOpenSoundSettings={() => setIsSoundSettingsOpen(true)}
+                onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
               />
             </div>
           </div>
@@ -1563,7 +1577,18 @@ export default function App() {
                   transition={{ duration: 0.18, ease: "easeOut" }}
                   className="w-full"
                 >
-                  <Dashboard students={students} classes={classes} salarySlips={salarySlips} setActiveTab={setActiveTab} displayName={displayName} addClass={addClass} updateStudent={updateStudent} />
+                  <Dashboard 
+                    students={students} 
+                    classes={classes} 
+                    salarySlips={salarySlips} 
+                    setActiveTab={setActiveTab} 
+                    displayName={displayName} 
+                    addClass={addClass} 
+                    updateStudent={updateStudent}
+                    themeSettings={themeSettings}
+                    setThemeSettings={setThemeSettings}
+                    onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                  />
                 </motion.div>
               </div>
             )}
@@ -1594,7 +1619,7 @@ export default function App() {
                   className="w-full"
                 >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <ClassTracker students={students} classes={classes} addClass={addClass} updateClass={updateClass} deleteClass={deleteClass} />
+                    <ClassTracker students={students} classes={classes} addClass={addClass} updateClass={updateClass} deleteClass={deleteClass} themeSettings={themeSettings} />
                   </React.Suspense>
                 </motion.div>
               </div>
@@ -1678,6 +1703,14 @@ export default function App() {
             )}
           </div>
         )}
+
+        {/* Theme Settings & Storage Modal */}
+        <ThemeSettingsModal 
+          isOpen={isThemeSettingsOpen} 
+          onClose={() => setIsThemeSettingsOpen(false)} 
+          themeSettings={themeSettings} 
+          setThemeSettings={setThemeSettings} 
+        />
 
         {/* Guide Modal to Add to Home Screen (Ghim màn hình chính) */}
         <AnimatePresence>
@@ -1880,7 +1913,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.14.8</span>
+            <span>Version v1.15.4</span>
           </div>
         </footer>
       </main>

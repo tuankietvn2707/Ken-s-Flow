@@ -2,13 +2,18 @@ import React, { useState } from 'react';
 import { Student, ClassSession, parseDateSafe } from '../types';
 import { motion } from 'motion/react';
 import { SalarySlip } from '../types';
+import { Star, Sparkles, Flag, Heart } from 'lucide-react';
 
 // Import our newly modularized sub-components
 import MonthPicker from './dashboard/MonthPicker';
 import BentoCards from './dashboard/BentoCards';
 import RevenueTrendChart from './dashboard/RevenueTrendChart';
 import TuitionRecoveryChart from './dashboard/TuitionRecoveryChart';
+import Fireworks from './dashboard/Fireworks';
 import GoogleCalendarSync from './GoogleCalendarSync';
+import NationalDayThemeBanner, { NationalDaySubStyle, SharpStar } from './dashboard/NationalDayThemeBanner';
+import { ThemeSettings } from './ThemeSettingsModal';
+import { Palette } from 'lucide-react';
 
 interface DashboardProps {
   students: Student[];
@@ -18,6 +23,9 @@ interface DashboardProps {
   displayName?: string;
   addClass?: (cls: ClassSession) => Promise<void>;
   updateStudent?: (student: Student, quiet?: boolean) => Promise<void>;
+  themeSettings?: ThemeSettings;
+  setThemeSettings?: React.Dispatch<React.SetStateAction<ThemeSettings>>;
+  onOpenThemeSettings?: () => void;
 }
 
 export default function Dashboard({
@@ -27,13 +35,33 @@ export default function Dashboard({
   setActiveTab,
   displayName,
   addClass,
-  updateStudent
+  updateStudent,
+  themeSettings,
+  setThemeSettings,
+  onOpenThemeSettings
 }: DashboardProps) {
   const hasClients = students.some(s => s.role === 'client');
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
   });
+
+  const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
+
+  const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
+  const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
+
+  const handleSubStyleChange = (newStyle: NationalDaySubStyle) => {
+    if (setThemeSettings) {
+      setThemeSettings(prev => {
+        const updated = { ...prev, subStyle: newStyle };
+        localStorage.setItem('tutorflow_theme_settings', JSON.stringify(updated));
+        return updated;
+      });
+    } else {
+      setLocalSubStyle(newStyle);
+    }
+  };
 
   // 1. Calculate financial data dynamically based on selected month
   let tongTienCoTheThu = 0;
@@ -144,24 +172,71 @@ export default function Dashboard({
   };
 
   return (
-    <div className="space-y-8 pb-10 relative px-1 sm:px-2 pt-1">
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-indigo-100/40 to-transparent rounded-full pointer-events-none -z-10"></div>
+    <div className="space-y-8 pb-10 relative z-0 px-1 sm:px-2 pt-1">
+      {/* Background Ambient Glows depending on theme */}
+      {isNationalDayActive ? (
+        <>
+          <Fireworks />
+          <div className="fixed inset-0 bg-[#da251d] pointer-events-none -z-20 flex items-center justify-center overflow-hidden">
+            <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-30 absolute animate-pulse" style={{ animationDuration: '4s' }} />
+          </div>
+        </>
+      ) : (
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-sky-400/15 via-indigo-400/10 to-transparent rounded-full pointer-events-none -z-10 blur-3xl"></div>
+      )}
+
+      {/* 2/9 National Day Theme Header Banner */}
+      {isNationalDayActive && (
+        <NationalDayThemeBanner 
+          subStyle={currentSubStyle}
+          onChangeSubStyle={handleSubStyleChange}
+          onOpenThemeSettings={onOpenThemeSettings}
+        />
+      )}
       
       <div className="flex flex-col md:flex-row justify-between md:items-end items-start gap-4 mb-2">
         <div className="flex flex-col gap-1 items-start">
+          
+          {/* National Day Theme Ribbon / Badge */}
+          {isNationalDayActive ? (
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 border border-red-300 text-red-800 text-xs font-black shadow-xs mb-1"
+            >
+              <SharpStar className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+              <span>🇻🇳 Đợt Thi Đua Lập Thành Tích Quốc Khánh 2/9</span>
+            </motion.div>
+          ) : (
+            onOpenThemeSettings && (
+              <button
+                onClick={onOpenThemeSettings}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-bold transition-all cursor-pointer mb-1"
+              >
+                <Palette className="w-3.5 h-3.5 text-sky-600" />
+                <span>Kho & Cài Đặt Theme (TutorFlow Standard)</span>
+              </button>
+            )
+          )}
+
           <motion.h1 
             initial={{ opacity: 0, y: -20 }} 
             animate={{ opacity: 1, y: 0 }} 
             transition={{ delay: 0.1, duration: 0.8, ease: [0.32, 0.72, 0, 1] }}
-            className="text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 animate-rainbow-text text-3d-premium"
+            className={`text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 ${
+              isNationalDayActive
+                ? 'text-[#ffff00] font-black drop-shadow-md'
+                : 'animate-rainbow-text text-3d-premium'
+            }`}
           >
             {getGreeting()}
           </motion.h1>
+
           <motion.p
             initial={{ opacity: 0 }} 
             animate={{ opacity: 1 }} 
             transition={{ delay: 0.3, duration: 0.8 }}
-            className="text-slate-500 font-medium text-lg"
+            className={`font-medium text-lg ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-500'}`}
           >
             Financial overview and activity for Month {selectedMonth.split('-')[1]}
           </motion.p>
@@ -174,17 +249,21 @@ export default function Dashboard({
         />
       </div>
       
-      {/* Bento Grid Cards sub-component */}
-      <BentoCards 
-        students={students}
-        classesThisWeek={classesThisWeek}
-        choThanhToan={choThanhToan}
-        selectedMonthNetSalary={selectedMonthNetSalary}
-        totalMonthlyIncome={totalMonthlyIncome}
-        defaultMonthlyTarget={defaultMonthlyTarget}
-        targetProgressPercent={targetProgressPercent}
-        setActiveTab={setActiveTab}
-      />
+      {/* Bento Grid Cards sub-component (wrapped in National Day theme frame if active) */}
+      <div className={isNationalDayActive ? "p-2 rounded-[32px] bg-gradient-to-r from-red-100/60 via-amber-100/40 to-rose-100/60 border border-red-200/80 shadow-xs" : "p-1"}>
+        <BentoCards 
+          students={students}
+          classesThisWeek={classesThisWeek}
+          choThanhToan={choThanhToan}
+          selectedMonthNetSalary={selectedMonthNetSalary}
+          totalMonthlyIncome={totalMonthlyIncome}
+          defaultMonthlyTarget={defaultMonthlyTarget}
+          targetProgressPercent={targetProgressPercent}
+          setActiveTab={setActiveTab}
+          isNationalDayTheme={isNationalDayActive}
+          subStyle={currentSubStyle}
+        />
+      </div>
 
       <motion.div 
         initial={{ opacity: 0, y: 20 }} 
@@ -193,7 +272,7 @@ export default function Dashboard({
         className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-10 sm:mt-12 pt-6 border-t border-slate-200/50"
       >
         {/* Revenue Trend Chart sub-component */}
-        <RevenueTrendChart data={dynamicRevenueTrendData} />
+        <RevenueTrendChart data={dynamicRevenueTrendData} isNationalDayTheme={isNationalDayActive} />
 
         {/* Tuition Recovery Donut Chart sub-component */}
         <TuitionRecoveryChart 
@@ -205,6 +284,7 @@ export default function Dashboard({
           soTienCoTheThuConLai={soTienCoTheThuConLai}
           totalMonthlyIncome={totalMonthlyIncome}
           selectedMonthNetSalary={selectedMonthNetSalary}
+          isNationalDayTheme={isNationalDayActive}
         />
       </motion.div>
 
@@ -213,6 +293,7 @@ export default function Dashboard({
         addClass={addClass} 
         classes={classes} 
         updateStudent={updateStudent} 
+        isNationalDayTheme={isNationalDayActive}
       />
     </div>
   );

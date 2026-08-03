@@ -30,9 +30,10 @@ interface Props {
   classes?: ClassSession[];
   addClass?: (cls: ClassSession) => Promise<void>;
   updateStudent?: (student: Student, quiet?: boolean) => Promise<void>;
+  isNationalDayTheme?: boolean;
 }
 
-export default function GoogleCalendarSync({ students = [], classes = [], addClass, updateStudent }: Props) {
+export default function GoogleCalendarSync({ students = [], classes = [], addClass, updateStudent, isNationalDayTheme = false }: Props) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [firestoreLoading, setFirestoreLoading] = useState(true);
@@ -636,12 +637,16 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     <motion.div 
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mt-8 bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/90 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden hover:shadow-[0_16px_36px_rgba(0,0,0,0.04)] hover:border-slate-300 hover:border-b-slate-400 transition-all duration-300"
+      className={`mt-8 bg-white border-2 border-b-[8px] shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] overflow-hidden hover:shadow-[0_16px_36px_rgba(0,0,0,0.04)] transition-all duration-300 ${
+        isNationalDayTheme ? 'border-red-200 border-b-red-300/90 hover:border-red-300 hover:border-b-red-400' : 'border-slate-200 border-b-slate-300/90 hover:border-slate-300 hover:border-b-slate-400'
+      }`}
     >
-      <div className="p-6 border-b border-indigo-50 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/50 to-transparent">
+      <div className={`p-6 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+        isNationalDayTheme ? 'bg-gradient-to-r from-red-50/80 to-transparent border-red-100' : 'bg-gradient-to-r from-indigo-50/50 to-transparent border-indigo-50'
+      }`}>
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="flex items-center gap-3">
-            <div className="bg-indigo-100 text-indigo-600 p-2 rounded-xl">
+            <div className={`p-2 rounded-xl ${isNationalDayTheme ? 'bg-red-100 text-red-600' : 'bg-indigo-100 text-indigo-600'}`}>
               <CalendarIcon className="w-5 h-5" />
             </div>
             <h3 className="text-lg font-bold text-slate-800 tracking-tight">Lịch tuần này</h3>
@@ -720,7 +725,9 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
 
               return daysOfWeek.map((dayName, index) => (
                 <div key={dayName} className="flex flex-col gap-3">
-                  <div className="font-bold text-slate-700 text-sm text-center bg-slate-100 py-2 rounded-xl border border-slate-200">
+                  <div className={`font-bold text-sm text-center py-2 rounded-xl border ${
+                    isNationalDayTheme ? 'bg-red-50 text-red-700 border-red-200' : 'bg-slate-100 text-slate-700 border-slate-200'
+                  }`}>
                     {dayName}
                   </div>
                   <div className="flex flex-col gap-3 min-h-[120px] bg-slate-50/50 rounded-2xl p-2 border border-slate-100">

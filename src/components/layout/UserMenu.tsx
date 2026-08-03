@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { History, Smartphone, Bell, Lock, LogOut, Volume2 } from 'lucide-react';
+import { History, Smartphone, Bell, Lock, LogOut, Volume2, Palette } from 'lucide-react';
 import { SetPasswordModal } from '../auth/SetPasswordModal';
 
 export function UserMenu({ 
@@ -9,14 +9,16 @@ export function UserMenu({
   onViewHistory, 
   onShowInstallGuide, 
   onOpenNotificationSettings,
-  onOpenSoundSettings
+  onOpenSoundSettings,
+  onOpenThemeSettings
 }: { 
   user: any, 
   handleLogout: () => void, 
   onViewHistory: () => void, 
   onShowInstallGuide?: () => void, 
   onOpenNotificationSettings?: () => void,
-  onOpenSoundSettings?: () => void
+  onOpenSoundSettings?: () => void,
+  onOpenThemeSettings?: () => void
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -137,6 +139,19 @@ export function UserMenu({
                 >
                   <div className="p-1.5 bg-amber-100 rounded-lg text-amber-600"><Volume2 className="w-4 h-4" /></div>
                   Cài đặt hiệu ứng Âm thanh
+                </button>
+              )}
+
+              {onOpenThemeSettings && (
+                <button
+                  onClick={() => {
+                    setIsOpen(false);
+                    onOpenThemeSettings();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-red-50 hover:text-red-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                >
+                  <div className="p-1.5 bg-red-100 rounded-lg text-red-600"><Palette className="w-4 h-4" /></div>
+                  Cài đặt & Kho Theme
                 </button>
               )}
 
