@@ -35,7 +35,8 @@ import FinanceHistory from './components/FinanceHistory';
 import NotificationSettingsModal from './components/NotificationSettingsModal';
 import { SoundSettingsModal } from './components/SoundSettingsModal';
 import { ThemeSettingsModal, ThemeSettings } from './components/ThemeSettingsModal';
-
+import Fireworks from './components/dashboard/Fireworks';
+import { SharpStar } from './components/dashboard/NationalDayThemeBanner';
 
 
 const createStudentNotification = async (tutorId: string, studentId: string, title: string, message: string, type: 'payment' | 'homework' | 'grade', classId?: string) => {
@@ -1350,8 +1351,22 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <div className="min-h-screen text-slate-900 font-sans relative bg-slate-50">
+      <div className={`min-h-screen text-slate-900 font-sans relative ${themeSettings.activeThemeId === 'national-day' ? 'bg-transparent' : 'bg-slate-50'}`}>
       <Toaster position="top-center" richColors theme="light" />
+
+      {/* Global Theme Backgrounds */}
+      {themeSettings.activeThemeId === 'national-day' && (
+        <>
+          <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#da251d]">
+            <Fireworks zIndex={0} />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-30 animate-pulse" style={{ animationDuration: '4s' }} />
+            </div>
+          </div>
+          <Fireworks zIndex={40} />
+        </>
+      )}
+
       <nav className="bg-white/85  border-b border-slate-200/50 fixed w-full top-0 z-50 shadow-xs transition-all pt-safe">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center h-16 relative w-full">
@@ -1619,7 +1634,7 @@ export default function App() {
                   className="w-full"
                 >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <ClassTracker students={students} classes={classes} addClass={addClass} updateClass={updateClass} deleteClass={deleteClass} themeSettings={themeSettings} />
+                    <ClassTracker students={students} classes={classes} addClass={addClass} updateClass={updateClass} deleteClass={deleteClass} />
                   </React.Suspense>
                 </motion.div>
               </div>
@@ -1913,7 +1928,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.15.4</span>
+            <span>Version v1.15.7</span>
           </div>
         </footer>
       </main>

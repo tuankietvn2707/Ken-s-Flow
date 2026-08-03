@@ -9,7 +9,6 @@ import MonthPicker from './dashboard/MonthPicker';
 import BentoCards from './dashboard/BentoCards';
 import RevenueTrendChart from './dashboard/RevenueTrendChart';
 import TuitionRecoveryChart from './dashboard/TuitionRecoveryChart';
-import Fireworks from './dashboard/Fireworks';
 import GoogleCalendarSync from './GoogleCalendarSync';
 import NationalDayThemeBanner, { NationalDaySubStyle, SharpStar } from './dashboard/NationalDayThemeBanner';
 import { ThemeSettings } from './ThemeSettingsModal';
@@ -174,14 +173,7 @@ export default function Dashboard({
   return (
     <div className="space-y-8 pb-10 relative z-0 px-1 sm:px-2 pt-1">
       {/* Background Ambient Glows depending on theme */}
-      {isNationalDayActive ? (
-        <>
-          <Fireworks />
-          <div className="fixed inset-0 bg-[#da251d] pointer-events-none -z-20 flex items-center justify-center overflow-hidden">
-            <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-30 absolute animate-pulse" style={{ animationDuration: '4s' }} />
-          </div>
-        </>
-      ) : (
+      {!isNationalDayActive && (
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-sky-400/15 via-indigo-400/10 to-transparent rounded-full pointer-events-none -z-10 blur-3xl"></div>
       )}
 
@@ -205,7 +197,7 @@ export default function Dashboard({
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 border border-red-300 text-red-800 text-xs font-black shadow-xs mb-1"
             >
               <SharpStar className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-              <span>🇻🇳 Đợt Thi Đua Lập Thành Tích Quốc Khánh 2/9</span>
+              <span>🇻🇳 Chào Mừng Quốc Khánh 2/9</span>
             </motion.div>
           ) : (
             onOpenThemeSettings && (

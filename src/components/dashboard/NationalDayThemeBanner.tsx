@@ -1,5 +1,4 @@
 import React from 'react';
-import { Sparkles, Flag, Award, Eye, RotateCcw, Check, Flame, Palette } from 'lucide-react';
 import { motion } from 'motion/react';
 
 export function SharpStar(props: React.SVGProps<SVGSVGElement>) {
@@ -18,9 +17,87 @@ export function SharpStar(props: React.SVGProps<SVGSVGElement>) {
 export type NationalDaySubStyle = 'classic-red' | 'crimson-gold' | 'clean-white';
 
 interface NationalDayThemeBannerProps {
-  subStyle: NationalDaySubStyle;
-  onChangeSubStyle: (style: NationalDaySubStyle) => void;
+  subStyle?: NationalDaySubStyle;
+  onChangeSubStyle?: (style: NationalDaySubStyle) => void;
   onOpenThemeSettings?: () => void;
+}
+
+export function Emblem29({ className = "" }: { className?: string }) {
+  return (
+    <div className={`relative flex flex-col items-center justify-center select-none ${className}`}>
+      {/* 2/9 Interlocked Emblem Artwork */}
+      <div className="relative flex items-center justify-center">
+        {/* Soft glowing ambient aura behind the emblem */}
+        <div className="absolute inset-0 bg-amber-500/20 blur-3xl rounded-full pointer-events-none" />
+
+        <svg
+          viewBox="0 0 240 135"
+          className="w-56 h-32 sm:w-64 sm:h-36 md:w-80 md:h-44 overflow-visible"
+        >
+          <defs>
+            {/* Elegant Champagne Cream & Gold Gradient */}
+            <linearGradient id="gold29Grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FFF5ED" />
+              <stop offset="35%" stopColor="#F8D7C4" />
+              <stop offset="70%" stopColor="#E9B294" />
+              <stop offset="100%" stopColor="#D89170" />
+            </linearGradient>
+
+            {/* Drop Shadow for Emblem Depth */}
+            <filter id="emblemShadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#4C0505" floodOpacity="0.6" />
+              <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#000000" floodOpacity="0.4" />
+            </filter>
+
+            {/* Shadow for Red Star */}
+            <filter id="starShadow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#5C0000" floodOpacity="0.7" />
+            </filter>
+          </defs>
+
+          {/* Main 2 and 9 Graphic Group */}
+          <g filter="url(#emblemShadow)">
+            {/* Number 2 */}
+            <path
+              d="M 30 60 A 35 35 0 1 1 100 60 C 100 95 30 100 30 125 L 100 125"
+              fill="none"
+              stroke="url(#gold29Grad)"
+              strokeWidth="30"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {/* Number 9 Loop & Tail */}
+            <path
+              d="M 210 60 A 35 35 0 1 0 140 60 A 35 35 0 1 0 210 60 C 210 105 185 125 140 125"
+              fill="none"
+              stroke="url(#gold29Grad)"
+              strokeWidth="30"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {/* Red Star (Ngôi sao đỏ 5 cánh) in the middle between 2 and 9 */}
+            <g transform="translate(120, 75) scale(1.6)" filter="url(#starShadow)">
+              <path
+                d="M 0 -13 L 3.8 -3.9 L 12.3 -2.7 L 6.2 3.4 L 7.6 11.8 L 0 7.8 L -7.6 11.8 L -6.2 3.4 L -12.3 -2.7 L -3.8 -3.9 Z"
+                fill="#DA251D"
+                stroke="#991B1B"
+                strokeWidth="0.8"
+              />
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      {/* Date Pill: 1945 — 2026 */}
+      <div className="flex items-center gap-2 -mt-1 md:-mt-2 px-4 py-1 rounded-full bg-black/25 border border-amber-200/20 backdrop-blur-md shadow-lg">
+        <span className="text-[#FAD3C0] font-black text-xs sm:text-sm md:text-base tracking-[0.25em] uppercase">
+          1945 &mdash; 2026
+        </span>
+      </div>
+    </div>
+  );
 }
 
 export default function NationalDayThemeBanner({
@@ -33,124 +110,50 @@ export default function NationalDayThemeBanner({
       initial={{ opacity: 0, y: -15 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6 }}
-      className="relative overflow-hidden rounded-[28px] border-2 shadow-xl transition-all duration-500"
+      className="relative overflow-hidden rounded-[28px] border-2 shadow-xl border-red-500/80 shadow-red-900/40 bg-gradient-to-r from-red-900 via-red-800 to-red-950"
     >
-      <div className={`p-5 sm:p-7 relative text-white transition-all duration-500 ${
-        subStyle === 'classic-red' 
-          ? 'bg-gradient-to-r from-red-700 via-rose-700 to-red-800 border-red-500/80 shadow-red-900/20' 
-          : subStyle === 'crimson-gold'
-          ? 'bg-gradient-to-r from-red-900 via-rose-800 to-amber-900 border-amber-400/80 shadow-amber-900/30'
-          : 'bg-white text-slate-900 border-red-500 shadow-red-500/10'
-      }`}>
-        {/* Background Ambient Floating Stars & Light Particles */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden opacity-30">
-          <div className="absolute -top-10 -right-10 w-64 h-64 bg-amber-400 rounded-full blur-[80px]"></div>
-          <div className="absolute bottom-0 left-1/4 w-48 h-48 bg-rose-500 rounded-full blur-[70px]"></div>
+      {/* Background Graphic Elements (Simulating Ribbons and Patterns) */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center">
+        {/* Abstract Ribbons */}
+        <svg className="absolute w-[150%] h-[150%] opacity-20 text-red-500" viewBox="0 0 800 400" preserveAspectRatio="none" fill="currentColor">
+          <path d="M-100,200 C150,300 250,50 400,200 C550,350 700,100 900,200 L900,450 L-100,450 Z" />
+          <path d="M-100,100 C150,0 250,250 400,100 C550,-50 700,200 900,100 L900,450 L-100,450 Z" className="text-red-700 opacity-40" />
+        </svg>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-red-600/30 rounded-full blur-[100px]"></div>
+        
+        {/* Giant Watermark text */}
+        <div className="absolute right-0 top-1/2 -translate-y-1/2 opacity-[0.03] select-none pointer-events-none leading-none">
+           <h1 className="text-[200px] md:text-[300px] font-black text-white whitespace-nowrap">VIỆT NAM</h1>
+        </div>
+      </div>
+
+      <div className="px-6 py-10 md:py-14 sm:px-10 relative z-10 flex flex-col md:flex-row justify-center items-center gap-8 md:gap-16 w-full text-white">
+        
+        {/* Left Side: 2/9 Stylized Graphic Logo & 1945 - 2026 */}
+        <div className="shrink-0 flex flex-col items-center justify-center relative">
+          <Emblem29 />
         </div>
 
-        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        {/* Right Side: Main Typographic Layout */}
+        <div className="flex flex-col items-center md:items-start text-center md:text-left space-y-1 max-w-2xl">
+          <div className="flex items-baseline gap-2 mb-1">
+            <span className="font-['Playfair_Display'] italic text-3xl md:text-5xl text-[#F2D7C4]">Tự hào</span>
+          </div>
           
-          {/* Left Content Column */}
-          <div className="space-y-3 max-w-2xl">
-            
-            {/* Badge */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border shadow-sm ${
-                subStyle === 'clean-white'
-                  ? 'bg-red-50 text-red-700 border-red-200'
-                  : 'bg-amber-400/20 text-amber-300 border-amber-400/40 backdrop-blur-md'
-              }`}>
-                <span className="text-base">🇻🇳</span>
-                <span>Mừng Quốc Khánh 2/9 - Độc Lập • Tự Do • Hạnh Phúc</span>
-              </span>
-
-              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                subStyle === 'clean-white'
-                  ? 'bg-amber-50 text-amber-800 border-amber-200'
-                  : 'bg-white/15 text-white/90 border-white/20'
-              }`}>
-                Phiên bản Lễ Hội 2/9
-              </span>
-            </div>
-
-            {/* Main Headline */}
-            <h2 className={`text-2xl sm:text-3xl font-black tracking-tight leading-tight ${
-              subStyle === 'clean-white' ? 'text-slate-900' : 'text-white'
-            }`}>
-              Chào mừng Lễ Quốc Khánh Nước Cộng hòa Xã hội Chủ nghĩa Việt Nam!
+          <h1 className="text-6xl md:text-8xl lg:text-[100px] font-black tracking-tight text-white mb-2 leading-none" style={{ textShadow: '0 4px 24px rgba(0,0,0,0.4)' }}>
+            VIỆT NAM
+          </h1>
+          
+          <div className="flex flex-col space-y-2 mt-4 md:mt-6 border-l-[4px] border-[#F5D2C1] pl-5 md:pl-6">
+            <h2 className="text-xl md:text-3xl font-black text-white uppercase tracking-widest">
+              Chào mừng Quốc Khánh
             </h2>
-
-            <p className={`text-xs sm:text-sm font-medium leading-relaxed ${
-              subStyle === 'clean-white' ? 'text-slate-600' : 'text-red-100/90'
-            }`}>
-              Không khí hào hùng 2/9 được tích hợp trực tiếp vào Dashboard TutorFlow. Tôn vinh tinh thần hiếu học, hỗ trợ thầy cô quản lý lớp học & thu học phí nhanh chóng.
+            <p className="text-sm md:text-base font-bold text-[#F5D2C1] uppercase tracking-widest max-w-xl">
+              Nước Cộng hòa Xã hội Chủ nghĩa Việt Nam
             </p>
-
-            {/* Sub-style Selector buttons */}
-            <div className="pt-2 flex flex-wrap items-center gap-2">
-              <span className={`text-xs font-bold mr-1 ${subStyle === 'clean-white' ? 'text-slate-500' : 'text-amber-200'}`}>
-                Biến thể giao diện:
-              </span>
-
-              {[
-                { id: 'classic-red', label: '🔴 Cờ Đỏ Sao Vàng', bg: 'bg-red-600' },
-                { id: 'crimson-gold', label: '🌟 Đỏ Rực & Viền Vàng 3D', bg: 'bg-amber-600' },
-                { id: 'clean-white', label: '⚪ Theme Trắng Cờ Hoa', bg: 'bg-slate-800' },
-              ].map((st) => (
-                <button
-                  key={st.id}
-                  onClick={() => onChangeSubStyle(st.id as NationalDaySubStyle)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
-                    subStyle === st.id
-                      ? 'bg-amber-400 text-slate-950 font-black border-amber-300 shadow-md scale-105'
-                      : subStyle === 'clean-white'
-                      ? 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
-                      : 'bg-black/20 text-white/90 border-white/20 hover:bg-black/40'
-                  }`}
-                >
-                  <span>{st.label}</span>
-                  {subStyle === st.id && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                </button>
-              ))}
-
-              {onOpenThemeSettings && (
-                <button
-                  type="button"
-                  onClick={onOpenThemeSettings}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 border ${
-                    subStyle === 'clean-white'
-                      ? 'bg-red-600 text-amber-300 border-red-500 shadow-sm hover:bg-red-700'
-                      : 'bg-amber-400 text-slate-950 border-amber-300 shadow-md hover:bg-amber-300'
-                  }`}
-                >
-                  <Palette className="w-3.5 h-3.5" />
-                  <span>Cài Đặt & Kho Theme</span>
-                </button>
-              )}
-            </div>
-
           </div>
-
-          {/* Right Side: 3D Yellow Star Badge */}
-          <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-4 shrink-0 w-full lg:w-auto justify-between lg:justify-center">
-            
-            {/* 3D Gold Star Emblem */}
-            <motion.div 
-              whileHover={{ scale: 1.1, rotate: 10 }}
-              transition={{ type: "spring", stiffness: 300 }}
-              className="relative group cursor-pointer"
-            >
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-tr from-amber-400 via-amber-300 to-yellow-200 flex items-center justify-center shadow-lg shadow-amber-500/40 ring-4 ring-amber-300/40 border-2 border-white/80 transform group-hover:rotate-6 transition-transform">
-                <SharpStar className="w-12 h-12 text-red-600 fill-red-600 drop-shadow-[0_2px_8px_rgba(220,38,38,0.5)] animate-pulse" />
-              </div>
-              <div className="absolute -bottom-2 -right-2 bg-red-600 text-amber-300 text-[10px] font-black px-2 py-0.5 rounded-full border border-amber-300 shadow-sm">
-                2/9 VIỆT NAM
-              </div>
-            </motion.div>
-
-          </div>
-
         </div>
+
       </div>
     </motion.div>
   );

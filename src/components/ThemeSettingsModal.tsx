@@ -333,7 +333,7 @@ export function ThemeSettingsModal({
                         <div>
                           <p className={`font-black text-sm ${themeSettings.isNationalDayEnabled ? 'text-amber-200' : 'text-slate-900'}`}>
                             {themeSettings.isNationalDayEnabled
-                              ? '🇻🇳 Chào Mừng Quốc Khánh 2/9 - Thi Đua Dạy & Học'
+                              ? '🇻🇳 Chào Mừng Quốc Khánh 2/9 - '
                               : '📘 TutorFlow - Cổng Quản Lý Gia Sư & Lớp Học'}
                           </p>
                           <p className={`text-xs mt-0.5 ${themeSettings.isNationalDayEnabled ? 'text-amber-100/90' : 'text-slate-500'}`}>
@@ -400,7 +400,7 @@ export function ThemeSettingsModal({
                     </div>
 
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Theme chào mừng ngày Quốc khánh Việt Nam 2/9 với ngôi sao vàng 5 cánh sắc nét, banner thi đua và biểu đồ màu cờ sắc thắm.
+                      Theme chào mừng ngày Quốc khánh Việt Nam 2/9 với ngôi sao vàng 5 cánh sắc nét, banner và biểu đồ màu cờ sắc thắm.
                     </p>
 
                     <button
