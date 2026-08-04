@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { motion } from 'motion/react';
 
 export function SharpStar(props: React.SVGProps<SVGSVGElement>) {
@@ -23,6 +23,11 @@ interface NationalDayThemeBannerProps {
 }
 
 export function Emblem29({ className = "" }: { className?: string }) {
+  const baseId = useId();
+  const gradId = `gold29Grad-${baseId.replace(/:/g, '')}`;
+  const emblemShadowId = `emblemShadow-${baseId.replace(/:/g, '')}`;
+  const starShadowId = `starShadow-${baseId.replace(/:/g, '')}`;
+
   return (
     <div className={`relative flex flex-col items-center justify-center select-none ${className}`}>
       {/* 2/9 Interlocked Emblem Artwork */}
@@ -36,7 +41,7 @@ export function Emblem29({ className = "" }: { className?: string }) {
         >
           <defs>
             {/* Elegant Champagne Cream & Gold Gradient */}
-            <linearGradient id="gold29Grad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#FFF5ED" />
               <stop offset="35%" stopColor="#F8D7C4" />
               <stop offset="70%" stopColor="#E9B294" />
@@ -44,24 +49,24 @@ export function Emblem29({ className = "" }: { className?: string }) {
             </linearGradient>
 
             {/* Drop Shadow for Emblem Depth */}
-            <filter id="emblemShadow" x="-20%" y="-20%" width="140%" height="140%">
+            <filter id={emblemShadowId} x="-20%" y="-20%" width="140%" height="140%">
               <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#4C0505" floodOpacity="0.6" />
               <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#000000" floodOpacity="0.4" />
             </filter>
 
             {/* Shadow for Red Star */}
-            <filter id="starShadow" x="-30%" y="-30%" width="160%" height="160%">
+            <filter id={starShadowId} x="-30%" y="-30%" width="160%" height="160%">
               <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#5C0000" floodOpacity="0.7" />
             </filter>
           </defs>
 
           {/* Main 2 and 9 Graphic Group */}
-          <g filter="url(#emblemShadow)">
+          <g filter={`url(#${emblemShadowId})`}>
             {/* Number 2 */}
             <path
               d="M 30 60 A 35 35 0 1 1 100 60 C 100 95 30 100 30 125 L 100 125"
               fill="none"
-              stroke="url(#gold29Grad)"
+              stroke={`url(#${gradId})`}
               strokeWidth="30"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -71,14 +76,14 @@ export function Emblem29({ className = "" }: { className?: string }) {
             <path
               d="M 210 60 A 35 35 0 1 0 140 60 A 35 35 0 1 0 210 60 C 210 105 185 125 140 125"
               fill="none"
-              stroke="url(#gold29Grad)"
+              stroke={`url(#${gradId})`}
               strokeWidth="30"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
 
             {/* Red Star (Ngôi sao đỏ 5 cánh) in the middle between 2 and 9 */}
-            <g transform="translate(120, 75) scale(1.6)" filter="url(#starShadow)">
+            <g transform="translate(120, 75) scale(1.6)" filter={`url(#${starShadowId})`}>
               <path
                 d="M 0 -13 L 3.8 -3.9 L 12.3 -2.7 L 6.2 3.4 L 7.6 11.8 L 0 7.8 L -7.6 11.8 L -6.2 3.4 L -12.3 -2.7 L -3.8 -3.9 Z"
                 fill="#DA251D"
