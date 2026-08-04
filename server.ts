@@ -187,12 +187,12 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
           try {
             const ttsResp = await ai.models.generateContent({
               model: "gemini-3.1-flash-tts-preview",
-              contents: [{ parts: [{ text: `Please speak with a natural British English accent: ${q.correctText}` }] }],
+              contents: [{ parts: [{ text: q.correctText }] }],
               config: {
                 responseModalities: ["AUDIO"],
                 speechConfig: {
                   voiceConfig: {
-                    prebuiltVoiceConfig: { voiceName: "Kore" }
+                    prebuiltVoiceConfig: { voiceName: "Aoede" }
                   }
                 }
               }
@@ -272,11 +272,11 @@ app.post("/api/tts", async (req, res) => {
     }
     const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
     
-    let voiceName = gender === 'Male' ? 'Puck' : 'Kore';
+    let voiceName = gender === 'Male' ? 'Charon' : 'Aoede';
     
     const response = await ai.models.generateContent({
       model: "gemini-3.1-flash-tts-preview",
-      contents: [{ parts: [{ text: `Please speak with a natural British English accent: ${text}` }] }],
+      contents: [{ parts: [{ text: text }] }],
       config: {
         responseModalities: ["AUDIO"],
         speechConfig: {

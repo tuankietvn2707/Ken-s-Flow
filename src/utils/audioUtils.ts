@@ -4,7 +4,7 @@ let lastGender = 'Female';
 const audioCache = new Map<string, string>();
 
 try {
-  const stored = localStorage.getItem('gemini_tts_cache');
+  const stored = localStorage.getItem('gemini_tts_cache_v2');
   if (stored) {
     const parsed = JSON.parse(stored);
     Object.entries(parsed).forEach(([k, v]) => {
@@ -23,7 +23,7 @@ const saveCache = () => {
     entries.forEach(([k, v]) => {
       obj[k] = v;
     });
-    localStorage.setItem('gemini_tts_cache', JSON.stringify(obj));
+    localStorage.setItem('gemini_tts_cache_v2', JSON.stringify(obj));
   } catch (e) {
     console.warn('Could not save TTS cache to localStorage:', e);
   }
