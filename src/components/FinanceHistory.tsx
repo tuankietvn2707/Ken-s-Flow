@@ -8,9 +8,10 @@ import { Modal } from './ui/Modal';
 interface Props {
   financeHistory: FinanceHistoryRecord[];
   deleteFinanceHistory: (batchIdStr: string) => Promise<void>;
+  isNationalDayTheme?: boolean;
 }
 
-export default function FinanceHistory({ financeHistory, deleteFinanceHistory }: Props) {
+export default function FinanceHistory({ financeHistory, deleteFinanceHistory, isNationalDayTheme = false }: Props) {
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<FinanceHistoryRecord | null>(null);
   const [deletingRecordId, setDeletingRecordId] = useState<string | null>(null);
 
@@ -53,14 +54,14 @@ export default function FinanceHistory({ financeHistory, deleteFinanceHistory }:
       >
         <div className="bg-noise rounded-[32px]"></div>
         <div className="relative z-10 flex flex-col h-full">
-        <div className="px-10 py-8 border-b border-white/50 bg-white/30 flex items-center gap-4">
-          <div className="p-3 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-sm relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-white/60 to-transparent"></div>
+        <div className="px-10 py-8 border-b border-slate-100 bg-white/30 flex items-center gap-4">
+          <div className={`p-3 rounded-2xl ${isNationalDayTheme ? 'bg-[#da251d] text-[#ffff00] border border-[#b01e18]' : 'bg-indigo-50 text-indigo-600 border border-indigo-100'} shadow-sm relative overflow-hidden`}>
+            <div className="absolute inset-0 bg-gradient-to-br from-white/40 to-transparent"></div>
             <Clock className="w-6 h-6 relative z-10" />
           </div>
           <div>
-            <h2 className="text-2xl font-extrabold text-sky-950 tracking-tight">Transaction History</h2>
-            <p className="text-[15px] font-medium text-sky-900/60 mt-1">Tuition collection sessions</p>
+            <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">Transaction History</h2>
+            <p className="text-[15px] font-medium text-slate-500 mt-1">Tuition collection sessions</p>
           </div>
         </div>
         

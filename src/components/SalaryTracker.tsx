@@ -9,15 +9,36 @@ import { Modal } from './ui/Modal';
 import { NumberTicker } from './ui/NumberTicker';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { PaydayCountdown } from './PaydayCountdown';
+import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
+import { ThemeSettings } from '../types';
 
 interface Props {
   salarySlips: SalarySlip[];
   addSalarySlip: (slip: SalarySlip) => void;
   updateSalarySlip: (slip: SalarySlip) => void;
   deleteSalarySlip: (id: string) => void;
+  themeSettings?: ThemeSettings;
+  setThemeSettings?: React.Dispatch<React.SetStateAction<ThemeSettings>>;
+  onOpenThemeSettings?: () => void;
 }
 
-export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalarySlip, deleteSalarySlip }: Props) {
+export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalarySlip, deleteSalarySlip, themeSettings, setThemeSettings, onOpenThemeSettings }: Props) {
+  const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
+  const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
+  const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
+
+  const handleSubStyleChange = (newStyle: NationalDaySubStyle) => {
+    if (setThemeSettings) {
+      setThemeSettings(prev => {
+        const updated = { ...prev, subStyle: newStyle };
+        localStorage.setItem('tutorflow_theme_settings', JSON.stringify(updated));
+        return updated;
+      });
+    } else {
+      setLocalSubStyle(newStyle);
+    }
+  };
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSlip, setEditingSlip] = useState<SalarySlip | null>(null);
 
@@ -212,17 +233,31 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
   }, [sortedSlips]);
 
   return (
-    <div className="space-y-8 pb-10">
-      <PaydayCountdown />
+    <div className="space-y-8 pb-10 relative z-0 px-1 sm:px-2 pt-1">
+      {/* Background Ambient Glows depending on theme */}
+      {!isNationalDayActive && (
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-sky-400/15 via-indigo-400/10 to-transparent rounded-full pointer-events-none -z-10 blur-3xl"></div>
+      )}
+
+      {/* 2/9 National Day Theme Header Banner */}
+      {isNationalDayActive && (
+        <NationalDayThemeBanner 
+          subStyle={currentSubStyle}
+          onChangeSubStyle={handleSubStyleChange}
+          onOpenThemeSettings={onOpenThemeSettings}
+        />
+      )}
+
+      <PaydayCountdown isNationalDayTheme={isNationalDayActive} subStyle={currentSubStyle} />
       
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex flex-col gap-1 items-start">
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 animate-rainbow-text text-3d-premium">Salary Management</h1>
-          <p className="text-slate-600 font-medium text-lg">Track fixed income and deductions</p>
+          <h1 className={`text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 ${isNationalDayActive ? 'text-[#ffff00] font-black drop-shadow-md' : 'animate-rainbow-text text-3d-premium'}`}>Salary Management</h1>
+          <p className={`font-medium text-lg ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'}`}>Track fixed income and deductions</p>
         </div>
         <Button 
           onClick={openAddModal} 
-          className="flex items-center gap-2 whitespace-nowrap text-white font-black h-12 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-2 border-emerald-600 border-b-[6px] border-b-emerald-700 active:border-b-[2px] active:translate-y-[4px] shadow-[0_4px_12px_rgba(16,185,129,0.15)] hover:shadow-[0_8px_20px_rgba(16,185,129,0.3)] transition-all duration-75 select-none shrink-0"
+          className={`flex items-center gap-2 whitespace-nowrap font-black h-12 px-6 rounded-2xl ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] border-2 border-[#b01e18] border-b-[6px] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-emerald-500 hover:bg-emerald-400 border-2 border-emerald-600 border-b-[6px] border-b-emerald-700 shadow-[0_4px_12px_rgba(16,185,129,0.15)]'} active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
         >
           <Plus className="w-5 h-5 shrink-0" />
           <span>Add Salary Slip</span>
@@ -239,31 +274,31 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer"
+          className={`bg-white border-2 ${isNationalDayActive ? 'border-red-200 border-b-[8px] border-b-[#da251d] hover:border-[#da251d] hover:border-b-[#b01e18] hover:shadow-[0_20px_40px_-10px_rgba(218,37,29,0.25)]' : 'border-slate-200 border-b-[8px] border-b-slate-300 hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)]'} shadow-[0_4px_12px_rgba(0,0,0,0.02)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer`}
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
-          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-sky-200/50 to-sky-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+          <div className={`absolute top-0 right-0 w-32 h-32 ${isNationalDayActive ? 'bg-gradient-to-br from-red-200/50 to-amber-100/10' : 'bg-gradient-to-br from-sky-200/50 to-sky-100/10'} rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg`}></div>
 
           <div className="bg-noise rounded-[24px]"></div>
           <div className="relative z-10 flex flex-col h-full justify-between w-full">
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-gradient-to-br from-sky-400 to-sky-500 text-white border-2 border-sky-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 transition-transform duration-300">
+              <div className={`p-3 rounded-2xl ${isNationalDayActive ? 'bg-gradient-to-br from-[#da251d] to-[#b01e18] text-[#ffff00] border-2 border-[#ffc107]/40 group-hover:shadow-red-500/30' : 'bg-gradient-to-br from-sky-400 to-sky-500 text-white border-2 border-sky-300/40 group-hover:shadow-sky-500/30'} group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300`}>
                 <Banknote className="h-5 w-5 stroke-[2.5]" />
               </div>
               <div className="flex flex-col text-left">
-                <span className="text-xs font-black text-slate-500 group-hover:text-sky-700 uppercase tracking-widest font-mono transition-colors">Latest Net Income</span>
+                <span className={`text-xs font-black uppercase tracking-widest font-mono transition-colors ${isNationalDayActive ? 'text-slate-500 group-hover:text-[#da251d]' : 'text-slate-500 group-hover:text-sky-700'}`}>Latest Net Income</span>
                 <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Thu nhập ròng gần nhất</span>
               </div>
             </div>
             <div className="mt-6 flex items-baseline justify-between">
               {latestSlip ? (
-                <span className="text-xs text-sky-700 font-extrabold bg-sky-50 group-hover:bg-sky-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl flex items-center gap-1 border-2 border-sky-100 transition-all duration-300">
+                <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl flex items-center gap-1 border-2 transition-all duration-300 ${isNationalDayActive ? 'text-[#da251d] bg-red-50 group-hover:bg-red-100 group-hover:scale-105 border-red-200' : 'text-sky-700 bg-sky-50 group-hover:bg-sky-100/90 group-hover:scale-105 border-sky-100'}`}>
                   <Calendar className="w-3 h-3" /> Tháng {latestSlip.month}
                 </span>
               ) : (
-                <span className="text-xs text-sky-700 font-extrabold bg-sky-50 px-2.5 py-1 rounded-xl border-2 border-sky-100 transition-all duration-300">Chưa có dữ liệu</span>
+                <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl border-2 transition-all duration-300 ${isNationalDayActive ? 'text-[#da251d] bg-red-50 border-red-200' : 'text-sky-700 bg-sky-50 border-sky-100'}`}>Chưa có dữ liệu</span>
               )}
-              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 group-hover:text-sky-600 tracking-tight transition-colors duration-300">
+              <span className={`text-3xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-[#da251d]' : 'text-slate-800 group-hover:text-sky-600'}`}>
                 <NumberTicker value={latestNet} isCurrency={true} />
               </span>
             </div>
@@ -274,25 +309,25 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(52,211,153,0.25)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer"
+          className={`bg-white border-2 ${isNationalDayActive ? 'border-amber-200 border-b-[8px] border-b-[#ffc107] hover:border-[#ffc107] hover:border-b-[#ffb300] hover:shadow-[0_20px_40px_-10px_rgba(255,193,7,0.25)]' : 'border-slate-200 border-b-[8px] border-b-slate-300 hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(52,211,153,0.25)]'} shadow-[0_4px_12px_rgba(0,0,0,0.02)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer`}
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
-          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-emerald-200/50 to-emerald-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+          <div className={`absolute top-0 right-0 w-32 h-32 ${isNationalDayActive ? 'bg-gradient-to-br from-amber-200/50 to-yellow-100/10' : 'bg-gradient-to-br from-emerald-200/50 to-emerald-100/10'} rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg`}></div>
 
           <div className="bg-noise rounded-[24px]"></div>
           <div className="relative z-10 flex flex-col h-full justify-between w-full">
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-500 text-white border-2 border-emerald-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-emerald-500/30 transition-transform duration-300">
+              <div className={`p-3 rounded-2xl ${isNationalDayActive ? 'bg-gradient-to-br from-[#ffc107] to-[#ffb300] text-[#da251d] border-2 border-amber-200/40 group-hover:shadow-amber-500/30' : 'bg-gradient-to-br from-emerald-400 to-emerald-500 text-white border-2 border-emerald-300/40 group-hover:shadow-emerald-500/30'} group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300`}>
                 <TrendingUp className="h-5 w-5 stroke-[2.5]" />
               </div>
               <div className="flex flex-col text-left">
-                <span className="text-xs font-black text-slate-500 group-hover:text-emerald-700 uppercase tracking-widest font-mono transition-colors">6-Month Average</span>
+                <span className={`text-xs font-black uppercase tracking-widest font-mono transition-colors ${isNationalDayActive ? 'text-slate-500 group-hover:text-amber-800' : 'text-slate-500 group-hover:text-emerald-700'}`}>6-Month Average</span>
                 <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Trung bình 6 tháng</span>
               </div>
             </div>
             <div className="mt-6 flex items-baseline justify-between">
-              <span className="text-xs text-emerald-700 font-extrabold bg-emerald-50 group-hover:bg-emerald-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-emerald-100 transition-all duration-300">Định kỳ</span>
-              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 group-hover:text-emerald-600 tracking-tight transition-colors duration-300">
+              <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl border-2 transition-all duration-300 ${isNationalDayActive ? 'text-amber-900 bg-amber-50 group-hover:bg-amber-100 group-hover:scale-105 border-amber-200' : 'text-emerald-700 bg-emerald-50 group-hover:bg-emerald-100/90 group-hover:scale-105 border-emerald-100'}`}>Định kỳ</span>
+              <span className={`text-3xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-amber-700' : 'text-slate-800 group-hover:text-emerald-600'}`}>
                 <NumberTicker value={averageNet} isCurrency={true} />
               </span>
             </div>
@@ -303,25 +338,25 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
-          className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] hover:border-rose-400 hover:border-b-rose-500 hover:shadow-[0_20px_40px_-10px_rgba(244,63,94,0.25)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer"
+          className={`bg-white border-2 ${isNationalDayActive ? 'border-red-200 border-b-[8px] border-b-[#b01e18] hover:border-[#b01e18] hover:border-b-[#8a1713] hover:shadow-[0_20px_40px_-10px_rgba(176,30,24,0.25)]' : 'border-slate-200 border-b-[8px] border-b-slate-300 hover:border-rose-400 hover:border-b-rose-500 hover:shadow-[0_20px_40px_-10px_rgba(244,63,94,0.25)]'} shadow-[0_4px_12px_rgba(0,0,0,0.02)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer`}
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
-          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-rose-200/50 to-rose-100/10 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg"></div>
+          <div className={`absolute top-0 right-0 w-32 h-32 ${isNationalDayActive ? 'bg-gradient-to-br from-red-300/40 to-red-100/10' : 'bg-gradient-to-br from-rose-200/50 to-rose-100/10'} rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg`}></div>
 
           <div className="bg-noise rounded-[24px]"></div>
           <div className="relative z-10 flex flex-col h-full justify-between w-full">
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-gradient-to-br from-rose-400 to-rose-500 text-white border-2 border-rose-300/40 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-rose-500/30 transition-transform duration-300">
+              <div className={`p-3 rounded-2xl ${isNationalDayActive ? 'bg-gradient-to-br from-[#b01e18] to-[#8a1713] text-[#ffff00] border-2 border-red-300/40 group-hover:shadow-red-500/30' : 'bg-gradient-to-br from-rose-400 to-rose-500 text-white border-2 border-rose-300/40 group-hover:shadow-rose-500/30'} group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300`}>
                 <Receipt className="h-5 w-5 stroke-[2.5]" />
               </div>
               <div className="flex flex-col text-left">
-                <span className="text-xs font-black text-slate-500 group-hover:text-rose-700 uppercase tracking-widest font-mono transition-colors">Personal Income Tax</span>
+                <span className={`text-xs font-black uppercase tracking-widest font-mono transition-colors ${isNationalDayActive ? 'text-slate-500 group-hover:text-[#b01e18]' : 'text-slate-500 group-hover:text-rose-700'}`}>Personal Income Tax</span>
                 <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Thuế TNCN năm {currentYearStr}</span>
               </div>
             </div>
             <div className="mt-6 flex items-baseline justify-between">
-              <span className="text-xs text-rose-700 font-extrabold bg-rose-50 group-hover:bg-rose-100/90 group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 border-rose-100 transition-all duration-300">Tổng lũy kế</span>
-              <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 group-hover:text-rose-600 tracking-tight transition-colors duration-300">
+              <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl border-2 transition-all duration-300 ${isNationalDayActive ? 'text-[#b01e18] bg-red-50 group-hover:bg-red-100 group-hover:scale-105 border-red-200' : 'text-rose-700 bg-rose-50 group-hover:bg-rose-100/90 group-hover:scale-105 border-rose-100'}`}>Tổng lũy kế</span>
+              <span className={`text-3xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-[#b01e18]' : 'text-slate-800 group-hover:text-rose-600'}`}>
                 <NumberTicker value={currentYearTax} isCurrency={true} />
               </span>
             </div>
@@ -330,17 +365,17 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
       </motion.div>
 
       {chartData.length > 0 && (
-        <div className="bg-white border-2 border-slate-200 border-b-[10px] border-b-slate-300 shadow-[0_8px_24px_rgba(0,0,0,0.02)] p-6 md:p-8 rounded-[32px] relative overflow-hidden group">
+        <div className={`bg-white border-2 ${isNationalDayActive ? 'border-red-200 border-b-[10px] border-b-[#da251d]' : 'border-slate-200 border-b-[10px] border-b-slate-300'} shadow-[0_8px_24px_rgba(0,0,0,0.02)] p-6 md:p-8 rounded-[32px] relative overflow-hidden group`}>
           <div className="bg-noise rounded-[32px]"></div>
           <div className="relative z-10">
-            <h2 className="text-xl font-extrabold text-sky-950 mb-6 tracking-tight">Net Income Trend (12 Months)</h2>
+            <h2 className={`text-xl font-extrabold ${isNationalDayActive ? 'text-[#da251d]' : 'text-sky-950'} mb-6 tracking-tight`}>Net Income Trend (12 Months)</h2>
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorNet" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0}/>
+                      <stop offset="5%" stopColor={isNationalDayActive ? "#da251d" : "#0ea5e9"} stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor={isNationalDayActive ? "#da251d" : "#0ea5e9"} stopOpacity={0}/>
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
@@ -350,7 +385,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                     formatter={(value: number) => formatVND(value)}
                     contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}
                   />
-                  <Area type="monotone" dataKey="net" stroke="#0ea5e9" strokeWidth={3} fillOpacity={1} fill="url(#colorNet)" />
+                  <Area type="monotone" dataKey="net" stroke={isNationalDayActive ? "#da251d" : "#0ea5e9"} strokeWidth={3} fillOpacity={1} fill="url(#colorNet)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -360,11 +395,11 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
 
       {/* Slip List */}
       <div className="space-y-6">
-        <h2 className="text-2xl font-extrabold text-sky-950 tracking-tight">Salary History</h2>
+        <h2 className={`text-2xl font-extrabold ${isNationalDayActive ? 'text-[#da251d]' : 'text-sky-950'} tracking-tight`}>Salary History</h2>
         {sortedSlips.length === 0 ? (
           <div className="bg-white/90  border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-12 rounded-[24px] text-center flex flex-col items-center">
-            <div className="p-5 bg-sky-50 rounded-full mb-4 group-hover:scale-110 transition-transform">
-              <Banknote className="w-12 h-12 text-sky-300" />
+            <div className={`p-5 ${isNationalDayActive ? 'bg-red-50 text-[#da251d]' : 'bg-sky-50 text-sky-300'} rounded-full mb-4 group-hover:scale-110 transition-transform`}>
+              <Banknote className="w-12 h-12" />
             </div>
             <p className="text-lg font-bold text-slate-600 tracking-tight">No salary data.</p>
             <p className="text-sm font-medium text-slate-500 mt-2">Click "Add Salary Slip" to start tracking your income.</p>
@@ -379,14 +414,14 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                 
                 return (
                   <motion.div key={slip.id} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} 
-                    className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] p-6 md:p-8 rounded-[24px] flex flex-col relative group overflow-hidden"
+                    className={`bg-white border-2 ${isNationalDayActive ? 'border-red-100 border-b-[8px] border-b-red-300 hover:border-[#da251d] hover:border-b-[#b01e18]' : 'border-slate-200 border-b-[8px] border-b-slate-300'} shadow-[0_4px_12px_rgba(0,0,0,0.02)] p-6 md:p-8 rounded-[24px] flex flex-col relative group overflow-hidden`}
                   >
                     <div className="bg-noise rounded-[24px]"></div>
                     <div className="relative z-10 flex flex-col h-full flex-1">
                       <div className="flex justify-between items-start mb-6 border-b border-slate-100 pb-5">
                         <div>
                           {slip.companyName && (
-                            <div className="flex items-center gap-1.5 text-sm font-bold text-indigo-600 mb-2">
+                            <div className={`flex items-center gap-1.5 text-sm font-bold ${isNationalDayActive ? 'text-[#da251d]' : 'text-indigo-600'} mb-2`}>
                                <Building className="w-4 h-4" />
                                {slip.companyName}
                             </div>
@@ -394,7 +429,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                           <div className="flex items-center gap-3 mb-1">
                             <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">Month {slip.month}</h3>
                             {slip.status === 'received' ? (
-                              <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full border border-emerald-200 shadow-sm">
+                              <span className={`flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider ${isNationalDayActive ? 'text-[#da251d] bg-red-50 border-red-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200'} px-2 py-1 rounded-full border shadow-sm`}>
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Received
                               </span>
                             ) : (
@@ -453,9 +488,9 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                         </div>
                       </div>
 
-                      <div className="mt-6 pt-5 flex items-center justify-between border-t border-slate-100 rounded-b-2xl bg-gradient-to-r from-sky-50 to-indigo-50/30 -mx-6 md:-mx-8 -mb-6 md:-mb-8 px-6 md:px-8 pb-6 md:pb-8">
-                        <span className="text-slate-600 font-bold uppercase tracking-wider text-xs">Net Pay</span>
-                        <span className="text-3xl font-extrabold text-indigo-600 drop-shadow-sm">{formatVND(net)}</span>
+                      <div className={`mt-6 pt-5 flex items-center justify-between border-t border-slate-100 rounded-b-2xl bg-gradient-to-r ${isNationalDayActive ? 'from-[#da251d] via-[#b01e18] to-[#8a1713]' : 'from-sky-50 to-indigo-50/30'} -mx-6 md:-mx-8 -mb-6 md:-mb-8 px-6 md:px-8 pb-6 md:pb-8`}>
+                        <span className={`font-bold uppercase tracking-wider text-xs ${isNationalDayActive ? 'text-white/90' : 'text-slate-600'}`}>Net Pay</span>
+                        <span className={`text-3xl font-extrabold ${isNationalDayActive ? 'text-[#ffff00] drop-shadow-sm' : 'text-indigo-600 drop-shadow-sm'}`}>{formatVND(net)}</span>
                       </div>
                     </div>
                   </motion.div>
@@ -470,7 +505,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
         <form onSubmit={handleSubmit} className="space-y-8">
           <div className="space-y-3">
              <div className="flex items-center gap-2 text-slate-800 font-bold uppercase tracking-wider text-sm mb-2">
-                <Calendar className="w-5 h-5 text-indigo-500 bg-indigo-50 p-1 rounded-lg" /> BASIC INFO
+                <Calendar className={`w-5 h-5 ${isNationalDayActive ? 'text-[#da251d] bg-red-50' : 'text-indigo-500 bg-indigo-50'} p-1 rounded-lg`} /> BASIC INFO
              </div>
              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 bg-slate-50/80 p-5 rounded-2xl border border-slate-200/60 shadow-sm relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-100/40 rounded-full  -mr-10 -mt-10 pointer-events-none"></div>
@@ -600,27 +635,27 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
             </div>
           </div>
           
-          <div className="relative overflow-hidden rounded-2xl shadow-lg border border-sky-500/20">
-             <div className="absolute inset-0 bg-gradient-to-r from-sky-600 via-indigo-600 to-purple-600"></div>
+          <div className={`relative overflow-hidden rounded-2xl shadow-lg border ${isNationalDayActive ? 'border-[#ffc107]/40' : 'border-sky-500/20'}`}>
+             <div className={`absolute inset-0 bg-gradient-to-r ${isNationalDayActive ? 'from-[#da251d] via-[#b01e18] to-[#8a1713]' : 'from-sky-600 via-indigo-600 to-purple-600'}`}></div>
              <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full  pointer-events-none"></div>
              <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/10 rounded-full  pointer-events-none"></div>
              
              <div className="relative z-10 p-6 md:p-8 flex flex-col md:flex-row justify-between items-center gap-6">
                <div>
-                  <p className="text-sky-100 font-bold uppercase tracking-widest mb-2 text-sm flex items-center gap-2"><Banknote className="w-5 h-5"/> Net Projections</p>
+                  <p className={`font-bold uppercase tracking-widest mb-2 text-sm flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00]' : 'text-sky-100'}`}><Banknote className="w-5 h-5"/> Net Projections</p>
                   <div className="flex items-center gap-3">
                      <span className="text-sm font-semibold text-emerald-200 bg-emerald-900/30 px-3 py-1 rounded-full border border-emerald-400/20" title="Total Gross">+{formatVND(previewGross)}</span>
                      <span className="text-white/40 font-light">-</span>
                      <span className="text-sm font-semibold text-rose-200 bg-rose-900/30 px-3 py-1 rounded-full border border-rose-400/20" title="Total Deductions">-{formatVND(previewDeductions)}</span>
                   </div>
                </div>
-               <p className="text-4xl md:text-5xl font-extrabold text-white tracking-tight drop-shadow-md">{formatVND(previewNet)}</p>
+               <p className={`text-4xl md:text-5xl font-extrabold tracking-tight drop-shadow-md ${isNationalDayActive ? 'text-[#ffff00]' : 'text-white'}`}>{formatVND(previewNet)}</p>
             </div>
           </div>
 
           <div className="flex justify-end gap-3 pt-6 border-t border-slate-100">
-            <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)} className="px-6">Cancel</Button>
-            <Button type="submit" className="px-8 bg-sky-600 hover:bg-sky-700 shadow-lg shadow-sky-500/30">Save Slip</Button>
+            <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)} className="px-6 font-bold">Cancel</Button>
+            <Button type="submit" className={`px-8 font-black ${isNationalDayActive ? 'bg-[#da251d] hover:bg-[#b01e18] text-[#ffff00] border-2 border-[#b01e18] shadow-lg shadow-red-500/30' : 'bg-sky-600 hover:bg-sky-700 shadow-lg shadow-sky-500/30 text-white'}`}>Save Slip</Button>
           </div>
         </form>
       </Modal>

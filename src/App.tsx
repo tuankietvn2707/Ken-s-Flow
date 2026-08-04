@@ -1618,7 +1618,17 @@ export default function App() {
                   className="w-full"
                 >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <StudentManagement students={students} addStudent={addStudent} updateStudent={updateStudent} deleteStudent={deleteStudent} classes={classes} markClassesAsPaid={markClassesAsPaid} />
+                    <StudentManagement 
+                      students={students} 
+                      addStudent={addStudent} 
+                      updateStudent={updateStudent} 
+                      deleteStudent={deleteStudent} 
+                      classes={classes} 
+                      markClassesAsPaid={markClassesAsPaid} 
+                      themeSettings={themeSettings}
+                      setThemeSettings={setThemeSettings}
+                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                    />
                   </React.Suspense>
                 </motion.div>
               </div>
@@ -1634,7 +1644,16 @@ export default function App() {
                   className="w-full"
                 >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <ClassTracker students={students} classes={classes} addClass={addClass} updateClass={updateClass} deleteClass={deleteClass} />
+                    <ClassTracker 
+                      students={students} 
+                      classes={classes} 
+                      addClass={addClass} 
+                      updateClass={updateClass} 
+                      deleteClass={deleteClass} 
+                      themeSettings={themeSettings}
+                      setThemeSettings={setThemeSettings}
+                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                    />
                   </React.Suspense>
                 </motion.div>
               </div>
@@ -1650,7 +1669,15 @@ export default function App() {
                   className="w-full"
                 >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <HomeworkManagement students={students} classes={classes} updateClass={updateClass} addClass={addClass} />
+                    <HomeworkManagement 
+                      students={students} 
+                      classes={classes} 
+                      updateClass={updateClass} 
+                      addClass={addClass} 
+                      themeSettings={themeSettings}
+                      setThemeSettings={setThemeSettings}
+                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                    />
                   </React.Suspense>
                 </motion.div>
               </div>
@@ -1666,7 +1693,15 @@ export default function App() {
                   className="w-full"
                 >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <FinancialTracking students={students} classes={classes} markClassesAsPaid={markClassesAsPaid} undoLastPayment={undoLastPayment} />
+                    <FinancialTracking 
+                      students={students} 
+                      classes={classes} 
+                      markClassesAsPaid={markClassesAsPaid} 
+                      undoLastPayment={undoLastPayment} 
+                      themeSettings={themeSettings}
+                      setThemeSettings={setThemeSettings}
+                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                    />
                   </React.Suspense>
                 </motion.div>
               </div>
@@ -1682,7 +1717,15 @@ export default function App() {
                   className="w-full"
                 >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <SalaryTracker salarySlips={salarySlips} addSalarySlip={addSalarySlip} updateSalarySlip={updateSalarySlip} deleteSalarySlip={deleteSalarySlip} />
+                    <SalaryTracker 
+                      salarySlips={salarySlips} 
+                      addSalarySlip={addSalarySlip} 
+                      updateSalarySlip={updateSalarySlip} 
+                      deleteSalarySlip={deleteSalarySlip} 
+                      themeSettings={themeSettings}
+                      setThemeSettings={setThemeSettings}
+                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                    />
                   </React.Suspense>
                 </motion.div>
               </div>
@@ -1711,6 +1754,9 @@ export default function App() {
                       updateInitialBalance={updateInitialBalance}
                       consolidateAndResetBalance={consolidateAndResetBalance}
                       deleteFinanceHistory={deleteFinanceHistory}
+                      themeSettings={themeSettings}
+                      setThemeSettings={setThemeSettings}
+                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
                     />
                   </React.Suspense>
                 </motion.div>
@@ -1928,7 +1974,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.15.7</span>
+            <span>Version v1.16.6</span>
           </div>
         </footer>
       </main>

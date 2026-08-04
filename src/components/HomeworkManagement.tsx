@@ -14,6 +14,9 @@ import { StudentSelector } from './homework/StudentSelector';
 import { soundEffects } from '../utils/soundEffects';
 import { playTextToSpeech } from '../utils/audioUtils';
 
+import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
+import { ThemeSettings } from '../types';
+
 const ensureQuizAudioData = async (questions: QuizQuestion[]): Promise<QuizQuestion[]> => {
   if (!questions || questions.length === 0) return questions;
   return Promise.all(
@@ -45,11 +48,31 @@ interface Props {
   students: Student[];
   classes: ClassSession[];
   updateClass: (cls: ClassSession) => Promise<void>;
+  addClass?: (cls: ClassSession) => Promise<void>;
+  themeSettings?: ThemeSettings;
+  setThemeSettings?: React.Dispatch<React.SetStateAction<ThemeSettings>>;
+  onOpenThemeSettings?: () => void;
 }
 
 
 
-export default function HomeworkManagement({ students, classes, updateClass, addClass }: Props & { addClass?: (cls: ClassSession) => Promise<void> }) {
+export default function HomeworkManagement({ students, classes, updateClass, addClass, themeSettings, setThemeSettings, onOpenThemeSettings }: Props) {
+  const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
+  const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
+  const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
+
+  const handleSubStyleChange = (newStyle: NationalDaySubStyle) => {
+    if (setThemeSettings) {
+      setThemeSettings(prev => {
+        const updated = { ...prev, subStyle: newStyle };
+        localStorage.setItem('tutorflow_theme_settings', JSON.stringify(updated));
+        return updated;
+      });
+    } else {
+      setLocalSubStyle(newStyle);
+    }
+  };
+
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignStudentId, setAssignStudentId] = useState('');
   const [assignTopic, setAssignTopic] = useState('');
@@ -535,16 +558,30 @@ export default function HomeworkManagement({ students, classes, updateClass, add
   const noSubmissionHomeworks = homeworkSessions.filter(cls => getSubmissionStatus(cls) === 'no_submission').length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 relative z-0 px-1 sm:px-2 pt-1">
+      {/* Background Ambient Glows depending on theme */}
+      {!isNationalDayActive && (
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-sky-400/15 via-indigo-400/10 to-transparent rounded-full pointer-events-none -z-10 blur-3xl"></div>
+      )}
+
+      {/* 2/9 National Day Theme Header Banner */}
+      {isNationalDayActive && (
+        <NationalDayThemeBanner 
+          subStyle={currentSubStyle}
+          onChangeSubStyle={handleSubStyleChange}
+          onOpenThemeSettings={onOpenThemeSettings}
+        />
+      )}
+
       <motion.div 
         initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.1 }}
         className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
       >
         <div className="flex flex-col gap-1 items-start">
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 animate-rainbow-text text-3d-premium">
+          <h1 className={`text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 ${isNationalDayActive ? 'text-[#ffff00] font-black drop-shadow-md' : 'animate-rainbow-text text-3d-premium'}`}>
             Homework Management
           </h1>
-          <p className="text-slate-600 font-medium text-lg">Assign and grade homework directly</p>
+          <p className={`font-medium text-lg ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'}`}>Assign and grade homework directly</p>
         </div>
         <button
           onClick={() => {
@@ -556,10 +593,10 @@ export default function HomeworkManagement({ students, classes, updateClass, add
             setAssignError('');
             setShowAssignModal(true);
           }}
-          className="px-4 py-2 bg-sky-600 text-white rounded-xl font-bold flex items-center gap-2 hover:bg-sky-700 transition-all shadow-md shadow-sky-600/20 border-b-4 border-sky-800 active:border-b-0 active:translate-y-1"
+          className={`flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'} font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
         >
           <BookOpen className="w-5 h-5" />
-          Assign Supplementary Homework
+          <span>Assign Supplementary Homework</span>
         </button>
       </motion.div>
 
@@ -569,6 +606,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
         pendingHomeworks={pendingHomeworks}
         reviewedHomeworks={reviewedHomeworks}
         noSubmissionHomeworks={noSubmissionHomeworks}
+        isNationalDayTheme={isNationalDayActive}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

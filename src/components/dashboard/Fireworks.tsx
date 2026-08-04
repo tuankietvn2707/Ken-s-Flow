@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 
-type BurstType = 'peony' | 'willow' | 'ring' | 'crossette' | 'star' | 'strobe' | 'palm';
+type BurstType = 'peony' | 'willow' | 'ring' | 'crossette' | 'star' | 'strobe' | 'palm' | 'brocade';
 
 interface Spark {
   x: number;
@@ -55,6 +55,10 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
     let animationFrameId: number;
     let shells: Shell[] = [];
     let particles: Particle[] = [];
+    
+    // Manage organic bursts
+    let nextLaunchTime = performance.now() + Math.random() * 2000 + 1000;
+    let burstRemaining = 0;
 
     const resize = () => {
       canvas.width = window.innerWidth;
@@ -64,7 +68,7 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
     window.addEventListener('resize', resize);
     resize();
 
-    const BURST_TYPES: BurstType[] = ['peony', 'willow', 'ring', 'crossette', 'star', 'strobe', 'palm'];
+    const BURST_TYPES: BurstType[] = ['peony', 'willow', 'ring', 'crossette', 'star', 'strobe', 'palm', 'brocade'];
 
     const getRandomColor = (baseHue?: number) => {
       const h = baseHue !== undefined ? (baseHue + Math.random() * 30 - 15 + 360) % 360 : Math.floor(Math.random() * 360);
@@ -73,6 +77,26 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
 
     const explode = (x: number, y: number, burstType: BurstType, baseHue: number) => {
       const mainColor = getRandomColor(baseHue);
+
+      // Spawn sparkling dust after every explosion
+      const dustCount = 40 + Math.random() * 30;
+      for (let i = 0; i < dustCount; i++) {
+        particles.push({
+          x: x + (Math.random() * 40 - 20),
+          y: y + (Math.random() * 40 - 20),
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: (Math.random() - 0.5) * 1.5 + 0.2, // Drift slightly down
+          history: [],
+          alpha: 1,
+          decay: 0.002 + Math.random() * 0.003, // Lasts a long time
+          color: { h: 45 + Math.random() * 20, s: 90, l: 80 }, // Gold/White dust
+          size: Math.random() * 1.2 + 0.3,
+          friction: 0.98,
+          gravity: 0.005,
+          flicker: true,
+          flickerRate: 0.5 + Math.random() * 0.3, // Heavy twinkling
+        });
+      }
 
       switch (burstType) {
         case 'peony': {
@@ -100,26 +124,27 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
         }
 
         case 'willow': {
-          // Golden / Silver weeping willow effect with long lingering trails
-          const count = 120;
-          const goldHue = Math.random() > 0.5 ? 42 : 30; // Warm gold / champagne
+          // Golden / Silver weeping willow effect with long lingering trails drooping heavily
+          const count = 150;
+          const goldHue = Math.random() > 0.5 ? 45 : 35; // Rich gold
           for (let i = 0; i < count; i++) {
+            // Emphasize more particles going outwards and then down
             const angle = Math.random() * Math.PI * 2;
-            const speed = Math.random() * 5 + 0.5;
+            const speed = Math.random() * 6.5 + 1.5;
             particles.push({
               x,
               y,
               vx: Math.cos(angle) * speed,
-              vy: Math.sin(angle) * speed,
+              vy: Math.sin(angle) * speed * 0.8, // Slightly squashed initial burst
               history: [],
               alpha: 1,
-              decay: 0.003 + Math.random() * 0.004, // Very slow decay
-              color: { h: goldHue + Math.random() * 15, s: 95, l: 65 + Math.random() * 20 },
-              size: Math.random() * 2.5 + 1.5,
-              friction: 0.94, // Strong air friction
-              gravity: 0.03, // Soft floating gravity
+              decay: 0.0015 + Math.random() * 0.002, // Extremely slow decay for long willow branches
+              color: { h: goldHue + Math.random() * 10, s: 95, l: 70 + Math.random() * 20 },
+              size: Math.random() * 2.8 + 1.2,
+              friction: 0.96, // Glides further before dropping completely
+              gravity: 0.06, // Stronger pull down for that weeping effect
               flicker: true,
-              flickerRate: Math.random() * 0.4 + 0.2,
+              flickerRate: Math.random() * 0.2 + 0.1, // Subtle shimmer
             });
           }
           break;
@@ -276,19 +301,48 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
           }
           break;
         }
+
+        case 'brocade': {
+          // Huge dense spherical burst of silver and gold
+          const count = 180;
+          for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = Math.random() * 7 + 1;
+            particles.push({
+              x,
+              y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              history: [],
+              alpha: 1,
+              decay: 0.004 + Math.random() * 0.003,
+              color: { h: Math.random() > 0.6 ? 45 : 0, s: Math.random() > 0.6 ? 90 : 0, l: 85 + Math.random() * 15 },
+              size: Math.random() * 2 + 1.5,
+              friction: 0.93,
+              gravity: 0.05,
+              flicker: true,
+              flickerRate: 0.4,
+            });
+          }
+          break;
+        }
       }
     };
 
-    const loop = () => {
-      // Semi-transparent clearing for motion blur trails
+    const loop = (timestamp?: number) => {
+      const ts = timestamp || performance.now();
+      // Semi-transparent clearing for motion blur trails (lower alpha = longer trails)
       ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       ctx.globalCompositeOperation = 'lighter';
 
-      // Launch new shells randomly
-      if (Math.random() < 0.06 && shells.length < 6) {
+      // Launch new shells randomly (less frequent and fewer at a time)
+      if (ts > nextLaunchTime && shells.length < 4) {
+        if (burstRemaining <= 0) {
+          burstRemaining = Math.floor(Math.random() * 3) + 1;
+        }
         const startX = Math.random() * (canvas.width * 0.8) + canvas.width * 0.1;
         const startY = canvas.height;
         const targetY = canvas.height * 0.1 + Math.random() * (canvas.height * 0.45);
@@ -308,6 +362,13 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
           burstType,
           sparks: [],
         });
+        
+        burstRemaining--;
+        if (burstRemaining > 0) {
+          nextLaunchTime = ts + 200 + Math.random() * 600;
+        } else {
+          nextLaunchTime = ts + 3000 + Math.random() * 5000;
+        }
       }
 
       // Update & render shells (rockets rising)
@@ -370,7 +431,7 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
 
         // Save history for light trails
         p.history.push({ x: p.x, y: p.y });
-        if (p.history.length > 5) {
+        if (p.history.length > 12) {
           p.history.shift();
         }
 
@@ -378,8 +439,10 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
         if (p.history.length > 1) {
           ctx.beginPath();
           ctx.moveTo(p.history[0].x, p.history[0].y);
-          for (let h = 1; h < p.history.length; h++) {
-            ctx.lineTo(p.history[h].x, p.history[h].y);
+          for (let h = 1; h < p.history.length - 1; h++) {
+            const xc = (p.history[h].x + p.history[h + 1].x) / 2;
+            const yc = (p.history[h].y + p.history[h + 1].y) / 2;
+            ctx.quadraticCurveTo(p.history[h].x, p.history[h].y, xc, yc);
           }
           ctx.lineTo(p.x, p.y);
 
@@ -391,6 +454,7 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
           ctx.strokeStyle = `hsla(${p.color.h}, ${p.color.s}%, ${p.color.l}%, ${currentAlpha})`;
           ctx.lineWidth = p.size;
           ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
           ctx.stroke();
         }
 
@@ -419,12 +483,15 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
         }
 
         // Physics movement
-        p.vx *= p.friction;
-        p.vy *= p.friction;
-        p.vy += p.gravity;
-        p.x += p.vx;
-        p.y += p.vy;
-        p.alpha -= p.decay;
+        // Slower explosion by increasing air resistance (friction) slightly, but let it move naturally to avoid laggy look
+        p.vx *= (p.friction * 0.99); 
+        p.vy *= (p.friction * 0.99);
+        p.vy += (p.gravity * 0.85);
+        p.x += p.vx * 0.9; // Less slow-down so it doesn't feel laggy
+        p.y += p.vy * 0.9;
+        
+        // Longer trails by reducing decay rate
+        p.alpha -= (p.decay * 0.6);
 
         if (p.alpha <= 0) {
           particles.splice(i, 1);

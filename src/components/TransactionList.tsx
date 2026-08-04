@@ -14,10 +14,11 @@ interface Props {
   currentBankingBalance: number;
   deleteTransaction: (id: string) => void;
   consolidateAndResetBalance: (newBalances: { cash: number; banking: number }) => Promise<void>;
+  isNationalDayTheme?: boolean;
 }
 
 export default function TransactionList({
-  transactions, currentCashBalance, currentBankingBalance, deleteTransaction, consolidateAndResetBalance
+  transactions, currentCashBalance, currentBankingBalance, deleteTransaction, consolidateAndResetBalance, isNationalDayTheme = false
 }: Props) {
   const [showConsolidateModal, setShowConsolidateModal] = useState(false);
   const [consolidateCashStr, setConsolidateCashStr] = useState('');
@@ -79,12 +80,12 @@ export default function TransactionList({
       >
         <div className="bg-noise rounded-[32px]"></div>
         <div className="relative z-10 flex flex-col h-full flex-1">
-        <div className="px-8 py-6 border-b border-white/40 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white">
+        <div className="px-8 py-6 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 shadow-sm">
+            <div className={`p-2 rounded-xl ${isNationalDayTheme ? 'bg-[#da251d] text-[#ffff00] border border-[#b01e18]' : 'bg-orange-50 text-orange-600 border border-orange-100'} shadow-sm`}>
               <FileText className="w-5 h-5" />
             </div>
-            <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Recent Transactions</h2>
+            <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Recent Transactions</h2>
           </div>
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <Button
@@ -93,7 +94,7 @@ export default function TransactionList({
                 setConsolidateBankingStr(currentBankingBalance.toString());
                 setShowConsolidateModal(true);
               }} 
-              className="bg-sky-500 hover:bg-sky-600 text-white rounded-[14px] shadow-[0_4px_16px_rgba(14,165,233,0.3)] hover:shadow-[0_8px_24px_rgba(14,165,233,0.4)] transition-all flex-1 sm:flex-none border border-transparent hover:border-sky-400"
+              className={`${isNationalDayTheme ? 'bg-[#da251d] hover:bg-[#b01e18] text-[#ffff00] shadow-[0_4px_16px_rgba(218,37,29,0.3)] border border-[#b01e18]' : 'bg-sky-500 hover:bg-sky-600 text-white shadow-[0_4px_16px_rgba(14,165,233,0.3)] border border-transparent hover:border-sky-400'} rounded-[14px] transition-all flex-1 sm:flex-none`}
             >
               <Archive className="w-4 h-4 mr-2" />
               Consolidate
@@ -101,7 +102,7 @@ export default function TransactionList({
             <Button
               variant="outline"
               onClick={exportCSV} 
-              className="rounded-[14px] bg-white hover:bg-sky-50 border border-sky-100 flex-1 sm:flex-none shadow-sm text-sky-700"
+              className={`rounded-[14px] ${isNationalDayTheme ? 'bg-white hover:bg-red-50 border-red-200 text-[#da251d]' : 'bg-white hover:bg-sky-50 border-sky-100 text-sky-700'} flex-1 sm:flex-none shadow-sm`}
             >
               <Download className="w-4 h-4 mr-2" />
               Export CSV

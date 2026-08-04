@@ -9,6 +9,8 @@ import TransactionForm from './TransactionForm';
 import TransactionList from './TransactionList';
 import FinanceGoals from './FinanceGoals';
 import FinanceHistory from './FinanceHistory';
+import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
+import { ThemeSettings } from '../types';
 
 export interface PersonalFinanceProps {
   transactions: Transaction[];
@@ -23,6 +25,9 @@ export interface PersonalFinanceProps {
   updateInitialBalance: (balance: { cash: number; banking: number }) => Promise<void>;
   consolidateAndResetBalance: (newBalances: { cash: number; banking: number }) => Promise<void>;
   deleteFinanceHistory: (batchIdStr: string) => Promise<void>;
+  themeSettings?: ThemeSettings;
+  setThemeSettings?: React.Dispatch<React.SetStateAction<ThemeSettings>>;
+  onOpenThemeSettings?: () => void;
 }
 
 // Export formatting helpers for sub-components
@@ -47,8 +52,27 @@ export default function PersonalFinance({
   deleteGoal,
   updateInitialBalance,
   consolidateAndResetBalance,
-  deleteFinanceHistory
+  deleteFinanceHistory,
+  themeSettings,
+  setThemeSettings,
+  onOpenThemeSettings
 }: PersonalFinanceProps) {
+  const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
+  const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
+  const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
+
+  const handleSubStyleChange = (newStyle: NationalDaySubStyle) => {
+    if (setThemeSettings) {
+      setThemeSettings(prev => {
+        const updated = { ...prev, subStyle: newStyle };
+        localStorage.setItem('tutorflow_theme_settings', JSON.stringify(updated));
+        return updated;
+      });
+    } else {
+      setLocalSubStyle(newStyle);
+    }
+  };
+
   // Local state for initial balance inputs to prevent lag
   const [localCash, setLocalCash] = useState((initialBalance?.cash || 0).toString());
   const [localBanking, setLocalBanking] = useState((initialBalance?.banking || 0).toString());
@@ -73,7 +97,20 @@ export default function PersonalFinance({
   const currentBalance = currentCashBalance + currentBankingBalance;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 relative z-0 px-1 sm:px-2 pt-1">
+      {/* Background Ambient Glows depending on theme */}
+      {!isNationalDayActive && (
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-sky-400/15 via-indigo-400/10 to-transparent rounded-full pointer-events-none -z-10 blur-3xl"></div>
+      )}
+
+      {/* 2/9 National Day Theme Header Banner */}
+      {isNationalDayActive && (
+        <NationalDayThemeBanner 
+          subStyle={currentSubStyle}
+          onChangeSubStyle={handleSubStyleChange}
+          onOpenThemeSettings={onOpenThemeSettings}
+        />
+      )}
       <FinanceOverview 
         transactions={transactions}
         initialBalance={initialBalance}
@@ -87,6 +124,7 @@ export default function PersonalFinance({
         currentCashBalance={currentCashBalance}
         currentBankingBalance={currentBankingBalance}
         currentBalance={currentBalance}
+        isNationalDayTheme={isNationalDayActive}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
@@ -96,22 +134,24 @@ export default function PersonalFinance({
           updateGoal={updateGoal}
           deleteGoal={deleteGoal}
           addTransaction={addTransaction}
+          isNationalDayTheme={isNationalDayActive}
         />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-        <TransactionForm addTransaction={addTransaction} />
+        <TransactionForm addTransaction={addTransaction} isNationalDayTheme={isNationalDayActive} />
         <TransactionList 
           transactions={transactions}
           currentCashBalance={currentCashBalance}
           currentBankingBalance={currentBankingBalance}
           deleteTransaction={deleteTransaction}
           consolidateAndResetBalance={consolidateAndResetBalance}
+          isNationalDayTheme={isNationalDayActive}
         />
       </div>
       
       {financeHistory.length > 0 && (
-        <FinanceHistory financeHistory={financeHistory} deleteFinanceHistory={deleteFinanceHistory} />
+        <FinanceHistory financeHistory={financeHistory} deleteFinanceHistory={deleteFinanceHistory} isNationalDayTheme={isNationalDayActive} />
       )}
 
     </div>

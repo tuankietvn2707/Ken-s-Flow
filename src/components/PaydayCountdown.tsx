@@ -45,7 +45,7 @@ const DEFAULT_CHECKINS: WorkCheckIn[] = [
   }
 ];
 
-export function PaydayCountdown() {
+export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayTheme?: boolean; subStyle?: string }) {
   // Mode Tab: 'countdown' or 'checkin'
   const [activeTab, setActiveTab] = useState<'countdown' | 'checkin'>('countdown');
 
@@ -518,7 +518,9 @@ export function PaydayCountdown() {
       
       {/* Top Main Banner Container */}
       <div className={`relative overflow-hidden rounded-[32px] border-4 border-b-[8px] p-6 sm:p-8 transition-all duration-300 ${
-        isPayday
+        isNationalDayTheme
+          ? 'bg-gradient-to-br from-[#da251d] via-[#c41c15] to-[#8a1713] border-[#ffff00]/80 border-b-[#8a1713] text-white shadow-xl'
+          : isPayday
           ? 'bg-gradient-to-b from-amber-300 via-amber-200 to-yellow-100 border-amber-500 border-b-amber-600 text-slate-900 shadow-xl'
           : isSuperHype
           ? 'bg-gradient-to-br from-teal-600 via-emerald-700 to-indigo-800 border-yellow-400 border-b-yellow-600 text-white shadow-xl'
@@ -534,14 +536,16 @@ export function PaydayCountdown() {
           {/* Left Title & Tab Selector */}
           <div className="flex items-center gap-4">
             <div className={`w-16 h-16 sm:w-18 sm:h-18 rounded-[24px] border-4 border-b-[6px] flex items-center justify-center shrink-0 shadow-lg ${
-              isPayday
+              isNationalDayTheme
+                ? 'bg-[#ffff00] border-[#ffc107] border-b-[#da251d] text-[#da251d]'
+                : isPayday
                 ? 'bg-amber-400 border-amber-600 border-b-amber-800 text-amber-950'
                 : 'bg-emerald-400 border-emerald-600 border-b-emerald-900 text-emerald-950'
             }`}>
               {isPayday ? (
-                <PartyPopper className="w-8 h-8 sm:w-10 sm:h-10 text-amber-950" />
+                <PartyPopper className={`w-8 h-8 sm:w-10 sm:h-10 ${isNationalDayTheme ? 'text-[#da251d]' : 'text-amber-950'}`} />
               ) : (
-                <Banknote className="w-8 h-8 sm:w-10 sm:h-10 text-emerald-950" />
+                <Banknote className={`w-8 h-8 sm:w-10 sm:h-10 ${isNationalDayTheme ? 'text-[#da251d]' : 'text-emerald-950'}`} />
               )}
             </div>
 
@@ -553,7 +557,7 @@ export function PaydayCountdown() {
                     onClick={() => setActiveTab('countdown')}
                     className={`px-3 py-1 rounded-xl text-xs font-black transition-all cursor-pointer ${
                       activeTab === 'countdown'
-                        ? 'bg-white text-emerald-900 shadow-sm'
+                        ? (isNationalDayTheme ? 'bg-[#ffff00] text-[#da251d] shadow-sm' : 'bg-white text-emerald-900 shadow-sm')
                         : 'text-white/80 hover:text-white'
                     }`}
                   >
@@ -563,28 +567,28 @@ export function PaydayCountdown() {
                     onClick={() => setActiveTab('checkin')}
                     className={`px-3 py-1 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
                       activeTab === 'checkin'
-                        ? 'bg-white text-emerald-900 shadow-sm'
+                        ? (isNationalDayTheme ? 'bg-[#ffff00] text-[#da251d] shadow-sm' : 'bg-white text-emerald-900 shadow-sm')
                         : 'text-white/80 hover:text-white'
                     }`}
                   >
-                    <Clock className="w-3.5 h-3.5 text-amber-500" />
+                    <Clock className={`w-3.5 h-3.5 ${isNationalDayTheme ? 'text-[#da251d]' : 'text-amber-500'}`} />
                     <span>Check-in Ca Sáng/Chiều</span>
                   </button>
                 </div>
 
-                <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-yellow-400 text-slate-900 border border-slate-900 shadow-xs">
+                <span className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${isNationalDayTheme ? 'bg-[#ffff00] text-[#da251d] border border-[#ffc107]' : 'bg-yellow-400 text-slate-900 border border-slate-900'} shadow-xs`}>
                   Ngày 10 Hàng Tháng
                 </span>
               </div>
 
-              <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${isPayday ? 'text-amber-950' : 'text-white'}`}>
+              <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${isNationalDayTheme ? 'text-[#ffff00] drop-shadow-md' : isPayday ? 'text-amber-950' : 'text-white'}`}>
                 {activeTab === 'countdown'
                   ? (isPayday ? 'Hôm Nay Là Ngày Nhận Lương! 🎉' : 'Đếm Ngược Tới Ngày Tinh Tinh 💸')
                   : 'Thống Kê Ca Sáng/Chiều & Giờ Làm ⏱️'
                 }
               </h2>
 
-              <p className={`text-xs sm:text-sm font-bold mt-0.5 flex items-center gap-2 ${isPayday ? 'text-amber-900/80' : 'text-emerald-100/90'}`}>
+              <p className={`text-xs sm:text-sm font-bold mt-0.5 flex items-center gap-2 ${isNationalDayTheme ? 'text-white/90' : isPayday ? 'text-amber-900/80' : 'text-emerald-100/90'}`}>
                 <span>Ngày nhận lương cố định: Ngày {paydayDay} hàng tháng</span>
                 <span className="w-1 h-1 rounded-full bg-current opacity-50"></span>
                 <span>Dự kiến: {timeLeft.targetDateFormatted}</span>
@@ -601,12 +605,12 @@ export function PaydayCountdown() {
               disabled={hasCheckedInToday}
               className={`px-4 py-2.5 rounded-2xl font-black text-xs border-2 border-b-4 flex items-center gap-2 transition-transform duration-150 ease-out active:scale-95 cursor-pointer ${
                 hasCheckedInToday
-                  ? 'bg-emerald-900/40 text-emerald-200 border-emerald-700/50 cursor-default'
-                  : 'bg-white text-emerald-900 hover:bg-emerald-50 border-white border-b-slate-300 shadow-md'
+                  ? (isNationalDayTheme ? 'bg-red-950/60 text-yellow-200 border-red-800/80 cursor-default' : 'bg-emerald-900/40 text-emerald-200 border-emerald-700/50 cursor-default')
+                  : (isNationalDayTheme ? 'bg-[#ffff00] text-[#da251d] hover:bg-yellow-300 border-[#ffc107] border-b-[#b01e18] shadow-md' : 'bg-white text-emerald-900 hover:bg-emerald-50 border-white border-b-slate-300 shadow-md')
               }`}
               title="Check-in nhanh cả ngày hôm nay (8h)"
             >
-              <CheckCircle2 className={`w-4 h-4 ${hasCheckedInToday ? 'text-emerald-300' : 'text-emerald-600'}`} />
+              <CheckCircle2 className={`w-4 h-4 ${hasCheckedInToday ? (isNationalDayTheme ? 'text-yellow-300' : 'text-emerald-300') : (isNationalDayTheme ? 'text-[#da251d]' : 'text-emerald-600')}`} />
               <span>{hasCheckedInToday ? 'Đã Check-in Hôm Nay ✓' : 'Check-in Cả Ngày (+8h)'}</span>
             </button>
 
@@ -674,22 +678,26 @@ export function PaydayCountdown() {
                     BlockValue={timeLeft.days} 
                     Label="NGÀY LÀM VIỆC" 
                     SubLabel={`${timeLeft.workingDays} ngày T2-T7`}
-                    AccentColor="bg-sky-400 border-sky-600 border-b-sky-700 text-sky-950" 
+                    AccentColor={isNationalDayTheme ? "bg-[#ffff00] border-[#ffc107] border-b-[#da251d] text-[#da251d]" : "bg-sky-400 border-sky-600 border-b-sky-700 text-sky-950"}
+                    isNationalDayTheme={isNationalDayTheme}
                   />
                   <DigitCard 
                     BlockValue={timeLeft.hours} 
                     Label="GIỜ" 
-                    AccentColor="bg-amber-400 border-amber-600 border-b-amber-700 text-amber-950" 
+                    AccentColor={isNationalDayTheme ? "bg-[#ffc107] border-[#ffb300] border-b-[#da251d] text-[#da251d]" : "bg-amber-400 border-amber-600 border-b-amber-700 text-amber-950"}
+                    isNationalDayTheme={isNationalDayTheme}
                   />
                   <DigitCard 
                     BlockValue={timeLeft.minutes} 
                     Label="PHÚT" 
-                    AccentColor="bg-purple-400 border-purple-600 border-b-purple-700 text-purple-950" 
+                    AccentColor={isNationalDayTheme ? "bg-red-200 border-red-400 border-b-red-600 text-[#da251d]" : "bg-purple-400 border-purple-600 border-b-purple-700 text-purple-950"}
+                    isNationalDayTheme={isNationalDayTheme}
                   />
                   <DigitCard 
                     BlockValue={timeLeft.seconds} 
                     Label="GIÂY" 
-                    AccentColor="bg-rose-400 border-rose-600 border-b-rose-700 text-rose-950" 
+                    AccentColor={isNationalDayTheme ? "bg-[#da251d] border-[#b01e18] border-b-[#8a1713] text-[#ffff00]" : "bg-rose-400 border-rose-600 border-b-rose-700 text-rose-950"}
+                    isNationalDayTheme={isNationalDayTheme}
                   />
                 </div>
 
@@ -1323,22 +1331,24 @@ function DigitCard({
   Label, 
   SubLabel,
   AccentColor,
+  isNationalDayTheme = false,
 }: { 
   BlockValue: number; 
   Label: string; 
   SubLabel?: string;
   AccentColor: string; 
+  isNationalDayTheme?: boolean;
 }) {
   const formattedValue = String(BlockValue).padStart(2, '0');
 
   return (
     <div className="flex flex-col items-center">
-      <div className="relative w-full aspect-4/3 sm:aspect-square max-h-32 flex items-center justify-center bg-white border-4 border-slate-200 border-b-[8px] border-b-slate-300 rounded-[24px] shadow-lg overflow-hidden group transition-transform duration-150 ease-out hover:-translate-y-1.5 active:translate-y-0 active:scale-95 cursor-pointer">
+      <div className={`relative w-full aspect-4/3 sm:aspect-square max-h-32 flex items-center justify-center bg-white ${isNationalDayTheme ? 'border-4 border-red-200 border-b-[8px] border-b-[#da251d]' : 'border-4 border-slate-200 border-b-[8px] border-b-slate-300'} rounded-[24px] shadow-lg overflow-hidden group transition-transform duration-150 ease-out hover:-translate-y-1.5 active:translate-y-0 active:scale-95 cursor-pointer`}>
         {/* Top Accent Bar */}
         <div className={`absolute top-0 inset-x-0 h-2.5 ${AccentColor.split(' ')[0]}`}></div>
 
         {/* Clean, Crisp Static Numbers */}
-        <span className="text-4xl sm:text-5xl font-black text-slate-900 tracking-tight tabular-nums select-none font-mono">
+        <span className={`text-4xl sm:text-5xl font-black ${isNationalDayTheme ? 'text-[#da251d]' : 'text-slate-900'} tracking-tight tabular-nums select-none font-mono`}>
           {formattedValue}
         </span>
 
@@ -1351,7 +1361,7 @@ function DigitCard({
       </div>
 
       {SubLabel && (
-        <span className="text-[10px] font-bold text-emerald-100/90 mt-1">
+        <span className={`text-[10px] font-bold ${isNationalDayTheme ? 'text-[#ffff00] drop-shadow-xs' : 'text-emerald-100/90'} mt-1`}>
           {SubLabel}
         </span>
       )}

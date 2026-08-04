@@ -13,9 +13,10 @@ interface Props {
   updateGoal: (goal: Goal) => Promise<void>;
   deleteGoal: (id: string) => Promise<void>;
   addTransaction: (tx: Transaction) => Promise<void>;
+  isNationalDayTheme?: boolean;
 }
 
-export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, addTransaction }: Props) {
+export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, addTransaction, isNationalDayTheme = false }: Props) {
   const [showGoalForm, setShowGoalForm] = useState(false);
   const [goalName, setGoalName] = useState('');
   const [goalTargetStr, setGoalTargetStr] = useState('');
@@ -90,18 +91,18 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
       <div className="bg-noise rounded-[32px]"></div>
       <div className="relative z-10 flex flex-col h-full">
       <div className="flex flex-col">
-        <div className="px-8 py-6 border-b border-white/40 flex justify-between items-center bg-white">
+        <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center bg-white">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 shadow-sm">
+            <div className={`p-2 rounded-xl ${isNationalDayTheme ? 'bg-[#da251d] text-[#ffff00] border border-[#b01e18]' : 'bg-sky-50 text-sky-600 border border-sky-100'} shadow-sm`}>
               <Target className="w-5 h-5" />
             </div>
-            <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Savings Goals</h2>
+            <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Savings Goals</h2>
           </div>
           <Button 
             variant="ghost" 
             size="icon" 
             onClick={() => setShowGoalForm(!showGoalForm)}
-            className="h-9 w-9 rounded-full text-sky-600 hover:text-sky-700 bg-sky-50 shadow-sm border border-sky-100 transition-all hover:scale-105 hover:bg-sky-100"
+            className={`h-9 w-9 rounded-full ${isNationalDayTheme ? 'text-[#da251d] bg-red-50 hover:bg-red-100 border border-red-200' : 'text-sky-600 hover:text-sky-700 bg-sky-50 shadow-sm border border-sky-100'} transition-all hover:scale-105`}
           >
             <Plus className="w-5 h-5" />
           </Button>
@@ -145,7 +146,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                 <Button 
                   type="submit" 
                   disabled={isSubmitting} 
-                  className="w-full bg-sky-500 hover:bg-sky-600 text-white rounded-xl shadow-[0_4px_16px_rgba(14,165,233,0.3)] hover:shadow-[0_8px_24px_rgba(14,165,233,0.4)] transition-all duration-300"
+                  className={`w-full ${isNationalDayTheme ? 'bg-[#da251d] hover:bg-[#b01e18] text-[#ffff00] shadow-[0_4px_16px_rgba(218,37,29,0.3)]' : 'bg-sky-500 hover:bg-sky-600 text-white shadow-[0_4px_16px_rgba(14,165,233,0.3)]'} rounded-xl transition-all duration-300`}
                 >
                   {isSubmitting && (
                     <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -191,15 +192,15 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                     <span className="text-sky-900/50">{formatNumber(goal.targetAmount)} VNĐ</span>
                   </div>
                   
-                  <div className="w-full bg-sky-100/50 rounded-full h-2.5 mb-4 inset-shadow-sm overflow-hidden border border-sky-200/30">
+                  <div className="w-full bg-slate-100/80 rounded-full h-2.5 mb-4 inset-shadow-sm overflow-hidden border border-slate-200/50">
                     <div 
-                      className={`h-full rounded-full transition-all duration-1000 bg-gradient-to-r shadow-sm ${isCompleted ? 'from-emerald-400 to-emerald-500' : 'from-sky-400 to-cyan-500'}`}
+                      className={`h-full rounded-full transition-all duration-1000 bg-gradient-to-r shadow-sm ${isCompleted ? 'from-emerald-400 to-emerald-500' : (isNationalDayTheme ? 'from-[#ffc107] via-[#eb2d25] to-[#da251d]' : 'from-sky-400 to-cyan-500')}`}
                       style={{ width: `${percentage}%` }}
                     />
                   </div>
 
                   {depositGoalId === goal.id ? (
-                    <form onSubmit={handleDeposit} className="flex gap-2 bg-sky-50/50 p-1.5 rounded-2xl border border-sky-100/50">
+                    <form onSubmit={handleDeposit} className={`flex gap-2 p-1.5 rounded-2xl border ${isNationalDayTheme ? 'bg-red-50/50 border-red-100' : 'bg-sky-50/50 border-sky-100/50'}`}>
                       <div className="relative flex-1">
                         <Input
                           type="text" 
@@ -233,7 +234,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                         onClick={() => setDepositGoalId(null)} 
                         variant="ghost"
                         size="icon"
-                        className="h-9 w-9 flex-shrink-0 text-sky-500 hover:text-sky-700 hover:bg-sky-100/80 rounded-xl"
+                        className="h-9 w-9 flex-shrink-0 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl"
                       >
                         <X className="w-4 h-4" />
                       </Button>
@@ -243,7 +244,7 @@ export default function FinanceGoals({ goals, addGoal, updateGoal, deleteGoal, a
                       <Button 
                         onClick={() => setDepositGoalId(goal.id)}
                         variant="ghost"
-                        className="w-full text-sm font-bold text-sky-700 bg-sky-50/50 hover:bg-sky-100 hover:text-sky-800 border border-sky-100 shadow-sm rounded-xl py-2 h-auto hover:shadow-md transition-all group/btn flex items-center justify-center gap-1.5"
+                        className={`w-full text-sm font-bold ${isNationalDayTheme ? 'text-[#da251d] bg-red-50/80 hover:bg-red-100 hover:text-[#b01e18] border-red-100' : 'text-sky-700 bg-sky-50/50 hover:bg-sky-100 hover:text-sky-800 border-sky-100'} border shadow-sm rounded-xl py-2 h-auto hover:shadow-md transition-all group/btn flex items-center justify-center gap-1.5`}
                       >
                         Deposit Savings
                         <ArrowRight className="w-3.5 h-3.5 opacity-50 group-hover/btn:opacity-100 transition-opacity" />

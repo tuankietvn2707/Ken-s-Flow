@@ -9,9 +9,10 @@ import { soundEffects } from '../utils/soundEffects';
 
 interface Props {
   addTransaction: (tx: Transaction) => Promise<void>;
+  isNationalDayTheme?: boolean;
 }
 
-export default function TransactionForm({ addTransaction }: Props) {
+export default function TransactionForm({ addTransaction, isNationalDayTheme = false }: Props) {
   const [type, setType] = useState<TransactionType>('expense');
   const [source, setSource] = useState<PaymentSource>('cash');
   const [amountStr, setAmountStr] = useState('');
@@ -99,12 +100,12 @@ export default function TransactionForm({ addTransaction }: Props) {
     >
       <div className="bg-noise rounded-[32px]"></div>
       <div className="relative z-10 flex flex-col h-full">
-      <div className="px-8 py-6 border-b border-white/40 bg-white">
+      <div className="px-8 py-6 border-b border-slate-100 bg-white">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-sm">
+          <div className={`p-2 rounded-xl ${isNationalDayTheme ? 'bg-[#da251d] text-[#ffff00] border border-[#b01e18]' : 'bg-indigo-50 text-indigo-600 border border-indigo-100'} shadow-sm`}>
             <ReceiptText className="w-5 h-5" />
           </div>
-          <h2 className="text-xl font-extrabold text-sky-950 tracking-tight">Add Transaction</h2>
+          <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Add Transaction</h2>
         </div>
       </div>
       
@@ -208,7 +209,15 @@ export default function TransactionForm({ addTransaction }: Props) {
           <Button
             type="submit"
             disabled={isSubmitting || isCategorizing}
-            className={`w-full mt-4 h-12 rounded-[16px] text-[15px] font-bold shadow-[0_4px_16px_rgba(0,0,0,0.1)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.15)] transition-all duration-300 flex items-center justify-center gap-2 ${type === 'expense' ? 'bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white' : 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white'}`}
+            className={`w-full mt-4 h-12 rounded-[16px] text-[15px] font-extrabold shadow-[0_4px_16px_rgba(0,0,0,0.1)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.15)] transition-all duration-300 flex items-center justify-center gap-2 ${
+              isNationalDayTheme
+                ? (type === 'expense'
+                    ? 'bg-gradient-to-r from-[#da251d] to-[#b01e18] hover:from-[#eb2d25] hover:to-[#da251d] text-[#ffff00]'
+                    : 'bg-gradient-to-r from-[#ffc107] to-[#ffb300] hover:from-[#ffca28] hover:to-[#ffc107] text-[#da251d]')
+                : (type === 'expense'
+                    ? 'bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white'
+                    : 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white')
+            }`}
           >
             {isSubmitting ? (
               <svg className="animate-spin -ml-1 mr-2 h-5 w-5 text-current" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
