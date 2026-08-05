@@ -103,8 +103,16 @@ export const ClozeQuestion: React.FC<Props> = ({
                 answersObj = JSON.parse(String(value || '{}'));
               } catch (e) {}
 
+              const usedCounts: Record<string, number> = {};
+              Object.values(answersObj).forEach(w => {
+                usedCounts[w] = (usedCounts[w] || 0) + 1;
+              });
+
+              const wordCountsSoFar: Record<string, number> = {};
+
               return (question.options || []).map((word: string, wIdx: number) => {
-                const isUsed = Object.values(answersObj).includes(word);
+                wordCountsSoFar[word] = (wordCountsSoFar[word] || 0) + 1;
+                const isUsed = (usedCounts[word] || 0) >= wordCountsSoFar[word];
                 
                 return (
                   <motion.button

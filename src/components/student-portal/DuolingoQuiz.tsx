@@ -24,6 +24,19 @@ import RichTextEditor from '../ui/RichTextEditor';
 import { soundEffects } from '../../utils/soundEffects';
 import { playTextToSpeech } from '../../utils/audioUtils';
 
+const normalizeString = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"'’]/g, "").replace(/\s+/g, " ").trim();
+
+const checkFillBlankCorrect = (studentAns: string | number | undefined, correctAns: string | undefined): boolean => {
+  const normS = normalizeString(String(studentAns || ''));
+  const normC = normalizeString(String(correctAns || ''));
+  if (normS === normC && normC.length > 0) return true;
+  if (normC.length > 0 && normS.includes(normC)) {
+     const regex = new RegExp(`(^|\\s)${normC}(\\s|$)`, 'i');
+     return regex.test(normS);
+  }
+  return false;
+};
+
 type MascotSpecies = 'owl' | 'dolphin' | 'parrot';
 
 interface DuolingoQuizProps {
@@ -133,10 +146,9 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
         if (qType === 'multiple-choice') {
           correct = studentAns === q.correctOptionIndex;
         } else if (qType === 'fill-blank') {
-          correct = String(studentAns).trim().toLowerCase() === String(q.correctText || '').trim().toLowerCase();
+          correct = checkFillBlankCorrect(studentAns, q.correctText);
         } else if (qType === 'ordering') {
-          const normalize = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "").replace(/\s+/g, " ").trim();
-          correct = normalize(String(studentAns)) === normalize(String(q.correctText || ''));
+          correct = normalizeString(String(studentAns)) === normalizeString(String(q.correctText || ''));
         } else if (qType === 'cloze') {
           try {
             const obj = JSON.parse(String(studentAns || '{}'));
@@ -186,10 +198,9 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
         if (qType === 'multiple-choice') {
           correct = studentAns === q.correctOptionIndex;
         } else if (qType === 'fill-blank') {
-          correct = String(studentAns).trim().toLowerCase() === String(q.correctText || '').trim().toLowerCase();
+          correct = checkFillBlankCorrect(studentAns, q.correctText);
         } else if (qType === 'ordering') {
-          const normalize = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "").replace(/\s+/g, " ").trim();
-          correct = normalize(String(studentAns)) === normalize(String(q.correctText || ''));
+          correct = normalizeString(String(studentAns)) === normalizeString(String(q.correctText || ''));
         } else if (qType === 'cloze') {
           try {
             const obj = JSON.parse(String(studentAns || '{}'));
@@ -450,19 +461,18 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     } else if (currentType === 'fill-blank') {
       const studentAns = String(quizAnswers[currentQuestion.id] || '').trim();
       const correctAns = String(currentQuestion.correctText || '').trim();
-      correct = studentAns.toLowerCase() === correctAns.toLowerCase();
+      correct = checkFillBlankCorrect(studentAns, correctAns);
       if (!correct) {
         details = `Đáp án đúng là: "${correctAns}"`;
+        if (correctAns.length > 0 && normalizeString(studentAns).length > 0 && !normalizeString(studentAns).includes(normalizeString(correctAns))) {
+            const regexMatch = new RegExp(`(^|\\s)${normalizeString(correctAns)}(\\s|$)`, 'i').test(normalizeString(studentAns));
+            // add additional context to details here if needed, but keeping simple for now
+        }
       }
     } else if (currentType === 'ordering' || currentType === 'listen-fill') {
       const studentAns = String(quizAnswers[currentQuestion.id] || '').trim();
       const correctAns = String(currentQuestion.correctText || '').trim();
-      // Normalize both: strip punctuation and extra spaces, convert to lowercase
-      const normalize = (str: string) => str.toLowerCase()
-        .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      correct = normalize(studentAns) === normalize(correctAns);
+      correct = normalizeString(studentAns) === normalizeString(correctAns);
       if (!correct) {
         details = `Đáp án đúng là: "${correctAns}"`;
       }
