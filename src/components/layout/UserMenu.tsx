@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { History, Smartphone, Bell, Lock, LogOut, Volume2, Palette } from 'lucide-react';
+import { History, Smartphone, Bell, Lock, LogOut, Volume2, Palette, Archive } from 'lucide-react';
 import { SetPasswordModal } from '../auth/SetPasswordModal';
 
 export function UserMenu({ 
@@ -10,7 +10,8 @@ export function UserMenu({
   onShowInstallGuide, 
   onOpenNotificationSettings,
   onOpenSoundSettings,
-  onOpenThemeSettings
+  onOpenThemeSettings,
+  onOpenArchive
 }: { 
   user: any, 
   handleLogout: () => void, 
@@ -18,7 +19,8 @@ export function UserMenu({
   onShowInstallGuide?: () => void, 
   onOpenNotificationSettings?: () => void,
   onOpenSoundSettings?: () => void,
-  onOpenThemeSettings?: () => void
+  onOpenThemeSettings?: () => void,
+  onOpenArchive?: () => void
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -102,6 +104,18 @@ export function UserMenu({
                 <div className="p-1.5 bg-slate-100 rounded-lg text-slate-500"><History className="w-4 h-4" /></div>
                 Nhật ký hoạt động
               </button>
+              {onOpenArchive && (
+                <button
+                  onClick={() => {
+                    setIsOpen(false);
+                    onOpenArchive();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-sky-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                >
+                  <div className="p-1.5 bg-indigo-100 rounded-lg text-indigo-500"><Archive className="w-4 h-4" /></div>
+                  Lưu trữ lớp cũ (Archive)
+                </button>
+              )}
               
               {onShowInstallGuide && (
                 <button

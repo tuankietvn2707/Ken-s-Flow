@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useState, useRef } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
 import { Volume2, BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw } from 'lucide-react';
@@ -15,7 +16,7 @@ import { soundEffects } from '../utils/soundEffects';
 import { playTextToSpeech } from '../utils/audioUtils';
 
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
-import { ThemeSettings } from '../types';
+import { ThemeSettings } from './ThemeSettingsModal';
 
 const ensureQuizAudioData = async (questions: QuizQuestion[]): Promise<QuizQuestion[]> => {
   if (!questions || questions.length === 0) return questions;
@@ -44,7 +45,7 @@ const ensureQuizAudioData = async (questions: QuizQuestion[]): Promise<QuizQuest
 };
 
 
-interface Props {
+interface HomeworkManagementProps {
   students: Student[];
   classes: ClassSession[];
   updateClass: (cls: ClassSession) => Promise<void>;
@@ -56,7 +57,7 @@ interface Props {
 
 
 
-export default function HomeworkManagement({ students, classes, updateClass, addClass, themeSettings, setThemeSettings, onOpenThemeSettings }: Props) {
+const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, classes, updateClass, addClass, themeSettings, setThemeSettings, onOpenThemeSettings }: HomeworkManagementProps) => {
   const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
   const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
   const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
@@ -593,7 +594,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
             setAssignError('');
             setShowAssignModal(true);
           }}
-          className={`flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'} font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
+          className={`flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] hover:border-[#ffff00] hover:shadow-[0_0_15px_rgba(255,255,0,0.6)] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'} font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
         >
           <BookOpen className="w-5 h-5" />
           <span>Assign Supplementary Homework</span>
@@ -2243,8 +2244,7 @@ export default function HomeworkManagement({ students, classes, updateClass, add
 
       {/* Assign Supplementary Homework Modal */}
       <AnimatePresence>
-        {showAssignModal && (
-          <div className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto sm:p-6">
+        {showAssignModal && createPortal(<div className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto sm:p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowAssignModal(false)} />
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 w-full max-w-5xl border border-slate-100 my-4 sm:my-8">
               <div className="flex justify-between items-center mb-5 sticky top-0 bg-white/90 backdrop-blur z-10 py-2 -mt-2">
@@ -3040,8 +3040,10 @@ export default function HomeworkManagement({ students, classes, updateClass, add
               </div>
             </motion.div>
           </div>
-        )}
+        , document.body)}
       </AnimatePresence>
     </div>
   );
 }
+
+export default React.memo(HomeworkManagement);

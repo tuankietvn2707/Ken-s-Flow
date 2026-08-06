@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Student, ClassSession, parseDateSafe, QuizQuestion, formatVND } from '../types';
-import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles, Download, Banknote } from 'lucide-react';
+import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles, Download, Banknote, Archive } from 'lucide-react';
 import { db, auth } from '../firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { downloadBase64File, safeAtob } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
+import { createPortal } from 'react-dom';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { Select } from './ui/Select';
@@ -18,9 +19,12 @@ import { soundEffects } from '../utils/soundEffects';
 import { ThemeSettings } from './ThemeSettingsModal';
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
 
-interface Props {
+interface ClassTrackerProps {
   students: Student[];
   classes: ClassSession[];
+  archivedClasses?: ClassSession[];
+  isArchiveModalOpen?: boolean;
+  onCloseArchiveModal?: () => void;
   addClass: (cls: ClassSession, onUploadProgress?: (progress: number) => void) => Promise<void> | void;
   updateClass: (cls: ClassSession, onUploadProgress?: (progress: number) => void) => Promise<void> | void;
   deleteClass: (id: string) => Promise<void> | void;
@@ -29,7 +33,7 @@ interface Props {
   onOpenThemeSettings?: () => void;
 }
 
-export default function ClassTracker({ students, classes, addClass, updateClass, deleteClass, themeSettings, setThemeSettings, onOpenThemeSettings }: Props) {
+const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archivedClasses = [], isArchiveModalOpen, onCloseArchiveModal, addClass, updateClass, deleteClass, themeSettings, setThemeSettings, onOpenThemeSettings }: ClassTrackerProps) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filterMonth, setFilterMonth] = useState<string>('all');
@@ -39,6 +43,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   const [formError, setFormError] = useState('');
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [isArchiveLoaded, setIsArchiveLoaded] = useState(false);
   
   const avatarColors = [
     'bg-red-50/80 text-red-600',
@@ -406,7 +411,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
   const availableYears = Array.from(new Set(classes.map(c => {
     const d = parseDateSafe(c.date);
     return isNaN(d.getTime()) ? '' : d.getFullYear().toString();
-  }).filter(Boolean))).sort((a, b) => b.localeCompare(a));
+  }).filter((y): y is string => Boolean(y)))).sort((a, b) => b.localeCompare(a));
   if (!availableYears.includes(new Date().getFullYear().toString())) {
     availableYears.push(new Date().getFullYear().toString());
     availableYears.sort((a, b) => b.localeCompare(a));
@@ -451,7 +456,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
       {/* Background Ambient Glows depending on theme */}
       {!isNationalDayActive && (
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-sky-400/15 via-indigo-400/10 to-transparent rounded-full pointer-events-none -z-10 blur-3xl"></div>
-      )}
+        )}
 
       {/* 2/9 National Day Theme Header Banner */}
       {isNationalDayActive && (
@@ -472,7 +477,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
         </div>
         <Button
           onClick={() => { soundEffects.playOpen(); setIsFormOpen(true); }}
-          className={`flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'} font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
+          className={`flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] hover:border-[#ffff00] hover:shadow-[0_0_15px_rgba(255,255,0,0.6)] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'} font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
         >
           <Plus className="w-5 h-5 shrink-0" />
           <span>Add Class Record</span>
@@ -498,12 +503,15 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
               <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Tổng số buổi dạy</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between relative z-10">
+          <div className="mt-4 flex flex-col items-start gap-2 relative z-10">
+
             <span className={`text-xs ${isNationalDayActive ? 'text-[#da251d] bg-red-50 group-hover:bg-red-100/90 border-red-100' : 'text-sky-700 bg-sky-50 group-hover:bg-sky-100/90 border-sky-100'} font-extrabold group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 transition-all duration-300`}>Ghi nhận</span>
-            <span className={`text-4xl font-black text-slate-800 ${isNationalDayActive ? 'group-hover:text-[#da251d]' : 'group-hover:text-sky-600'} tracking-tight transition-colors duration-300`}>
+            <div className="w-full flex justify-end">
+<span className={`text-4xl font-black text-slate-800 ${isNationalDayActive ? 'group-hover:text-[#da251d]' : 'group-hover:text-sky-600'} tracking-tight transition-colors duration-300`}>
               <NumberTicker value={totalClassesRecorded} />
             </span>
-          </div>
+</div>
+</div>
         </motion.div>
 
         {/* Card 2: Paid Sessions */}
@@ -523,12 +531,15 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
               <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Completed payment</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between relative z-10">
+          <div className="mt-4 flex flex-col items-start gap-2 relative z-10">
+
             <span className={`text-xs ${isNationalDayActive ? 'text-[#d39e00] bg-yellow-50 group-hover:bg-yellow-100/90 border-yellow-100' : 'text-emerald-700 bg-emerald-50 group-hover:bg-emerald-100/90 border-emerald-100'} font-extrabold group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 transition-all duration-300`}>Paid</span>
-            <span className={`text-4xl font-black text-slate-800 ${isNationalDayActive ? 'group-hover:text-[#e5a800]' : 'group-hover:text-emerald-600'} tracking-tight transition-colors duration-300`}>
+            <div className="w-full flex justify-end">
+<span className={`text-4xl font-black text-slate-800 ${isNationalDayActive ? 'group-hover:text-[#e5a800]' : 'group-hover:text-emerald-600'} tracking-tight transition-colors duration-300`}>
               <NumberTicker value={totalPaidClasses} />
             </span>
-          </div>
+</div>
+</div>
         </motion.div>
 
         {/* Card 3: Unpaid Sessions */}
@@ -548,12 +559,15 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
               <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Pending collection</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between relative z-10">
+          <div className="mt-4 flex flex-col items-start gap-2 relative z-10">
+
             <span className={`text-xs ${isNationalDayActive ? 'text-[#da251d] bg-red-50 group-hover:bg-red-100/90 border-red-100' : 'text-amber-700 bg-amber-50 group-hover:bg-amber-100/90 border-amber-100'} font-extrabold group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 transition-all duration-300`}>Pending</span>
-            <span className={`text-4xl font-black text-slate-800 ${isNationalDayActive ? 'group-hover:text-[#da251d]' : 'group-hover:text-amber-600'} tracking-tight transition-colors duration-300`}>
+            <div className="w-full flex justify-end">
+<span className={`text-4xl font-black text-slate-800 ${isNationalDayActive ? 'group-hover:text-[#da251d]' : 'group-hover:text-amber-600'} tracking-tight transition-colors duration-300`}>
               <NumberTicker value={totalUnpaidClasses} />
             </span>
-          </div>
+</div>
+</div>
         </motion.div>
 
         {/* Card 4: Total Revenue */}
@@ -573,17 +587,20 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
               <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Actual revenue collected</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between relative z-10">
+          <div className="mt-4 flex flex-col items-start gap-2 relative z-10">
+
             <span className={`text-xs ${isNationalDayActive ? 'text-[#d39e00] bg-yellow-50 group-hover:bg-yellow-100/90 border-yellow-100' : 'text-indigo-700 bg-indigo-50 group-hover:bg-indigo-100/90 border-indigo-100'} font-extrabold group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 transition-all duration-300`}>Collected</span>
-            <span className={`text-3xl lg:text-4xl font-mono font-black text-slate-800 ${isNationalDayActive ? 'group-hover:text-[#e5a800]' : 'group-hover:text-indigo-600'} tracking-tight transition-colors duration-300`}>
+            <div className="w-full flex justify-end">
+<span className={`text-4xl lg:text-4xl font-mono font-black text-slate-800 ${isNationalDayActive ? 'group-hover:text-[#e5a800]' : 'group-hover:text-indigo-600'} tracking-tight transition-colors duration-300`}>
               <NumberTicker value={totalCollectedRevenue} isCurrency />
             </span>
-          </div>
+</div>
+</div>
         </motion.div>
       </div>
 
       <AnimatePresence>
-        {isFormOpen && (
+        {isFormOpen && createPortal(
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
             {/* Backdrop */}
             <motion.div
@@ -628,7 +645,9 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                     <span className="font-semibold">{formError}</span>
                   </div>
                 </div>
-              )}
+              )},
+          document.body
+        )
               <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div className="space-y-1.5">
@@ -1334,7 +1353,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
             </div>
           </motion.div>
         </div>
-      )}
+      , document.body)}
     </AnimatePresence>
 
       <motion.div 
@@ -1368,7 +1387,7 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
                 style={{ WebkitAppearance: 'none' }}
               >
                 <option value="all">All Years</option>
-                {availableYears.map(year => (
+                {availableYears.map((year: string) => (
                   <option key={year} value={year}>{year}</option>
                 ))}
               </Select>
@@ -1577,6 +1596,104 @@ export default function ClassTracker({ students, classes, addClass, updateClass,
           </p>
         </div>
       </Modal>
+
+      {/* Archive Modal */}
+      <AnimatePresence>
+        {isArchiveModalOpen && onCloseArchiveModal && createPortal(
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => { if(onCloseArchiveModal) onCloseArchiveModal(); setIsArchiveLoaded(false); }} />
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 w-full max-w-4xl border border-slate-100 flex flex-col max-h-[85vh]">
+              <div className="flex justify-between items-center mb-5 shrink-0">
+                <h3 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
+                  <Archive className="w-6 h-6 text-indigo-500" />
+                  Lưu trữ các lớp cũ (Archive)
+                </h3>
+                <button onClick={() => { onCloseArchiveModal(); setIsArchiveLoaded(false); }} className="p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none bg-transparent">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto bg-slate-50/50 rounded-xl p-4 border border-slate-100">
+                {!isArchiveLoaded ? (
+                  <div className="flex flex-col items-center justify-center h-full py-12">
+                    <Archive className="w-16 h-16 text-slate-300 mb-4" />
+                    <p className="text-slate-500 mb-6 font-medium text-center max-w-sm">
+                      Bạn đang có <strong className="text-indigo-600">{archivedClasses.length}</strong> lớp & dịch vụ đã được đưa vào lưu trữ (hơn 3 tháng).<br/><br/>
+                      Lưu trữ giúp giảm thiểu độ lag. Các số liệu tổng vẫn được tính đầy đủ.
+                    </p>
+                    <button 
+                      onClick={() => setIsArchiveLoaded(true)}
+                      className="flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-200 transition-all active:scale-95 cursor-pointer border-none"
+                    >
+                      Tải danh sách lưu trữ
+                    </button>
+                  </div>
+                ) : (
+                <div className="space-y-3">
+                  {archivedClasses.length === 0 ? (
+                    <div className="text-center py-10 text-slate-500">Không có lớp nào trong lưu trữ.</div>
+                  ) : (
+                    archivedClasses.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(cls => {
+                      const student = students.find(s => s.id === cls.studentId);
+                      return (
+                        <div key={cls.id} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center gap-4 hover:shadow-md transition-shadow">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="font-bold text-slate-800">{student?.name || 'Unknown'}</span>
+                              <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${cls.type === 'exam_solve' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                                {cls.type === 'exam_solve' ? 'Giải đề' : 'Buổi học'}
+                              </span>
+                              <span className="text-xs text-slate-500 flex items-center gap-1">
+                                <Calendar className="w-3 h-3"/> {cls.date}
+                              </span>
+                            </div>
+                            <p className="text-sm text-slate-600 font-medium">{cls.topic}</p>
+                          </div>
+                          <div className="flex items-center gap-4 shrink-0">
+                            <div className="text-right">
+                              <p className="text-sm font-bold text-slate-700">
+                                {cls.type === 'exam_solve' ? formatVND((cls.examPrice || 0) * cls.duration) : (student ? formatVND(student.fee) : '0')}
+                              </p>
+                              <p className={`text-xs font-bold ${cls.isPaid ? 'text-emerald-600' : 'text-rose-500'}`}>
+                                {cls.isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
+                              </p>
+                            </div>
+                            <button 
+                              onClick={() => {
+                                onCloseArchiveModal();
+                                setIsArchiveLoaded(false);
+                                setEditingId(cls.id); setIsFormOpen(true);
+                              }}
+                              className="p-2 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded-lg transition-colors"
+                              title="Chỉnh sửa"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                            <button 
+                              onClick={() => {
+                                onCloseArchiveModal();
+                                setIsArchiveLoaded(false);
+                                setConfirmDeleteId(cls.id);
+                              }}
+                              className="p-2 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg transition-colors"
+                              title="Xoá"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        , document.body)}
+      </AnimatePresence>
+
     </div>
   );
 }
+export default React.memo(ClassTracker);

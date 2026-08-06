@@ -50,13 +50,12 @@ export function Emblem29({ className = "" }: { className?: string }) {
 
             {/* Drop Shadow for Emblem Depth */}
             <filter id={emblemShadowId} x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#4C0505" floodOpacity="0.6" />
-              <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#000000" floodOpacity="0.4" />
+              <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#4C0505" floodOpacity="0.4" />
             </filter>
 
             {/* Shadow for Red Star */}
-            <filter id={starShadowId} x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#5C0000" floodOpacity="0.7" />
+            <filter id={starShadowId} x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#5C0000" floodOpacity="0.5" />
             </filter>
           </defs>
 
@@ -124,7 +123,10 @@ export default function NationalDayThemeBanner({
           <path d="M-100,200 C150,300 250,50 400,200 C550,350 700,100 900,200 L900,450 L-100,450 Z" />
           <path d="M-100,100 C150,0 250,250 400,100 C550,-50 700,200 900,100 L900,450 L-100,450 Z" className="text-red-700 opacity-40" />
         </svg>
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-red-600/30 rounded-full blur-[100px]"></div>
+        <div 
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] rounded-full pointer-events-none" 
+          style={{ background: 'radial-gradient(circle, rgba(220,38,38,0.2) 0%, rgba(220,38,38,0) 60%)' }}
+        ></div>
         
         {/* Giant Watermark text */}
         <div className="absolute right-0 top-1/2 -translate-y-1/2 opacity-[0.03] select-none pointer-events-none leading-none">

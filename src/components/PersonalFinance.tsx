@@ -10,7 +10,7 @@ import TransactionList from './TransactionList';
 import FinanceGoals from './FinanceGoals';
 import FinanceHistory from './FinanceHistory';
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
-import { ThemeSettings } from '../types';
+import { ThemeSettings } from './ThemeSettingsModal';
 
 export interface PersonalFinanceProps {
   transactions: Transaction[];
@@ -40,7 +40,7 @@ export const parseNumber = (str: string) => {
   return parseInt(str.replace(/,/g, ''), 10) || 0;
 };
 
-export default function PersonalFinance({
+const PersonalFinance: React.FC<PersonalFinanceProps> = ({
   transactions,
   financeHistory,
   goals,
@@ -56,7 +56,7 @@ export default function PersonalFinance({
   themeSettings,
   setThemeSettings,
   onOpenThemeSettings
-}: PersonalFinanceProps) {
+}: PersonalFinanceProps) => {
   const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
   const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
   const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
@@ -157,3 +157,5 @@ export default function PersonalFinance({
     </div>
   );
 }
+
+export default React.memo(PersonalFinance);

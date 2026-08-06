@@ -63,12 +63,7 @@ export default function BentoCards({
           isNationalDayTheme ? 'bg-gradient-to-br from-red-200/50 via-amber-200/30 to-rose-100/10' : 'bg-gradient-to-br from-indigo-200/50 via-purple-200/20 to-pink-100/10'
         }`}></div>
         <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
-          {isNationalDayTheme && (
-            <span className="p-1 bg-amber-100 text-amber-800 rounded-lg text-[10px] font-black border border-amber-300 flex items-center gap-0.5 shadow-2xs">
-              <SharpStar className="w-3 h-3 text-red-600 fill-red-600" />
-              <span>2/9</span>
-            </span>
-          )}
+          
           <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isNationalDayTheme ? 'bg-red-50 text-red-600 border-red-200' : 'bg-indigo-50 text-indigo-600 border-indigo-200'
           }`}>
@@ -93,7 +88,8 @@ export default function BentoCards({
               <span className="text-[13px] font-bold text-slate-500 group-hover:text-slate-700 mt-0.5 transition-colors">Danh sách & thông tin</span>
             </div>
           </div>
-          <div className="mt-6 flex items-baseline justify-between">
+          <div className="mt-6 flex flex-col items-start gap-2">
+
             <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs transition-all duration-300 flex items-center gap-1 group-hover:scale-105 ${
               isNationalDayTheme
                 ? 'text-red-800 bg-red-50 group-hover:bg-red-100/90 border-red-200/80'
@@ -103,12 +99,14 @@ export default function BentoCards({
               {!isNationalDayTheme && <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>}
               <span>Đang hoạt động</span>
             </span>
-            <span className={`text-5xl font-display font-black text-slate-800 tracking-tight flex items-center transition-colors duration-300 ${
+            <div className="w-full flex justify-end">
+<span className={`text-4xl font-display font-black text-slate-800 tracking-tight flex items-center transition-colors duration-300 ${
               isNationalDayTheme ? 'group-hover:text-red-600' : 'group-hover:text-indigo-600'
             }`}>
               <NumberTicker value={students.filter(s => s.status !== 'inactive').length} />
             </span>
-          </div>
+</div>
+</div>
         </div>
         {/* Shimmer Glare overlay */}
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
@@ -131,12 +129,7 @@ export default function BentoCards({
           isNationalDayTheme ? 'bg-gradient-to-br from-emerald-200/50 via-amber-200/20 to-emerald-100/10' : 'bg-gradient-to-br from-teal-200/50 via-emerald-200/20 to-teal-100/10'
         }`}></div>
         <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
-          {isNationalDayTheme && (
-            <span className="p-1 bg-red-100 text-red-800 rounded-lg text-[10px] font-black border border-red-300 flex items-center gap-0.5 shadow-2xs">
-              <SharpStar className="w-3 h-3 text-amber-500 fill-amber-400" />
-              <span>TUẦN NÀY</span>
-            </span>
-          )}
+          
           <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isNationalDayTheme ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-teal-50 text-teal-600 border-teal-200'
           }`}>
@@ -161,7 +154,8 @@ export default function BentoCards({
               <span className="text-[13px] font-bold text-slate-500 group-hover:text-slate-700 mt-0.5 transition-colors">Lịch học tuần này</span>
             </div>
           </div>
-          <div className="mt-6 flex items-baseline justify-between">
+          <div className="mt-6 flex flex-col items-start gap-2">
+
             <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs flex items-center gap-1.5 transition-all duration-300 group-hover:scale-105 ${
               isNationalDayTheme
                 ? 'text-emerald-800 bg-emerald-50 group-hover:bg-emerald-100/90 border-emerald-200/80'
@@ -170,12 +164,14 @@ export default function BentoCards({
               <span className={`w-2 h-2 rounded-full animate-ping ${isNationalDayTheme ? 'bg-emerald-500' : 'bg-teal-500'}`}></span>
               Trong tuần
             </span>
-            <span className={`text-5xl font-display font-black text-slate-800 tracking-tight transition-colors duration-300 ${
+            <div className="w-full flex justify-end">
+<span className={`text-4xl font-display font-black text-slate-800 tracking-tight transition-colors duration-300 ${
               isNationalDayTheme ? 'group-hover:text-emerald-600' : 'group-hover:text-teal-600'
             }`}>
               <NumberTicker value={classesThisWeek} />
             </span>
-          </div>
+</div>
+</div>
         </div>
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
           isNationalDayTheme ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' : 'bg-gradient-to-r from-transparent via-white/60 to-transparent'
@@ -197,12 +193,7 @@ export default function BentoCards({
           isNationalDayTheme ? 'bg-gradient-to-br from-amber-300/50 via-red-200/30 to-yellow-100/10' : 'bg-gradient-to-br from-amber-200/50 via-orange-200/20 to-yellow-100/10'
         }`}></div>
         <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
-          {isNationalDayTheme && (
-            <span className="p-1 bg-amber-100 text-amber-900 rounded-lg text-[10px] font-black border border-amber-300 flex items-center gap-0.5 shadow-2xs">
-              <SharpStar className="w-3 h-3 text-red-600 fill-red-600" />
-              <span>CẦN THU</span>
-            </span>
-          )}
+          
           <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isNationalDayTheme ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-amber-50 text-amber-600 border-amber-200'
           }`}>
@@ -227,7 +218,8 @@ export default function BentoCards({
               <span className="text-[13px] font-bold text-slate-500 group-hover:text-slate-700 mt-0.5 transition-colors">Học phí chờ duyệt</span>
             </div>
           </div>
-          <div className="mt-6 flex items-baseline justify-between">
+          <div className="mt-6 flex flex-col items-start gap-2">
+
             <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs transition-all duration-300 flex items-center gap-1 group-hover:scale-105 ${
               isNationalDayTheme
                 ? 'text-amber-800 bg-amber-50 group-hover:bg-amber-100/90 border-amber-200/80'
@@ -237,12 +229,14 @@ export default function BentoCards({
               {!isNationalDayTheme && <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>}
               <span>Cần thu hồi</span>
             </span>
-            <span className={`text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight truncate max-w-[140px] lg:max-w-none transition-colors duration-300 ${
+            <div className="w-full flex justify-end">
+<span className={`text-4xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight truncate max-w-[140px] lg:max-w-none transition-colors duration-300 ${
               isNationalDayTheme ? 'group-hover:text-amber-600' : 'group-hover:text-amber-500'
             }`}>
               <NumberTicker value={choThanhToan} isCurrency />
             </span>
-          </div>
+</div>
+</div>
         </div>
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
           isNationalDayTheme ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' : 'bg-gradient-to-r from-transparent via-white/60 to-transparent'
@@ -264,12 +258,7 @@ export default function BentoCards({
           isNationalDayTheme ? 'bg-gradient-to-br from-rose-200/50 via-amber-200/30 to-indigo-100/10' : 'bg-gradient-to-br from-sky-200/50 via-indigo-200/20 to-purple-100/10'
         }`}></div>
         <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
-          {isNationalDayTheme && (
-            <span className="p-1 bg-red-100 text-red-800 rounded-lg text-[10px] font-black border border-red-300 flex items-center gap-0.5 shadow-2xs">
-              <SharpStar className="w-3 h-3 text-amber-500 fill-amber-400" />
-              <span>THU NHẬP</span>
-            </span>
-          )}
+          
           <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isNationalDayTheme ? 'bg-indigo-50 text-indigo-600 border-indigo-200' : 'bg-sky-50 text-sky-600 border-sky-200'
           }`}>
@@ -294,7 +283,8 @@ export default function BentoCards({
               <span className="text-[13px] font-bold text-slate-500 group-hover:text-slate-700 mt-0.5 transition-colors">Thu nhập cá nhân thực tế</span>
             </div>
           </div>
-          <div className="mt-6 flex items-baseline justify-between">
+          <div className="mt-6 flex flex-col items-start gap-2">
+
             <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs transition-all duration-300 flex items-center gap-1 group-hover:scale-105 ${
               isNationalDayTheme
                 ? 'text-red-800 bg-red-50 group-hover:bg-red-100/90 border-red-200/80'
@@ -304,12 +294,14 @@ export default function BentoCards({
               {!isNationalDayTheme && <span className="w-2 h-2 rounded-full bg-sky-500 animate-pulse"></span>}
               <span>Tháng này</span>
             </span>
-            <span className={`text-4xl lg:text-5xl font-mono font-black tracking-tight truncate max-w-[200px] lg:max-w-none transition-colors duration-300 ${
+            <div className="w-full flex justify-end">
+<span className={`text-4xl lg:text-5xl font-mono font-black tracking-tight truncate max-w-[200px] lg:max-w-none transition-colors duration-300 ${
               isNationalDayTheme ? 'text-red-700 group-hover:text-red-800' : 'text-slate-800 group-hover:text-sky-600'
             }`}>
               <NumberTicker value={selectedMonthNetSalary} isCurrency />
             </span>
-          </div>
+</div>
+</div>
         </div>
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
           isNationalDayTheme ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' : 'bg-gradient-to-r from-transparent via-white/60 to-transparent'

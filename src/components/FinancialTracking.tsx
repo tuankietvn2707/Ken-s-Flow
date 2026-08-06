@@ -8,7 +8,7 @@ import ReceiptModal from './ReceiptModal';
 import TransferBillModal from './TransferBillModal';
 import SuccessAnimation from './SuccessAnimation';
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
-import { ThemeSettings } from '../types';
+import { ThemeSettings } from './ThemeSettingsModal';
 import { db, auth } from '../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { toast } from 'sonner';
@@ -31,7 +31,7 @@ const POPULAR_BANKS = [
   { id: 'ocb', name: 'OCB (Phương Đông)' },
 ];
 
-interface Props {
+interface FinancialTrackingProps {
   students: Student[];
   classes: ClassSession[];
   markClassesAsPaid: (studentId: string, classIds: string[], studentName: string, amount: number, unpaidSessions: number) => void;
@@ -41,7 +41,7 @@ interface Props {
   onOpenThemeSettings?: () => void;
 }
 
-export default function FinancialTracking({ students, classes, markClassesAsPaid, undoLastPayment, themeSettings, setThemeSettings, onOpenThemeSettings }: Props) {
+const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes, markClassesAsPaid, undoLastPayment, themeSettings, setThemeSettings, onOpenThemeSettings }: FinancialTrackingProps) => {
   const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
   const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
   const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
@@ -1140,3 +1140,5 @@ export default function FinancialTracking({ students, classes, markClassesAsPaid
     </div>
   );
 }
+
+export default React.memo(FinancialTracking);

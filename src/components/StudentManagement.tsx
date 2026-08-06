@@ -10,7 +10,7 @@ import { NumberTicker } from './ui/NumberTicker';
 import { ThemeSettings } from './ThemeSettingsModal';
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
 
-interface Props {
+interface StudentManagementProps {
   students: Student[];
   addStudent: (student: Student) => void;
   updateStudent: (student: Student) => void;
@@ -22,7 +22,7 @@ interface Props {
   onOpenThemeSettings?: () => void;
 }
 
-export default function StudentManagement({ students, addStudent, updateStudent, deleteStudent, classes, markClassesAsPaid, themeSettings, setThemeSettings, onOpenThemeSettings }: Props) {
+const StudentManagement: React.FC<StudentManagementProps> = ({ students, addStudent, updateStudent, deleteStudent, classes, markClassesAsPaid, themeSettings, setThemeSettings, onOpenThemeSettings }: StudentManagementProps) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
@@ -100,7 +100,7 @@ export default function StudentManagement({ students, addStudent, updateStudent,
         </div>
         <Button
           onClick={() => setIsFormOpen(true)}
-          className={`flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'} font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
+          className={`flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] hover:border-[#ffff00] hover:shadow-[0_0_15px_rgba(255,255,0,0.6)] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'} font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
         >
           <Plus className="w-5 h-5 shrink-0" />
           <span>Add Student</span>
@@ -136,12 +136,15 @@ export default function StudentManagement({ students, addStudent, updateStudent,
               <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Học sinh hoạt động</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
+          <div className="mt-4 flex flex-col items-start gap-2">
+
             <span className={`text-xs ${isNationalDayActive ? 'text-[#da251d] bg-red-50 border-red-100' : 'text-sky-700 bg-sky-50 border-sky-100'} font-extrabold px-2.5 py-1 rounded-xl border-2`}>Đang hoạt động</span>
-            <span className="text-4xl font-black text-slate-800 tracking-tight">
+            <div className="w-full flex justify-end">
+<span className="text-4xl font-black text-slate-800 tracking-tight">
               <NumberTicker value={totalActive} />
             </span>
-          </div>
+</div>
+</div>
         </motion.div>
 
         {/* Card 2: Total Clients */}
@@ -160,12 +163,15 @@ export default function StudentManagement({ students, addStudent, updateStudent,
               <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Khách hàng / Đối tác</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
+          <div className="mt-4 flex flex-col items-start gap-2">
+
             <span className={`text-xs ${isNationalDayActive ? 'text-[#d39e00] bg-yellow-50 border-yellow-100' : 'text-violet-700 bg-violet-50 border-violet-100'} font-extrabold px-2.5 py-1 rounded-xl border-2`}>Hợp tác</span>
-            <span className="text-4xl font-black text-slate-800 tracking-tight">
+            <div className="w-full flex justify-end">
+<span className="text-4xl font-black text-slate-800 tracking-tight">
               <NumberTicker value={totalClients} />
             </span>
-          </div>
+</div>
+</div>
         </motion.div>
 
         {/* Card 3: Unpaid Accounts */}
@@ -184,12 +190,15 @@ export default function StudentManagement({ students, addStudent, updateStudent,
               <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Chưa đóng học phí</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
+          <div className="mt-4 flex flex-col items-start gap-2">
+
             <span className={`text-xs ${isNationalDayActive ? 'text-[#da251d] bg-red-50 border-red-100' : 'text-amber-700 bg-amber-50 border-amber-100'} font-extrabold px-2.5 py-1 rounded-xl border-2`}>Cần thu</span>
-            <span className="text-4xl font-black text-slate-800 tracking-tight">
+            <div className="w-full flex justify-end">
+<span className="text-4xl font-black text-slate-800 tracking-tight">
               <NumberTicker value={unpaidCount} />
             </span>
-          </div>
+</div>
+</div>
         </motion.div>
 
         {/* Card 4: Total Capacity */}
@@ -208,12 +217,15 @@ export default function StudentManagement({ students, addStudent, updateStudent,
               <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Tổng phí / buổi học</span>
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
+          <div className="mt-4 flex flex-col items-start gap-2">
+
             <span className={`text-xs ${isNationalDayActive ? 'text-[#d39e00] bg-yellow-50 border-yellow-100' : 'text-emerald-700 bg-emerald-50 border-emerald-100'} font-extrabold px-2.5 py-1 rounded-xl border-2`}>Ước tính</span>
-            <span className="text-3xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+            <div className="w-full flex justify-end">
+<span className="text-4xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
               <NumberTicker value={totalFeeCapacity} isCurrency />
             </span>
-          </div>
+</div>
+</div>
         </motion.div>
       </div>
 
@@ -238,3 +250,5 @@ export default function StudentManagement({ students, addStudent, updateStudent,
     </div>
   );
 }
+
+export default React.memo(StudentManagement);

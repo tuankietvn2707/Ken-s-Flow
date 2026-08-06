@@ -10,9 +10,9 @@ import { NumberTicker } from './ui/NumberTicker';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { PaydayCountdown } from './PaydayCountdown';
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
-import { ThemeSettings } from '../types';
+import { ThemeSettings } from './ThemeSettingsModal';
 
-interface Props {
+interface SalaryTrackerProps {
   salarySlips: SalarySlip[];
   addSalarySlip: (slip: SalarySlip) => void;
   updateSalarySlip: (slip: SalarySlip) => void;
@@ -22,7 +22,7 @@ interface Props {
   onOpenThemeSettings?: () => void;
 }
 
-export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalarySlip, deleteSalarySlip, themeSettings, setThemeSettings, onOpenThemeSettings }: Props) {
+const SalaryTracker: React.FC<SalaryTrackerProps> = ({ salarySlips, addSalarySlip, updateSalarySlip, deleteSalarySlip, themeSettings, setThemeSettings, onOpenThemeSettings }: SalaryTrackerProps) => {
   const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
   const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
   const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
@@ -257,7 +257,7 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
         </div>
         <Button 
           onClick={openAddModal} 
-          className={`flex items-center gap-2 whitespace-nowrap font-black h-12 px-6 rounded-2xl ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] border-2 border-[#b01e18] border-b-[6px] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-emerald-500 hover:bg-emerald-400 border-2 border-emerald-600 border-b-[6px] border-b-emerald-700 shadow-[0_4px_12px_rgba(16,185,129,0.15)]'} active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
+          className={`flex items-center gap-2 whitespace-nowrap font-black h-12 px-6 rounded-2xl ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] hover:border-[#ffff00] hover:shadow-[0_0_15px_rgba(255,255,0,0.6)] border-2 border-[#b01e18] border-b-[6px] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-emerald-500 hover:bg-emerald-400 border-2 border-emerald-600 border-b-[6px] border-b-emerald-700 shadow-[0_4px_12px_rgba(16,185,129,0.15)]'} active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
         >
           <Plus className="w-5 h-5 shrink-0" />
           <span>Add Salary Slip</span>
@@ -290,7 +290,8 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                 <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Thu nhập ròng gần nhất</span>
               </div>
             </div>
-            <div className="mt-6 flex items-baseline justify-between">
+            <div className="mt-6 flex flex-col items-start gap-2">
+
               {latestSlip ? (
                 <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl flex items-center gap-1 border-2 transition-all duration-300 ${isNationalDayActive ? 'text-[#da251d] bg-red-50 group-hover:bg-red-100 group-hover:scale-105 border-red-200' : 'text-sky-700 bg-sky-50 group-hover:bg-sky-100/90 group-hover:scale-105 border-sky-100'}`}>
                   <Calendar className="w-3 h-3" /> Tháng {latestSlip.month}
@@ -298,10 +299,12 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
               ) : (
                 <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl border-2 transition-all duration-300 ${isNationalDayActive ? 'text-[#da251d] bg-red-50 border-red-200' : 'text-sky-700 bg-sky-50 border-sky-100'}`}>Chưa có dữ liệu</span>
               )}
-              <span className={`text-3xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-[#da251d]' : 'text-slate-800 group-hover:text-sky-600'}`}>
+              <div className="w-full flex justify-end">
+<span className={`text-4xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-[#da251d]' : 'text-slate-800 group-hover:text-sky-600'}`}>
                 <NumberTicker value={latestNet} isCurrency={true} />
               </span>
-            </div>
+</div>
+</div>
           </div>
         </motion.div>
 
@@ -325,12 +328,15 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                 <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Trung bình 6 tháng</span>
               </div>
             </div>
-            <div className="mt-6 flex items-baseline justify-between">
+            <div className="mt-6 flex flex-col items-start gap-2">
+
               <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl border-2 transition-all duration-300 ${isNationalDayActive ? 'text-amber-900 bg-amber-50 group-hover:bg-amber-100 group-hover:scale-105 border-amber-200' : 'text-emerald-700 bg-emerald-50 group-hover:bg-emerald-100/90 group-hover:scale-105 border-emerald-100'}`}>Định kỳ</span>
-              <span className={`text-3xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-amber-700' : 'text-slate-800 group-hover:text-emerald-600'}`}>
+              <div className="w-full flex justify-end">
+<span className={`text-4xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-amber-700' : 'text-slate-800 group-hover:text-emerald-600'}`}>
                 <NumberTicker value={averageNet} isCurrency={true} />
               </span>
-            </div>
+</div>
+</div>
           </div>
         </motion.div>
 
@@ -354,12 +360,15 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
                 <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Thuế TNCN năm {currentYearStr}</span>
               </div>
             </div>
-            <div className="mt-6 flex items-baseline justify-between">
+            <div className="mt-6 flex flex-col items-start gap-2">
+
               <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl border-2 transition-all duration-300 ${isNationalDayActive ? 'text-[#b01e18] bg-red-50 group-hover:bg-red-100 group-hover:scale-105 border-red-200' : 'text-rose-700 bg-rose-50 group-hover:bg-rose-100/90 group-hover:scale-105 border-rose-100'}`}>Tổng lũy kế</span>
-              <span className={`text-3xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-[#b01e18]' : 'text-slate-800 group-hover:text-rose-600'}`}>
+              <div className="w-full flex justify-end">
+<span className={`text-4xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-[#b01e18]' : 'text-slate-800 group-hover:text-rose-600'}`}>
                 <NumberTicker value={currentYearTax} isCurrency={true} />
               </span>
-            </div>
+</div>
+</div>
           </div>
         </motion.div>
       </motion.div>
@@ -662,3 +671,5 @@ export default function SalaryTracker({ salarySlips, addSalarySlip, updateSalary
     </div>
   );
 }
+
+export default React.memo(SalaryTracker);

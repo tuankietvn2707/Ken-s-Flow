@@ -27,7 +27,7 @@ interface DashboardProps {
   onOpenThemeSettings?: () => void;
 }
 
-export default function Dashboard({
+const Dashboard: React.FC<DashboardProps> = ({
   students,
   classes,
   salarySlips = [],
@@ -38,7 +38,7 @@ export default function Dashboard({
   themeSettings,
   setThemeSettings,
   onOpenThemeSettings
-}: DashboardProps) {
+}: DashboardProps) => {
   const hasClients = students.some(s => s.role === 'client');
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date();
@@ -290,3 +290,4 @@ export default function Dashboard({
     </div>
   );
 }
+export default React.memo(Dashboard);

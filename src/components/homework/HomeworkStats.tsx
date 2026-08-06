@@ -49,18 +49,21 @@ export function HomeworkStats({
             <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Tổng số bài tập đã giao</span>
           </div>
         </div>
-        <div className="mt-4 flex items-baseline justify-between relative z-10">
+        <div className="mt-4 flex flex-col items-start gap-2 relative z-10">
+
           <span className={`text-xs ${
             isNationalDayTheme 
               ? 'text-[#da251d] bg-red-50 group-hover:bg-red-100/90 border-red-100' 
               : 'text-sky-700 bg-sky-50 group-hover:bg-sky-100/90 border-sky-100'
           } font-extrabold group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 transition-all duration-300`}>Đã giao</span>
-          <span className={`text-4xl font-black text-slate-800 ${
+          <div className="w-full flex justify-end">
+<span className={`text-4xl font-black text-slate-800 ${
             isNationalDayTheme ? 'group-hover:text-[#da251d]' : 'group-hover:text-sky-600'
           } tracking-tight transition-colors duration-300`}>
             <NumberTicker value={totalHomeworks} />
           </span>
-        </div>
+</div>
+</div>
       </motion.div>
 
       {/* Card 2: Pending Review */}
@@ -92,18 +95,21 @@ export function HomeworkStats({
             <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Bài tập đang chờ chấm</span>
           </div>
         </div>
-        <div className="mt-4 flex items-baseline justify-between relative z-10">
+        <div className="mt-4 flex flex-col items-start gap-2 relative z-10">
+
           <span className={`text-xs ${
             isNationalDayTheme 
               ? 'text-[#d39e00] bg-yellow-50 group-hover:bg-yellow-100/90 border-yellow-100' 
               : 'text-amber-700 bg-amber-50 group-hover:bg-amber-100/90 border-amber-100'
           } font-extrabold group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 transition-all duration-300`}>Chờ chấm</span>
-          <span className={`text-4xl font-black text-slate-800 ${
+          <div className="w-full flex justify-end">
+<span className={`text-4xl font-black text-slate-800 ${
             isNationalDayTheme ? 'group-hover:text-[#e5a800]' : 'group-hover:text-amber-600'
           } tracking-tight transition-colors duration-300`}>
             <NumberTicker value={pendingHomeworks} />
           </span>
-        </div>
+</div>
+</div>
       </motion.div>
 
       {/* Card 3: Graded */}
@@ -135,18 +141,21 @@ export function HomeworkStats({
             <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Bài tập đã hoàn thành chấm</span>
           </div>
         </div>
-        <div className="mt-4 flex items-baseline justify-between relative z-10">
+        <div className="mt-4 flex flex-col items-start gap-2 relative z-10">
+
           <span className={`text-xs ${
             isNationalDayTheme 
               ? 'text-[#da251d] bg-red-50 group-hover:bg-red-100/90 border-red-100' 
               : 'text-emerald-700 bg-emerald-50 group-hover:bg-emerald-100/90 border-emerald-100'
           } font-extrabold group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 transition-all duration-300`}>Đã chấm</span>
-          <span className={`text-4xl font-black text-slate-800 ${
+          <div className="w-full flex justify-end">
+<span className={`text-4xl font-black text-slate-800 ${
             isNationalDayTheme ? 'group-hover:text-[#da251d]' : 'group-hover:text-emerald-600'
           } tracking-tight transition-colors duration-300`}>
             <NumberTicker value={reviewedHomeworks} />
           </span>
-        </div>
+</div>
+</div>
       </motion.div>
 
       {/* Card 4: Not Submitted */}
@@ -178,18 +187,21 @@ export function HomeworkStats({
             <span className="block text-[12px] font-bold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Chưa nộp / quá hạn</span>
           </div>
         </div>
-        <div className="mt-4 flex items-baseline justify-between relative z-10">
+        <div className="mt-4 flex flex-col items-start gap-2 relative z-10">
+
           <span className={`text-xs ${
             isNationalDayTheme 
               ? 'text-[#d39e00] bg-yellow-50 group-hover:bg-yellow-100/90 border-yellow-100' 
               : 'text-rose-700 bg-rose-50 group-hover:bg-rose-100/90 border-rose-100'
           } font-extrabold group-hover:scale-105 px-2.5 py-1 rounded-xl border-2 transition-all duration-300`}>Chưa nộp</span>
-          <span className={`text-4xl font-black text-slate-800 ${
+          <div className="w-full flex justify-end">
+<span className={`text-4xl font-black text-slate-800 ${
             isNationalDayTheme ? 'group-hover:text-[#e5a800]' : 'group-hover:text-rose-600'
           } tracking-tight transition-colors duration-300`}>
             <NumberTicker value={noSubmissionHomeworks} />
           </span>
-        </div>
+</div>
+</div>
       </motion.div>
     </div>
   );

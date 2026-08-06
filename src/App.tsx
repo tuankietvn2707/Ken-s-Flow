@@ -4,7 +4,7 @@ import Onboarding from "./components/Onboarding";
 import { TabButton, MobileTabButton } from "./components/ui/TabButton";
 import { DongSign } from "./components/ui/DongSign";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip } from './types';
+import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip, parseDateSafe } from './types';
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { soundEffects } from './utils/soundEffects';
 import { auth, db, setCachedAccessToken } from './firebase';
@@ -55,6 +55,8 @@ const createStudentNotification = async (tutorId: string, studentId: string, tit
   }
 };
 
+
+const tabOrder = ['dashboard', 'students', 'classes', 'homework', 'finances', 'salary', 'personal_finance'];
 
 export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(soundEffects.isEnabled());
@@ -166,8 +168,6 @@ export default function App() {
   const [visitedTabs, setVisitedTabs] = useState<Set<string>>(new Set(['dashboard']));
   const [direction, setDirection] = useState(1); // 1 = forward, -1 = backward
 
-  const tabOrder = ['dashboard', 'students', 'classes', 'homework', 'finances', 'salary', 'personal_finance'];
-
   const setActiveTab = useCallback((newTab: string | ((prev: string) => string)) => {
     soundEffects.playTab();
     setActiveTabState((prevActive) => {
@@ -227,6 +227,7 @@ export default function App() {
   }, [setActiveTab]);
 
   const [isGlobalHistoryOpen, setIsGlobalHistoryOpen] = useState(false);
+  const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
   const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(() => {
@@ -1262,6 +1263,12 @@ export default function App() {
     return <Onboarding onSave={handleSaveProfile} />;
   }
 
+  
+  const now = new Date();
+  const cutoffDate = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+  const activeClasses = classes.filter(c => parseDateSafe(c.date) >= cutoffDate);
+  const archivedClasses = classes.filter(c => parseDateSafe(c.date) < cutoffDate);
+
   return (
     <>
       <AnimatePresence>
@@ -1358,12 +1365,11 @@ export default function App() {
       {themeSettings.activeThemeId === 'national-day' && (
         <>
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#da251d]">
-            <Fireworks zIndex={0} />
             <div className="absolute inset-0 flex items-center justify-center">
               <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-30 animate-pulse" style={{ animationDuration: '4s' }} />
             </div>
           </div>
-          <Fireworks zIndex={40} />
+          {themeSettings.enableFireworks !== false && <Fireworks zIndex={40} />}
         </>
       )}
 
@@ -1582,16 +1588,19 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div className="relative overflow-hidden w-full">
+          <div className="relative overflow-hidden w-full grid" style={{ gridTemplateColumns: '1fr', gridTemplateRows: '1fr' }}>
             {/* Dashboard Tab */}
             {visitedTabs.has('dashboard') && (
-              <div className={activeTab === 'dashboard' ? 'block' : 'hidden'}>
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: activeTab === 'dashboard' ? 1 : 0, y: activeTab === 'dashboard' ? 0 : 8 }}
-                  transition={{ duration: 0.18, ease: "easeOut" }}
-                  className="w-full"
-                >
+              <motion.div
+                initial={false}
+                animate={{ opacity: activeTab === 'dashboard' ? 1 : 0, display: activeTab === 'dashboard' ? 'block' : 'none' }}
+                transition={{ 
+                  duration: 0.25, 
+                  ease: "easeInOut",
+                  display: { delay: activeTab === 'dashboard' ? 0 : 0.25 }
+                }}
+                className="w-full [grid-area:1/1/2/2]"
+              >
                   <Dashboard 
                     students={students} 
                     classes={classes} 
@@ -1605,18 +1614,20 @@ export default function App() {
                     onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
                   />
                 </motion.div>
-              </div>
             )}
 
             {/* Students Tab */}
             {visitedTabs.has('students') && (
-              <div className={activeTab === 'students' ? 'block' : 'hidden'}>
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: activeTab === 'students' ? 1 : 0, y: activeTab === 'students' ? 0 : 8 }}
-                  transition={{ duration: 0.18, ease: "easeOut" }}
-                  className="w-full"
-                >
+              <motion.div
+                initial={false}
+                animate={{ opacity: activeTab === 'students' ? 1 : 0, display: activeTab === 'students' ? 'block' : 'none' }}
+                transition={{ 
+                  duration: 0.25, 
+                  ease: "easeInOut",
+                  display: { delay: activeTab === 'students' ? 0 : 0.25 }
+                }}
+                className="w-full [grid-area:1/1/2/2]"
+              >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <StudentManagement 
                       students={students} 
@@ -1631,22 +1642,27 @@ export default function App() {
                     />
                   </React.Suspense>
                 </motion.div>
-              </div>
             )}
 
             {/* Classes Tab */}
             {visitedTabs.has('classes') && (
-              <div className={activeTab === 'classes' ? 'block' : 'hidden'}>
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: activeTab === 'classes' ? 1 : 0, y: activeTab === 'classes' ? 0 : 8 }}
-                  transition={{ duration: 0.18, ease: "easeOut" }}
-                  className="w-full"
-                >
+              <motion.div
+                initial={false}
+                animate={{ opacity: activeTab === 'classes' ? 1 : 0, display: activeTab === 'classes' ? 'block' : 'none' }}
+                transition={{ 
+                  duration: 0.25, 
+                  ease: "easeInOut",
+                  display: { delay: activeTab === 'classes' ? 0 : 0.25 }
+                }}
+                className="w-full [grid-area:1/1/2/2]"
+              >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <ClassTracker 
-                      students={students} 
-                      classes={classes} 
+                    <ClassTracker
+                      students={students}
+                      classes={activeClasses}
+                      archivedClasses={archivedClasses}
+                      isArchiveModalOpen={isArchiveModalOpen}
+                      onCloseArchiveModal={() => setIsArchiveModalOpen(false)} 
                       addClass={addClass} 
                       updateClass={updateClass} 
                       deleteClass={deleteClass} 
@@ -1656,18 +1672,20 @@ export default function App() {
                     />
                   </React.Suspense>
                 </motion.div>
-              </div>
             )}
 
             {/* Homework Tab */}
             {visitedTabs.has('homework') && (
-              <div className={activeTab === 'homework' ? 'block' : 'hidden'}>
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: activeTab === 'homework' ? 1 : 0, y: activeTab === 'homework' ? 0 : 8 }}
-                  transition={{ duration: 0.18, ease: "easeOut" }}
-                  className="w-full"
-                >
+              <motion.div
+                initial={false}
+                animate={{ opacity: activeTab === 'homework' ? 1 : 0, display: activeTab === 'homework' ? 'block' : 'none' }}
+                transition={{ 
+                  duration: 0.25, 
+                  ease: "easeInOut",
+                  display: { delay: activeTab === 'homework' ? 0 : 0.25 }
+                }}
+                className="w-full [grid-area:1/1/2/2]"
+              >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <HomeworkManagement 
                       students={students} 
@@ -1680,18 +1698,20 @@ export default function App() {
                     />
                   </React.Suspense>
                 </motion.div>
-              </div>
             )}
 
             {/* Finances Tab */}
             {visitedTabs.has('finances') && (
-              <div className={activeTab === 'finances' ? 'block' : 'hidden'}>
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: activeTab === 'finances' ? 1 : 0, y: activeTab === 'finances' ? 0 : 8 }}
-                  transition={{ duration: 0.18, ease: "easeOut" }}
-                  className="w-full"
-                >
+              <motion.div
+                initial={false}
+                animate={{ opacity: activeTab === 'finances' ? 1 : 0, display: activeTab === 'finances' ? 'block' : 'none' }}
+                transition={{ 
+                  duration: 0.25, 
+                  ease: "easeInOut",
+                  display: { delay: activeTab === 'finances' ? 0 : 0.25 }
+                }}
+                className="w-full [grid-area:1/1/2/2]"
+              >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <FinancialTracking 
                       students={students} 
@@ -1704,18 +1724,20 @@ export default function App() {
                     />
                   </React.Suspense>
                 </motion.div>
-              </div>
             )}
 
             {/* Salary Tab */}
             {visitedTabs.has('salary') && (
-              <div className={activeTab === 'salary' ? 'block' : 'hidden'}>
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: activeTab === 'salary' ? 1 : 0, y: activeTab === 'salary' ? 0 : 8 }}
-                  transition={{ duration: 0.18, ease: "easeOut" }}
-                  className="w-full"
-                >
+              <motion.div
+                initial={false}
+                animate={{ opacity: activeTab === 'salary' ? 1 : 0, display: activeTab === 'salary' ? 'block' : 'none' }}
+                transition={{ 
+                  duration: 0.25, 
+                  ease: "easeInOut",
+                  display: { delay: activeTab === 'salary' ? 0 : 0.25 }
+                }}
+                className="w-full [grid-area:1/1/2/2]"
+              >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <SalaryTracker 
                       salarySlips={salarySlips} 
@@ -1728,18 +1750,20 @@ export default function App() {
                     />
                   </React.Suspense>
                 </motion.div>
-              </div>
             )}
 
             {/* Personal Finance Tab */}
             {visitedTabs.has('personal_finance') && (
-              <div className={activeTab === 'personal_finance' ? 'block' : 'hidden'}>
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: activeTab === 'personal_finance' ? 1 : 0, y: activeTab === 'personal_finance' ? 0 : 8 }}
-                  transition={{ duration: 0.18, ease: "easeOut" }}
-                  className="w-full"
-                >
+              <motion.div
+                initial={false}
+                animate={{ opacity: activeTab === 'personal_finance' ? 1 : 0, display: activeTab === 'personal_finance' ? 'block' : 'none' }}
+                transition={{ 
+                  duration: 0.25, 
+                  ease: "easeInOut",
+                  display: { delay: activeTab === 'personal_finance' ? 0 : 0.25 }
+                }}
+                className="w-full [grid-area:1/1/2/2]"
+              >
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <PersonalFinance 
                       transactions={transactions}
@@ -1760,7 +1784,6 @@ export default function App() {
                     />
                   </React.Suspense>
                 </motion.div>
-              </div>
             )}
           </div>
         )}
@@ -1974,7 +1997,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.16.10</span>
+            <span>Version v1.17.1</span>
           </div>
         </footer>
       </main>

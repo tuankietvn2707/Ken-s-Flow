@@ -111,11 +111,14 @@ export function DashboardCard({ title, amount, mainColor, accentColor, icon: Ico
             </div>
           )}
         </div>
-        <div className="flex items-baseline justify-between mt-2">
-          <span className={`text-3xl lg:text-4xl font-mono font-black text-slate-800 ${valueHoverColor} tracking-tight transition-colors duration-300`}>
+        <div className="flex flex-col items-start gap-2 mt-2">
+
+          <div className="w-full flex justify-end">
+<span className={`text-4xl lg:text-4xl font-mono font-black text-slate-800 ${valueHoverColor} tracking-tight transition-colors duration-300`}>
             <NumberTicker value={amount} isCurrency={true} />
           </span>
-        </div>
+</div>
+</div>
       </div>
     </motion.div>
   );
