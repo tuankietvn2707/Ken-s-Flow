@@ -57,14 +57,14 @@ export default function BentoCards({
         whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
         onClick={() => setActiveTab && setActiveTab('students')}
-        className={`md:col-span-2 bg-white overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[165px] transition-all duration-300 ${cardBorderClass}`}
+        className={`md:col-span-2 bg-white overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[165px] transition-colors duration-300 ${cardBorderClass}`}
       >
         <div className={`absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isNationalDayTheme ? 'bg-gradient-to-br from-red-200/50 via-amber-200/30 to-rose-100/10' : 'bg-gradient-to-br from-indigo-200/50 via-purple-200/20 to-pink-100/10'
         }`}></div>
         <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
           
-          <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
+          <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-colors duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isNationalDayTheme ? 'bg-red-50 text-red-600 border-red-200' : 'bg-indigo-50 text-indigo-600 border-indigo-200'
           }`}>
             <ArrowUpRight className="w-4 h-4 stroke-[3]" />
@@ -90,7 +90,7 @@ export default function BentoCards({
           </div>
           <div className="mt-6 flex flex-col items-start gap-2">
 
-            <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs transition-all duration-300 flex items-center gap-1 group-hover:scale-105 ${
+            <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
               isNationalDayTheme
                 ? 'text-red-800 bg-red-50 group-hover:bg-red-100/90 border-red-200/80'
                 : 'text-indigo-700 bg-indigo-50 group-hover:bg-indigo-100/90 border-indigo-200/80'
@@ -123,14 +123,14 @@ export default function BentoCards({
         whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
         onClick={() => setActiveTab && setActiveTab('classes')}
-        className={`md:col-span-2 bg-white overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[165px] transition-all duration-300 ${cardBorderClass}`}
+        className={`md:col-span-2 bg-white overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[165px] transition-colors duration-300 ${cardBorderClass}`}
       >
         <div className={`absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isNationalDayTheme ? 'bg-gradient-to-br from-emerald-200/50 via-amber-200/20 to-emerald-100/10' : 'bg-gradient-to-br from-teal-200/50 via-emerald-200/20 to-teal-100/10'
         }`}></div>
         <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
           
-          <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
+          <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-colors duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isNationalDayTheme ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-teal-50 text-teal-600 border-teal-200'
           }`}>
             <ArrowUpRight className="w-4 h-4 stroke-[3]" />
@@ -156,7 +156,7 @@ export default function BentoCards({
           </div>
           <div className="mt-6 flex flex-col items-start gap-2">
 
-            <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs flex items-center gap-1.5 transition-all duration-300 group-hover:scale-105 ${
+            <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs flex items-center gap-1.5 transition-colors duration-300 group-hover:scale-105 ${
               isNationalDayTheme
                 ? 'text-emerald-800 bg-emerald-50 group-hover:bg-emerald-100/90 border-emerald-200/80'
                 : 'text-teal-700 bg-teal-50 group-hover:bg-teal-100/90 border-teal-200/80'
@@ -187,14 +187,14 @@ export default function BentoCards({
         whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
         onClick={() => setActiveTab && setActiveTab('finances')}
-        className={`md:col-span-2 bg-white overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[165px] transition-all duration-300 ${cardBorderClass}`}
+        className={`md:col-span-2 bg-white overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[165px] transition-colors duration-300 ${cardBorderClass}`}
       >
         <div className={`absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isNationalDayTheme ? 'bg-gradient-to-br from-amber-300/50 via-red-200/30 to-yellow-100/10' : 'bg-gradient-to-br from-amber-200/50 via-orange-200/20 to-yellow-100/10'
         }`}></div>
         <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
           
-          <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
+          <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-colors duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isNationalDayTheme ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-amber-50 text-amber-600 border-amber-200'
           }`}>
             <ArrowUpRight className="w-4 h-4 stroke-[3]" />
@@ -220,7 +220,7 @@ export default function BentoCards({
           </div>
           <div className="mt-6 flex flex-col items-start gap-2">
 
-            <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs transition-all duration-300 flex items-center gap-1 group-hover:scale-105 ${
+            <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
               isNationalDayTheme
                 ? 'text-amber-800 bg-amber-50 group-hover:bg-amber-100/90 border-amber-200/80'
                 : 'text-amber-700 bg-amber-50 group-hover:bg-amber-100/90 border-amber-200/80'
@@ -252,14 +252,14 @@ export default function BentoCards({
         whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
         onClick={() => setActiveTab && setActiveTab('salary')}
-        className={`md:col-span-3 bg-white overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[175px] transition-all duration-300 ${cardBorderClass}`}
+        className={`md:col-span-3 bg-white overflow-hidden rounded-[28px] cursor-pointer group relative p-6 flex flex-col justify-between min-h-[175px] transition-colors duration-300 ${cardBorderClass}`}
       >
         <div className={`absolute top-0 right-0 w-44 h-44 rounded-full -mr-12 -mt-12 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isNationalDayTheme ? 'bg-gradient-to-br from-rose-200/50 via-amber-200/30 to-indigo-100/10' : 'bg-gradient-to-br from-sky-200/50 via-indigo-200/20 to-purple-100/10'
         }`}></div>
         <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
           
-          <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
+          <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-colors duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isNationalDayTheme ? 'bg-indigo-50 text-indigo-600 border-indigo-200' : 'bg-sky-50 text-sky-600 border-sky-200'
           }`}>
             <ArrowUpRight className="w-4 h-4 stroke-[3]" />
@@ -285,7 +285,7 @@ export default function BentoCards({
           </div>
           <div className="mt-6 flex flex-col items-start gap-2">
 
-            <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs transition-all duration-300 flex items-center gap-1 group-hover:scale-105 ${
+            <span className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border-2 shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
               isNationalDayTheme
                 ? 'text-red-800 bg-red-50 group-hover:bg-red-100/90 border-red-200/80'
                 : 'text-sky-700 bg-sky-50 group-hover:bg-sky-100/90 border-sky-200/80'
@@ -316,7 +316,7 @@ export default function BentoCards({
         }}
         whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
-        className={`md:col-span-3 bg-white overflow-hidden rounded-[28px] relative group p-6 flex flex-col justify-between min-h-[175px] transition-all duration-300 ${cardBorderClass}`}
+        className={`md:col-span-3 bg-white overflow-hidden rounded-[28px] relative group p-6 flex flex-col justify-between min-h-[175px] transition-colors duration-300 ${cardBorderClass}`}
       >
         <div className={`absolute top-0 right-0 w-44 h-44 rounded-full -mr-12 -mt-12 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isNationalDayTheme ? 'bg-gradient-to-br from-amber-300/40 via-red-200/30 to-rose-100/10' : 'bg-gradient-to-br from-purple-200/40 via-indigo-200/30 to-pink-100/10'
@@ -342,7 +342,7 @@ export default function BentoCards({
                 </span>
               </div>
             </div>
-            <div className={`text-[12px] font-mono font-black px-3 py-2 rounded-xl border-2 shadow-xs transition-all duration-300 flex items-center gap-1 group-hover:scale-105 ${
+            <div className={`text-[12px] font-mono font-black px-3 py-2 rounded-xl border-2 shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
               isNationalDayTheme 
                 ? 'text-red-800 bg-red-50 group-hover:bg-red-100/90 border-red-200/80' 
                 : 'text-purple-700 bg-purple-50 group-hover:bg-purple-100/90 border-purple-200/80'
@@ -353,7 +353,7 @@ export default function BentoCards({
           </div>
           
           <div className="flex items-center gap-5 mt-4">
-            <div className={`shrink-0 transition-all duration-300 ease-out group-hover:scale-110 ${
+            <div className={`shrink-0 transition-colors duration-300 ease-out group-hover:scale-110 ${
               isNationalDayTheme ? 'group-hover:drop-shadow-[0_0_12px_rgba(220,38,38,0.35)]' : 'group-hover:drop-shadow-[0_0_12px_rgba(168,85,247,0.35)]'
             }`}>
               <ProgressRadial 

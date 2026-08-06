@@ -33,7 +33,6 @@ export function Emblem29({ className = "" }: { className?: string }) {
       {/* 2/9 Interlocked Emblem Artwork */}
       <div className="relative flex items-center justify-center">
         {/* Soft glowing ambient aura behind the emblem */}
-        <div className="absolute inset-0 bg-amber-500/20 blur-3xl rounded-full pointer-events-none" />
 
         <svg
           viewBox="0 0 240 135"
@@ -60,7 +59,7 @@ export function Emblem29({ className = "" }: { className?: string }) {
           </defs>
 
           {/* Main 2 and 9 Graphic Group */}
-          <g filter={`url(#${emblemShadowId})`}>
+          <g >
             {/* Number 2 */}
             <path
               d="M 30 60 A 35 35 0 1 1 100 60 C 100 95 30 100 30 125 L 100 125"
@@ -82,7 +81,7 @@ export function Emblem29({ className = "" }: { className?: string }) {
             />
 
             {/* Red Star (Ngôi sao đỏ 5 cánh) in the middle between 2 and 9 */}
-            <g transform="translate(120, 75) scale(1.6)" filter={`url(#${starShadowId})`}>
+            <g transform="translate(120, 75) scale(1.6)" >
               <path
                 d="M 0 -13 L 3.8 -3.9 L 12.3 -2.7 L 6.2 3.4 L 7.6 11.8 L 0 7.8 L -7.6 11.8 L -6.2 3.4 L -12.3 -2.7 L -3.8 -3.9 Z"
                 fill="#DA251D"
