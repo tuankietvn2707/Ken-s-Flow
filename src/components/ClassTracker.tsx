@@ -599,9 +599,10 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
         </motion.div>
       </div>
 
-      <AnimatePresence>
-        {isFormOpen && createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+      {createPortal(
+        <AnimatePresence>
+          {isFormOpen && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
             {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -645,9 +646,7 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
                     <span className="font-semibold">{formError}</span>
                   </div>
                 </div>
-              )},
-          document.body
-        )
+              )}
               <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div className="space-y-1.5">
@@ -1353,8 +1352,10 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
             </div>
           </motion.div>
         </div>
-      , document.body)}
-    </AnimatePresence>
+      )}
+      </AnimatePresence>,
+      document.body
+    )}
 
       <motion.div 
         initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.2 }}
@@ -1598,9 +1599,10 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
       </Modal>
 
       {/* Archive Modal */}
-      <AnimatePresence>
-        {isArchiveModalOpen && onCloseArchiveModal && createPortal(
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+      {createPortal(
+        <AnimatePresence>
+          {isArchiveModalOpen && onCloseArchiveModal && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => { if(onCloseArchiveModal) onCloseArchiveModal(); setIsArchiveLoaded(false); }} />
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 w-full max-w-4xl border border-slate-100 flex flex-col max-h-[85vh]">
               <div className="flex justify-between items-center mb-5 shrink-0">
@@ -1690,8 +1692,10 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
               </div>
             </motion.div>
           </div>
-        , document.body)}
-      </AnimatePresence>
+        )}
+      </AnimatePresence>,
+      document.body
+    )}
 
     </div>
   );

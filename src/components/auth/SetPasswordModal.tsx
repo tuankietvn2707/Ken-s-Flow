@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { User, updatePassword } from 'firebase/auth';
@@ -41,7 +42,7 @@ export function SetPasswordModal({ user, onClose }: { user: User, onClose: () =>
     }
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
       <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 w-full max-w-sm border border-slate-100">
@@ -98,6 +99,7 @@ export function SetPasswordModal({ user, onClose }: { user: User, onClose: () =>
           </div>
         </form>
       </motion.div>
-    </div>
+    </div>,
+    document.body
   );
 }

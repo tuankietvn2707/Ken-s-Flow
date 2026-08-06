@@ -27,9 +27,6 @@ export function ThemeSettingsModal({
 }: ThemeSettingsModalProps) {
   const [activeTab, setActiveTab] = useState<'settings' | 'storage'>('settings');
 
-  if (!isOpen) return null;
-
-  
   const handleToggleFireworks = () => {
     setThemeSettings(prev => {
       const nextEnabled = prev.enableFireworks === false ? true : false;
@@ -87,12 +84,13 @@ export function ThemeSettingsModal({
     });
   };
 
-  return (
+  return createPortal(
     <AnimatePresence>
-      {createPortal(<div 
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
-        onClick={onClose}
-      >
+      {isOpen && (
+        <div 
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-[100] flex items-center justify-center p-4 overflow-y-auto"
+          onClick={onClose}
+        >
         <motion.div
           initial={{ scale: 0.95, y: 15, opacity: 0 }}
           animate={{ scale: 1, y: 0, opacity: 1 }}
@@ -613,7 +611,9 @@ export function ThemeSettingsModal({
             </button>
           </div>
         </motion.div>
-      </div>
-    , document.body)}</AnimatePresence>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 }

@@ -2243,8 +2243,10 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
       </div>
 
       {/* Assign Supplementary Homework Modal */}
-      <AnimatePresence>
-        {showAssignModal && createPortal(<div className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto sm:p-6">
+      {createPortal(
+        <AnimatePresence>
+          {showAssignModal && (
+            <div className="fixed inset-0 z-[100] flex items-start justify-center p-4 overflow-y-auto sm:p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowAssignModal(false)} />
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 w-full max-w-5xl border border-slate-100 my-4 sm:my-8">
               <div className="flex justify-between items-center mb-5 sticky top-0 bg-white/90 backdrop-blur z-10 py-2 -mt-2">
@@ -3039,9 +3041,11 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                 </div>
               </div>
             </motion.div>
-          </div>
-        , document.body)}
-      </AnimatePresence>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </div>
   );
 }
