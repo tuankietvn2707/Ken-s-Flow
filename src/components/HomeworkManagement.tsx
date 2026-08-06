@@ -22,12 +22,13 @@ const ensureQuizAudioData = async (questions: QuizQuestion[]): Promise<QuizQuest
   if (!questions || questions.length === 0) return questions;
   return Promise.all(
     questions.map(async (q) => {
-      if ((q.type === 'listen-fill' || q.type === 'audio') && q.correctText && !q.audioData) {
+      const textToPlay = q.correctText || q.questionText;
+      if ((q.type === 'listen-fill' || q.type === 'audio') && textToPlay && !q.audioData) {
         try {
           const res = await fetch('/api/tts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: q.correctText, gender: 'Female' })
+            body: JSON.stringify({ text: textToPlay, gender: 'Female' })
           });
           if (res.ok) {
             const data = await res.json();
@@ -372,7 +373,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
             if (draftAnswers[q.id] === q.correctOptionIndex) {
               correctCount++;
             }
-          } else if (qType === 'fill-blank') {
+          } else if (qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') {
             gradableCount++;
             const studentAns = String(draftAnswers[q.id] || '').trim().toLowerCase();
             const correctAns = String(q.correctText || '').trim().toLowerCase();
@@ -1101,7 +1102,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                                         ? (item.options || []) 
                                                         : [],
                                                     correctOptionIndex: type.id === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
-                                                    correctText: (type.id === 'fill-blank' || type.id === 'ordering') ? (item.correctText ?? '') : undefined,
+                                                    correctText: (type.id === 'fill-blank' || type.id === 'ordering' || type.id === 'listen-fill' || type.id === 'audio') ? (item.correctText ?? '') : undefined,
                                                     clozeAnswers: type.id === 'cloze' ? (item.clozeAnswers || ['']) : undefined
                                                   };
                                                 }
@@ -1451,7 +1452,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                 </div>
                               )}
 
-                              {qType === 'fill-blank' && (
+                              {(qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') && (
                                 <div className="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded w-fit font-bold mt-1">
                                   Đáp án chính xác: "{q.correctText || ''}"
                                 </div>
@@ -1770,7 +1771,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                           );
                                         })}
                                       </div>
-                                    ) : qType === 'fill-blank' ? (
+                                    ) : (qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') ? (
                                       <div className="p-2 rounded-lg bg-amber-50/20 border border-amber-100 font-bold text-amber-950">
                                         Đáp án nháp: "{studentAnswer || ''}"
                                       </div>
@@ -1868,12 +1869,13 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                     </div>
                                   </div>
                                 );
-                              } else if (qType === 'fill-blank') {
+                              } else if (qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') {
                                 const isCorrect = String(studentAnswer || '').trim().toLowerCase() === String(q.correctText || '').trim().toLowerCase();
+                                const typeLabel = qType === 'ordering' ? 'Sắp xếp câu' : (qType === 'listen-fill' ? 'Nghe & Chép' : 'Điền từ');
                                 return (
                                   <div key={q.id} className={`p-3 rounded-xl border text-xs ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
                                     <p className="font-bold text-slate-800 mb-1.5">
-                                      Câu {qIndex + 1} (Điền từ): {q.questionText}
+                                      Câu {qIndex + 1} ({typeLabel}): {q.questionText}
                                     </p>
                                     <div className="space-y-1 text-[11px]">
                                       <div className={`p-2 rounded-lg border ${isCorrect ? 'bg-emerald-500/5 border-emerald-100 text-emerald-950 font-bold' : 'bg-rose-500/5 border-rose-100 text-rose-950 font-bold'}`}>
@@ -1972,13 +1974,21 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                       )}
                                     </div>
 
-                                    <div className="p-3 bg-white rounded-xl border border-slate-100 text-slate-700 text-xs sm:text-sm flex flex-col gap-2 shadow-xs">
-                                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Bản ghi âm bài nói của học sinh:</p>
-                                      {studentAnswer ? (
-                                        <audio src={String(studentAnswer)} controls className="w-full h-8" />
-                                      ) : (
-                                        <span className="text-slate-400 italic">Học sinh chưa ghi âm câu trả lời.</span>
+                                    <div className="p-3 bg-white rounded-xl border border-slate-100 text-slate-700 text-xs sm:text-sm flex flex-col gap-3 shadow-xs">
+                                      {q.audioData && (
+                                        <div className="flex flex-col gap-1.5 pb-2 border-b border-slate-100">
+                                          <p className="text-[10px] font-black text-indigo-400 uppercase tracking-wider">Audio tham khảo (Giọng mẫu):</p>
+                                          <audio src={q.audioData} controls className="w-full h-8" />
+                                        </div>
                                       )}
+                                      <div className="flex flex-col gap-1.5">
+                                        <p className="text-[10px] font-black text-emerald-500 uppercase tracking-wider">Bản ghi âm bài nói của học sinh:</p>
+                                        {studentAnswer ? (
+                                          <audio src={String(studentAnswer)} controls className="w-full h-8" />
+                                        ) : (
+                                          <span className="text-slate-400 italic">Học sinh chưa ghi âm câu trả lời.</span>
+                                        )}
+                                      </div>
                                     </div>
 
                                     {/* Interactive Grading Buttons */}
@@ -2543,7 +2553,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                                     ? (item.options || []) 
                                                     : [],
                                                 correctOptionIndex: type.id === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
-                                                correctText: (type.id === 'fill-blank' || type.id === 'ordering') ? (item.correctText ?? '') : undefined,
+                                                correctText: (type.id === 'fill-blank' || type.id === 'ordering' || type.id === 'listen-fill' || type.id === 'audio') ? (item.correctText ?? '') : undefined,
                                                 clozeAnswers: type.id === 'cloze' ? (item.clozeAnswers || ['']) : undefined
                                               };
                                             }

@@ -1589,7 +1589,7 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div className="relative overflow-hidden w-full grid" style={{ gridTemplateColumns: '1fr', gridTemplateRows: '1fr' }}>
+          <div className="relative overflow-hidden w-full grid" style={{ gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateRows: '1fr' }}>
             {/* Dashboard Tab */}
             {visitedTabs.has('dashboard') && (
               <motion.div
