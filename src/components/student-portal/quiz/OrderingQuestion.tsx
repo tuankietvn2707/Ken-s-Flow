@@ -25,6 +25,17 @@ export const OrderingQuestion: React.FC<Props> = ({
   playAudio,
   visualizerRefs
 }) => {
+  const shuffledOptions = React.useMemo(() => {
+    let opts = question.options || [];
+    if (type === 'ordering' && question.correctText) {
+      opts = question.correctText.split(/\s+/)
+        .map(w => w.trim().replace(/^[.,\/#!$%\^&\*;:{}=\-_`~()?]+|[.,\/#!$%\^&\*;:{}=\-_`~()?]+$/g, ""))
+        .filter(Boolean);
+      opts.sort(() => Math.random() - 0.5);
+    }
+    return opts;
+  }, [question.id, question.correctText, question.options, type]);
+
   const playSynthSound = (t: 'click') => {
     if (t === 'click') {
       soundEffects.playClick();
@@ -146,7 +157,7 @@ export const OrderingQuestion: React.FC<Props> = ({
         <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Hộp từ vựng xáo trộn</p>
         <div className="flex flex-wrap gap-2.5 p-4 bg-slate-50 rounded-2xl border border-slate-200 min-h-[90px] justify-center items-center">
           {(() => {
-            const options = question.options || [];
+            const options = shuffledOptions;
             const selectedWords = value ? String(value).split(' ').filter(Boolean) : [];
             
             const usedIndices: number[] = [];

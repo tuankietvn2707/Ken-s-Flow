@@ -18,6 +18,10 @@ import { playTextToSpeech } from '../utils/audioUtils';
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
 import { ThemeSettings } from './ThemeSettingsModal';
 
+const normalizeText = (text: string) => {
+  return text.trim().toLowerCase().replace(/[.,/#!$%^&*;:{}=\-_`~()?"']/g, "").replace(/\s{2,}/g, " ");
+};
+
 const ensureQuizAudioData = async (questions: QuizQuestion[]): Promise<QuizQuestion[]> => {
   if (!questions || questions.length === 0) return questions;
   return Promise.all(
@@ -207,10 +211,10 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
         if (studentAns === q.correctOptionIndex) {
           correctCount++;
         }
-      } else if (qType === 'fill-blank') {
+      } else if (qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') {
         totalPointsCount++;
-        const studentAns = String(cls.studentQuizSubmission?.answers?.[q.id] || '').trim().toLowerCase();
-        const correctAns = String(q.correctText || '').trim().toLowerCase();
+        const studentAns = normalizeText(String(cls.studentQuizSubmission?.answers?.[q.id] || ''));
+        const correctAns = normalizeText(String(q.correctText || ''));
         if (studentAns === correctAns) {
           correctCount++;
         }
@@ -223,8 +227,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
         const correctAnswers = q.clozeAnswers || [];
         correctAnswers.forEach((correctAns, idx) => {
           totalPointsCount++;
-          const studentWord = String(answersObj[idx] || '').trim().toLowerCase();
-          const correctWord = String(correctAns || '').trim().toLowerCase();
+          const studentWord = normalizeText(String(answersObj[idx] || ''));
+          const correctWord = normalizeText(String(correctAns || ''));
           if (studentWord === correctWord) {
             correctCount++;
           }
@@ -375,8 +379,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
             }
           } else if (qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') {
             gradableCount++;
-            const studentAns = String(draftAnswers[q.id] || '').trim().toLowerCase();
-            const correctAns = String(q.correctText || '').trim().toLowerCase();
+            const studentAns = normalizeText(String(draftAnswers[q.id] || ''));
+            const correctAns = normalizeText(String(q.correctText || ''));
             if (studentAns === correctAns) {
               correctCount++;
             }
@@ -387,8 +391,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
               const answers = q.clozeAnswers || [];
               answers.forEach((correctAns, idx) => {
                 gradableCount++;
-                const studentWord = String(obj[idx] || '').trim().toLowerCase();
-                const correctWord = String(correctAns || '').trim().toLowerCase();
+                const studentWord = normalizeText(String(obj[idx] || ''));
+                const correctWord = normalizeText(String(correctAns || ''));
                 if (studentWord === correctWord) {
                   correctCount++;
                 }
@@ -1870,13 +1874,18 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                   </div>
                                 );
                               } else if (qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') {
-                                const isCorrect = String(studentAnswer || '').trim().toLowerCase() === String(q.correctText || '').trim().toLowerCase();
+                                const isCorrect = normalizeText(String(studentAnswer || '')) === normalizeText(String(q.correctText || ''));
                                 const typeLabel = qType === 'ordering' ? 'Sắp xếp câu' : (qType === 'listen-fill' ? 'Nghe & Chép' : 'Điền từ');
                                 return (
                                   <div key={q.id} className={`p-3 rounded-xl border text-xs ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
                                     <p className="font-bold text-slate-800 mb-1.5">
                                       Câu {qIndex + 1} ({typeLabel}): {q.questionText}
                                     </p>
+                                    {qType === 'listen-fill' && q.audioData && (
+                                      <div className="mb-2">
+                                        <audio src={q.audioData} controls className="w-full h-8" />
+                                      </div>
+                                    )}
                                     <div className="space-y-1 text-[11px]">
                                       <div className={`p-2 rounded-lg border ${isCorrect ? 'bg-emerald-500/5 border-emerald-100 text-emerald-950 font-bold' : 'bg-rose-500/5 border-rose-100 text-rose-950 font-bold'}`}>
                                         Học sinh trả lời: "{studentAnswer || ''}" {isCorrect ? '✓' : '✗'}
@@ -1912,7 +1921,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                           const blankIdx = blankNum - 1;
                                           const studentWord = answersObj[blankIdx] || '';
                                           const correctWord = correctAnswers[blankIdx] || '';
-                                          const isCorrect = studentWord.trim().toLowerCase() === correctWord.trim().toLowerCase();
+                                          const isCorrect = normalizeText(studentWord) === normalizeText(correctWord);
 
                                           return (
                                             <span key={partIdx} className={`inline-block mx-1 my-0.5 px-2 py-0.5 rounded border transition-all align-middle font-bold ${
