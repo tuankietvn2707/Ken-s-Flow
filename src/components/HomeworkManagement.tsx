@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import React, { useState, useRef } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
-import { Volume2, BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw } from 'lucide-react';
+import { Volume2, BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw, Edit3, ArrowLeftRight, PenTool, Headphones, FileUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { downloadBase64File, safeAtob } from '../lib/utils';
@@ -17,6 +17,106 @@ import { playTextToSpeech } from '../utils/audioUtils';
 
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
 import { ThemeSettings } from './ThemeSettingsModal';
+
+export const QUESTION_TYPE_CONFIG: Record<string, {
+  label: string;
+  shortLabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+  color: string;
+  bgCard: string;
+  borderCard: string;
+  badgeBg: string;
+  badgeText: string;
+  numberBg: string;
+  activeBtnBg: string;
+  defaultPrompt?: string;
+}> = {
+  'multiple-choice': {
+    label: 'Trắc nghiệm',
+    shortLabel: 'Trắc nghiệm',
+    icon: CheckCircle2,
+    color: 'sky',
+    bgCard: 'bg-sky-50/30 border-sky-200/90 hover:border-sky-300',
+    borderCard: 'border-sky-200',
+    badgeBg: 'bg-sky-100 text-sky-800 border-sky-200',
+    badgeText: 'text-sky-800',
+    numberBg: 'bg-sky-600 text-white',
+    activeBtnBg: 'bg-sky-600 text-white border-sky-600 shadow-xs'
+  },
+  'fill-blank': {
+    label: 'Điền từ',
+    shortLabel: 'Điền từ',
+    icon: Edit3,
+    color: 'emerald',
+    bgCard: 'bg-emerald-50/30 border-emerald-200/90 hover:border-emerald-300',
+    borderCard: 'border-emerald-200',
+    badgeBg: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    badgeText: 'text-emerald-800',
+    numberBg: 'bg-emerald-600 text-white',
+    activeBtnBg: 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+  },
+  'cloze': {
+    label: 'Đoạn văn điền từ',
+    shortLabel: 'Đoạn văn',
+    icon: FileText,
+    color: 'purple',
+    bgCard: 'bg-purple-50/30 border-purple-200/90 hover:border-purple-300',
+    borderCard: 'border-purple-200',
+    badgeBg: 'bg-purple-100 text-purple-800 border-purple-200',
+    badgeText: 'text-purple-800',
+    numberBg: 'bg-purple-600 text-white',
+    activeBtnBg: 'bg-purple-600 text-white border-purple-600 shadow-xs'
+  },
+  'ordering': {
+    label: 'Sắp xếp câu',
+    shortLabel: 'Sắp xếp',
+    icon: ArrowLeftRight,
+    color: 'amber',
+    bgCard: 'bg-amber-50/30 border-amber-200/90 hover:border-amber-300',
+    borderCard: 'border-amber-200',
+    badgeBg: 'bg-amber-100 text-amber-800 border-amber-200',
+    badgeText: 'text-amber-800',
+    numberBg: 'bg-amber-600 text-white',
+    activeBtnBg: 'bg-amber-600 text-white border-amber-600 shadow-xs'
+  },
+  'essay': {
+    label: 'Tự luận',
+    shortLabel: 'Tự luận',
+    icon: PenTool,
+    color: 'teal',
+    bgCard: 'bg-teal-50/30 border-teal-200/90 hover:border-teal-300',
+    borderCard: 'border-teal-200',
+    badgeBg: 'bg-teal-100 text-teal-800 border-teal-200',
+    badgeText: 'text-teal-800',
+    numberBg: 'bg-teal-600 text-white',
+    activeBtnBg: 'bg-teal-600 text-white border-teal-600 shadow-xs'
+  },
+  'audio': {
+    label: 'Ghi âm',
+    shortLabel: 'Ghi âm',
+    icon: Mic,
+    color: 'rose',
+    bgCard: 'bg-rose-50/30 border-rose-200/90 hover:border-rose-300',
+    borderCard: 'border-rose-200',
+    badgeBg: 'bg-rose-100 text-rose-800 border-rose-200',
+    badgeText: 'text-rose-800',
+    numberBg: 'bg-rose-600 text-white',
+    activeBtnBg: 'bg-rose-600 text-white border-rose-600 shadow-xs'
+  },
+  'listen-fill': {
+    label: 'Nghe & Chép chính tả',
+    shortLabel: 'Nghe & Chép',
+    icon: Headphones,
+    color: 'indigo',
+    bgCard: 'bg-indigo-50/30 border-indigo-200/90 hover:border-indigo-300',
+    borderCard: 'border-indigo-200',
+    badgeBg: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    badgeText: 'text-indigo-800',
+    numberBg: 'bg-indigo-600 text-white',
+    activeBtnBg: 'bg-indigo-600 text-white border-indigo-600 shadow-xs',
+    defaultPrompt: 'Lắng nghe và chép lại câu tiếng Anh chính xác:'
+  }
+};
 
 const normalizeText = (text: string) => {
   return text.trim().toLowerCase().replace(/[.,/#!$%^&*;:{}=\-_`~()?"']/g, "").replace(/\s{2,}/g, " ");
@@ -131,20 +231,27 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
       
       const newQuestions = generatedQuestions.map((q: any) => {
         let opts = q.options;
-        if (q.type === 'ordering') {
+        const qType = q.type || 'multiple-choice';
+        let qText = q.questionText || '';
+        if (qType === 'ordering') {
           if (!opts || opts.length === 0) {
             const text = q.correctText || '';
             opts = text.split(/\s+/).map((w: string) => w.trim().replace(/^[.,\/#!$%\^&\*;:{}=\-_`~()?]+|[.,\/#!$%\^&\*;:{}=\-_`~()?]+$/g, "")).filter((w: string) => w !== '');
           }
-        } else if (q.type === 'multiple-choice') {
+        } else if (qType === 'multiple-choice') {
           opts = q.options || ['', '', '', ''];
+        } else if (qType === 'listen-fill') {
+          opts = [];
+          if (!qText || qText === 'Lắng nghe và sắp xếp các từ thành câu đúng:') {
+            qText = 'Lắng nghe và chép lại câu tiếng Anh chính xác:';
+          }
         } else {
           opts = q.options || [];
         }
         return {
           id: crypto.randomUUID(),
-          type: q.type || 'multiple-choice',
-          questionText: q.questionText || '',
+          type: qType,
+          questionText: qText,
           options: opts,
           correctOptionIndex: q.correctOptionIndex || 0,
           correctText: q.correctText || '',
@@ -1060,11 +1167,14 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                           <div className="space-y-3">
                             {quizQuestions.map((q, qIndex) => {
                               const currentType = q.type || 'multiple-choice';
+                              const typeConfig = QUESTION_TYPE_CONFIG[currentType] || QUESTION_TYPE_CONFIG['multiple-choice'];
+                              const TypeIcon = typeConfig.icon;
                               return (
-                                <div key={q.id} className="bg-white border border-slate-100 rounded-xl p-3 relative space-y-2.5 shadow-xs">
-                                  <div className="flex justify-between items-center border-b border-slate-50 pb-1.5">
-                                    <span className="text-[11px] font-black text-sky-700 uppercase tracking-wider">
-                                      Câu {qIndex + 1}
+                                <div key={q.id} className={`${typeConfig.bgCard} ${typeConfig.borderCard} border rounded-xl p-3 relative space-y-2.5 shadow-xs transition-all`}>
+                                  <div className="flex justify-between items-center border-b border-slate-100 pb-1.5">
+                                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${typeConfig.numberBg}`}>
+                                      <TypeIcon className="w-3 h-3" />
+                                      Câu {qIndex + 1}: {typeConfig.label}
                                     </span>
                                     <button
                                       type="button"
@@ -1079,47 +1189,48 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
 
                                   <div className="space-y-1">
                                     <label className="text-[10px] font-bold text-slate-400">Loại câu hỏi</label>
-                                    <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
-                                      {[
-                                        { id: 'multiple-choice', label: 'Trắc nghiệm' },
-                                        { id: 'fill-blank', label: 'Điền từ' },
-                                        { id: 'cloze', label: 'Đoạn văn' },
-                                        { id: 'ordering', label: 'Sắp xếp câu' },
-                                        { id: 'essay', label: 'Tự luận' },
-                                        { id: 'audio', label: 'Ghi âm' },
-                                    { id: 'listen-fill', label: 'Nghe & Điền' }
-                                      ].map(type => {
-                                        const isSelected = currentType === type.id;
+                                    <div className="grid grid-cols-2 sm:grid-cols-7 gap-1">
+                                      {Object.entries(QUESTION_TYPE_CONFIG).map(([typeId, cfg]) => {
+                                        const isSelected = currentType === typeId;
+                                        const ItemIcon = cfg.icon;
                                         return (
                                           <button
-                                            key={type.id}
+                                            key={typeId}
                                             type="button"
                                             onClick={() => {
                                               setQuizQuestions(prev => prev.map((item, idx) => {
                                                 if (idx === qIndex) {
+                                                  let qText = item.questionText;
+                                                  if (typeId === 'listen-fill') {
+                                                    if (!qText || qText === 'Lắng nghe và sắp xếp các từ thành câu đúng:') {
+                                                      qText = 'Lắng nghe và chép lại câu tiếng Anh chính xác:';
+                                                    }
+                                                  }
                                                   return {
                                                     ...item,
-                                                    type: type.id as any,
-                                                    options: type.id === 'multiple-choice' 
+                                                    type: typeId as any,
+                                                    questionText: qText,
+                                                    options: typeId === 'multiple-choice' 
                                                       ? (item.options || ['', '', '', '']) 
-                                                      : (type.id === 'cloze' || type.id === 'ordering') 
+                                                      : (typeId === 'cloze' || typeId === 'ordering') 
                                                         ? (item.options || []) 
                                                         : [],
-                                                    correctOptionIndex: type.id === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
-                                                    correctText: (type.id === 'fill-blank' || type.id === 'ordering' || type.id === 'listen-fill' || type.id === 'audio') ? (item.correctText ?? '') : undefined,
-                                                    clozeAnswers: type.id === 'cloze' ? (item.clozeAnswers || ['']) : undefined
+                                                    correctOptionIndex: typeId === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
+                                                    correctText: (typeId === 'fill-blank' || typeId === 'ordering' || typeId === 'listen-fill' || typeId === 'audio') ? (item.correctText ?? '') : undefined,
+                                                    clozeAnswers: typeId === 'cloze' ? (item.clozeAnswers || ['']) : undefined
                                                   };
                                                 }
                                                 return item;
                                               }));
                                             }}
-                                            className={`py-1 px-2 rounded-lg border text-[10px] font-bold transition-all cursor-pointer text-center ${
+                                            className={`py-1 px-1.5 rounded-lg border text-[10px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
                                               isSelected 
-                                                ? 'bg-sky-500 text-white border-sky-500 shadow-xs font-black'
+                                                ? cfg.activeBtnBg 
                                                 : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
                                             }`}
                                           >
-                                            {type.label}
+                                            <ItemIcon className="w-3 h-3 shrink-0" />
+                                            <span className="truncate">{cfg.shortLabel}</span>
                                           </button>
                                         );
                                       })}
@@ -1128,7 +1239,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
 
                                   <div className="space-y-1">
                                     <label className="text-[10px] font-bold text-slate-400">
-                                      {currentType === 'cloze' ? 'Đoạn văn đề bài (Sử dụng [1], [2]... để làm ô trống)' : currentType === 'listen-fill' ? 'Nội dung câu hỏi (Không bắt buộc, ví dụ: Hãy nghe và điền câu)' : 'Nội dung câu hỏi'}
+                                      {currentType === 'cloze' ? 'Đoạn văn đề bài (Sử dụng [1], [2]... để làm ô trống)' : currentType === 'listen-fill' ? 'Nội dung câu hỏi (Mặc định: Lắng nghe và chép lại câu tiếng Anh chính xác)' : 'Nội dung câu hỏi'}
                                     </label>
                                     {currentType === 'cloze' ? (
                                       <textarea
@@ -1139,18 +1250,18 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                           setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
                                         }}
                                         rows={3}
-                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-sky-400 bg-slate-50/30 resize-y"
+                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-sky-400 bg-white/80 resize-y"
                                       />
                                     ) : (
                                       <input
                                         type="text"
-                                        placeholder="Ví dụ: Tính 2 + 2 = ?"
+                                        placeholder={currentType === 'listen-fill' ? 'Lắng nghe và chép lại câu tiếng Anh chính xác:' : 'Ví dụ: Tính 2 + 2 = ?'}
                                         value={q.questionText}
                                         onChange={(e) => {
                                           const text = e.target.value;
                                           setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
                                         }}
-                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-sky-400 bg-slate-50/30"
+                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-sky-400 bg-white/80"
                                       />
                                     )}
                                   </div>
@@ -1226,10 +1337,10 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                       <div className="bg-indigo-50/50 border border-indigo-100 p-3 rounded-xl">
                                         <p className="text-xs font-bold text-indigo-900 flex items-center gap-1">
                                           <HelpCircle className="w-4 h-4 text-indigo-600 shrink-0" />
-                                          Hướng dẫn {currentType === 'ordering' ? 'Sắp xếp câu (Ordering)' : 'Nghe và Điền (Listen & Fill)'}
+                                          Hướng dẫn {currentType === 'ordering' ? 'Sắp xếp câu (Ordering)' : 'Nghe & Chép chính tả (Listen & Dictate)'}
                                         </p>
                                         <p className="text-[10.5px] text-indigo-700/90 font-medium mt-1 leading-relaxed">
-                                          {currentType === 'ordering' ? 'Nhập câu dịch tiếng Việt ở mục Nội dung câu hỏi. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.' : 'Hệ thống sẽ tự động chuyển câu tiếng Anh bên dưới thành âm thanh giọng đọc AI (TTS) khi học sinh làm bài. Bạn có thể bấm nút Phát thử bên dưới để kiểm tra âm thanh.'}
+                                          {currentType === 'ordering' ? 'Nhập câu dịch tiếng Việt ở mục Nội dung câu hỏi. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.' : 'Hệ thống sẽ tự động chuyển câu tiếng Anh bên dưới thành âm thanh giọng đọc AI (TTS) khi học sinh làm bài. Học sinh nghe audio và chép lại câu tiếng Anh chính xác.'}
                                         </p>
                                       </div>
                                       {currentType === 'listen-fill' && (
@@ -1277,7 +1388,9 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                           value={q.correctText || ''}
                                           onChange={(e) => {
                                             const text = e.target.value;
-                                            const words = text.split(/\s+/).map(w => w.trim().replace(/^[.,\/#!$%\^&\*;:{}=\-_`~()?]+|[.,\/#!$%\^&\*;:{}=\-_`~()?]+$/g, "")).filter(w => w !== '');
+                                            const words = currentType === 'ordering'
+                                              ? text.split(/\s+/).map(w => w.trim().replace(/^[.,\/#!$%\^&\*;:{}=\-_`~()?]+|[.,\/#!$%\^&\*;:{}=\-_`~()?]+$/g, "")).filter(w => w !== '')
+                                              : [];
                                             setQuizQuestions(prev => prev.map((item, idx) => {
                                               if (idx === qIndex) {
                                                 return { ...item, correctText: text, options: words };
@@ -1289,22 +1402,24 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                         />
                                       </div>
 
-                                      <div className="space-y-1">
-                                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                          Các từ trong hộp xáo trộn ({ (q.options || []).length } từ)
-                                        </label>
-                                        <div className="flex flex-wrap gap-1.5 p-2 bg-slate-50 rounded-xl border border-slate-100">
-                                          {(q.options || []).length === 0 ? (
-                                            <span className="text-[10px] text-slate-400 italic">Nhập đáp án tiếng Anh để tự động tạo hộp từ...</span>
-                                          ) : (
-                                            (q.options || []).map((word, wIdx) => (
-                                              <span key={wIdx} className="px-2.5 py-1 bg-white border border-slate-200 text-xs font-bold text-indigo-950 rounded-lg shadow-2xs">
-                                                {word}
-                                              </span>
-                                            ))
-                                          )}
+                                      {currentType === 'ordering' && (
+                                        <div className="space-y-1">
+                                          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                            Các từ trong hộp xáo trộn ({ (q.options || []).length } từ)
+                                          </label>
+                                          <div className="flex flex-wrap gap-1.5 p-2 bg-slate-50 rounded-xl border border-slate-100">
+                                            {(q.options || []).length === 0 ? (
+                                              <span className="text-[10px] text-slate-400 italic">Nhập đáp án tiếng Anh để tự động tạo hộp từ...</span>
+                                            ) : (
+                                              (q.options || []).map((word, wIdx) => (
+                                                <span key={wIdx} className="px-2.5 py-1 bg-white border border-slate-200 text-xs font-bold text-indigo-950 rounded-lg shadow-2xs">
+                                                  {word}
+                                                </span>
+                                              ))
+                                            )}
+                                          </div>
                                         </div>
-                                      </div>
+                                      )}
                                     </div>
                                   )}
 
@@ -2516,11 +2631,14 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                       <div className="space-y-4">
                         {quizQuestions.map((q, qIndex) => {
                           const currentType = q.type || 'multiple-choice';
+                          const typeConfig = QUESTION_TYPE_CONFIG[currentType] || QUESTION_TYPE_CONFIG['multiple-choice'];
+                          const TypeIcon = typeConfig.icon;
                           return (
-                            <div key={q.id} className="bg-white/80 backdrop-blur-xl border border-slate-100 rounded-2xl p-4 relative space-y-3 shadow-sm hover:shadow-md transition-shadow">
-                              <div className="flex justify-between items-center border-b border-slate-50 pb-2">
-                                <span className="text-xs font-black text-sky-700 uppercase tracking-wider">
-                                  Câu hỏi {qIndex + 1}
+                            <div key={q.id} className={`${typeConfig.bgCard} ${typeConfig.borderCard} border rounded-2xl p-4 relative space-y-3 shadow-sm hover:shadow-md transition-all`}>
+                              <div className="flex justify-between items-center border-b border-slate-100 pb-2">
+                                <span className={`px-2.5 py-0.5 rounded-md text-xs font-black uppercase tracking-wider flex items-center gap-1.5 ${typeConfig.numberBg}`}>
+                                  <TypeIcon className="w-3.5 h-3.5" />
+                                  Câu hỏi {qIndex + 1}: {typeConfig.label}
                                 </span>
                                 <button
                                   type="button"
@@ -2535,47 +2653,48 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
 
                               <div className="space-y-1.5">
                                 <label className="text-[11px] font-bold text-slate-400">Loại câu hỏi</label>
-                                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
-                                  {[
-                                    { id: 'multiple-choice', label: 'Trắc nghiệm' },
-                                    { id: 'fill-blank', label: 'Điền từ' },
-                                    { id: 'cloze', label: 'Đoạn văn điền từ' },
-                                    { id: 'ordering', label: 'Sắp xếp câu' },
-                                    { id: 'essay', label: 'Tự luận' },
-                                    { id: 'audio', label: 'Ghi âm' },
-                                    { id: 'listen-fill', label: 'Nghe & Chép chính tả' }
-                                  ].map(type => {
-                                    const isSelected = currentType === type.id;
+                                <div className="grid grid-cols-2 sm:grid-cols-7 gap-1">
+                                  {Object.entries(QUESTION_TYPE_CONFIG).map(([typeId, cfg]) => {
+                                    const isSelected = currentType === typeId;
+                                    const ItemIcon = cfg.icon;
                                     return (
                                       <button
-                                        key={type.id}
+                                        key={typeId}
                                         type="button"
                                         onClick={() => {
                                           setQuizQuestions(prev => prev.map((item, idx) => {
                                             if (idx === qIndex) {
+                                              let qText = item.questionText;
+                                              if (typeId === 'listen-fill') {
+                                                if (!qText || qText === 'Lắng nghe và sắp xếp các từ thành câu đúng:') {
+                                                  qText = 'Lắng nghe và chép lại câu tiếng Anh chính xác:';
+                                                }
+                                              }
                                               return {
                                                 ...item,
-                                                type: type.id as any,
-                                                options: type.id === 'multiple-choice' 
+                                                type: typeId as any,
+                                                questionText: qText,
+                                                options: typeId === 'multiple-choice' 
                                                   ? (item.options || ['', '', '', '']) 
-                                                  : (type.id === 'cloze' || type.id === 'ordering') 
+                                                  : (typeId === 'cloze' || typeId === 'ordering') 
                                                     ? (item.options || []) 
                                                     : [],
-                                                correctOptionIndex: type.id === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
-                                                correctText: (type.id === 'fill-blank' || type.id === 'ordering' || type.id === 'listen-fill' || type.id === 'audio') ? (item.correctText ?? '') : undefined,
-                                                clozeAnswers: type.id === 'cloze' ? (item.clozeAnswers || ['']) : undefined
+                                                correctOptionIndex: typeId === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
+                                                correctText: (typeId === 'fill-blank' || typeId === 'ordering' || typeId === 'listen-fill' || typeId === 'audio') ? (item.correctText ?? '') : undefined,
+                                                clozeAnswers: typeId === 'cloze' ? (item.clozeAnswers || ['']) : undefined
                                               };
                                             }
                                             return item;
                                           }));
                                         }}
-                                        className={`py-1.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center ${
+                                        className={`py-1 px-1.5 rounded-lg border text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
                                           isSelected 
-                                            ? 'bg-sky-500 text-white border-sky-500 shadow-sm font-extrabold'
+                                            ? cfg.activeBtnBg 
                                             : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
                                         }`}
                                       >
-                                        {type.label}
+                                        <ItemIcon className="w-3 h-3 shrink-0" />
+                                        <span className="truncate">{cfg.shortLabel}</span>
                                       </button>
                                     );
                                   })}
@@ -2584,7 +2703,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
 
                               <div className="space-y-1.5">
                                 <label className="text-[11px] font-bold text-slate-400">
-                                  {currentType === 'cloze' ? 'Đoạn văn đề bài (Dùng ký hiệu [1], [2], [3]... để làm ô trống)' : currentType === 'listen-fill' ? 'Nội dung câu hỏi (Không bắt buộc)' : 'Nội dung câu hỏi'}
+                                  {currentType === 'cloze' ? 'Đoạn văn đề bài (Dùng ký hiệu [1], [2], [3]... để làm ô trống)' : currentType === 'listen-fill' ? 'Nội dung câu hỏi (Mặc định: Lắng nghe và chép lại câu tiếng Anh chính xác)' : 'Nội dung câu hỏi'}
                                 </label>
                                 {currentType === 'cloze' ? (
                                   <textarea
@@ -2595,18 +2714,18 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                       setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
                                     }}
                                     rows={4}
-                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-slate-50/30 resize-y"
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-white/80 resize-y"
                                   />
                                 ) : (
                                   <input
                                     type="text"
-                                    placeholder="Ví dụ: Tính 2 + 2 = ?"
+                                    placeholder={currentType === 'listen-fill' ? 'Lắng nghe và chép lại câu tiếng Anh chính xác:' : 'Ví dụ: Tính 2 + 2 = ?'}
                                     value={q.questionText}
                                     onChange={(e) => {
                                       const text = e.target.value;
                                       setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
                                     }}
-                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-slate-50/30"
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-white/80"
                                   />
                                 )}
                               </div>
@@ -2682,10 +2801,10 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                   <div className="bg-indigo-50/50 border border-indigo-100 p-3 rounded-xl">
                                     <p className="text-xs font-bold text-indigo-900 flex items-center gap-1">
                                       <HelpCircle className="w-4 h-4 text-indigo-600 shrink-0" />
-                                      Hướng dẫn {currentType === 'ordering' ? 'Sắp xếp câu (Ordering)' : 'Nghe và Chép chính tả (Listen & Dictate)'}
+                                      Hướng dẫn {currentType === 'ordering' ? 'Sắp xếp câu (Ordering)' : 'Nghe & Chép chính tả (Listen & Dictate)'}
                                     </p>
                                     <p className="text-[10.5px] text-indigo-700/90 font-medium mt-1 leading-relaxed">
-                                      {currentType === 'ordering' ? 'Nhập câu dịch tiếng Việt ở mục Nội dung câu hỏi. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.' : 'Hệ thống sẽ tự động chuyển câu tiếng Anh bên dưới thành âm thanh giọng đọc AI (TTS) khi học sinh làm bài. Bạn có thể bấm nút Phát thử bên dưới để kiểm tra âm thanh.'}
+                                      {currentType === 'ordering' ? 'Nhập câu dịch tiếng Việt ở mục Nội dung câu hỏi. Nhập câu tiếng Anh hoàn chỉnh, chính xác ở ô dưới đây. Hệ thống sẽ tự động tách câu thành các từ xáo trộn để học viên sắp xếp.' : 'Hệ thống sẽ tự động chuyển câu tiếng Anh bên dưới thành âm thanh giọng đọc AI (TTS) khi học sinh làm bài. Học sinh nghe audio và chép lại câu tiếng Anh chính xác.'}
                                     </p>
                                   </div>
                                   {currentType === 'listen-fill' && (
@@ -2733,7 +2852,9 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                       value={q.correctText || ''}
                                       onChange={(e) => {
                                         const text = e.target.value;
-                                        const words = text.split(/\s+/).map(w => w.trim().replace(/^[.,\/#!$%\^&\*;:{}=\-_`~()?]+|[.,\/#!$%\^&\*;:{}=\-_`~()?]+$/g, "")).filter(w => w !== '');
+                                        const words = currentType === 'ordering'
+                                          ? text.split(/\s+/).map(w => w.trim().replace(/^[.,\/#!$%\^&\*;:{}=\-_`~()?]+|[.,\/#!$%\^&\*;:{}=\-_`~()?]+$/g, "")).filter(w => w !== '')
+                                          : [];
                                         setQuizQuestions(prev => prev.map((item, idx) => {
                                           if (idx === qIndex) {
                                             return { ...item, correctText: text, options: words };
@@ -2745,22 +2866,24 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                     />
                                   </div>
 
-                                  <div className="space-y-1">
-                                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                                      Các từ trong hộp xáo trộn ({ (q.options || []).length } từ)
-                                    </label>
-                                    <div className="flex flex-wrap gap-1.5 p-2 bg-slate-50 rounded-xl border border-slate-100">
-                                      {(q.options || []).length === 0 ? (
-                                        <span className="text-xs text-slate-400 italic">Nhập đáp án tiếng Anh để tự động tạo hộp từ...</span>
-                                      ) : (
-                                        (q.options || []).map((word, wIdx) => (
-                                          <span key={wIdx} className="px-2.5 py-1 bg-white border border-slate-200 text-xs font-bold text-indigo-950 rounded-lg shadow-2xs">
-                                            {word}
-                                          </span>
-                                        ))
-                                      )}
+                                  {currentType === 'ordering' && (
+                                    <div className="space-y-1">
+                                      <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Các từ trong hộp xáo trộn ({ (q.options || []).length } từ)
+                                      </label>
+                                      <div className="flex flex-wrap gap-1.5 p-2 bg-slate-50 rounded-xl border border-slate-100">
+                                        {(q.options || []).length === 0 ? (
+                                          <span className="text-xs text-slate-400 italic">Nhập đáp án tiếng Anh để tự động tạo hộp từ...</span>
+                                        ) : (
+                                          (q.options || []).map((word, wIdx) => (
+                                            <span key={wIdx} className="px-2.5 py-1 bg-white border border-slate-200 text-xs font-bold text-indigo-950 rounded-lg shadow-2xs">
+                                              {word}
+                                            </span>
+                                          ))
+                                        )}
+                                      </div>
                                     </div>
-                                  </div>
+                                  )}
                                 </div>
                               )}
 

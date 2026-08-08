@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { toast } from 'sonner';
 import { 
   Banknote, PartyPopper, Flame, Zap, Coins, 
   Settings, Briefcase, Calendar as CalendarIcon, Trophy, Check, 
@@ -120,8 +121,26 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
   }, [paydayDay]);
 
   useEffect(() => {
-    localStorage.setItem('tutorflow_work_checkins', JSON.stringify(checkIns));
+    try {
+      localStorage.setItem('tutorflow_work_checkins', JSON.stringify(checkIns));
+    } catch (e) {
+      console.error('Error saving check-ins to localStorage:', e);
+    }
   }, [checkIns]);
+
+  // Sync across tabs/windows
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'tutorflow_work_checkins' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed)) setCheckIns(parsed);
+        } catch { /* ignore */ }
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   // Adjust shift times when shiftType changes in single form
   useEffect(() => {
@@ -262,7 +281,10 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
 
   // Quick 1-click Check-in Today (Full Day)
   const handleQuickCheckInToday = () => {
-    if (hasCheckedInToday) return;
+    if (hasCheckedInToday) {
+      toast.info('Bạn đã check-in ngày hôm nay rồi!');
+      return;
+    }
     const newEntry: WorkCheckIn = {
       id: `chk-${Date.now()}`,
       date: todayStr,
@@ -274,7 +296,14 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
       notes: 'Check-in ca công ty (Sáng + Chiều)',
       createdAt: new Date().toISOString(),
     };
-    setCheckIns(prev => [newEntry, ...prev]);
+    const nextList = [newEntry, ...checkIns];
+    setCheckIns(nextList);
+    try {
+      localStorage.setItem('tutorflow_work_checkins', JSON.stringify(nextList));
+    } catch (e) {
+      console.error(e);
+    }
+    toast.success(`Check-in thành công ngày hôm nay ${todayStr} (+8.0h)!`);
   };
 
   // Open single check-in modal
@@ -306,8 +335,9 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
     e.preventDefault();
     const hrs = parseFloat(formHoursWorked) || 8.0;
 
+    let nextList: WorkCheckIn[];
     if (editingCheckIn) {
-      setCheckIns(prev => prev.map(c => c.id === editingCheckIn.id ? {
+      nextList = checkIns.map(c => c.id === editingCheckIn.id ? {
         ...c,
         date: formDate,
         shiftType: formShiftType,
@@ -316,7 +346,8 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
         hoursWorked: hrs,
         workType: formWorkType,
         notes: formNotes,
-      } : c));
+      } : c);
+      toast.success('Đã cập nhật ca làm việc thành công!');
     } else {
       const newEntry: WorkCheckIn = {
         id: `chk-${Date.now()}`,
@@ -329,7 +360,15 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
         notes: formNotes,
         createdAt: new Date().toISOString(),
       };
-      setCheckIns(prev => [newEntry, ...prev]);
+      nextList = [newEntry, ...checkIns];
+      toast.success(`Ghi nhận check-in ngày ${formDate} (${hrs}h) thành công!`);
+    }
+
+    setCheckIns(nextList);
+    try {
+      localStorage.setItem('tutorflow_work_checkins', JSON.stringify(nextList));
+    } catch (err) {
+      console.error(err);
     }
 
     setIsCheckInModalOpen(false);
@@ -368,18 +407,31 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
     }));
 
     // Replace or merge entries for existing dates
-    setCheckIns(prev => {
-      const existingDatesSet = new Set(selectedBatchDates);
-      const filteredPrev = prev.filter(c => !existingDatesSet.has(c.date));
-      return [...newEntries, ...filteredPrev];
-    });
+    const existingDatesSet = new Set(selectedBatchDates);
+    const filteredPrev = checkIns.filter(c => !existingDatesSet.has(c.date));
+    const nextList = [...newEntries, ...filteredPrev];
 
+    setCheckIns(nextList);
+    try {
+      localStorage.setItem('tutorflow_work_checkins', JSON.stringify(nextList));
+    } catch (err) {
+      console.error(err);
+    }
+
+    toast.success(`Đã ghi nhận check-in thành công cho ${selectedBatchDates.length} ngày!`);
     setIsBatchModalOpen(false);
   };
 
   // Delete check-in
   const handleDeleteCheckIn = (id: string) => {
-    setCheckIns(prev => prev.filter(c => c.id !== id));
+    const nextList = checkIns.filter(c => c.id !== id);
+    setCheckIns(nextList);
+    try {
+      localStorage.setItem('tutorflow_work_checkins', JSON.stringify(nextList));
+    } catch (err) {
+      console.error(err);
+    }
+    toast.success('Đã xóa lượt check-in');
   };
 
   // Monthly statistics calculations
@@ -531,11 +583,11 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
         <div className="absolute inset-0 opacity-15 bg-[radial-gradient(circle_at_2px_2px,rgba(255,255,255,0.9)_1px,transparent_0)] [background-size:20px_20px] pointer-events-none"></div>
 
         {/* Top Header Controls Bar */}
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-6 border-b-2 border-white/20">
+        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5 pb-6 border-b-2 border-white/20">
           
           {/* Left Title & Tab Selector */}
-          <div className="flex items-center gap-4">
-            <div className={`w-16 h-16 sm:w-18 sm:h-18 rounded-[24px] border-4 border-b-[6px] flex items-center justify-center shrink-0 shadow-lg ${
+          <div className="flex items-center gap-3.5">
+            <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] border-4 border-b-[6px] flex items-center justify-center shrink-0 shadow-lg ${
               isNationalDayTheme
                 ? 'bg-[#ffff00] border-[#ffc107] border-b-[#da251d] text-[#da251d]'
                 : isPayday
@@ -543,19 +595,19 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
                 : 'bg-emerald-400 border-emerald-600 border-b-emerald-900 text-emerald-950'
             }`}>
               {isPayday ? (
-                <PartyPopper className={`w-8 h-8 sm:w-10 sm:h-10 ${isNationalDayTheme ? 'text-[#da251d]' : 'text-amber-950'}`} />
+                <PartyPopper className={`w-7 h-7 sm:w-9 sm:h-9 ${isNationalDayTheme ? 'text-[#da251d]' : 'text-amber-950'}`} />
               ) : (
-                <Banknote className={`w-8 h-8 sm:w-10 sm:h-10 ${isNationalDayTheme ? 'text-[#da251d]' : 'text-emerald-950'}`} />
+                <Banknote className={`w-7 h-7 sm:w-9 sm:h-9 ${isNationalDayTheme ? 'text-[#da251d]' : 'text-emerald-950'}`} />
               )}
             </div>
 
             <div>
-              <div className="flex items-center gap-2 flex-wrap mb-1">
+              <div className="flex items-center gap-2 flex-wrap mb-1.5">
                 {/* Active Mode Tabs */}
-                <div className="inline-flex bg-black/25 p-1 rounded-2xl border border-white/20">
+                <div className="inline-flex bg-black/25 p-1 rounded-2xl border border-white/20 backdrop-blur-xs">
                   <button
                     onClick={() => setActiveTab('countdown')}
-                    className={`px-3 py-1 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
                       activeTab === 'countdown'
                         ? (isNationalDayTheme ? 'bg-[#ffff00] text-[#da251d] shadow-sm' : 'bg-white text-emerald-900 shadow-sm')
                         : 'text-white/80 hover:text-white'
@@ -565,19 +617,19 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
                   </button>
                   <button
                     onClick={() => setActiveTab('checkin')}
-                    className={`px-3 py-1 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3 py-1 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                       activeTab === 'checkin'
                         ? (isNationalDayTheme ? 'bg-[#ffff00] text-[#da251d] shadow-sm' : 'bg-white text-emerald-900 shadow-sm')
                         : 'text-white/80 hover:text-white'
                     }`}
                   >
-                    <Clock className={`w-3.5 h-3.5 ${isNationalDayTheme ? 'text-[#da251d]' : 'text-amber-500'}`} />
+                    <Clock className={`w-3.5 h-3.5 ${isNationalDayTheme ? 'text-[#da251d]' : 'text-amber-300'}`} />
                     <span>Check-in Ca Sáng/Chiều</span>
                   </button>
                 </div>
 
-                <span className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${isNationalDayTheme ? 'bg-[#ffff00] text-[#da251d] border border-[#ffc107]' : 'bg-yellow-400 text-slate-900 border border-slate-900'} shadow-xs`}>
-                  Ngày 10 Hàng Tháng
+                <span className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full whitespace-nowrap ${isNationalDayTheme ? 'bg-[#ffff00] text-[#da251d] border border-[#ffc107]' : 'bg-yellow-400 text-slate-900 border border-slate-900'} shadow-xs`}>
+                  Ngày {paydayDay} Hàng Tháng
                 </span>
               </div>
 
@@ -588,63 +640,64 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
                 }
               </h2>
 
-              <p className={`text-xs sm:text-sm font-bold mt-0.5 flex items-center gap-2 ${isNationalDayTheme ? 'text-white/90' : isPayday ? 'text-amber-900/80' : 'text-emerald-100/90'}`}>
-                <span>Ngày nhận lương cố định: Ngày {paydayDay} hàng tháng</span>
-                <span className="w-1 h-1 rounded-full bg-current opacity-50"></span>
-                <span>Dự kiến: {timeLeft.targetDateFormatted}</span>
-              </p>
+              <div className={`text-xs sm:text-sm font-bold mt-1 flex items-center gap-2 flex-wrap ${isNationalDayTheme ? 'text-white/90' : isPayday ? 'text-amber-900/80' : 'text-emerald-100/90'}`}>
+                <span className="whitespace-nowrap">Lương cố định: <strong className="font-black text-amber-200">Ngày {paydayDay} hàng tháng</strong></span>
+                <span className="opacity-40">•</span>
+                <span className="whitespace-nowrap">Dự kiến nhận: <strong className="font-black text-yellow-300">{timeLeft.targetDateFormatted}</strong></span>
+              </div>
             </div>
           </div>
 
-          {/* Right Controls */}
-          <div className="relative flex items-center gap-2 sm:gap-3 w-full md:w-auto justify-end">
+          {/* Right Controls Bar */}
+          <div className="relative flex items-center gap-2 flex-wrap lg:flex-nowrap w-full lg:w-auto justify-start lg:justify-end">
             
             {/* Quick Check-in Today Button */}
             <button
               onClick={handleQuickCheckInToday}
               disabled={hasCheckedInToday}
-              className={`px-4 py-2.5 rounded-2xl font-black text-xs border-2 border-b-4 flex items-center gap-2 transition-transform duration-150 ease-out active:scale-95 cursor-pointer ${
+              className={`px-3.5 py-2.5 rounded-2xl font-black text-xs border-2 border-b-4 flex items-center gap-2 transition-all duration-150 active:scale-95 cursor-pointer whitespace-nowrap shrink-0 ${
                 hasCheckedInToday
-                  ? (isNationalDayTheme ? 'bg-red-950/60 text-yellow-200 border-red-800/80 cursor-default' : 'bg-emerald-900/40 text-emerald-200 border-emerald-700/50 cursor-default')
+                  ? (isNationalDayTheme ? 'bg-red-950/60 text-yellow-200 border-red-800/80 cursor-default' : 'bg-emerald-900/50 text-emerald-200 border-emerald-700/60 cursor-default')
                   : (isNationalDayTheme ? 'bg-[#ffff00] text-[#da251d] hover:bg-yellow-300 border-[#ffc107] border-b-[#b01e18] shadow-md' : 'bg-white text-emerald-900 hover:bg-emerald-50 border-white border-b-slate-300 shadow-md')
               }`}
               title="Check-in nhanh cả ngày hôm nay (8h)"
             >
-              <CheckCircle2 className={`w-4 h-4 ${hasCheckedInToday ? (isNationalDayTheme ? 'text-yellow-300' : 'text-emerald-300') : (isNationalDayTheme ? 'text-[#da251d]' : 'text-emerald-600')}`} />
+              <CheckCircle2 className={`w-4 h-4 shrink-0 ${hasCheckedInToday ? (isNationalDayTheme ? 'text-yellow-300' : 'text-emerald-300') : (isNationalDayTheme ? 'text-[#da251d]' : 'text-emerald-600')}`} />
               <span>{hasCheckedInToday ? 'Đã Check-in Hôm Nay ✓' : 'Check-in Cả Ngày (+8h)'}</span>
             </button>
 
             {/* Batch Check-in Button */}
             <button
               onClick={openBatchModal}
-              className="px-3.5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 border-2 border-amber-600 border-b-4 font-black text-xs flex items-center gap-1.5 cursor-pointer transition-transform duration-150 active:scale-95 shadow-md"
+              className="px-3.5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 border-2 border-amber-600 border-b-4 font-black text-xs flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-95 shadow-md whitespace-nowrap shrink-0"
               title="Chọn nhiều ngày cùng lúc để check-in"
             >
-              <CalendarDays className="w-4 h-4 text-amber-950" />
+              <CalendarDays className="w-4 h-4 text-amber-950 shrink-0" />
               <span>Chọn Nhiều Ngày</span>
             </button>
 
             {/* Settings Button */}
             <button
               onClick={() => setShowSettingsModal(true)}
-              className="p-2.5 rounded-2xl bg-white/15 hover:bg-white/25 border-2 border-white/30 text-white transition-transform duration-150 active:scale-95 cursor-pointer shadow-xs"
+              className="p-2.5 rounded-2xl bg-white/15 hover:bg-white/25 border-2 border-white/30 text-white transition-all duration-150 active:scale-95 cursor-pointer shadow-xs shrink-0 flex items-center gap-1.5 font-bold text-xs"
               title="Cài đặt ngày nhận lương"
             >
-              <Settings className="w-5 h-5" />
+              <Settings className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">Cài Đặt</span>
             </button>
 
             {/* Boost Button */}
             <button
               onClick={handleBoostEnergy}
-              className={`px-3.5 py-2.5 rounded-2xl font-black text-xs border-2 border-b-4 shadow-md flex items-center gap-1.5 cursor-pointer transition-transform duration-150 ease-out hover:-translate-y-0.5 active:translate-y-0 ${
+              className={`px-3 py-2.5 rounded-2xl font-black text-xs border-2 border-b-4 shadow-md flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-95 whitespace-nowrap shrink-0 ${
                 isSuperHype
                   ? 'bg-amber-300 border-amber-600 border-b-amber-800 text-amber-950'
                   : 'bg-amber-400 hover:bg-amber-300 text-amber-950 border-amber-600 border-b-amber-800'
               }`}
             >
-              <Zap className="w-4 h-4 text-amber-950 fill-amber-950" />
+              <Zap className="w-4 h-4 text-amber-950 fill-amber-950 shrink-0" />
               <span>Tăng Tốc</span>
-              {cheerCount > 0 && <span className="text-[10px] bg-amber-950 text-amber-300 px-1.5 py-0.5 rounded-full">+{cheerCount}</span>}
+              {cheerCount > 0 && <span className="text-[10px] bg-amber-950 text-amber-300 px-1.5 py-0.5 rounded-full font-extrabold">+{cheerCount}</span>}
             </button>
 
             {/* Floating particles */}
@@ -894,18 +947,18 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
             </div>
           </div>
 
-          <div className="w-full md:w-64 shrink-0">
-            <div className="flex justify-between items-center text-xs font-black mb-1 uppercase tracking-wider text-emerald-100">
-              <span className="flex items-center gap-1">
-                <Flame className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
-                Tiến độ nhận lương (Ngày {paydayDay} hàng tháng)
+          <div className="w-full lg:w-80 shrink-0">
+            <div className="flex justify-between items-center text-xs font-bold mb-1.5 text-emerald-100">
+              <span className="flex items-center gap-1.5 whitespace-nowrap">
+                <Flame className="w-3.5 h-3.5 text-amber-300 fill-amber-300 shrink-0" />
+                <span>Tiến độ nhận lương (Ngày {paydayDay})</span>
               </span>
-              <span className="text-yellow-300 font-black">{timeLeft.progressPercent}%</span>
+              <span className="text-yellow-300 font-black text-sm">{timeLeft.progressPercent}%</span>
             </div>
-            <div className="h-3.5 w-full bg-black/25 rounded-full border border-white/30 overflow-hidden p-0.5 relative">
+            <div className="h-3.5 w-full bg-black/30 rounded-full border border-white/30 overflow-hidden p-0.5 relative shadow-inner">
               <div
                 style={{ width: `${timeLeft.progressPercent}%` }}
-                className="h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full transition-all duration-300"
+                className="h-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-200 rounded-full transition-all duration-300 shadow-sm"
               />
             </div>
           </div>

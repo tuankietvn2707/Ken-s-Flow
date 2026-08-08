@@ -2,6 +2,7 @@ import express from "express";
 import path from "path";
 import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
+import OpenAI from "openai";
 
 dotenv.config();
 
@@ -34,25 +35,216 @@ function pcmToWav(pcmBuffer: Buffer, sampleRate: number = 24000, numChannels: nu
   return Buffer.concat([header, pcmBuffer]);
 }
 
+// Helpers Lấy danh sách API Keys
+function getGeminiKeys(): string[] {
+  const keys = [
+    process.env.USER_GEMINI_API_KEY,
+    process.env.GEMINI_API_KEY,
+    process.env.GEMINI_API_KEY_2,
+    process.env.GEMINI_API_KEY_BACKUP,
+    process.env.GEMINI_BACKUP_API_KEY
+  ].filter((k): k is string => !!k && k.trim() !== "");
+  
+  return Array.from(new Set(keys));
+}
+
+function getOpenAIKeys(): string[] {
+  const keys = [
+    process.env.OPENAI_API_KEY,
+    process.env.CHATGPT_API_KEY
+  ].filter((k): k is string => !!k && k.trim() !== "");
+
+  return Array.from(new Set(keys));
+}
+
+interface GenerateOptions {
+  prompt: string;
+  systemInstruction?: string;
+  fileData?: string; // Base64
+  fileType?: string; // MimeType
+  responseJson?: boolean;
+}
+
+// Hàm sinh nội dung đa Provider + đa Key với Tự động Luân chuyển/Dự phòng khi quá tải (Rate Limit / Quota Exceeded)
+async function generateContentWithFallback(options: GenerateOptions): Promise<string> {
+  const geminiKeys = getGeminiKeys();
+  const openaiKeys = getOpenAIKeys();
+
+  if (geminiKeys.length === 0 && openaiKeys.length === 0) {
+    throw new Error("Chưa tìm thấy API Key nào! Vui lòng thêm USER_GEMINI_API_KEY, GEMINI_API_KEY_BACKUP hoặc OPENAI_API_KEY vào Secrets / Environment Variables.");
+  }
+
+  const errors: string[] = [];
+
+  // 1. Thử lần lượt các Gemini Key (Key chính -> Key dự phòng 1 -> Key dự phòng 2)
+  for (let i = 0; i < geminiKeys.length; i++) {
+    const key = geminiKeys[i];
+    try {
+      console.log(`[AI Runner] Đang thử Gemini API Key ${i + 1}/${geminiKeys.length}...`);
+      const ai = new GoogleGenAI({
+        apiKey: key,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
+      });
+
+      let contents: any[] = [];
+      if (options.fileData && options.fileType && (options.fileType.startsWith('image/') || options.fileType === 'application/pdf')) {
+        let cleanBase64 = options.fileData;
+        if (cleanBase64.includes(',')) {
+          cleanBase64 = cleanBase64.split(',')[1];
+        }
+        cleanBase64 = cleanBase64.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
+        const padNeeded = (4 - (cleanBase64.length % 4)) % 4;
+        if (padNeeded > 0) cleanBase64 += '='.repeat(padNeeded);
+
+        contents = [{
+          role: 'user',
+          parts: [
+            { text: options.prompt },
+            { inlineData: { mimeType: options.fileType, data: cleanBase64 } }
+          ]
+        }];
+      } else {
+        contents = [{
+          role: 'user',
+          parts: [{ text: options.prompt }]
+        }];
+      }
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.5-flash',
+        contents,
+        config: {
+          systemInstruction: options.systemInstruction,
+          responseMimeType: options.responseJson ? "application/json" : undefined
+        }
+      });
+
+      if (response.text) {
+        console.log(`[AI Runner] Gemini API Key ${i + 1} xử lý thành công!`);
+        return response.text;
+      }
+    } catch (err: any) {
+      console.warn(`[AI Runner] Gemini Key ${i + 1} gặp lỗi/quá tải: ${err.message || err}`);
+      errors.push(`Gemini Key ${i + 1}: ${err.message || err}`);
+    }
+  }
+
+  // 2. Dự phòng chuyển sang ChatGPT (OpenAI API) khi tất cả các Gemini Key đều bị quá tải hoặc lỗi
+  for (let i = 0; i < openaiKeys.length; i++) {
+    const key = openaiKeys[i];
+    try {
+      console.log(`[AI Runner] Chuyển hướng dự phòng sang ChatGPT / OpenAI API Key ${i + 1}/${openaiKeys.length}...`);
+      const openai = new OpenAI({ apiKey: key });
+
+      let userContent: any = options.prompt;
+
+      if (options.fileData && options.fileType && options.fileType.startsWith('image/')) {
+        let cleanBase64 = options.fileData;
+        if (cleanBase64.includes(',')) {
+          cleanBase64 = cleanBase64.split(',')[1];
+        }
+        userContent = [
+          { type: 'text', text: options.prompt },
+          {
+            type: 'image_url',
+            image_url: { url: `data:${options.fileType};base64,${cleanBase64}` }
+          }
+        ];
+      }
+
+      const messages: any[] = [];
+      if (options.systemInstruction) {
+        messages.push({ role: 'system', content: options.systemInstruction });
+      }
+      messages.push({ role: 'user', content: userContent });
+
+      const completion = await openai.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages,
+        response_format: options.responseJson ? { type: 'json_object' } : undefined,
+      });
+
+      const text = completion.choices[0]?.message?.content;
+      if (text) {
+        console.log(`[AI Runner] ChatGPT / OpenAI API xử lý thành công!`);
+        return text;
+      }
+    } catch (err: any) {
+      console.warn(`[AI Runner] OpenAI Key ${i + 1} gặp lỗi: ${err.message || err}`);
+      errors.push(`OpenAI Key ${i + 1}: ${err.message || err}`);
+    }
+  }
+
+  throw new Error(`Tất cả các API Key dự phòng (Gemini & ChatGPT) đều thất bại hoặc quá tải. Chi tiết lỗi: ${errors.join('; ')}`);
+}
+
+// Hàm TTS đa Provider (Gemini TTS -> OpenAI TTS)
+async function generateTTSWithFallback(text: string, gender?: string): Promise<string> {
+  const geminiKeys = getGeminiKeys();
+  const openaiKeys = getOpenAIKeys();
+
+  let voiceName = gender === 'Male' ? 'Charon' : 'Aoede';
+  const errors: string[] = [];
+
+  // 1. Thử Gemini TTS
+  for (let i = 0; i < geminiKeys.length; i++) {
+    const key = geminiKeys[i];
+    try {
+      const ai = new GoogleGenAI({
+        apiKey: key,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
+      });
+      const ttsResp = await ai.models.generateContent({
+        model: "gemini-3.1-flash-tts-preview",
+        contents: [{ parts: [{ text }] }],
+        config: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName }
+            }
+          }
+        }
+      });
+      const inlineData = ttsResp.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+      if (inlineData?.data) {
+        const pcmBuffer = Buffer.from(inlineData.data, 'base64');
+        const wavBuffer = pcmToWav(pcmBuffer, 24000, 1, 16);
+        return wavBuffer.toString('base64');
+      }
+    } catch (err: any) {
+      console.warn(`[TTS Runner] Gemini TTS Key ${i + 1} gặp lỗi:`, err.message || err);
+      errors.push(`Gemini TTS Key ${i + 1}: ${err.message || err}`);
+    }
+  }
+
+  // 2. Dự phòng OpenAI TTS
+  for (let i = 0; i < openaiKeys.length; i++) {
+    const key = openaiKeys[i];
+    try {
+      console.log(`[TTS Runner] Chuyển hướng sang OpenAI TTS dự phòng...`);
+      const openai = new OpenAI({ apiKey: key });
+      const voice = gender === 'Male' ? 'onyx' : 'alloy';
+      const mp3Response = await openai.audio.speech.create({
+        model: "tts-1",
+        voice,
+        input: text,
+      });
+      const buffer = Buffer.from(await mp3Response.arrayBuffer());
+      return buffer.toString('base64');
+    } catch (err: any) {
+      console.warn(`[TTS Runner] OpenAI TTS Key ${i + 1} gặp lỗi:`, err.message || err);
+      errors.push(`OpenAI TTS Key ${i + 1}: ${err.message || err}`);
+    }
+  }
+
+  throw new Error(`Không thể khởi tạo âm thanh TTS (tất cả Gemini/ChatGPT API đều quá tải hoặc chưa cấu hình). Chi tiết: ${errors.join('; ')}`);
+}
+
 // API routes FIRST
 app.post("/api/generate-quiz", async (req, res) => {
   try {
     const { topic, fileData, fileType, count } = req.body;
-    
-    const apiKey = process.env.USER_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
-    
-    if (!apiKey) {
-      return res.status(401).json({ error: "Vui lòng cấu hình USER_GEMINI_API_KEY trong menu Settings > Environment Variables." });
-    }
-
-    const ai = new GoogleGenAI({ 
-      apiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        }
-      }
-    });
     
     const questionCount = count ? parseInt(count, 10) : 5;
     
@@ -116,93 +308,32 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
   }
 ]`;
 
-    let response;
-    
-    if (fileData && fileType && (fileType.startsWith('image/') || fileType === 'application/pdf')) {
-      let cleanBase64 = fileData;
-      if (cleanBase64.includes(',')) {
-        cleanBase64 = cleanBase64.split(',')[1];
-      }
-      cleanBase64 = cleanBase64.replace(/\s/g, '');
-      cleanBase64 = cleanBase64.replace(/-/g, '+').replace(/_/g, '/');
-      
-      const padNeeded = (4 - (cleanBase64.length % 4)) % 4;
-      if (padNeeded > 0) {
-        cleanBase64 += '='.repeat(padNeeded);
-      }
-
-      response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType: fileType,
-                  data: cleanBase64
-                }
-              }
-            ]
-          }
-        ],
-        config: {
-          systemInstruction,
-          responseMimeType: "application/json",
-        }
-      });
-    } else {
-      response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: prompt }]
-          }
-        ],
-        config: {
-          systemInstruction,
-          responseMimeType: "application/json",
-        }
-      });
-    }
-
-    const text = response.text;
-    if (!text) {
-      throw new Error("Không có phản hồi từ AI");
-    }
+    const rawText = await generateContentWithFallback({
+      prompt,
+      systemInstruction,
+      fileData,
+      fileType,
+      responseJson: true
+    });
 
     let quizData;
     try {
-      quizData = JSON.parse(text);
+      quizData = JSON.parse(rawText);
     } catch (e) {
-      const cleanedText = text.replace(/```json/g, '').replace(/```/g, '').trim();
+      const cleanedText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
       quizData = JSON.parse(cleanedText);
+    }
+
+    // Nếu JSON trả về bọc dưới mảng hoặc object { questions: [...] }
+    if (!Array.isArray(quizData) && quizData && Array.isArray((quizData as any).questions)) {
+      quizData = (quizData as any).questions;
     }
 
     if (Array.isArray(quizData)) {
       for (const q of quizData) {
         if ((q.type === 'listen-fill' || q.type === 'audio') && q.correctText && !q.audioData) {
           try {
-            const ttsResp = await ai.models.generateContent({
-              model: "gemini-3.1-flash-tts-preview",
-              contents: [{ parts: [{ text: q.correctText }] }],
-              config: {
-                responseModalities: ["AUDIO"],
-                speechConfig: {
-                  voiceConfig: {
-                    prebuiltVoiceConfig: { voiceName: "Aoede" }
-                  }
-                }
-              }
-            });
-            const inlineData = ttsResp.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-            if (inlineData?.data) {
-              const pcmBuffer = Buffer.from(inlineData.data, 'base64');
-              const wavBuffer = pcmToWav(pcmBuffer, 24000, 1, 16);
-              q.audioData = wavBuffer.toString('base64');
-            }
+            q.audioData = await generateTTSWithFallback(q.correctText);
           } catch (e) {
             console.warn("TTS pre-generation failed for quiz question:", e);
           }
@@ -213,11 +344,6 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
     res.json(quizData);
   } catch (error: any) {
     console.error("AI Generation error:", error);
-    
-    if (error.message && error.message.includes('API key not valid')) {
-       return res.status(401).json({ error: "API Key không hợp lệ. Vui lòng tạo key mới trên Google AI Studio và đặt tên là USER_GEMINI_API_KEY trong phần Secrets." });
-    }
-
     res.status(500).json({ error: error.message || "Lỗi khi tạo quiz bằng AI" });
   }
 });
@@ -226,11 +352,6 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
 app.post("/api/explain-question", async (req, res) => {
   try {
     const { question } = req.body;
-    const apiKey = process.env.USER_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return res.status(401).json({ error: "Vui lòng cấu hình USER_GEMINI_API_KEY" });
-    }
-    const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
     
     let questionText = question.questionText || "";
     let correctText = question.correctText || "";
@@ -250,12 +371,9 @@ Yêu cầu:
 - Bạn có thể dùng markdown để in đậm (**text**) hoặc gạch chân (__text__) các từ khóa quan trọng để học sinh dễ nhớ.
 - Tuyệt đối không sinh thêm câu hỏi hay đáp án khác, chỉ tập trung giải thích lý do.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [{ role: 'user', parts: [{ text: prompt }] }]
-    });
+    const explanation = await generateContentWithFallback({ prompt });
 
-    res.json({ explanation: response.text });
+    res.json({ explanation });
   } catch (error: any) {
     console.error("AI Explain error:", error);
     res.status(500).json({ error: error.message || "Lỗi AI" });
@@ -266,38 +384,11 @@ Yêu cầu:
 app.post("/api/tts", async (req, res) => {
   try {
     const { text, gender } = req.body;
-    const apiKey = process.env.USER_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return res.status(401).json({ error: "Vui lòng cấu hình USER_GEMINI_API_KEY" });
+    if (!text) {
+      return res.status(400).json({ error: "Thiếu văn bản cần tạo âm thanh." });
     }
-    const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
-    
-    let voiceName = gender === 'Male' ? 'Charon' : 'Aoede';
-    
-    const response = await ai.models.generateContent({
-      model: "gemini-3.1-flash-tts-preview",
-      contents: [{ parts: [{ text: text }] }],
-      config: {
-        responseModalities: ["AUDIO"],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName }
-          }
-        }
-      }
-    });
-    
-    const inlineData = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-    const base64Audio = inlineData?.data;
-    
-    if (base64Audio) {
-      const pcmBuffer = Buffer.from(base64Audio, 'base64');
-      const wavBuffer = pcmToWav(pcmBuffer, 24000, 1, 16);
-      const wavBase64 = wavBuffer.toString('base64');
-      res.json({ audioData: wavBase64 });
-    } else {
-      res.status(500).json({ error: "No audio generated" });
-    }
+    const audioData = await generateTTSWithFallback(text, gender);
+    res.json({ audioData });
   } catch (error: any) {
     console.error("TTS error:", error);
     res.status(500).json({ error: error.message || "Lỗi tạo TTS" });
@@ -305,7 +396,6 @@ app.post("/api/tts", async (req, res) => {
 });
 
 async function startServer() {
-
   const PORT = 3000;
 
   if (!process.env.VERCEL) {
