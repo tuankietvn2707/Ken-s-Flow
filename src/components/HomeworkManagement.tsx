@@ -15,6 +15,9 @@ import { StudentSelector } from './homework/StudentSelector';
 import { soundEffects } from '../utils/soundEffects';
 import { playTextToSpeech } from '../utils/audioUtils';
 
+import { FormattedHomeworkViewer } from './homework/FormattedHomeworkViewer';
+import { HomeworkTextEditor } from './homework/HomeworkTextEditor';
+
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
 import { ThemeSettings } from './ThemeSettingsModal';
 
@@ -184,6 +187,14 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
   const [assignTopic, setAssignTopic] = useState('');
   const [assignFile, setAssignFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
   const [assignError, setAssignError] = useState('');
+
+  // Mode assignment: 'text' (Paste Gemini / Rich Text), 'quiz' (Online Quiz), 'file' (Attachment)
+  const [assignHomeworkType, setAssignHomeworkType] = useState<'text' | 'quiz' | 'file'>('text');
+  const [assignText, setAssignText] = useState('');
+
+  // Edit mode assignment states
+  const [editHomeworkType, setEditHomeworkType] = useState<'text' | 'quiz' | 'file'>('text');
+  const [editText, setEditText] = useState('');
 
   // AI Quiz Generation states for Assign Modal
   const [quizGenFile, setQuizGenFile] = useState<{ name: string, data: string, type: string } | null>(null);
@@ -420,8 +431,20 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
     if (!cls) return;
     setEditTopic(cls.topic);
     setEditFile(cls.homeworkFile || null);
+    setEditText(cls.homeworkText || '');
     setQuizQuestions(cls.homeworkQuiz || []);
-    setEditHasQuiz(!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0);
+    
+    if (cls.homeworkText) {
+      setEditHomeworkType('text');
+      setEditHasQuiz(false);
+    } else if (cls.homeworkQuiz && cls.homeworkQuiz.length > 0) {
+      setEditHomeworkType('quiz');
+      setEditHasQuiz(true);
+    } else {
+      setEditHomeworkType('file');
+      setEditHasQuiz(false);
+    }
+
     setEditFileError('');
     setIsEditing(true);
     setShowDeleteConfirm(false);
@@ -434,22 +457,33 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
       setEditFileError('Vui lòng nhập chủ đề.');
       return;
     }
-    if (editHasQuiz && quizQuestions.length === 0) {
-      setEditFileError('Vui lòng thêm ít nhất một câu hỏi trắc nghiệm hoặc chọn hình thức File đính kèm.');
+
+    if (editHomeworkType === 'text' && !editText.trim()) {
+      setEditFileError('Vui lòng dán hoặc soạn nội dung đề bài văn bản.');
       return;
     }
-    if (!editHasQuiz && !editFile) {
+    if (editHomeworkType === 'quiz' && quizQuestions.length === 0) {
+      setEditFileError('Vui lòng thêm ít nhất một câu hỏi trắc nghiệm hoặc chọn hình thức khác.');
+      return;
+    }
+    if (editHomeworkType === 'file' && !editFile) {
       setEditFileError('Vui lòng đính kèm file bài tập.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const processedQuiz = editHasQuiz ? await ensureQuizAudioData(quizQuestions) : null as any;
+      const processedQuiz = editHomeworkType === 'quiz' ? await ensureQuizAudioData(quizQuestions) : null as any;
       const updatedClass: ClassSession = {
         ...cls,
         topic: editTopic.trim(),
-        homeworkFile: editHasQuiz ? null as any : (editFile || null as any),
+        homeworkText: editHomeworkType === 'text' ? editText.trim() : undefined,
+        homeworkFile: editHomeworkType === 'file' ? (editFile || null as any) : (editHomeworkType === 'text' ? {
+          name: `${editTopic.trim().replace(/[^a-zA-Z0-9_\-]/g, '_') || 'De_bai'}.txt`,
+          type: 'text/plain',
+          size: new Blob([editText]).size,
+          data: 'data:text/plain;charset=utf-8;base64,' + btoa(unescape(encodeURIComponent(editText)))
+        } : null as any),
         homeworkQuiz: processedQuiz
       };
       await updateClass(updatedClass);
@@ -919,41 +953,71 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                     {/* Format selector during editing */}
                     <div className="space-y-2">
                       <label className="block text-xs font-bold text-slate-500">Hình thức Bài tập về nhà</label>
-                      <div className="flex flex-wrap gap-3">
-                        <label className={`flex items-center gap-2 px-3 py-2 rounded-xl border transition-all cursor-pointer text-xs font-bold ${
-                          editHasQuiz 
-                            ? 'bg-sky-50 border-sky-200 text-sky-900 shadow-sm' 
-                            : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
-                        }`}>
-                          <input
-                            type="checkbox"
-                            checked={editHasQuiz}
-                            onChange={(e) => setEditHasQuiz(e.target.checked)}
-                            className="w-3.5 h-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
-                          />
-                          <span>Sử dụng trắc nghiệm trực tuyến</span>
-                        </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditHomeworkType('text')}
+                          className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border transition-all text-xs font-bold text-left ${
+                            editHomeworkType === 'text'
+                              ? 'bg-indigo-50 border-indigo-300 text-indigo-900 shadow-sm'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          <Sparkles className="w-4 h-4 text-indigo-500 shrink-0" />
+                          <div>
+                            <p className="font-bold">✦ Dán văn bản (Gemini)</p>
+                            <p className="text-[10px] text-slate-400 font-normal">Copy/Soạn giữ định dạng</p>
+                          </div>
+                        </button>
 
-                        <label className={`flex items-center gap-2 px-3 py-2 rounded-xl border transition-all cursor-pointer text-xs font-bold ${
-                          !editHasQuiz 
-                            ? 'bg-sky-50 border-sky-200 text-sky-900 shadow-sm' 
-                            : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
-                        }`}>
-                          <input
-                            type="checkbox"
-                            checked={!editHasQuiz}
-                            onChange={(e) => setEditHasQuiz(!e.target.checked)}
-                            className="w-3.5 h-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
-                          />
-                          <span>Đính kèm file đề bài</span>
-                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setEditHomeworkType('quiz')}
+                          className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border transition-all text-xs font-bold text-left ${
+                            editHomeworkType === 'quiz'
+                              ? 'bg-sky-50 border-sky-300 text-sky-900 shadow-sm'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          <FileText className="w-4 h-4 text-sky-500 shrink-0" />
+                          <div>
+                            <p className="font-bold">Soạn Quiz Online</p>
+                            <p className="text-[10px] text-slate-400 font-normal">Trắc nghiệm & điền từ</p>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setEditHomeworkType('file')}
+                          className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border transition-all text-xs font-bold text-left ${
+                            editHomeworkType === 'file'
+                              ? 'bg-sky-50 border-sky-300 text-sky-900 shadow-sm'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          <Paperclip className="w-4 h-4 text-sky-500 shrink-0" />
+                          <div>
+                            <p className="font-bold">Đính kèm File</p>
+                            <p className="text-[10px] text-slate-400 font-normal">Word, PDF, ZIP, Ảnh</p>
+                          </div>
+                        </button>
                       </div>
                     </div>
 
-                    {!editHasQuiz ? (
+                    {editHomeworkType === 'text' && (
+                      <div className="mt-3">
+                        <HomeworkTextEditor
+                          value={editText}
+                          onChange={setEditText}
+                          title="Nội dung đề bài tập (Copy từ Gemini / Word)"
+                        />
+                      </div>
+                    )}
+
+                    {editHomeworkType === 'file' && (
                       <div className="space-y-2">
                         <label className="block text-xs font-bold text-slate-500">
-                          File bài tập đính kèm (Word, PDF, ảnh... Max 500KB)
+                          File bài tập đính kèm (Word, PDF, ảnh... Max 50MB)
                         </label>
                         
                         {!editFile ? (
@@ -999,7 +1063,9 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                           accept=".doc,.docx,.pdf,.zip,image/*"
                         />
                       </div>
-                    ) : (
+                    )}
+
+                    {editHomeworkType === 'quiz' && (
                       <div className="space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10 max-h-[450px] overflow-y-auto">
                         <div className="flex flex-col gap-2.5 bg-white/90 backdrop-blur-xl p-3 rounded-2xl border border-sky-100/50 sticky top-0 z-10 shadow-sm sm:flex-row sm:justify-between sm:items-center">
                           <div className="flex justify-between items-center w-full sm:w-auto">
@@ -1535,8 +1601,18 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                 </div>
               ) : (
                 <div className="space-y-4">
+                  {/* If it is text/Gemini formatted homework */}
+                  {selectedClass.homeworkText && (
+                    <div className="mb-4">
+                      <FormattedHomeworkViewer
+                        content={selectedClass.homeworkText}
+                        title={`Đề bài: ${selectedClass.topic}`}
+                      />
+                    </div>
+                  )}
+
                   {/* If it is file homework */}
-                  {selectedClass.homeworkFile && (
+                  {selectedClass.homeworkFile && !selectedClass.homeworkText && (
                     <div>
                       <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">Đề bài đã giao:</h4>
                       <div className="bg-slate-50/50 rounded-2xl p-4 border border-slate-100 flex items-center justify-between">
@@ -2425,44 +2501,68 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                   <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
                     Hình thức Bài tập về nhà
                   </label>
-                  <div className="flex flex-wrap gap-4">
-                    <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
-                      hasHomeworkQuiz 
-                        ? 'bg-sky-50/50 border-sky-200 text-sky-900 shadow-sm' 
-                        : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
-                    }`}>
-                      <input
-                        type="checkbox"
-                        checked={hasHomeworkQuiz}
-                        onChange={(e) => setHasHomeworkQuiz(e.target.checked)}
-                        className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
-                      />
-                      <div className="text-left">
-                        <p className="text-xs font-bold">Giao bài tập trực tuyến</p>
-                        <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Soạn bộ câu hỏi trắc nghiệm, điền khuyết & tự luận</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setAssignHomeworkType('text')}
+                      className={`flex flex-col items-start p-3.5 rounded-2xl border transition-all cursor-pointer text-left ${
+                        assignHomeworkType === 'text'
+                          ? 'bg-indigo-50/80 border-indigo-300 text-indigo-950 shadow-sm ring-2 ring-indigo-500/20'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <Sparkles className="w-4 h-4 text-indigo-600" />
+                        <span className="text-xs font-black">✦ Dán văn bản (Gemini)</span>
                       </div>
-                    </label>
+                      <p className="text-[10px] text-slate-400 font-medium leading-tight">Copy/Dán trực tiếp văn bản, giữ nguyên định dạng</p>
+                    </button>
 
-                    <label className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border transition-all cursor-pointer select-none ${
-                      !hasHomeworkQuiz 
-                        ? 'bg-sky-50/50 border-sky-200 text-sky-900 shadow-sm' 
-                        : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
-                    }`}>
-                      <input
-                        type="checkbox"
-                        checked={!hasHomeworkQuiz}
-                        onChange={(e) => setHasHomeworkQuiz(!e.target.checked)}
-                        className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
-                      />
-                      <div className="text-left">
-                        <p className="text-xs font-bold">Thêm file đính kèm</p>
-                        <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Tải lên file PDF, Word hoặc Ảnh bài tập</p>
+                    <button
+                      type="button"
+                      onClick={() => setAssignHomeworkType('quiz')}
+                      className={`flex flex-col items-start p-3.5 rounded-2xl border transition-all cursor-pointer text-left ${
+                        assignHomeworkType === 'quiz'
+                          ? 'bg-sky-50/80 border-sky-300 text-sky-950 shadow-sm ring-2 ring-sky-500/20'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <FileText className="w-4 h-4 text-sky-600" />
+                        <span className="text-xs font-black">Soạn Quiz Online</span>
                       </div>
-                    </label>
+                      <p className="text-[10px] text-slate-400 font-medium leading-tight">Trắc nghiệm, tự luận & điền từ trực tuyến</p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setAssignHomeworkType('file')}
+                      className={`flex flex-col items-start p-3.5 rounded-2xl border transition-all cursor-pointer text-left ${
+                        assignHomeworkType === 'file'
+                          ? 'bg-sky-50/80 border-sky-300 text-sky-950 shadow-sm ring-2 ring-sky-500/20'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <Paperclip className="w-4 h-4 text-sky-600" />
+                        <span className="text-xs font-black">Thêm File đính kèm</span>
+                      </div>
+                      <p className="text-[10px] text-slate-400 font-medium leading-tight">Tải lên file PDF, Word, ZIP hoặc Ảnh</p>
+                    </button>
                   </div>
                 </div>
 
-                {hasHomeworkQuiz ? (
+                {assignHomeworkType === 'text' && (
+                  <div className="mt-4">
+                    <HomeworkTextEditor
+                      value={assignText}
+                      onChange={setAssignText}
+                      title="Nội dung bài tập (Dán từ Gemini / Word)"
+                    />
+                  </div>
+                )}
+
+                {assignHomeworkType === 'quiz' && (
                   <div className="space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10">
                     <div className="flex flex-col gap-2.5 bg-white/90 backdrop-blur-xl p-3 rounded-2xl border border-sky-100/50 sticky top-0 z-10 shadow-sm sm:flex-row sm:justify-between sm:items-center">
                       <div className="flex justify-between items-center w-full sm:w-auto">
@@ -3049,9 +3149,11 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                       </div>
                     )}
                   </div>
-                ) : (
+                )}
+
+                {assignHomeworkType === 'file' && (
                   <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-1.5">Homework File (Optional)</label>
+                    <label className="block text-sm font-bold text-slate-700 mb-1.5">File đính kèm (PDF, Word, Ảnh... Max 50MB)</label>
                     <div className="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center hover:bg-slate-50 transition-colors relative group">
                       <input
                         type="file"
@@ -3110,14 +3212,20 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                         toast.error(msg);
                         return;
                       }
-                      if (hasHomeworkQuiz && quizQuestions.length === 0) {
-                        const msg = 'Vui lòng thêm ít nhất một câu hỏi hoặc chuyển sang đính kèm file.';
+                      if (assignHomeworkType === 'text' && !assignText.trim()) {
+                        const msg = 'Vui lòng dán hoặc soạn nội dung đề bài tập.';
                         setAssignError(msg);
                         toast.error(msg);
                         return;
                       }
-                      if (!hasHomeworkQuiz && !assignFile) {
-                        const msg = 'Vui lòng tải lên tệp đính kèm bài tập (PDF, Word, Ảnh) hoặc chọn hình thức Trắc nghiệm trực tuyến.';
+                      if (assignHomeworkType === 'quiz' && quizQuestions.length === 0) {
+                        const msg = 'Vui lòng thêm ít nhất một câu hỏi hoặc dán văn bản bài tập.';
+                        setAssignError(msg);
+                        toast.error(msg);
+                        return;
+                      }
+                      if (assignHomeworkType === 'file' && !assignFile) {
+                        const msg = 'Vui lòng tải lên tệp đính kèm bài tập (PDF, Word, Ảnh) hoặc chọn dán văn bản.';
                         setAssignError(msg);
                         toast.error(msg);
                         return;
@@ -3132,7 +3240,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                           return 'hw_' + Math.random().toString(36).substring(2, 15) + '_' + Date.now().toString(36);
                         };
                         const newHomeworkId = generateUUID();
-                        const processedQuiz = hasHomeworkQuiz ? await ensureQuizAudioData(quizQuestions) : undefined;
+                        const processedQuiz = assignHomeworkType === 'quiz' ? await ensureQuizAudioData(quizQuestions) : undefined;
+                        
                         await addClass({
                           id: newHomeworkId,
                           studentId: assignStudentId,
@@ -3142,7 +3251,13 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                           topic: assignTopic,
                           isSupplementary: true,
                           isPaid: true,
-                          homeworkFile: (!hasHomeworkQuiz && assignFile) ? assignFile : undefined,
+                          homeworkText: assignHomeworkType === 'text' ? assignText.trim() : undefined,
+                          homeworkFile: assignHomeworkType === 'file' ? (assignFile || undefined) : (assignHomeworkType === 'text' ? {
+                            name: `${assignTopic.trim().replace(/[^a-zA-Z0-9_\-]/g, '_') || 'De_bai'}.txt`,
+                            type: 'text/plain',
+                            size: new Blob([assignText]).size,
+                            data: 'data:text/plain;charset=utf-8;base64,' + btoa(unescape(encodeURIComponent(assignText)))
+                          } : undefined),
                           homeworkQuiz: processedQuiz
                         });
                         
@@ -3166,6 +3281,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                         setAssignStudentId('');
                         setAssignTopic('');
                         setAssignFile(null);
+                        setAssignText('');
                         setQuizQuestions([]);
                         setHasHomeworkQuiz(false);
                         setQuizGenFile(null);

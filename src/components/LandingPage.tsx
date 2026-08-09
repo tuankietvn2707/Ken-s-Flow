@@ -166,7 +166,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
             {/* Version Badge */}
             <div className="hidden sm:flex items-center gap-1.5 ml-3 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>v1.18.8</span>
+              <span>v1.18.9</span>
             </div>
           </div>
 
@@ -1115,7 +1115,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-100 border border-slate-200 rounded-full select-none text-slate-700">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Version v1.18.8</span>
+              <span>Version v1.18.9</span>
             </div>
           </div>
         </div>

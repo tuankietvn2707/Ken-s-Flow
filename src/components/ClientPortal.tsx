@@ -17,6 +17,7 @@ import { Button } from './ui/Button';
 import { toast } from 'sonner';
 import { downloadBase64File } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
+import { FormattedHomeworkViewer } from './homework/FormattedHomeworkViewer';
 
 
 export default function ClientPortal({ tutorId, studentId }: Props) {
@@ -897,7 +898,16 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                            </div>
                          </div>
 
-                         {cls.homeworkFile && (
+                         {cls.homeworkText && (
+                           <div className="mt-6">
+                             <FormattedHomeworkViewer
+                               content={cls.homeworkText}
+                               title={`Đề bài tập: ${cls.topic}`}
+                             />
+                           </div>
+                         )}
+
+                         {cls.homeworkFile && !cls.homeworkText && (
                            <div className="mt-6 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 overflow-hidden">
                              <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 w-full">
                                <div className="p-3 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">
@@ -1296,7 +1306,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.18.8</span>
+          <span>Version v1.18.9</span>
         </div>
       </footer>
 
