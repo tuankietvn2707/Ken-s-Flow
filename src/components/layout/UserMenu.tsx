@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { History, Smartphone, Bell, Lock, LogOut, Volume2, Palette, Archive } from 'lucide-react';
+import { History, Smartphone, Bell, Lock, LogOut, Volume2, Palette, Archive, Rocket } from 'lucide-react';
 import { SetPasswordModal } from '../auth/SetPasswordModal';
 
 export function UserMenu({ 
@@ -11,7 +11,8 @@ export function UserMenu({
   onOpenNotificationSettings,
   onOpenSoundSettings,
   onOpenThemeSettings,
-  onOpenArchive
+  onOpenArchive,
+  onOpenAppUpdate
 }: { 
   user: any, 
   handleLogout: () => void, 
@@ -20,7 +21,8 @@ export function UserMenu({
   onOpenNotificationSettings?: () => void,
   onOpenSoundSettings?: () => void,
   onOpenThemeSettings?: () => void,
-  onOpenArchive?: () => void
+  onOpenArchive?: () => void,
+  onOpenAppUpdate?: () => void
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -166,6 +168,19 @@ export function UserMenu({
                 >
                   <div className="p-1.5 bg-red-100 rounded-lg text-red-600"><Palette className="w-4 h-4" /></div>
                   Cài đặt & Kho Theme
+                </button>
+              )}
+
+              {onOpenAppUpdate && (
+                <button
+                  onClick={() => {
+                    setIsOpen(false);
+                    onOpenAppUpdate();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-bold text-sky-700 hover:bg-sky-50 hover:text-sky-800 rounded-xl transition-colors cursor-pointer border-none bg-sky-50/60 my-0.5"
+                >
+                  <div className="p-1.5 bg-gradient-to-br from-sky-400 to-indigo-500 rounded-lg text-white shadow-xs"><Rocket className="w-4 h-4" /></div>
+                  Thông Báo Cập Nhật App
                 </button>
               )}
 

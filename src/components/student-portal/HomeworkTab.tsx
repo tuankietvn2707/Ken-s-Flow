@@ -43,6 +43,7 @@ interface HomeworkTabProps {
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   expandedHomeworkIds: Record<string, boolean>;
   setExpandedHomeworkIds: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+  isNationalDayTheme?: boolean;
 }
 
 export const getHomeworkStatusText = (cls: ClassSession) => {
@@ -130,6 +131,7 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
   fileInputRef,
   expandedHomeworkIds,
   setExpandedHomeworkIds,
+  isNationalDayTheme = false,
 }) => {
   // Loading transition states
   const [isLoadingScreen, setIsLoadingScreen] = React.useState(false);
@@ -230,20 +232,30 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
       </AnimatePresence>
 
       {homeworkSessions.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center border-2 border-slate-200 shadow-[0_6px_0_0_#cbd5e1]">
-          <FileText className="w-16 h-16 text-slate-200 mx-auto mb-4" />
-          <h3 className="text-lg font-black text-slate-700 mb-1">Chưa có bài tập nào</h3>
-          <p className="text-sm font-medium text-slate-400 max-w-sm mx-auto">
+        <div className={
+          isNationalDayTheme
+            ? "bg-gradient-to-br from-red-950/90 via-red-900/90 to-amber-950/90 rounded-3xl p-12 text-center border-2 border-[#ffc107]/60 shadow-xl text-white"
+            : "bg-white rounded-3xl p-12 text-center border-2 border-slate-200 shadow-[0_6px_0_0_#cbd5e1]"
+        }>
+          <FileText className={`w-16 h-16 mx-auto mb-4 ${isNationalDayTheme ? 'text-[#ffff00]/60' : 'text-slate-200'}`} />
+          <h3 className={`text-lg font-black mb-1 ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-700'}`}>Chưa có bài tập nào</h3>
+          <p className={`text-sm font-medium max-w-sm mx-auto ${isNationalDayTheme ? 'text-amber-200/80' : 'text-slate-400'}`}>
             Tuyệt vời! Hiện tại bạn không có bài tập về nhà nào cần hoàn thành.
           </p>
         </div>
       ) : (
         <div className="space-y-6">
           {/* HEADER ROW */}
-          <div className="flex items-center justify-between gap-4 bg-white/80 p-3 rounded-2xl border border-slate-200/60 shadow-xs flex-wrap">
+          <div className={
+            isNationalDayTheme
+              ? "flex items-center justify-between gap-4 bg-red-950/90 p-3 rounded-2xl border border-[#ffc107]/50 shadow-md text-white flex-wrap"
+              : "flex items-center justify-between gap-4 bg-white/80 p-3 rounded-2xl border border-slate-200/60 shadow-xs flex-wrap"
+          }>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black text-slate-400 uppercase tracking-wider bg-slate-100 px-2.5 py-1 rounded-md">Hiển thị</span>
-              <h3 className="text-sm font-black text-slate-800">Bài tập về nhà</h3>
+              <span className={`text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-md ${
+                isNationalDayTheme ? 'bg-red-900 text-[#ffff00] border border-[#ffc107]/40' : 'bg-slate-100 text-slate-400'
+              }`}>Hiển thị</span>
+              <h3 className={`text-sm font-black ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-800'}`}>Bài tập về nhà</h3>
             </div>
           </div>
           

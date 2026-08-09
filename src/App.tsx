@@ -35,6 +35,7 @@ import FinanceHistory from './components/FinanceHistory';
 import NotificationSettingsModal from './components/NotificationSettingsModal';
 import { SoundSettingsModal } from './components/SoundSettingsModal';
 import { ThemeSettingsModal, ThemeSettings } from './components/ThemeSettingsModal';
+import { AppUpdateModal } from './components/AppUpdateModal';
 import Fireworks from './components/dashboard/Fireworks';
 import { SharpStar } from './components/dashboard/NationalDayThemeBanner';
 
@@ -229,6 +230,7 @@ export default function App() {
   const [isGlobalHistoryOpen, setIsGlobalHistoryOpen] = useState(false);
   const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
   const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
+  const [isAppUpdateModalOpen, setIsAppUpdateModalOpen] = useState(false);
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(() => {
     try {
@@ -1500,6 +1502,7 @@ export default function App() {
                 onOpenNotificationSettings={() => setIsNotificationSettingsOpen(true)}
                 onOpenSoundSettings={() => setIsSoundSettingsOpen(true)}
                 onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                onOpenAppUpdate={() => setIsAppUpdateModalOpen(true)}
               />
             </div>
           </div>
@@ -1998,7 +2001,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.17.6</span>
+            <span>Version v1.18.8</span>
           </div>
         </footer>
       </main>
@@ -2028,6 +2031,12 @@ export default function App() {
         isOpen={isNotificationSettingsOpen}
         onClose={() => setIsNotificationSettingsOpen(false)}
         onSendImmediateTest={sendImmediateExpenseReminder}
+      />
+
+      <AppUpdateModal
+        isOpen={isAppUpdateModalOpen}
+        onClose={() => setIsAppUpdateModalOpen(false)}
+        tutorId={user?.uid}
       />
 
       <AnimatePresence>

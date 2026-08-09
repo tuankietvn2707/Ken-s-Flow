@@ -9,7 +9,7 @@ export function SharpStar(props: React.SVGProps<SVGSVGElement>) {
       fill="currentColor"
       {...props}
     >
-      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+      <path d="M 12 2 L 14.245 8.91 L 21.511 8.91 L 15.633 13.18 L 17.878 20.09 L 12 15.82 L 6.122 20.09 L 8.367 13.18 L 2.489 8.91 L 9.755 8.91 Z" />
     </svg>
   );
 }
@@ -83,7 +83,7 @@ export function Emblem29({ className = "" }: { className?: string }) {
             {/* Red Star (Ngôi sao đỏ 5 cánh) in the middle between 2 and 9 */}
             <g transform="translate(120, 75) scale(1.6)" >
               <path
-                d="M 0 -13 L 3.8 -3.9 L 12.3 -2.7 L 6.2 3.4 L 7.6 11.8 L 0 7.8 L -7.6 11.8 L -6.2 3.4 L -12.3 -2.7 L -3.8 -3.9 Z"
+                d="M 0 -13 L 2.919 -4.017 L 12.364 -4.017 L 4.723 1.534 L 7.641 10.517 L 0 4.966 L -7.641 10.517 L -4.723 1.534 L -12.364 -4.017 L -2.919 -4.017 Z"
                 fill="#DA251D"
                 stroke="#991B1B"
                 strokeWidth="0.8"

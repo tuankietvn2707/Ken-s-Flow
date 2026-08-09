@@ -7,13 +7,13 @@ import { db } from '../firebase';
 import { doc, getDoc, collection, getDocs, query, where, updateDoc, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy } from 'firebase/firestore';
 import { Student, ClassSession, PaymentSettings, formatVND } from '../types';
 import { 
-  BookOpen, Target, Gem, Shield, Calendar, CheckCircle2, XCircle, AlertCircle, TrendingUp, 
+  BookOpen, Target, Gem, Shield, Calendar, CalendarCheck, CheckCircle2, XCircle, AlertCircle, TrendingUp, 
   Wallet, ChevronLeft, ChevronRight, Paperclip, FileText, Upload, 
   X, Send, Star, MessageSquare, Clock, AlertTriangle, Download, Check,
   QrCode, CreditCard, Copy, ExternalLink, ShieldCheck, Maximize2, Bell, BellOff,
   Eye, EyeOff, Search, Award, Home, ChevronDown, User, MapPin, GraduationCap, Briefcase,
   Camera, ArrowUp, Smile, Sparkles, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Mic, Square,
-  Flame, Trophy, Coins, Volume2, DollarSign, Activity, Lock
+  Flame, Trophy, Coins, Volume2, DollarSign, Activity, Lock, Palette
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -35,6 +35,10 @@ import { HomeworkTab } from './student-portal/HomeworkTab';
 import { DuolingoQuiz } from './student-portal/DuolingoQuiz';
 import { MascotOwl } from './student-portal/MascotOwl';
 import { useSystemNotifications } from '../hooks/useSystemNotifications';
+import { ThemeSettingsModal, ThemeSettings } from './ThemeSettingsModal';
+import { StudentAppUpdateBanner } from './student-portal/StudentAppUpdateBanner';
+import { SharpStar } from './dashboard/NationalDayThemeBanner';
+import Fireworks from './dashboard/Fireworks';
 
 
 
@@ -90,6 +94,28 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [activePortalTab, setActivePortalTab] = useState<'home' | 'history' | 'homework' | 'payment' | 'profile'>('home');
   const [visitedPortalTabs, setVisitedPortalTabs] = useState<Set<string>>(new Set(['home']));
   const isInitialPortalTabMount = useRef(true);
+
+  // Theme Settings state for Student Portal
+  const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
+  const [themeSettings, setThemeSettings] = useState<ThemeSettings>(() => {
+    try {
+      const saved = localStorage.getItem('tutorflow_student_theme_settings') || localStorage.getItem('tutorflow_theme_settings');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return {
+      isNationalDayEnabled: true,
+      subStyle: 'classic-red',
+      activeThemeId: 'national-day'
+    };
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('tutorflow_student_theme_settings', JSON.stringify(themeSettings));
+    } catch (e) {}
+  }, [themeSettings]);
+
+  const isNationalDayActive = themeSettings.isNationalDayEnabled;
 
   useEffect(() => {
     if (isInitialPortalTabMount.current) {
@@ -1390,20 +1416,55 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   };
 
   return (
-    <div style={{ fontFamily: "'Nunito', sans-serif" }} className="min-h-screen bg-[#F7FAFF] bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-sky-50/40 via-[#F7FAFF] to-[#F7FAFF] pb-28 sm:pb-16 selection:bg-[#3D8BFF]/20 text-[#1B2745]">
-      {/* 1. TUTORFLOW PREMIUM CLEAN & STURDY WHITE HEADER */}
-      <header className="bg-white/80 backdrop-blur-xl border-b border-[#5A8CDC]/15 sticky top-0 z-40 px-4 md:px-6 py-3.5 md:py-4 shadow-[0_4px_12px_rgba(42,84,170,0.03)] pt-safe">
+    <div style={{ fontFamily: "'Nunito', sans-serif" }} className={`min-h-screen pb-28 sm:pb-16 selection:bg-[#3D8BFF]/20 relative transition-colors duration-300 ${
+      isNationalDayActive 
+        ? 'bg-[#da251d] text-white' 
+        : 'bg-[#F7FAFF] bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-sky-50/40 via-[#F7FAFF] to-[#F7FAFF] text-[#1B2745]'
+    }`}>
+      {/* Global Theme Backgrounds for National Day */}
+      {isNationalDayActive && (
+        <>
+          <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#da251d]">
+            <div className="absolute inset-0 flex items-center justify-center">
+              <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-30 animate-pulse" style={{ animationDuration: '4s' }} />
+            </div>
+          </div>
+          {themeSettings.enableFireworks !== false && <Fireworks zIndex={1} />}
+        </>
+      )}
+
+      {/* 1. TUTORFLOW PREMIUM HEADER */}
+      <header className={`sticky top-0 z-40 px-4 md:px-6 py-3.5 md:py-4 shadow-md pt-safe transition-all ${
+        isNationalDayActive 
+          ? 'bg-[#da251d]/90 backdrop-blur-xl border-b-2 border-[#ffc107]/40 text-white' 
+          : 'bg-white/80 backdrop-blur-xl border-b border-[#5A8CDC]/15'
+      }`}>
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 w-full">
           
           {/* LEFT: Logo & Brand */}
           <div className="flex items-center gap-2 shrink-0 md:w-1/4 justify-start">
-            <div className="bg-sky-50 border border-sky-200 p-1.5 rounded-xl shadow-xs">
-              <Wallet className="w-5 h-5 text-sky-500 animate-pulse" />
+            <div className={`p-1.5 rounded-xl shadow-xs border ${
+              isNationalDayActive ? 'bg-[#ffff00] border-[#ffc107]' : 'bg-sky-50 border-sky-200'
+            }`}>
+              {isNationalDayActive ? (
+                <SharpStar className="w-5 h-5 text-[#da251d] fill-[#da251d] animate-pulse" />
+              ) : (
+                <Wallet className="w-5 h-5 text-sky-500 animate-pulse" />
+              )}
             </div>
             <div className="text-left hidden md:block">
-              <span className="font-black text-xl tracking-tight bg-gradient-to-r from-sky-500 to-indigo-600 bg-clip-text text-transparent font-display block leading-none">
+              <span className={`font-black text-xl tracking-tight font-display block leading-none ${
+                isNationalDayActive 
+                  ? 'text-[#ffff00] drop-shadow-md' 
+                  : 'bg-gradient-to-r from-sky-500 to-indigo-600 bg-clip-text text-transparent'
+              }`}>
                 TutorFlow
               </span>
+              {isNationalDayActive && (
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-200 block mt-0.5">
+                  Cổng Học Viên 🇻🇳 2/9
+                </span>
+              )}
             </div>
           </div>
 
@@ -1427,14 +1488,26 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                       setCurrentPage(1);
                       if (tab.id === 'payment') setShowFee(true);
                     }}
-                    className={`relative flex items-center justify-center w-12 h-12 rounded-full transition-all duration-300 ease-out cursor-pointer outline-none border hover:scale-[1.08] hover:-translate-y-0.5 active:scale-95 shadow-[0_4px_12px_rgba(18,38,63,0.03),inset_0_2px_4px_rgba(255,255,255,0.5)] ${
-                      isActive ? 'bg-gradient-to-b from-white to-[#F8FCFF] border-[#3D8BFF]/20 shadow-[0_6px_16px_rgba(61,139,255,0.1),inset_0_2px_4px_rgba(255,255,255,0.9)]' : 'bg-white/40 backdrop-blur-md border-transparent hover:bg-white/60 hover:border-[#5A8CDC]/15'
+                    className={`relative flex items-center justify-center w-12 h-12 rounded-[18px] transition-all duration-200 ease-out cursor-pointer outline-none hover:-translate-y-0.5 active:translate-y-0.5 active:border-b-2 shadow-sm ${
+                      isActive 
+                        ? isNationalDayActive
+                          ? 'bg-[#ffff00] text-[#da251d] border-2 border-[#ffc107] border-b-[5px] border-b-amber-500 shadow-[0_6px_20px_rgba(255,255,0,0.4)] scale-[1.08]'
+                          : 'bg-gradient-to-b from-[#3D8BFF] to-[#2563EB] text-white border-2 border-[#3D8BFF] border-b-[5px] border-b-blue-800 shadow-md scale-[1.08]' 
+                        : isNationalDayActive
+                          ? 'bg-red-950/40 text-amber-100 hover:bg-red-900/60 hover:text-white border-2 border-red-800/40 border-b-4 border-b-red-950'
+                          : 'bg-white border-2 border-slate-200 border-b-4 border-b-slate-300 hover:border-slate-300 hover:border-b-slate-400'
                     }`}
                     title={tab.label}
                   >
-                    <Icon className={`w-5 h-5 stroke-[2] ${isActive ? tab.color : 'text-[#7A93B2]'}`} />
+                    <Icon className={`w-5 h-5 stroke-[2.5] ${
+                      isActive 
+                        ? isNationalDayActive ? 'text-[#da251d]' : 'text-white' 
+                        : isNationalDayActive ? 'text-amber-200' : 'text-[#3D8BFF]'
+                    }`} />
                     {!!tab.badge && tab.badge > 0 && (
-                      <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#3D8BFF] border-2 border-white rounded-full flex items-center justify-center text-[9px] font-black shadow-sm text-white">
+                      <span className={`absolute -top-1 -right-1 w-4 h-4 border-2 rounded-full flex items-center justify-center text-[9px] font-black shadow-sm ${
+                        isNationalDayActive ? 'bg-[#ffff00] text-[#da251d] border-[#da251d]' : 'bg-[#3D8BFF] text-white border-white'
+                      }`}>
                         {tab.badge > 9 ? '9+' : tab.badge}
                       </span>
                     )}
@@ -1447,21 +1520,42 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           {/* RIGHT: Stats & Notifications & Profile */}
           <div className="flex items-center gap-2 md:gap-2.5 shrink-0 md:w-1/4 justify-end">
             <div className="flex items-center gap-1.5 sm:gap-2">
-              <div className="flex items-center gap-1 bg-emerald-50 border border-emerald-100 px-2 md:px-2.5 py-1 rounded-full cursor-pointer hover:bg-emerald-100 hover:scale-105 active:scale-95 transition-all shadow-xs" title="Tiến độ bài tập">
-                <Shield className="w-4 h-4 md:w-5 md:h-5 text-emerald-500 fill-emerald-500" />
-                <span className="text-xs md:text-sm font-black text-emerald-700">{completedHomeworkCount}/{totalHomeworkCount}</span>
+              <div className={`flex items-center gap-1 px-2 md:px-2.5 py-1 rounded-full cursor-pointer transition-all shadow-xs ${
+                isNationalDayActive
+                  ? 'bg-red-950/70 border border-[#ffc107]/50 text-[#ffff00] hover:bg-red-900'
+                  : 'bg-emerald-50 border border-emerald-100 text-emerald-700 hover:bg-emerald-100'
+              }`} title="Tiến độ bài tập">
+                <Shield className={`w-4 h-4 md:w-5 md:h-5 ${isNationalDayActive ? 'text-[#ffff00] fill-[#ffff00]' : 'text-emerald-500 fill-emerald-500'}`} />
+                <span className="text-xs md:text-sm font-black">{completedHomeworkCount}/{totalHomeworkCount}</span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 border-l border-slate-100 pl-2">
+            <div className={`flex items-center gap-2 pl-2 border-l ${isNationalDayActive ? 'border-red-800/60' : 'border-slate-100'}`}>
               <StudentNotificationBell tutorId={tutorId} studentId={studentId} onNavigateToHomework={handleNavigateToHomework} />
+              
+              {/* Avatar Button: Clicking opens Theme Settings Modal */}
               <div 
-                onClick={() => setActivePortalTab('profile')}
-                className="flex items-center gap-2 cursor-pointer group"
-                title="Hồ sơ học viên"
+                onClick={() => setIsThemeSettingsOpen(true)}
+                className="flex items-center gap-1.5 cursor-pointer group relative"
+                title="Cài đặt Theme & Hồ sơ học viên"
               >
-                <div className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-slate-50 border-2 border-slate-200 flex items-center justify-center overflow-hidden shadow-sm select-none group-hover:border-sky-500 transition-all">
+                <div className={`w-8 h-8 md:w-9 md:h-9 rounded-full flex items-center justify-center overflow-hidden shadow-md select-none group-hover:scale-105 transition-all relative ${
+                  isNationalDayActive
+                    ? 'bg-red-900 border-2 border-[#ffc107] ring-2 ring-[#ffff00]/50'
+                    : 'bg-slate-50 border-2 border-slate-200 group-hover:border-sky-500'
+                }`}>
                   {student && <DefaultAvatar gender={student.gender} />}
+                  {isNationalDayActive && (
+                    <div className="absolute -bottom-0.5 -right-0.5 bg-[#ffff00] text-[#da251d] text-[8px] font-black rounded-full w-3.5 h-3.5 flex items-center justify-center border border-[#da251d]">
+                      ★
+                    </div>
+                  )}
+                </div>
+                {/* Palette icon indicator */}
+                <div className={`p-1 rounded-full shadow-xs ${
+                  isNationalDayActive ? 'bg-[#ffff00] text-[#da251d]' : 'bg-slate-100 text-slate-600 group-hover:bg-sky-50 group-hover:text-sky-600'
+                }`}>
+                  <Palette className="w-3.5 h-3.5 stroke-[2.5]" />
                 </div>
               </div>
             </div>
@@ -1472,7 +1566,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
       {/* HOME TAB CONTENT */}
       {visitedPortalTabs.has('home') && (
-        <div className={activePortalTab === 'home' ? "block" : "hidden"}>
+        <div className={activePortalTab === 'home' ? "block relative z-10" : "hidden"}>
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: activePortalTab === 'home' ? 1 : 0, y: activePortalTab === 'home' ? 0 : 8 }}
@@ -1491,12 +1585,23 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               setActivePortalTab={setActivePortalTab}
               homeworkSessions={homeworkSessions}
               formatVND={formatVND}
+              isNationalDayTheme={isNationalDayActive}
+              subStyle={themeSettings.subStyle}
+              onChangeSubStyle={(style) => {
+                setThemeSettings(prev => ({
+                  ...prev,
+                  subStyle: style,
+                  isNationalDayEnabled: true,
+                  activeThemeId: 'national-day'
+                }));
+              }}
+              onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
             />
           </motion.div>
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6 mt-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6 mt-6 relative z-20">
         {/* Tab Content Area */}
 
         {/* History Tab (Study History Timeline) */}
@@ -1568,6 +1673,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 fileInputRef={fileInputRef}
                 expandedHomeworkIds={expandedHomeworkIds}
                 setExpandedHomeworkIds={setExpandedHomeworkIds}
+                isNationalDayTheme={isNationalDayActive}
               />
             </motion.div>
           </div>
@@ -1600,6 +1706,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 isRefreshing={isQrRefreshing}
                 secondsRemaining={qrSecondsRemaining}
                 handleRefreshQr={handleRefreshQr}
+                isNationalDayTheme={isNationalDayActive}
               />
             </motion.div>
           </div>
@@ -1622,6 +1729,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               sendSysTestNotification={sendSysTestNotification}
               handleInstallClick={handleInstallClick}
               setActivePortalTab={setActivePortalTab}
+              isNationalDayTheme={isNationalDayActive}
             />
 
             </motion.div>
@@ -1742,89 +1850,190 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60  z-[9999] flex items-center justify-center p-4 overflow-y-auto"
+            className="fixed inset-0 bg-slate-950/70 backdrop-blur-md z-[9999] flex items-center justify-center p-4 overflow-y-auto"
             onClick={() => setShowWeeklyScheduleModal(false)}
           >
             <motion.div
-              initial={{ scale: 0.93, y: 15 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.93, y: 15 }}
-              className="bg-white rounded-2xl max-w-xl w-full relative shadow-2xl border border-slate-200 overflow-hidden text-left flex flex-col my-8"
+              initial={{ scale: 0.92, y: 20, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.92, y: 20, opacity: 0 }}
+              transition={{ type: "spring", duration: 0.4 }}
+              className={
+                isNationalDayActive
+                  ? "bg-gradient-to-br from-red-950 via-red-900 to-amber-950 text-white rounded-[32px] max-w-2xl w-full relative shadow-[0_25px_60px_-15px_rgba(180,20,20,0.5)] border-2 border-[#ffc107] border-b-[8px] border-b-amber-600 overflow-hidden text-left flex flex-col my-6 mx-auto"
+                  : "bg-white rounded-[32px] max-w-2xl w-full relative shadow-[0_25px_60px_-15px_rgba(0,0,0,0.25)] border-2 border-slate-200 border-b-[8px] border-b-slate-300 overflow-hidden text-left flex flex-col my-6 mx-auto"
+              }
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="bg-gradient-to-r from-slate-900 to-sky-600 text-white p-5 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-white/10 rounded-lg flex items-center justify-center border border-white/20">
-                    <Calendar className="w-5 h-5 text-yellow-300" />
+              <div className={
+                isNationalDayActive
+                  ? "bg-gradient-to-r from-red-950 via-red-900 to-amber-950 text-white p-5 sm:p-6 border-b-4 border-b-amber-600 flex items-center justify-between relative overflow-hidden shrink-0"
+                  : "bg-gradient-to-r from-[#154398] via-[#2563EB] to-[#3D8BFF] text-white p-5 sm:p-6 border-b-4 border-b-blue-900 flex items-center justify-between relative overflow-hidden shrink-0"
+              }>
+                {/* Glow background accent */}
+                <div className={
+                  isNationalDayActive
+                    ? "absolute -right-8 -bottom-8 w-36 h-36 bg-[#ffff00]/15 rounded-full blur-2xl pointer-events-none"
+                    : "absolute -right-8 -bottom-8 w-36 h-36 bg-white/15 rounded-full blur-2xl pointer-events-none"
+                } />
+
+                <div className="flex items-center gap-3.5 relative z-10 min-w-0">
+                  <div className={
+                    isNationalDayActive
+                      ? "w-12 h-12 rounded-2xl bg-[#ffff00]/20 backdrop-blur-md flex items-center justify-center border-2 border-[#ffc107]/70 text-[#ffff00] shadow-inner shrink-0"
+                      : "w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center border-2 border-white/30 text-yellow-300 shadow-inner shrink-0"
+                  }>
+                    <Calendar className="w-6 h-6 stroke-[2.5]" />
                   </div>
-                  <div>
-                    <h3 className="font-extrabold text-base tracking-tight uppercase">Thời khóa biểu tuần này</h3>
-                    <p className="text-[10px] text-sky-200 uppercase font-bold tracking-wider">Cơ sở dữ liệu lịch học đồng bộ thực tế</p>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className={`font-black text-base sm:text-xl tracking-wide uppercase leading-tight truncate ${
+                        isNationalDayActive ? 'text-[#ffff00] drop-shadow-sm' : 'text-white'
+                      }`}>
+                        Thời khóa biểu tuần này {isNationalDayActive ? '🇻🇳' : ''}
+                      </h3>
+                    </div>
+                    <p className={`text-xs font-bold mt-1 flex items-center gap-1.5 ${
+                      isNationalDayActive ? 'text-amber-200/90' : 'text-sky-100/90'
+                    }`}>
+                      <span className={`w-2 h-2 rounded-full animate-pulse ${
+                        isNationalDayActive ? 'bg-[#ffff00]' : 'bg-emerald-400'
+                      }`} />
+                      Cơ sở dữ liệu lịch học đồng bộ thực tế
+                    </p>
                   </div>
                 </div>
+
                 <button
                   type="button"
                   onClick={() => setShowWeeklyScheduleModal(false)}
-                  className="p-1.5 hover:bg-white/10 text-white/80 hover:text-white rounded-full transition-colors border-none bg-transparent cursor-pointer"
+                  className={
+                    isNationalDayActive
+                      ? "w-10 h-10 rounded-2xl bg-red-900/80 hover:bg-red-800 text-amber-200 hover:text-white flex items-center justify-center transition-all border-2 border-[#ffc107]/60 border-b-3 border-b-amber-600 active:translate-y-0.5 cursor-pointer shrink-0 ml-2 shadow-sm"
+                      : "w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all border-2 border-white/20 border-b-3 border-b-white/30 active:translate-y-0.5 cursor-pointer shrink-0 ml-2 shadow-sm"
+                  }
+                  title="Đóng thời khóa biểu"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-5 h-5 stroke-[2.5]" />
                 </button>
               </div>
 
               {/* Modal Content */}
-              <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto text-slate-600">
-                <div className="text-xs font-semibold bg-sky-50 border border-sky-100/60 p-3 rounded-xl text-sky-800 leading-relaxed">
-                  Lịch học của bạn đã được giáo viên sắp xếp và xác nhận chính thức trên hệ thống.
+              <div className="p-5 sm:p-6 space-y-5 max-h-[72vh] overflow-y-auto custom-scrollbar">
+                {/* Notification Banner */}
+                <div className={
+                  isNationalDayActive
+                    ? "bg-gradient-to-r from-red-900/60 via-red-950/70 to-amber-950/60 border-2 border-[#ffc107]/60 border-b-4 border-b-amber-600/80 p-4 rounded-2xl text-amber-100 flex items-start gap-3 shadow-sm"
+                    : "bg-gradient-to-r from-sky-50 to-blue-50/80 border-2 border-sky-200 border-b-4 border-b-sky-300 p-4 rounded-2xl text-sky-950 flex items-start gap-3 shadow-xs"
+                }>
+                  <div className={
+                    isNationalDayActive
+                      ? "w-8 h-8 rounded-xl bg-[#ffff00]/20 text-[#ffff00] border border-[#ffc107]/50 flex items-center justify-center shrink-0 mt-0.5 font-bold"
+                      : "w-8 h-8 rounded-xl bg-sky-100 text-sky-700 border border-sky-200 flex items-center justify-center shrink-0 mt-0.5 font-bold"
+                  }>
+                    <Sparkles className="w-4 h-4 stroke-[2.5]" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className={`text-xs font-black uppercase tracking-wider mb-0.5 ${
+                      isNationalDayActive ? 'text-[#ffff00]' : 'text-sky-900'
+                    }`}>
+                      Lịch học chính thức
+                    </h4>
+                    <p className={`text-xs sm:text-sm font-semibold leading-relaxed ${
+                      isNationalDayActive ? 'text-amber-100' : 'text-sky-900'
+                    }`}>
+                      Lịch học của bạn đã được giáo viên sắp xếp và xác nhận chính thức trên hệ thống. Thông tin được cập nhật trực tiếp theo thời gian thực.
+                    </p>
+                  </div>
                 </div>
 
+                {/* Events & Schedule List */}
                 {(() => {
                   const currentWeekStart = getWeekStart(new Date());
                   const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === currentWeekStart && e.confirmed);
-                  
+
                   const formatEventDateTime = (startDateTimeStr: string) => {
-                    if (!startDateTimeStr) return { dayName: 'Lịch học', dateStr: '', timeStr: '' };
+                    if (!startDateTimeStr) return { dayName: 'Lịch học', dayShort: 'L', dateStr: '', timeStr: '' };
                     const d = new Date(startDateTimeStr);
                     const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+                    const shortDays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
                     const dayName = days[d.getDay()];
+                    const dayShort = shortDays[d.getDay()];
                     const dateStr = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
                     const timeStr = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-                    return { dayName, dateStr, timeStr };
+                    return { dayName, dayShort, dateStr, timeStr };
                   };
 
                   return (
-                    <div className="space-y-4">
-                      {activeSyncedEvents.length > 0 ? (
-                        <div className="space-y-3">
-                          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                            Lịch học tuần này ({new Date(currentWeekStart).toLocaleDateString('vi-VN')} - đã xác nhận)
-                          </div>
-                          <div className="divide-y divide-slate-100 border border-slate-200/60 rounded-2xl overflow-hidden bg-white shadow-xs">
+                    <div className="space-y-6">
+                      {/* SECTION 1: Synced Confirmed Events for Current Week */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h4 className={`text-xs font-black uppercase tracking-wider flex items-center gap-2 ${
+                            isNationalDayActive ? 'text-amber-200' : 'text-slate-500'
+                          }`}>
+                            <CalendarCheck className={`w-4 h-4 ${isNationalDayActive ? 'text-[#ffff00]' : 'text-sky-600'}`} />
+                            Lịch học tuần này ({new Date(currentWeekStart).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })} - Đã chốt)
+                          </h4>
+                          <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
+                            isNationalDayActive
+                              ? 'bg-red-900/80 text-[#ffff00] border-[#ffc107]/50'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          }`}>
+                            {activeSyncedEvents.length} buổi học
+                          </span>
+                        </div>
+
+                        {activeSyncedEvents.length > 0 ? (
+                          <div className="space-y-3">
                             {activeSyncedEvents.map((event) => {
-                              const { dayName, dateStr, timeStr } = formatEventDateTime(event.startDateTime);
+                              const { dayName, dayShort, dateStr, timeStr } = formatEventDateTime(event.startDateTime);
                               return (
-                                <div 
-                                  key={event.id} 
-                                  className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors gap-4 bg-emerald-50/10"
+                                <div
+                                  key={event.id}
+                                  className={
+                                    isNationalDayActive
+                                      ? "p-4 bg-gradient-to-r from-red-950 via-red-900 to-amber-950 rounded-2xl border-2 border-[#ffc107]/70 border-b-4 border-b-amber-600/90 shadow-md flex items-center justify-between gap-4 text-white hover:border-[#ffc107] transition-all"
+                                      : "p-4 bg-white rounded-2xl border-2 border-emerald-200 border-b-4 border-b-emerald-300/90 shadow-xs flex items-center justify-between gap-4 hover:border-emerald-300 transition-all"
+                                  }
                                 >
-                                  <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                                      <ShieldCheck className="w-4 h-4" />
+                                  <div className="flex items-center gap-3.5 min-w-0">
+                                    <div className={
+                                      isNationalDayActive
+                                        ? "w-12 h-12 rounded-2xl bg-gradient-to-b from-red-800 to-amber-800 text-[#ffff00] flex flex-col items-center justify-center font-black border-2 border-[#ffc107] border-b-3 border-b-amber-900 shadow-sm shrink-0"
+                                        : "w-12 h-12 rounded-2xl bg-gradient-to-b from-emerald-500 to-teal-600 text-white flex flex-col items-center justify-center font-black border-2 border-emerald-400 border-b-3 border-b-emerald-700 shadow-sm shrink-0"
+                                    }>
+                                      <span className="text-xs leading-none uppercase">{dayShort}</span>
+                                      <span className="text-[10px] opacity-90 font-mono mt-0.5">{dateStr.slice(0, 5)}</span>
                                     </div>
                                     <div className="min-w-0">
                                       <div className="flex items-center gap-2">
-                                        <span className="font-extrabold text-slate-900 text-sm">{dayName}</span>
-                                        <span className="text-[11px] text-slate-400 font-bold">{dateStr}</span>
+                                        <span className={`font-black text-sm sm:text-base ${
+                                          isNationalDayActive ? 'text-white' : 'text-slate-900'
+                                        }`}>{dayName}</span>
+                                        <span className={`text-xs font-bold ${
+                                          isNationalDayActive ? 'text-amber-200/80' : 'text-slate-400'
+                                        }`}>{dateStr}</span>
                                       </div>
-                                      <p className="text-xs text-slate-500 font-medium truncate mt-0.5">{event.summary}</p>
+                                      <p className={`text-xs font-bold truncate mt-0.5 ${
+                                        isNationalDayActive ? 'text-amber-100' : 'text-slate-600'
+                                      }`}>{event.summary || 'Lịch học với giáo viên'}</p>
                                     </div>
                                   </div>
-                                  <div className="flex flex-col items-end shrink-0">
-                                    <span className="font-mono text-sm font-extrabold text-[#154398] bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100/50">
+
+                                  <div className="flex flex-col items-end shrink-0 gap-1">
+                                    <span className={
+                                      isNationalDayActive
+                                        ? "font-mono text-xs sm:text-sm font-black text-[#ffff00] bg-red-950 px-3 py-1 rounded-xl border-2 border-[#ffc107]/60 border-b-3 border-b-amber-600 shadow-xs"
+                                        : "font-mono text-xs sm:text-sm font-black text-[#154398] bg-blue-50 px-3 py-1 rounded-xl border-2 border-blue-200 border-b-3 border-b-blue-300 shadow-xs"
+                                    }>
                                       {timeStr}
                                     </span>
-                                    <span className="text-[10px] text-emerald-600 font-bold mt-1 flex items-center gap-0.5">
-                                      <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                                    <span className={`text-[10px] font-black flex items-center gap-1 ${
+                                      isNationalDayActive ? 'text-[#ffff00]' : 'text-emerald-600'
+                                    }`}>
+                                      <CheckCircle2 className={`w-3 h-3 ${isNationalDayActive ? 'text-[#ffff00]' : 'text-emerald-500'}`} />
                                       Đã xác nhận
                                     </span>
                                   </div>
@@ -1832,47 +2041,100 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                               );
                             })}
                           </div>
-                        </div>
-                      ) : (
-                        <div className="p-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                          <Calendar className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                          <p className="text-xs font-bold text-slate-500">Chưa có lịch học nào được chốt tuần này</p>
-                          <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">Khi giáo viên sắp xếp và xác nhận lịch học, thông tin chi tiết sẽ tự động cập nhật tại đây.</p>
-                        </div>
-                      )}
-
-                      {/* General Schedule breakdown fallback / original info */}
-                      {student?.schedule && (
-                        <div className="space-y-2 mt-4 pt-4 border-t border-slate-100">
-                          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                            Khung giờ đăng ký cố định
+                        ) : (
+                          <div className={
+                            isNationalDayActive
+                              ? "p-6 sm:p-8 text-center bg-red-950/50 rounded-2xl border-2 border-dashed border-amber-500/50 space-y-2 text-amber-100"
+                              : "p-6 sm:p-8 text-center bg-slate-50/80 rounded-2xl border-2 border-dashed border-slate-300 space-y-2"
+                          }>
+                            <Calendar className={`w-10 h-10 mx-auto mb-1 ${
+                              isNationalDayActive ? 'text-[#ffff00]/70' : 'text-slate-300'
+                            }`} />
+                            <p className={`text-sm font-black ${
+                              isNationalDayActive ? 'text-[#ffff00]' : 'text-slate-700'
+                            }`}>Chưa có lịch học nào được chốt tuần này</p>
+                            <p className={`text-xs font-medium max-w-md mx-auto leading-relaxed ${
+                              isNationalDayActive ? 'text-amber-200/80' : 'text-slate-500'
+                            }`}>
+                              Khi giáo viên sắp xếp và xác nhận lịch học, thông tin chi tiết sẽ tự động cập nhật ngay tại đây.
+                            </p>
                           </div>
-                          <div className="p-4 bg-slate-50 border border-slate-100 rounded-xl flex items-center justify-between text-xs">
+                        )}
+                      </div>
+
+                      {/* SECTION 2: Fixed Registered Schedule Breakdown */}
+                      {student?.schedule && (
+                        <div className={`space-y-3 pt-4 border-t ${
+                          isNationalDayActive ? 'border-amber-500/30' : 'border-slate-200'
+                        }`}>
+                          <h4 className={`text-xs font-black uppercase tracking-wider flex items-center gap-2 ${
+                            isNationalDayActive ? 'text-amber-200' : 'text-slate-500'
+                          }`}>
+                            <Clock className={`w-4 h-4 ${isNationalDayActive ? 'text-[#ffff00]' : 'text-sky-600'}`} />
+                            Khung giờ đăng ký cố định hàng tuần
+                          </h4>
+
+                          {/* Teaching Format Info Banner */}
+                          <div className={
+                            isNationalDayActive
+                              ? "p-4 bg-red-950/80 border-2 border-amber-500/50 border-b-4 border-b-amber-600 rounded-2xl flex items-center justify-between text-xs"
+                              : "p-4 bg-slate-50 border-2 border-slate-200 border-b-4 border-b-slate-300 rounded-2xl flex items-center justify-between text-xs"
+                          }>
                             <div>
-                              <p className="text-slate-400 font-bold uppercase tracking-wider text-[9px] mb-1">Hình thức giảng dạy</p>
-                              <p className="text-slate-800 font-extrabold text-sm">Học trực tiếp (1 kèm 1)</p>
+                              <p className={`font-bold uppercase tracking-wider text-[10px] mb-0.5 ${
+                                isNationalDayActive ? 'text-amber-200/80' : 'text-slate-400'
+                              }`}>Hình thức giảng dạy</p>
+                              <p className={`font-black text-sm ${
+                                isNationalDayActive ? 'text-white' : 'text-slate-800'
+                              }`}>Học trực tiếp (1 kèm 1 với giáo viên)</p>
                             </div>
-                            <span className="px-3 py-1 bg-sky-100 text-sky-800 font-bold rounded-lg border border-sky-200">
-                              Active
+                            <span className={
+                              isNationalDayActive
+                                ? "px-3 py-1 bg-[#ffff00] text-red-950 font-black rounded-xl border border-amber-500 text-xs shadow-xs"
+                                : "px-3 py-1 bg-sky-100 text-sky-800 font-black rounded-xl border border-sky-200 text-xs shadow-xs"
+                            }>
+                              Đang áp dụng
                             </span>
                           </div>
 
-                          <div className="divide-y divide-slate-100 border border-slate-200/60 rounded-xl overflow-hidden bg-white/85">
+                          {/* Schedule List */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             {student.schedule.split(',').map((time, idx) => {
                               const standardDays = ['Hai', 'Ba', 'Tư', 'Năm', 'Sáu', 'Bảy', 'Chủ Nhật'];
                               const displayDay = standardDays[idx] || `Buổi ${idx + 1}`;
                               return (
-                                <div key={idx} className="p-3.5 flex items-center justify-between hover:bg-slate-50 text-xs">
-                                  <div className="flex items-center gap-2.5">
-                                    <span className="w-8 h-8 rounded-full bg-[#154398]/10 text-[#154398] flex items-center justify-center font-black">
-                                      {idx === 6 ? 'CN' : idx + 2}
+                                <div
+                                  key={idx}
+                                  className={
+                                    isNationalDayActive
+                                      ? "p-3.5 bg-red-900/50 border-2 border-amber-500/40 border-b-3 border-b-amber-600/70 rounded-2xl flex items-center justify-between text-xs shadow-xs text-white hover:border-[#ffc107] transition-all"
+                                      : "p-3.5 bg-white border-2 border-slate-200 border-b-3 border-b-slate-300 rounded-2xl flex items-center justify-between text-xs shadow-xs hover:border-sky-300 transition-all"
+                                  }
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <span className={
+                                      isNationalDayActive
+                                        ? "w-8 h-8 rounded-xl bg-[#ffff00]/20 text-[#ffff00] border border-[#ffc107]/50 flex items-center justify-center font-black text-xs shrink-0"
+                                        : "w-8 h-8 rounded-xl bg-[#154398]/10 text-[#154398] border border-blue-200/60 flex items-center justify-center font-black text-xs shrink-0"
+                                    }>
+                                      {idx === 6 ? 'CN' : `T${idx + 2}`}
                                     </span>
                                     <div>
-                                      <p className="font-bold text-slate-800">Thứ {displayDay} hàng tuần</p>
-                                      <p className="text-[10px] text-slate-400 font-medium">Khung giờ học đăng ký mặc định</p>
+                                      <p className={`font-black ${
+                                        isNationalDayActive ? 'text-white' : 'text-slate-800'
+                                      }`}>Thứ {displayDay}</p>
+                                      <p className={`text-[10px] font-medium ${
+                                        isNationalDayActive ? 'text-amber-200/80' : 'text-slate-400'
+                                      }`}>Khung giờ mặc định</p>
                                     </div>
                                   </div>
-                                  <span className="font-mono text-xs font-extrabold text-[#154398]">{time.trim()}</span>
+                                  <span className={
+                                    isNationalDayActive
+                                      ? "font-mono text-xs font-black text-[#ffff00] bg-red-950 px-2.5 py-1 rounded-lg border border-amber-500/40"
+                                      : "font-mono text-xs font-black text-[#154398] bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100"
+                                  }>
+                                    {time.trim()}
+                                  </span>
                                 </div>
                               );
                             })}
@@ -1885,13 +2147,28 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               </div>
 
               {/* Modal Footer */}
-              <div className="bg-slate-50 border-t border-slate-200 p-4 flex justify-end">
+              <div className={
+                isNationalDayActive
+                  ? "bg-red-950 border-t-2 border-amber-500/40 p-4 sm:px-6 flex items-center justify-between shrink-0"
+                  : "bg-slate-50 border-t-2 border-slate-200 p-4 sm:px-6 flex items-center justify-between shrink-0"
+              }>
+                <div className={`hidden sm:flex items-center gap-2 text-xs font-bold ${
+                  isNationalDayActive ? 'text-amber-200/80' : 'text-slate-500'
+                }`}>
+                  <ShieldCheck className={`w-4 h-4 ${isNationalDayActive ? 'text-[#ffff00]' : 'text-emerald-500'}`} />
+                  <span>Dữ liệu được cập nhật bởi Giáo viên</span>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setShowWeeklyScheduleModal(false)}
-                  className="px-5 py-2.5 bg-[#154398] hover:bg-blue-800 text-white text-xs font-bold rounded-xl transition-all cursor-pointer border-none"
+                  className={
+                    isNationalDayActive
+                      ? "w-full sm:w-auto px-6 py-3 bg-[#ffff00] hover:bg-yellow-300 text-red-950 text-xs sm:text-sm font-black rounded-2xl transition-all cursor-pointer border-2 border-[#ffc107] border-b-[5px] border-b-amber-600 shadow-md active:translate-y-1 active:border-b-2 flex items-center justify-center gap-2"
+                      : "w-full sm:w-auto px-6 py-3 bg-[#154398] hover:bg-blue-800 text-white text-xs sm:text-sm font-black rounded-2xl transition-all cursor-pointer border-2 border-blue-900 border-b-[5px] border-b-blue-950 shadow-md active:translate-y-1 active:border-b-2 flex items-center justify-center gap-2"
+                  }
                 >
-                  Đóng thời khóa biểu
+                  <span>Đóng thời khóa biểu</span>
                 </button>
               </div>
             </motion.div>
@@ -2121,9 +2398,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         )}
       </AnimatePresence>
       
-      {/* BOTTOM NAV BAR (Apple Education Style for Mobile) */}
+      {/* BOTTOM NAV BAR (3D Tactile Block Style for Mobile) */}
       {!activeHomeworkFormType && !selectedHomeworkId && (
-        <nav className="sm:hidden fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-t border-[#5A8CDC]/15 z-50 flex items-center justify-around pb-safe pt-2 px-2 shadow-[0_-10px_25px_rgba(42,84,170,0.05)]">
+        <nav className="sm:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t-2 border-slate-200 z-50 flex items-center justify-around pb-safe pt-2.5 px-2 shadow-[0_-8px_20px_rgba(0,0,0,0.06)]">
           {[
             { id: 'home', icon: Home, label: 'Trang chủ' },
             { id: 'history', icon: BookOpen, label: 'Lịch sử' },
@@ -2141,10 +2418,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   setCurrentPage(1);
                   if (tab.id === 'payment') setShowFee(true);
                 }}
-                className="flex flex-col items-center justify-center p-1 relative w-full max-w-[76px] transition-transform active:scale-95"
+                className="flex flex-col items-center justify-center p-1 relative w-full max-w-[76px] transition-transform active:scale-95 cursor-pointer"
               >
-                <div className={`p-2.5 rounded-[20px] transition-all duration-300 ${isActive ? 'bg-gradient-to-b from-[#3D8BFF] to-[#2563EB] shadow-[0_4px_12px_rgba(61,139,255,0.4),inset_0_2px_4px_rgba(255,255,255,0.3)]' : 'bg-transparent'}`}>
-                  <Icon className={`w-7 h-7 stroke-[2.2] transition-colors ${isActive ? 'text-white' : 'text-[#7A93B2]'}`} />
+                <div className={`p-2.5 rounded-[18px] transition-all duration-200 ${
+                  isActive 
+                    ? 'bg-gradient-to-b from-[#3D8BFF] to-[#2563EB] text-white border-2 border-[#3D8BFF] border-b-4 border-b-blue-800 shadow-md' 
+                    : 'bg-slate-50 border-2 border-slate-200 border-b-4 border-b-slate-300 text-slate-500'
+                }`}>
+                  <Icon className={`w-6 h-6 stroke-[2.5] transition-colors ${isActive ? 'text-white' : 'text-[#3D8BFF]'}`} />
                 </div>
                 
                 {!!tab.badge && tab.badge > 0 && (
@@ -2163,9 +2444,25 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.17.6</span>
+          <span>Version v1.18.8</span>
         </div>
       </footer>
+
+      {/* Student Real-time App Update Notification Modal */}
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.18.8" />
+
+      {/* Theme Settings Modal for Student Portal */}
+      <ThemeSettingsModal
+        isOpen={isThemeSettingsOpen}
+        onClose={() => setIsThemeSettingsOpen(false)}
+        themeSettings={themeSettings}
+        setThemeSettings={setThemeSettings}
+        studentName={student?.name}
+        onNavigateToProfile={() => {
+          setActivePortalTab('profile');
+          setIsThemeSettingsOpen(false);
+        }}
+      />
 
       {/* Scroll to Top Button (Mobile) */}
       <AnimatePresence>

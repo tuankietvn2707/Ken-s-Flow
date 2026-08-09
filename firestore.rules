@@ -7,7 +7,17 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // System-wide update notifications & configurations
+    match /system/{document=**} {
+      allow read, write: if true;
+    }
+
     match /users/{userId} {
+      // System update notifications for student portal
+      match /system/{document=**} {
+        allow read, write: if true;
+      }
+
       // Allow tutor full read/write on their user document
       allow read, write: if request.auth != null && request.auth.uid == userId;
       

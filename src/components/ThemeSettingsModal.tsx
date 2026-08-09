@@ -17,13 +17,17 @@ interface ThemeSettingsModalProps {
   onClose: () => void;
   themeSettings: ThemeSettings;
   setThemeSettings: React.Dispatch<React.SetStateAction<ThemeSettings>>;
+  studentName?: string;
+  onNavigateToProfile?: () => void;
 }
 
 export function ThemeSettingsModal({
   isOpen,
   onClose,
   themeSettings,
-  setThemeSettings
+  setThemeSettings,
+  studentName,
+  onNavigateToProfile
 }: ThemeSettingsModalProps) {
   const [activeTab, setActiveTab] = useState<'settings' | 'storage'>('settings');
 
@@ -114,6 +118,11 @@ export function ThemeSettingsModal({
                   {themeSettings.isNationalDayEnabled && (
                     <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider bg-red-100 text-red-700 rounded-full border border-red-200">
                       2/9 Special
+                    </span>
+                  )}
+                  {studentName && (
+                    <span className="px-2 py-0.5 text-[10px] font-extrabold text-sky-700 bg-sky-100 rounded-full border border-sky-200">
+                      🎓 {studentName}
                     </span>
                   )}
                 </div>
@@ -602,13 +611,24 @@ export function ThemeSettingsModal({
               <span>Đã lưu tự động vào trình duyệt</span>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-2xl shadow-sm transition-all border-none cursor-pointer"
-            >
-              Đóng Cài Đặt
-            </button>
+            <div className="flex items-center gap-2">
+              {onNavigateToProfile && (
+                <button
+                  type="button"
+                  onClick={onNavigateToProfile}
+                  className="px-4 py-2.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-extrabold text-xs rounded-2xl shadow-xs transition-all border border-sky-200 cursor-pointer"
+                >
+                  Xem Hồ Sơ Học Viên
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-2xl shadow-sm transition-all border-none cursor-pointer"
+              >
+                Đóng Cài Đặt
+              </button>
+            </div>
           </div>
         </motion.div>
         </div>
