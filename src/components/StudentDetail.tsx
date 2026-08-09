@@ -11,7 +11,6 @@ import { collection, getDocs } from 'firebase/firestore';
 import { downloadBase64File } from '../lib/utils';
 import { toast } from 'sonner';
 import { QRCodeSVG } from 'qrcode.react';
-import { FormattedHomeworkViewer } from './homework/FormattedHomeworkViewer';
 
 interface Props {
   student: Student;
@@ -113,15 +112,7 @@ export default function StudentDetail({ student, classes, onClose, onEdit, markC
               <p className="text-[12px] font-bold text-sky-700 mb-2 flex items-center gap-2 uppercase tracking-wide">📝 Next Lesson Prep</p>
               <p className="text-[15px] font-medium text-sky-900 whitespace-pre-wrap">{cls.nextLessonPrep || '—'}</p>
             </div>
-            {cls.homeworkText && (
-              <div className="md:col-span-2 lg:col-span-3">
-                <FormattedHomeworkViewer
-                  content={cls.homeworkText}
-                  title={`Bài tập: ${cls.topic}`}
-                />
-              </div>
-            )}
-            {cls.homeworkFile && !cls.homeworkText && (
+            {cls.homeworkFile && (
               <div className="md:col-span-2 lg:col-span-3 bg-sky-50/80 border border-sky-100 rounded-[20px] p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">

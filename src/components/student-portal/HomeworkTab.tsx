@@ -9,7 +9,6 @@ import { AudioRecorder } from './AudioRecorder';
 import { DuolingoQuiz } from './DuolingoQuiz';
 import { Button } from '../ui/Button';
 import RichTextEditor from '../ui/RichTextEditor';
-import { FormattedHomeworkViewer } from '../homework/FormattedHomeworkViewer';
 
 interface HomeworkTabProps {
   homeworkSessions: ClassSession[];
@@ -484,16 +483,6 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                         className="overflow-hidden"
                       >
                         <div className="p-8 bg-slate-50/25 border-t border-slate-100 space-y-6">
-                          {/* Formatted Text Homework (from Gemini/Teacher) */}
-                          {cls.homeworkText && (
-                            <div className="text-left">
-                              <FormattedHomeworkViewer
-                                content={cls.homeworkText}
-                                title={`Đề bài: ${cls.topic}`}
-                              />
-                            </div>
-                          )}
-
                           {/* Teacher Feedback if graded */}
                 {cls.teacherFeedback && (
                   <div className="bg-emerald-50/40 border border-emerald-100/50 rounded-2xl p-6 space-y-4 text-left">

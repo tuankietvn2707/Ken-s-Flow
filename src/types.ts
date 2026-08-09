@@ -78,7 +78,6 @@ export interface ClassSession {
     size: number;
     data: string; // Base64 Data URL
   };
-  homeworkText?: string; // Formatted text/markdown assignment pasted from Gemini/ChatGPT/Word
   homeworkDownloaded?: boolean;
   homeworkDownloadedAt?: string;
   homeworkQuiz?: QuizQuestion[];

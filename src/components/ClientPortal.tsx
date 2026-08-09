@@ -17,8 +17,6 @@ import { Button } from './ui/Button';
 import { toast } from 'sonner';
 import { downloadBase64File } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
-import { FormattedHomeworkViewer } from './homework/FormattedHomeworkViewer';
-
 
 export default function ClientPortal({ tutorId, studentId }: Props) {
   const [student, setStudent] = useState<Student | null>(null);
@@ -898,16 +896,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                            </div>
                          </div>
 
-                         {cls.homeworkText && (
-                           <div className="mt-6">
-                             <FormattedHomeworkViewer
-                               content={cls.homeworkText}
-                               title={`Đề bài tập: ${cls.topic}`}
-                             />
-                           </div>
-                         )}
-
-                         {cls.homeworkFile && !cls.homeworkText && (
+                         {cls.homeworkFile && (
                            <div className="mt-6 bg-sky-50/50 border border-sky-100/60 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 overflow-hidden">
                              <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 w-full">
                                <div className="p-3 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm shrink-0">

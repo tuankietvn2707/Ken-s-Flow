@@ -136,7 +136,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   
   // Gamified student properties with fallback to mock/local calculations if not in db
   const completedHomeworkCount = classes.filter(c => (c.studentSubmission && !c.studentSubmission.isDraft) || (c.studentQuizSubmission && !c.studentQuizSubmission.isDraft)).length;
-  const totalHomeworkCount = classes.filter(c => c.homeworkText || c.homeworkFile || (c.homeworkQuiz && c.homeworkQuiz.length > 0)).length || 1;
+  const totalHomeworkCount = classes.filter(c => c.homeworkFile || (c.homeworkQuiz && c.homeworkQuiz.length > 0)).length || 1;
   const homeworkProgressPercent = Math.min(100, Math.round((completedHomeworkCount / totalHomeworkCount) * 100));
 
   const xp = student?.xp !== undefined ? student.xp : (completedHomeworkCount * 15);
@@ -889,7 +889,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   };
 
   // Homework list
-  const homeworkSessions = classes.filter(cls => (!!cls.homeworkText || !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0)) && !cls.isHomeworkDraft);
+  const homeworkSessions = classes.filter(cls => (!!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0)) && !cls.isHomeworkDraft);
 
   // Filter classes for the main Schedule Table based on scheduleSearch and statusFilter
   const scheduleFilteredClasses = sortedClasses.filter(cls => {
