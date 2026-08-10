@@ -32,6 +32,22 @@ export function safeAtob(str: string): string {
   }
 }
 
+/**
+ * Format bytes into a human-readable file size string.
+ */
+export function formatFileSize(bytes?: number, base64Data?: string): string {
+  let size = bytes;
+  if ((!size || size <= 0) && base64Data) {
+    const cleanStr = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
+    size = Math.round((cleanStr.length * 3) / 4);
+  }
+  if (!size || size <= 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(size) / Math.log(k));
+  return parseFloat((size / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+
 export function downloadBase64File(base64DataUrl: string, fileName: string) {
   try {
     // If it doesn't look like a standard data URL, just download it directly
