@@ -55,18 +55,34 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [qrNonce, setQrNonce] = useState<number>(() => Date.now());
   const [isQrExpired, setIsQrExpired] = useState<boolean>(false);
   const [isQrRefreshing, setIsQrRefreshing] = useState<boolean>(false);
-  const [qrSecondsRemaining, setQrSecondsRemaining] = useState<number>(QR_SESSION_SECONDS);
+  const qrSecondsRef = useRef<number>(QR_SESSION_SECONDS);
   const [pendingNotification, setPendingNotification] = useState<any>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setQrSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          setIsQrExpired(true);
-          return 0;
-        }
-        return prev - 1;
-      });
+      if (qrSecondsRef.current <= 1) {
+        setIsQrExpired(true);
+        clearInterval(timer);
+        return;
+      }
+      qrSecondsRef.current -= 1;
+      
+      // Direct DOM updates to avoid re-rendering StudentPortal
+      const timeEl = document.getElementById('student-qr-time');
+      if (timeEl) {
+        const mins = Math.floor(qrSecondsRef.current / 60);
+        const secs = qrSecondsRef.current % 60;
+        timeEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+      const progressEl = document.getElementById('student-qr-progress');
+      if (progressEl) {
+        progressEl.style.width = `${(qrSecondsRef.current / QR_SESSION_SECONDS) * 100}%`;
+        progressEl.className = `h-full transition-all duration-1000 ${qrSecondsRef.current < 60 ? 'bg-rose-500' : qrSecondsRef.current < 120 ? 'bg-amber-500' : 'bg-emerald-500'}`;
+      }
+      const minEl = document.getElementById('student-qr-min');
+      if (minEl) {
+        minEl.textContent = Math.ceil(qrSecondsRef.current / 60).toString();
+      }
     }, 1000);
     return () => clearInterval(timer);
   }, []);
@@ -74,7 +90,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const handleRefreshQr = (isAuto = false) => {
     setIsQrRefreshing(true);
     setQrNonce(Date.now());
-    setQrSecondsRemaining(QR_SESSION_SECONDS);
+    qrSecondsRef.current = QR_SESSION_SECONDS;
     setIsQrExpired(false);
 
     if (isAuto) {
@@ -1708,7 +1724,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 qrNonce={qrNonce}
                 isExpired={isQrExpired}
                 isRefreshing={isQrRefreshing}
-                secondsRemaining={qrSecondsRemaining}
+                secondsRemaining={qrSecondsRef.current} /* not used reactively anymore */
                 handleRefreshQr={handleRefreshQr}
                 isNationalDayTheme={isNationalDayActive}
               />

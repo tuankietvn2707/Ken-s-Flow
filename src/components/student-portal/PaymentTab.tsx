@@ -304,7 +304,7 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({
                     isExpired ? 'bg-rose-50 text-rose-600 border-rose-200 animate-pulse' : isNationalDayTheme ? 'bg-red-950 text-amber-200 border-amber-500/40' : 'bg-sky-50 text-sky-700 border-sky-100'
                   }`}>
                     <Clock className={`w-3.5 h-3.5 ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-sky-600'}`} />
-                    <span>{isExpired ? 'HẾT HẠN' : formatTime(secondsRemaining)}</span>
+                    <span>{isExpired ? 'HẾT HẠN' : <span id="student-qr-time">{formatTime(secondsRemaining)}</span>}</span>
                   </div>
                 </div>
 
@@ -313,6 +313,7 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({
                   isNationalDayTheme ? 'bg-red-950/80' : 'bg-slate-200/80'
                 }`}>
                   <div 
+                    id="student-qr-progress"
                     className={`h-full transition-all duration-1000 ${
                       isExpired ? 'bg-rose-500' : secondsRemaining < 60 ? 'bg-rose-500' : secondsRemaining < 120 ? 'bg-amber-500' : 'bg-emerald-500'
                     }`}
@@ -364,7 +365,7 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({
                   isNationalDayTheme ? 'text-amber-200' : 'text-slate-500'
                 }`}>
                   <span className={`flex items-center gap-1 ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-emerald-600'}`}>
-                    <Sparkles className="w-3 h-3" /> Cập nhật sau {Math.ceil(secondsRemaining / 60)} phút
+                    <Sparkles className="w-3 h-3" /> Cập nhật sau <span id="student-qr-min">{Math.ceil(secondsRemaining / 60)}</span> phút
                   </span>
                   <button
                     type="button"

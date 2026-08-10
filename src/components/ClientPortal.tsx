@@ -26,7 +26,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   const [showPaymentDetails, setShowPaymentDetails] = useState(false);
   const [showFee, setShowFee] = useState(false);
   const [zoomedQr, setZoomedQr] = useState(false);
-  const [qrSecondsRemaining, setQrSecondsRemaining] = useState<number>(300);
+  const qrSecondsRef = useRef<number>(300);
   const [qrNonce, setQrNonce] = useState<number>(() => Date.now());
   const [isQrExpired, setIsQrExpired] = useState<boolean>(false);
   const [isQrRefreshing, setIsQrRefreshing] = useState<boolean>(false);
@@ -41,13 +41,28 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setQrSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          setIsQrExpired(true);
-          return 0;
-        }
-        return prev - 1;
-      });
+      if (qrSecondsRef.current <= 1) {
+        setIsQrExpired(true);
+        clearInterval(timer);
+        return;
+      }
+      qrSecondsRef.current -= 1;
+      
+      const timeEl = document.getElementById('client-qr-time');
+      if (timeEl) {
+        const mins = Math.floor(qrSecondsRef.current / 60);
+        const secs = qrSecondsRef.current % 60;
+        timeEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+      const progressEl = document.getElementById('client-qr-progress');
+      if (progressEl) {
+        progressEl.style.width = `${(qrSecondsRef.current / 300) * 100}%`;
+        progressEl.className = `h-full transition-all duration-1000 ${qrSecondsRef.current < 60 ? 'bg-rose-500' : qrSecondsRef.current < 120 ? 'bg-amber-500' : 'bg-emerald-500'}`;
+      }
+      const minEl = document.getElementById('client-qr-min');
+      if (minEl) {
+        minEl.textContent = Math.ceil(qrSecondsRef.current / 60).toString();
+      }
     }, 1000);
     return () => clearInterval(timer);
   }, []);
@@ -55,7 +70,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   const handleRefreshClientQr = (isAuto = false) => {
     setIsQrRefreshing(true);
     setQrNonce(Date.now());
-    setQrSecondsRemaining(300);
+    qrSecondsRef.current = 300;
     setIsQrExpired(false);
     if (isAuto) {
       toast.info('Đã tự động làm mới mã QR động để bảo mật giao dịch!');
@@ -1140,17 +1155,18 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                             isQrExpired ? 'bg-rose-50 text-rose-600 border-rose-200 animate-pulse' : 'bg-sky-50 text-sky-700 border-sky-100'
                           }`}>
                             <Clock className="w-3.5 h-3.5 text-sky-600" />
-                            <span>{isQrExpired ? 'HẾT HẠN' : formatQrTime(qrSecondsRemaining)}</span>
+                            <span>{isQrExpired ? 'HẾT HẠN' : <span id="client-qr-time">{formatQrTime(qrSecondsRef.current)}</span>}</span>
                           </div>
                         </div>
 
                         {/* Security Expiry Progress Bar */}
                         <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden mb-3">
                           <div 
+                            id="client-qr-progress"
                             className={`h-full transition-all duration-1000 ${
-                              isQrExpired ? 'bg-rose-500' : qrSecondsRemaining < 60 ? 'bg-rose-500' : qrSecondsRemaining < 120 ? 'bg-amber-500' : 'bg-emerald-500'
+                              isQrExpired ? 'bg-rose-500' : qrSecondsRef.current < 60 ? 'bg-rose-500' : qrSecondsRef.current < 120 ? 'bg-amber-500' : 'bg-emerald-500'
                             }`}
-                            style={{ width: `${isQrExpired ? 0 : (qrSecondsRemaining / 300) * 100}%` }}
+                            style={{ width: `${isQrExpired ? 0 : (qrSecondsRef.current / 300) * 100}%` }}
                           />
                         </div>
 
@@ -1196,7 +1212,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                         {/* Refresh & Security Action Row */}
                         <div className="mt-3 flex items-center justify-between w-full text-[11px] font-semibold text-slate-500 px-1">
                           <span className="flex items-center gap-1 text-emerald-600">
-                            <Sparkles className="w-3 h-3" /> Cập nhật sau {Math.ceil(qrSecondsRemaining / 60)} phút
+                            <Sparkles className="w-3 h-3" /> Cập nhật sau <span id="client-qr-min">{Math.ceil(qrSecondsRef.current / 60)}</span> phút
                           </span>
                           <button
                             type="button"

@@ -265,7 +265,14 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
     };
 
     calculateTime();
-    const interval = setInterval(calculateTime, 1000);
+    const interval = setInterval(() => {
+      const container = document.getElementById('payday-countdown-root');
+      if (container && container.offsetWidth === 0) {
+         // Component is hidden via display: none, skip React state update to save CPU
+         return;
+      }
+      calculateTime();
+    }, 1000);
     return () => clearInterval(interval);
   }, [paydayDay]);
 
@@ -566,7 +573,7 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
   };
 
   return (
-    <div className="space-y-6 mb-8 select-none">
+    <div id="payday-countdown-root" className="space-y-6 mb-8 select-none">
       
       {/* Top Main Banner Container */}
       <div className={`relative overflow-hidden rounded-[32px] border-4 border-b-[8px] p-6 sm:p-8 transition-all duration-300 ${

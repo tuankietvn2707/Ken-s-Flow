@@ -82,20 +82,31 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
 
   // Dynamic QR countdown timer state for teacher payment preview
   const QR_SESSION_SECONDS = 300; // 5 minutes cycle
-  const [qrSecondsRemaining, setQrSecondsRemaining] = useState<number>(QR_SESSION_SECONDS);
+  const qrSecondsRef = useRef<number>(QR_SESSION_SECONDS);
   const [qrNonce, setQrNonce] = useState<number>(() => Date.now());
   const [isQrExpired, setIsQrExpired] = useState<boolean>(false);
   const [isQrRefreshing, setIsQrRefreshing] = useState<boolean>(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setQrSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          setIsQrExpired(true);
-          return 0;
-        }
-        return prev - 1;
-      });
+      if (qrSecondsRef.current <= 1) {
+        setIsQrExpired(true);
+        clearInterval(timer);
+        return;
+      }
+      qrSecondsRef.current -= 1;
+      
+      const timeEl = document.getElementById('financial-qr-time');
+      if (timeEl) {
+        const mins = Math.floor(qrSecondsRef.current / 60);
+        const secs = qrSecondsRef.current % 60;
+        timeEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+      const progressEl = document.getElementById('financial-qr-progress');
+      if (progressEl) {
+        progressEl.style.width = `${(qrSecondsRef.current / QR_SESSION_SECONDS) * 100}%`;
+        progressEl.className = `h-full transition-all duration-1000 ${qrSecondsRef.current < 60 ? 'bg-rose-500' : qrSecondsRef.current < 120 ? 'bg-amber-500' : 'bg-emerald-500'}`;
+      }
     }, 1000);
     return () => clearInterval(timer);
   }, []);
@@ -103,7 +114,7 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
   const handleResetTeacherQr = (isAuto = false) => {
     setIsQrRefreshing(true);
     setQrNonce(Date.now());
-    setQrSecondsRemaining(QR_SESSION_SECONDS);
+    qrSecondsRef.current = QR_SESSION_SECONDS;
     setIsQrExpired(false);
 
     if (isAuto) {
@@ -1028,17 +1039,18 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                     isQrExpired ? 'bg-rose-50 text-rose-600 border-rose-200 animate-pulse' : 'bg-sky-50 text-sky-700 border-sky-100'
                   }`}>
                     <Clock className="w-3.5 h-3.5 text-sky-600" />
-                    <span>{isQrExpired ? 'HẾT HẠN' : formatQrTime(qrSecondsRemaining)}</span>
+                    <span>{isQrExpired ? 'HẾT HẠN' : <span id="financial-qr-time">{formatQrTime(qrSecondsRef.current)}</span>}</span>
                   </div>
                 </div>
 
                 {/* Progress bar */}
                 <div className="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden mb-3">
                   <div 
+                    id="financial-qr-progress"
                     className={`h-full transition-all duration-1000 ${
-                      isQrExpired ? 'bg-rose-500' : qrSecondsRemaining < 60 ? 'bg-rose-500' : qrSecondsRemaining < 120 ? 'bg-amber-500' : 'bg-emerald-500'
+                      isQrExpired ? 'bg-rose-500' : qrSecondsRef.current < 60 ? 'bg-rose-500' : qrSecondsRef.current < 120 ? 'bg-amber-500' : 'bg-emerald-500'
                     }`}
-                    style={{ width: `${isQrExpired ? 0 : (qrSecondsRemaining / QR_SESSION_SECONDS) * 100}%` }}
+                    style={{ width: `${isQrExpired ? 0 : (qrSecondsRef.current / QR_SESSION_SECONDS) * 100}%` }}
                   />
                 </div>
 

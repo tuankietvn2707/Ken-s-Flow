@@ -447,6 +447,10 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
     };
 
     const loop = (timestamp?: number) => {
+      if (document.hidden) {
+        animationFrameId = requestAnimationFrame(loop);
+        return;
+      }
       const ts = timestamp || performance.now();
       
       // Clean canvas completely every frame to avoid leaving blurry residual marks/vệt sáng mờ
