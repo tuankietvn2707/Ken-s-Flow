@@ -1021,7 +1021,7 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
                                   <div key={q.id} className="bg-white/80 backdrop-blur-xl border border-slate-100 rounded-2xl p-4 relative space-y-3 shadow-sm hover:shadow-md transition-shadow">
                                     <div className="flex justify-between items-center border-b border-slate-50 pb-2">
                                       <span className="text-xs font-black text-sky-700 uppercase tracking-wider">
-                                        Câu hỏi {qIndex + 1}
+                                        Câu hỏi {qIndex + 1} - {formatFileSize(calculateQuizSize([q]))}
                                       </span>
                                       <button
                                         type="button"

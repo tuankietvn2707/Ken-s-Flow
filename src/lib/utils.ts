@@ -59,6 +59,33 @@ export function calculateQuizSize(quiz?: any[]): number {
   }
 }
 
+export async function resolveChunkedQuizzes(
+  classesData: any[],
+  tutorId: string,
+  db: any,
+  getDocs: any,
+  collection: any
+): Promise<any[]> {
+  for (const cls of classesData) {
+    if (cls.homeworkQuiz && cls.homeworkQuiz.length === 1 && cls.homeworkQuiz[0].id === 'chunked_quiz') {
+      try {
+        const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/quizChunks`);
+        const chunkSnap = await getDocs(chunksRef);
+        if (!chunkSnap.empty) {
+          let sortedChunks = chunkSnap.docs.map((d: any) => d.data());
+          sortedChunks.sort((a: any, b: any) => a.chunkIndex - b.chunkIndex);
+          const fullQuizString = sortedChunks.map((c: any) => c.data).join('');
+          cls.homeworkQuiz = JSON.parse(fullQuizString);
+        }
+      } catch (e) {
+        console.error("Failed to load chunked quiz for class", cls.id, e);
+        cls.homeworkQuiz = [];
+      }
+    }
+  }
+  return classesData;
+}
+
 export function downloadBase64File(base64DataUrl: string, fileName: string) {
   try {
     // If it doesn't look like a standard data URL, just download it directly

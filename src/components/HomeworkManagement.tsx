@@ -2592,7 +2592,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                               <div className="flex justify-between items-center border-b border-slate-100 pb-2">
                                 <span className={`px-2.5 py-0.5 rounded-md text-xs font-black uppercase tracking-wider flex items-center gap-1.5 ${typeConfig.numberBg}`}>
                                   <TypeIcon className="w-3.5 h-3.5" />
-                                  Câu hỏi {qIndex + 1}: {typeConfig.label}
+                                  Câu hỏi {qIndex + 1}: {typeConfig.label} ({formatFileSize(calculateQuizSize([q]))})
                                 </span>
                                 <button
                                   type="button"

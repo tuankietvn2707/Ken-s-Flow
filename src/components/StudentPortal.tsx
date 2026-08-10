@@ -23,7 +23,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { type ClassValue, clsx } from "clsx"
 import { toast } from 'sonner';
-import { downloadBase64File } from '../lib/utils';
+import { downloadBase64File, resolveChunkedQuizzes } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
 import ClientPortal from './ClientPortal';
 import { DashboardTab } from './student-portal/DashboardTab';
@@ -614,8 +614,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     // 3. Listen to Classes
     const classesRef = collection(db, `users/${tutorId}/classes`);
     const classesQuery = query(classesRef, where('studentId', '==', studentId));
-    const unsubClasses = onSnapshot(classesQuery, (snap) => {
-      const classesData = snap.docs.map(doc => {
+    const unsubClasses = onSnapshot(classesQuery, async (snap) => {
+      let classesData = snap.docs.map(doc => {
         const data = doc.data() as ClassSession;
         return {
           ...data,
@@ -624,6 +624,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       });
       // Sort descending by date
       classesData.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      
+      // Resolve chunked quizzes
+      classesData = await resolveChunkedQuizzes(classesData, tutorId, db, getDocs, collection);
+      
       setClasses(classesData);
     }, (err) => {
       console.error("Error watching classes:", err);
@@ -2444,12 +2448,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.19.2</span>
+          <span>Version v1.19.3</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.19.2" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.19.3" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

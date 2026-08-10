@@ -15,7 +15,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { toast } from 'sonner';
-import { downloadBase64File } from '../lib/utils';
+import { downloadBase64File, resolveChunkedQuizzes } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
 
 export default function ClientPortal({ tutorId, studentId }: Props) {
@@ -243,8 +243,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
     // 3. Listen to Classes
     const classesRef = collection(db, `users/${tutorId}/classes`);
     const classesQuery = query(classesRef, where('studentId', '==', studentId));
-    const unsubClasses = onSnapshot(classesQuery, (snap) => {
-      const classesData = snap.docs.map(doc => {
+    const unsubClasses = onSnapshot(classesQuery, async (snap) => {
+      let classesData = snap.docs.map(doc => {
         const data = doc.data() as ClassSession;
         return {
           ...data,
@@ -252,6 +252,10 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         };
       });
       classesData.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      
+      // Resolve chunked quizzes
+      classesData = await resolveChunkedQuizzes(classesData, tutorId, db, getDocs, collection);
+      
       setClasses(classesData);
     }, (err) => {
       console.error("Error watching classes:", err);
@@ -1295,7 +1299,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.19.2</span>
+          <span>Version v1.19.3</span>
         </div>
       </footer>
 

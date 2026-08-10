@@ -1,3 +1,4 @@
+import { resolveChunkedQuizzes } from './lib/utils';
 import { NotificationMenu } from "./components/layout/NotificationMenu";
 import { UserMenu } from "./components/layout/UserMenu";
 import Onboarding from "./components/Onboarding";
@@ -542,7 +543,11 @@ export default function App() {
         setShowOnboarding(true);
       }
       const studentsData = studentsSnap.docs.map(doc => doc.data() as Student);
-      const classesData = classesSnap.docs.map(doc => doc.data() as ClassSession);
+      let classesData = classesSnap.docs.map(doc => doc.data() as ClassSession);
+      
+      // Resolve chunked quizzes
+      classesData = await resolveChunkedQuizzes(classesData, uid, db, getDocs, collection);
+
       const transactionsData = transactionsSnap.docs.map(doc => doc.data() as Transaction);
       const historyData = historySnap.docs.map(doc => doc.data() as FinanceHistoryRecord);
       const goalsData = goalsSnap.docs.map(doc => doc.data() as Goal);
@@ -809,6 +814,53 @@ export default function App() {
         cleanCls.homeworkFile.data = "chunked";
       }
 
+      // Handle quiz chunking if too large
+      if (cleanCls.homeworkQuiz && cleanCls.homeworkQuiz.length > 0) {
+        const quizStr = JSON.stringify(cleanCls.homeworkQuiz);
+        if (quizStr.length > 800000) {
+          const chunkSize = 800000;
+          const totalChunks = Math.ceil(quizStr.length / chunkSize);
+          let toastId: any = null;
+          toastId = toast.loading(`Đang tải lên quiz trực tuyến... (0/${totalChunks} phần)`);
+          
+          try {
+            const chunksRef = collection(db, `users/${user.uid}/classes/${cls.id}/quizChunks`);
+            const snapshot = await getDocs(chunksRef);
+            if (!snapshot.empty) {
+              const batch = writeBatch(db);
+              snapshot.docs.forEach(doc => batch.delete(doc.ref));
+              await batch.commit();
+            }
+          } catch (e) {}
+
+          const tasks = [];
+          for (let i = 0; i < totalChunks; i++) {
+            tasks.push({ index: i, data: quizStr.slice(i * chunkSize, (i + 1) * chunkSize) });
+          }
+
+          for (let i = 0; i < tasks.length; i++) {
+            const batch = writeBatch(db);
+            const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/quizChunks`, `chunk_${tasks[i].index}`);
+            batch.set(docRef, { chunkIndex: tasks[i].index, data: tasks[i].data });
+            await batch.commit();
+            const progress = Math.min(100, Math.round(((i + 1) / totalChunks) * 100));
+            toast.loading(`Đang tải lên quiz... ${progress}% (${i + 1}/${totalChunks} phần)`, { id: toastId });
+          }
+          toast.dismiss(toastId);
+          cleanCls.homeworkQuiz = [{ id: 'chunked_quiz', type: 'chunked', originalLength: cleanCls.homeworkQuiz.length }] as any;
+        } else {
+           try {
+              const chunksRef = collection(db, `users/${user.uid}/classes/${cls.id}/quizChunks`);
+              const snapshot = await getDocs(chunksRef);
+              if (!snapshot.empty) {
+                const batch = writeBatch(db);
+                snapshot.docs.forEach(doc => batch.delete(doc.ref));
+                await batch.commit();
+              }
+           } catch (e) {}
+        }
+      }
+
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
       setClasses(prev => [cleanCls, ...prev]);
       toast.success('Class added successfully');
@@ -916,6 +968,53 @@ export default function App() {
           }
         } catch (e) {
           console.warn("Could not clear student chunks on submission removal:", e);
+        }
+      }
+
+      // Handle quiz chunking if too large
+      if (cleanCls.homeworkQuiz && cleanCls.homeworkQuiz.length > 0) {
+        const quizStr = JSON.stringify(cleanCls.homeworkQuiz);
+        if (quizStr.length > 800000) {
+          const chunkSize = 800000;
+          const totalChunks = Math.ceil(quizStr.length / chunkSize);
+          let toastId: any = null;
+          toastId = toast.loading(`Đang tải lên quiz trực tuyến... (0/${totalChunks} phần)`);
+          
+          try {
+            const chunksRef = collection(db, `users/${user.uid}/classes/${cls.id}/quizChunks`);
+            const snapshot = await getDocs(chunksRef);
+            if (!snapshot.empty) {
+              const batch = writeBatch(db);
+              snapshot.docs.forEach(doc => batch.delete(doc.ref));
+              await batch.commit();
+            }
+          } catch (e) {}
+
+          const tasks = [];
+          for (let i = 0; i < totalChunks; i++) {
+            tasks.push({ index: i, data: quizStr.slice(i * chunkSize, (i + 1) * chunkSize) });
+          }
+
+          for (let i = 0; i < tasks.length; i++) {
+            const batch = writeBatch(db);
+            const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/quizChunks`, `chunk_${tasks[i].index}`);
+            batch.set(docRef, { chunkIndex: tasks[i].index, data: tasks[i].data });
+            await batch.commit();
+            const progress = Math.min(100, Math.round(((i + 1) / totalChunks) * 100));
+            toast.loading(`Đang tải lên quiz... ${progress}% (${i + 1}/${totalChunks} phần)`, { id: toastId });
+          }
+          toast.dismiss(toastId);
+          cleanCls.homeworkQuiz = [{ id: 'chunked_quiz', type: 'chunked', originalLength: cleanCls.homeworkQuiz.length }] as any;
+        } else {
+           try {
+              const chunksRef = collection(db, `users/${user.uid}/classes/${cls.id}/quizChunks`);
+              const snapshot = await getDocs(chunksRef);
+              if (!snapshot.empty) {
+                const batch = writeBatch(db);
+                snapshot.docs.forEach(doc => batch.delete(doc.ref));
+                await batch.commit();
+              }
+           } catch (e) {}
         }
       }
 
@@ -2001,7 +2100,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.19.2</span>
+            <span>Version v1.19.3</span>
           </div>
         </footer>
       </main>
