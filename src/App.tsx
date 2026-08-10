@@ -1467,10 +1467,10 @@ export default function App() {
         <>
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#da251d]">
             <div className="absolute inset-0 flex items-center justify-center">
-              <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-30 animate-pulse" style={{ animationDuration: '4s' }} />
+              <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-30 animate-pulse will-change-[opacity]" style={{ animationDuration: '4s' }} />
             </div>
           </div>
-          {themeSettings.enableFireworks !== false && <Fireworks zIndex={40} />}
+          {themeSettings.enableFireworks === true && <Fireworks zIndex={40} />}
         </>
       )}
 

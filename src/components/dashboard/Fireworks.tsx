@@ -446,13 +446,18 @@ export default function Fireworks({ zIndex = -15 }: { zIndex?: number }) {
       }
     };
 
+    let lastFrameTime = 0;
     const loop = (timestamp?: number) => {
+      const ts = timestamp || performance.now();
+      if (ts - lastFrameTime < 33) {
+        animationFrameId = requestAnimationFrame(loop);
+        return;
+      }
+      lastFrameTime = ts;
       if (document.hidden) {
         animationFrameId = requestAnimationFrame(loop);
         return;
       }
-      const ts = timestamp || performance.now();
-      
       // Clean canvas completely every frame to avoid leaving blurry residual marks/vệt sáng mờ
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
