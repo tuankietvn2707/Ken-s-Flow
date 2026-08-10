@@ -954,7 +954,7 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
             </div>
           </div>
 
-          <div className="w-full lg:w-80 shrink-0">
+          <div className="w-full md:w-72 lg:w-80 shrink-0">
             <div className="flex justify-between items-center text-xs font-bold mb-1.5 text-emerald-100">
               <span className="flex items-center gap-1.5 whitespace-nowrap">
                 <Flame className="w-3.5 h-3.5 text-amber-300 fill-amber-300 shrink-0" />
