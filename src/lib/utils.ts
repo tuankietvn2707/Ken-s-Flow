@@ -48,6 +48,17 @@ export function formatFileSize(bytes?: number, base64Data?: string): string {
   return parseFloat((size / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
+export function calculateQuizSize(quiz?: any[]): number {
+  if (!quiz || quiz.length === 0) return 0;
+  try {
+    const jsonString = JSON.stringify(quiz);
+    return new Blob([jsonString]).size;
+  } catch (e) {
+    console.warn("Failed to calculate quiz size", e);
+    return 0;
+  }
+}
+
 export function downloadBase64File(base64DataUrl: string, fileName: string) {
   try {
     // If it doesn't look like a standard data URL, just download it directly

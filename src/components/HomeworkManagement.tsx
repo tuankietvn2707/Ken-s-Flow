@@ -4,7 +4,7 @@ import { Student, ClassSession, QuizQuestion } from '../types';
 import { Volume2, BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw, Edit3, ArrowLeftRight, PenTool, Headphones, FileUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-import { downloadBase64File, safeAtob, formatFileSize } from '../lib/utils';
+import { downloadBase64File, safeAtob, formatFileSize, calculateQuizSize } from '../lib/utils';
 import { Button } from './ui/Button';
 import { NumberTicker } from './ui/NumberTicker';
 import RichTextEditor from './ui/RichTextEditor';
@@ -1532,7 +1532,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                   {/* If it is multiple-choice or other online quiz types */}
                   {selectedClass.homeworkQuiz && selectedClass.homeworkQuiz.length > 0 && (
                     <div>
-                      <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">Đề bài tập trực tuyến ({selectedClass.homeworkQuiz.length} câu):</h4>
+                      <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">Đề bài tập trực tuyến ({selectedClass.homeworkQuiz.length} câu - {formatFileSize(calculateQuizSize(selectedClass.homeworkQuiz))}):</h4>
                       <div className="space-y-3 max-h-[220px] overflow-y-auto pr-1">
                         {selectedClass.homeworkQuiz.map((q, qIndex) => {
                           const qType = q.type || 'multiple-choice';

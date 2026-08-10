@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText, Calendar } from 'lucide-react';
 import { ClassSession } from '../../types';
+import { formatFileSize, calculateQuizSize } from '../../lib/utils';
 
 interface StudentSelectorProps {
   searchQuery: string;
@@ -114,12 +115,12 @@ export function StudentSelector({
 
                 {(cls.homeworkFile || (cls.homeworkQuiz && cls.homeworkQuiz.length > 0)) && (
                   <div className="flex items-center justify-between border-t border-dashed border-slate-100 pt-2 w-full">
-                    <span className="text-[10px] font-semibold text-slate-400 flex items-center gap-1">
+                    <span className="text-[10px] font-semibold text-slate-500 flex items-center gap-1 flex-wrap">
                       {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && cls.homeworkFile 
-                        ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu) & 📎 ${cls.homeworkFile.name}` 
+                        ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu - ${formatFileSize(calculateQuizSize(cls.homeworkQuiz))}) & 📎 ${cls.homeworkFile.name} (${formatFileSize(cls.homeworkFile.size, cls.homeworkFile.data)})` 
                         : cls.homeworkQuiz && cls.homeworkQuiz.length > 0 
-                          ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu)` 
-                          : `📎 ${cls.homeworkFile?.name}`}
+                          ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu - ${formatFileSize(calculateQuizSize(cls.homeworkQuiz))})` 
+                          : `📎 ${cls.homeworkFile?.name} (${formatFileSize(cls.homeworkFile?.size, cls.homeworkFile?.data)})`}
                     </span>
                   </div>
                 )}

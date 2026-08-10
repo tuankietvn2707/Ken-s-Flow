@@ -13,7 +13,7 @@ interface Props {
   tutorId?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v1.19.1';
+export const CURRENT_APP_VERSION = 'v1.19.2';
 
 export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_VERSION, tutorId }: Props) {
   const [version, setVersion] = useState<string>(currentVersion);
