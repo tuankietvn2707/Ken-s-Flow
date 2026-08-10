@@ -4,7 +4,7 @@ import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCir
 import { db, auth } from '../firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
-import { downloadBase64File, safeAtob } from '../lib/utils';
+import { downloadBase64File, safeAtob, formatFileSize } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { createPortal } from 'react-dom';
 import { Button } from './ui/Button';
@@ -1456,7 +1456,7 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
                           )}
                           {cls.homeworkFile && (
                             <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-blue-50 text-blue-700 border border-blue-100/60">
-                              📎 {getStudentRole(cls.studentId) === 'client' ? 'Attachment' : 'Homework file'}
+                              📎 {getStudentRole(cls.studentId) === 'client' ? 'Attachment' : 'Homework file'} ({formatFileSize(cls.homeworkFile.size, cls.homeworkFile.data)})
                             </span>
                           )}
                         </div>

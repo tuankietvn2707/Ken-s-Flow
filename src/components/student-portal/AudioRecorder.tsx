@@ -1,3 +1,5 @@
+import { storage } from '../../firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   AlertCircle, 
@@ -513,26 +515,35 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
         const recordedBlob = new Blob(audioChunksRef.current, { type: mediaRecorder.mimeType || actualMimeType || 'audio/webm' });
         const url = URL.createObjectURL(recordedBlob);
 
-        const reader = new FileReader();
-        reader.readAsDataURL(recordedBlob);
-        reader.onloadend = () => {
-          const base64Data = reader.result as string;
-          
-          // Simulated 3-stage high-fidelity speech processing for premium student UX
-          let currentStep = 1;
-          const interval = setInterval(() => {
-            currentStep += 1;
-            if (currentStep <= 3) {
-              setProcessingStep(currentStep);
-            } else {
-              clearInterval(interval);
-              setAudioUrl(url);
-              setAudioSizeKb(Math.round(recordedBlob.size / 1024));
-              onAudioSave(base64Data);
-              setIsProcessing(false);
-            }
-          }, 1200);
+                const uploadAudio = async () => {
+          try {
+            const storageRef = ref(storage, `student_audio/${Date.now()}_${Math.random().toString(36).substring(7)}.webm`);
+            const snapshot = await uploadBytes(storageRef, recordedBlob);
+            const downloadUrl = await getDownloadURL(snapshot.ref);
+            
+            // Simulated 3-stage high-fidelity speech processing for premium student UX
+            let currentStep = 1;
+            const interval = setInterval(() => {
+              currentStep += 1;
+              if (currentStep <= 3) {
+                setProcessingStep(currentStep);
+              } else {
+                clearInterval(interval);
+                setIsProcessing(false);
+                setProcessingStep(0);
+                setAudioUrl(downloadUrl);
+                const sizeInBytes = recordedBlob.size;
+                setAudioSizeKb(Math.round(sizeInBytes / 1024));
+                onAudioSave(downloadUrl);
+              }
+            }, 1200);
+          } catch (error) {
+            console.error("Error uploading audio:", error);
+            setIsProcessing(false);
+            setProcessingStep(0);
+          }
         };
+        uploadAudio();
 
         if (localStreamRef.current) {
           localStreamRef.current.getTracks().forEach(track => track.stop());

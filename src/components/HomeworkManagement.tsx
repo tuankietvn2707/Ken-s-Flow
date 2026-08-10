@@ -4,12 +4,13 @@ import { Student, ClassSession, QuizQuestion } from '../types';
 import { Volume2, BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw, Edit3, ArrowLeftRight, PenTool, Headphones, FileUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-import { downloadBase64File, safeAtob } from '../lib/utils';
+import { downloadBase64File, safeAtob, formatFileSize } from '../lib/utils';
 import { Button } from './ui/Button';
 import { NumberTicker } from './ui/NumberTicker';
 import RichTextEditor from './ui/RichTextEditor';
-import { auth, db } from '../firebase';
+import { auth, db, storage } from '../firebase';
 import { addDoc, collection, getDocs } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { HomeworkStats } from './homework/HomeworkStats';
 import { StudentSelector } from './homework/StudentSelector';
 import { soundEffects } from '../utils/soundEffects';
@@ -128,7 +129,9 @@ const ensureQuizAudioData = async (questions: QuizQuestion[]): Promise<QuizQuest
   return Promise.all(
     questions.map(async (q) => {
       const textToPlay = q.correctText || q.questionText;
-      if ((q.type === 'listen-fill' || q.type === 'audio') && textToPlay && !q.audioData) {
+      let currentAudioData = q.audioData;
+      
+      if ((q.type === 'listen-fill' || q.type === 'audio') && textToPlay && !currentAudioData) {
         try {
           const res = await fetch('/api/tts', {
             method: 'POST',
@@ -138,14 +141,51 @@ const ensureQuizAudioData = async (questions: QuizQuestion[]): Promise<QuizQuest
           if (res.ok) {
             const data = await res.json();
             if (data.audioData) {
-              return { ...q, audioData: data.audioData };
+              currentAudioData = data.audioData;
             }
           }
         } catch (e) {
           console.warn('Could not pre-generate audio for question:', e);
         }
       }
-      return q;
+      
+      if (currentAudioData && currentAudioData.startsWith('data:audio')) {
+        try {
+          let base64String = currentAudioData;
+          if (base64String.startsWith('data:audio/mp3;base64,')) {
+            base64String = base64String.replace('data:audio/mp3;base64,', '');
+          } else if (base64String.startsWith('data:audio/mpeg;base64,')) {
+            base64String = base64String.replace('data:audio/mpeg;base64,', '');
+          } else if (base64String.startsWith('data:audio/webm;base64,')) {
+            base64String = base64String.replace('data:audio/webm;base64,', '');
+          }
+          
+          // Support for generic data uri without explicit mimetype in replace
+          const parts = currentAudioData.split(',');
+          if (parts.length === 2 && parts[0].includes('base64')) {
+             base64String = parts[1];
+          }
+          
+          const byteCharacters = atob(base64String);
+          const byteNumbers = new Array(byteCharacters.length);
+          for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+          }
+          const byteArray = new Uint8Array(byteNumbers);
+          const blob = new Blob([byteArray], { type: 'audio/mp3' });
+          
+          const storageRef = ref(storage, `quiz_audio/${Date.now()}_${Math.random().toString(36).substring(7)}.mp3`);
+          const snapshot = await uploadBytes(storageRef, blob);
+          const downloadUrl = await getDownloadURL(snapshot.ref);
+          
+          return { ...q, audioData: downloadUrl };
+        } catch (uploadError) {
+          console.error('Error uploading TTS audio to Storage:', uploadError);
+          return { ...q, audioData: currentAudioData };
+        }
+      }
+      
+      return { ...q, audioData: currentAudioData };
     })
   );
 };
@@ -403,27 +443,24 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
       return;
     }
     
-    if (file.size > 10 * 1024 * 1024) {
-      toast.warning('Tải lên file lớn có thể gây chậm trình duyệt.');
-    }
-    
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
+    toast.promise(
+      (async () => {
+        const storageRef = ref(storage, `homework_files/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`);
+        const snapshot = await uploadBytes(storageRef, file);
+        const downloadUrl = await getDownloadURL(snapshot.ref);
         setEditFile({
           name: file.name,
           type: file.type,
           size: file.size,
-          data: reader.result
+          data: downloadUrl
         });
-      } else {
-        setEditFileError('Không thể đọc file. Vui lòng thử lại.');
+      })(),
+      {
+        loading: 'Đang tải file lên...',
+        success: 'Tải file lên thành công!',
+        error: 'Lỗi khi tải file. Vui lòng thử lại.'
       }
-    };
-    reader.onerror = () => {
-      setEditFileError('Không thể đọc file. Vui lòng thử lại.');
-    };
-    reader.readAsDataURL(file);
+    );
   };
 
   const handleStartEdit = () => {
@@ -1291,7 +1328,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                               type="button"
                                               onClick={async () => {
                                                 const newAudio = await playTextToSpeech(q.correctText || '', 1.0, q.audioData);
-                                                if (newAudio && !q.audioData) {
+                                                if (newAudio && !q.audioData && typeof newAudio === 'string' && !newAudio.startsWith('blob:')) {
+                                                  // Only set state if we got back a base64 string or url we want to save, but playTextToSpeech already plays it and returning blob doesn't need save to db necessarily, though wait, we are trying to ensure all data is in Storage when assigning. So ensureQuizAudioData will handle this when Assigning homework. For now we just let it be.
                                                   setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
                                                 }
                                               }}
@@ -1305,7 +1343,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                               type="button"
                                               onClick={async () => {
                                                 const newAudio = await playTextToSpeech(q.correctText || '', 0.5, q.audioData);
-                                                if (newAudio && !q.audioData) {
+                                                if (newAudio && !q.audioData && typeof newAudio === 'string' && !newAudio.startsWith('blob:')) {
                                                   setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
                                                 }
                                               }}
@@ -1480,7 +1518,12 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                           <div className="p-2 bg-white text-sky-600 rounded-xl border border-sky-100 shadow-sm">
                             <FileText className="w-4 h-4" />
                           </div>
-                          <span className="text-sm font-bold text-slate-700">{selectedClass.homeworkFile.name}</span>
+                          <div className="flex flex-col">
+                            <span className="text-sm font-bold text-slate-700">{selectedClass.homeworkFile.name}</span>
+                            <span className="text-[10px] font-semibold text-slate-400 mt-0.5">
+                              Dung lượng: {formatFileSize(selectedClass.homeworkFile.size, selectedClass.homeworkFile.data)}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1583,7 +1626,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                     <Paperclip className="w-4 h-4 text-amber-600" />
                                     <div>
                                       <p className="text-xs font-bold text-slate-700">{selectedClass.studentSubmission.file.name}</p>
-                                      <p className="text-[9px] font-semibold text-slate-400">{(selectedClass.studentSubmission.file.size / 1024).toFixed(1)} KB</p>
+                                      <p className="text-[9px] font-semibold text-slate-400">{formatFileSize(selectedClass.studentSubmission.file.size, selectedClass.studentSubmission.file.data)}</p>
                                     </div>
                                   </div>
                                   <button
@@ -1638,7 +1681,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                   <div>
                                     <p className="text-sm font-bold text-slate-800">{selectedClass.studentSubmission.file.name}</p>
                                     <p className="text-[10px] font-semibold text-slate-400/90 mt-0.5">
-                                      {(selectedClass.studentSubmission.file.size / 1024).toFixed(1)} KB
+                                      Dung lượng: {formatFileSize(selectedClass.studentSubmission.file.size, selectedClass.studentSubmission.file.data)}
                                     </p>
                                   </div>
                                 </div>
@@ -1739,6 +1782,9 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                   </div>
                                   <div>
                                     <p className="text-sm font-bold text-slate-800">File ghi âm lời giải của học sinh</p>
+                                    <p className="text-[10px] font-semibold text-slate-400/90 mt-0.5">
+                                      Dung lượng: {formatFileSize(selectedClass.studentSubmission.audio.size, selectedClass.studentSubmission.audio.data)}
+                                    </p>
                                   </div>
                                 </div>
                                 <audio src={selectedClass.studentSubmission.audio.data} controls className="w-full h-8" />
@@ -2726,7 +2772,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                           type="button"
                                           onClick={async () => {
                                             const newAudio = await playTextToSpeech(q.correctText || '', 1.0, q.audioData);
-                                            if (newAudio && !q.audioData) {
+                                            if (newAudio && !q.audioData && typeof newAudio === 'string' && !newAudio.startsWith('blob:')) {
                                               setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
                                             }
                                           }}
@@ -2740,7 +2786,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                           type="button"
                                           onClick={async () => {
                                             const newAudio = await playTextToSpeech(q.correctText || '', 0.5, q.audioData);
-                                            if (newAudio && !q.audioData) {
+                                            if (newAudio && !q.audioData && typeof newAudio === 'string' && !newAudio.startsWith('blob:')) {
                                               setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
                                             }
                                           }}
