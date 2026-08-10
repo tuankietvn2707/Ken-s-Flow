@@ -7,6 +7,11 @@ interface NumberTickerProps {
   isCurrency?: boolean;
 }
 
+const vndFormatter = new Intl.NumberFormat("vi-VN", {
+  style: "currency",
+  currency: "VND",
+});
+
 export function NumberTicker({ value, className = "", isCurrency = false }: NumberTickerProps) {
   const [hasRendered, setHasRendered] = useState(false);
   const springValue = useSpring(0, { damping: 30, stiffness: 60, mass: 1 });
@@ -25,10 +30,7 @@ export function NumberTicker({ value, className = "", isCurrency = false }: Numb
     if (!isCurrency) {
       return Math.round(current).toString();
     }
-    return new Intl.NumberFormat("vi-VN", {
-      style: "currency",
-      currency: "VND",
-    }).format(current);
+    return vndFormatter.format(current);
   });
 
   return <motion.span className={className}>{displayValue}</motion.span>;

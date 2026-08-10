@@ -22,6 +22,7 @@ export const QrCountdown: React.FC<QrCountdownProps> = ({ durationSeconds, isExp
     }
 
     const timer = setInterval(() => {
+      if (document.hidden) return;
       setSecondsRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timer);

@@ -61,15 +61,17 @@ body::before {
 }
 
 .animate-blob {
-  animation: blob 7s infinite;
+  animation: blob 12s ease-in-out infinite;
+  will-change: transform;
+  transform: translateZ(0);
 }
 
 .animation-delay-2000 {
-  animation-delay: 2s;
+  animation-delay: 3s;
 }
 
 .animation-delay-4000 {
-  animation-delay: 4s;
+  animation-delay: 6s;
 }
 
 @keyframes shimmer {
@@ -193,51 +195,59 @@ body::before {
 
 .animate-rainbow-text {
   background: linear-gradient(
-    to right,
-    #3b82f6,
-    #8b5cf6,
+    135deg,
+    #0284c7,
+    #6366f1,
     #ec4899,
-    #ef4444,
-    #eab308,
-    #10b981,
-    #06b6d4,
-    #3b82f6
+    #f59e0b,
+    #10b981
   );
-  background-size: 200% auto;
   color: transparent;
   -webkit-background-clip: text;
   background-clip: text;
-  animation: rainbow-text 3s linear infinite;
+  will-change: transform;
+  transform: translateZ(0);
 }
-/* Glassmorphism Classes (Refined) */
+
+/* Glassmorphism Classes (Refined with Hardware Acceleration) */
 .glass {
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(12px) saturate(180%);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   box-shadow: 0 8px 32px rgba(14, 165, 233, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  will-change: transform;
+  transform: translateZ(0);
 }
 
 /* Premium Glass Active Tab */
 .glass-active {
   background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(8px) saturate(180%);
-  -webkit-backdrop-filter: blur(8px) saturate(180%);
+  backdrop-filter: blur(8px) saturate(160%);
+  -webkit-backdrop-filter: blur(8px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.4);
   box-shadow: 0 4px 16px rgba(14, 165, 233, 0.1), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+  will-change: transform;
+  transform: translateZ(0);
 }
 
 /* Apple Liquid Glass Utility */
 .liquid-glass-apple {
-  background: rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 16px 40px rgba(14, 165, 233, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  will-change: transform;
+  transform: translateZ(0);
 }
 
 /* Hardware acceleration for backdrop blur utilities */
-.backdrop-blur-md, .backdrop-blur-lg, .backdrop-blur-xl, .backdrop-blur-2xl, .backdrop-blur-3xl {
+.backdrop-blur-xs, .backdrop-blur-sm, .backdrop-blur-md, .backdrop-blur-lg, .backdrop-blur-xl, .backdrop-blur-2xl, .backdrop-blur-3xl {
+  will-change: backdrop-filter, transform;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .liquid-glass-apple-grain {

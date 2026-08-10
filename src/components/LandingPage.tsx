@@ -70,6 +70,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
   useEffect(() => {
     if (!isAutoPlay) return;
     const interval = setInterval(() => {
+      if (document.hidden) return;
       setActiveTool((prev) => (prev % 4) + 1);
     }, 4000);
     return () => clearInterval(interval);

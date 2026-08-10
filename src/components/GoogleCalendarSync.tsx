@@ -550,7 +550,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
         setAccessToken(token);
       }
     };
-    const interval = setInterval(checkToken, 2000);
+    const interval = setInterval(checkToken, 15000);
     return () => clearInterval(interval);
   }, [accessToken]);
 
