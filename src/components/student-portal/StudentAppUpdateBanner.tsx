@@ -20,16 +20,43 @@ export interface AppUpdateData {
   sender?: string;
 }
 
-export function StudentAppUpdateBanner({ tutorId, currentAppVersion = 'v1.19.2' }: Props) {
+export function StudentAppUpdateBanner({ tutorId, currentAppVersion = 'v1.19.4' }: Props) {
   const [updateData, setUpdateData] = useState<AppUpdateData | null>(null);
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
   const [showModal, setShowModal] = useState<boolean>(false);
 
-  // Check if this specific update notification was already dismissed/applied locally
+  // Helper to compare semver versions e.g. "v1.19.4" vs "v1.19.2"
+  const isNewerVersion = (incomingVer: string, currentVer: string): boolean => {
+    if (!incomingVer || !currentVer) return false;
+    const clean = (v: string) => v.replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);
+    const inc = clean(incomingVer);
+    const cur = clean(currentVer);
+    
+    for (let i = 0; i < Math.max(inc.length, cur.length); i++) {
+      const a = inc[i] || 0;
+      const b = cur[i] || 0;
+      if (a > b) return true;
+      if (a < b) return false;
+    }
+    return false; // Equal or older
+  };
+
+  // Check if this specific update notification was already dismissed/applied locally or is older/equal to current version
   const isAlreadyApplied = (update: AppUpdateData) => {
     try {
+      // 1. If incoming version is not strictly newer than current app version, skip modal
+      if (!isNewerVersion(update.version, currentAppVersion)) {
+        return true;
+      }
+
+      // 2. Check if this update ID was dismissed or applied in localStorage
       const dismissedId = localStorage.getItem('tutorflow_dismissed_update_id');
-      if (dismissedId === update.id) return true;
+      if (update.id && dismissedId === update.id) return true;
+
+      const appliedVersion = localStorage.getItem('tutorflow_applied_version');
+      if (appliedVersion && !isNewerVersion(update.version, appliedVersion)) {
+        return true;
+      }
     } catch (e) {}
     return false;
   };

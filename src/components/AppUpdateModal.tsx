@@ -13,10 +13,21 @@ interface Props {
   tutorId?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v1.19.2';
+export const CURRENT_APP_VERSION = 'v1.19.4';
+
+const getNextAppVersion = (ver: string) => {
+  const clean = ver.replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);
+  let [major, minor, patch] = clean;
+  patch = (patch || 0) + 1;
+  if (patch > 9) {
+    minor = (minor || 0) + 1;
+    patch = 0;
+  }
+  return `v${major || 1}.${minor || 0}.${patch}`;
+};
 
 export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_VERSION, tutorId }: Props) {
-  const [version, setVersion] = useState<string>(currentVersion);
+  const [version, setVersion] = useState<string>(() => getNextAppVersion(currentVersion));
   const [title, setTitle] = useState<string>('Đã có bản cập nhật ứng dụng mới!');
   const [changelog, setChangelog] = useState<string>(
     `- Nâng cấp giao diện câu hỏi trắc nghiệm 4 ô thông minh, đẹp mắt.\n- Bổ sung hiệu ứng chúc mừng cột mốc 5 câu siêu sống động.\n- Tối ưu hóa tốc độ tải trang và sửa các lỗi nhỏ.`
