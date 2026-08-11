@@ -19,7 +19,7 @@ interface BentoCardsProps {
   isNationalDayTheme?: boolean;
 }
 
-export default function BentoCards({
+function BentoCards({
   students,
   classesThisWeek,
   choThanhToan,
@@ -389,3 +389,4 @@ export default function BentoCards({
   );
 }
 
+export default React.memo(BentoCards);

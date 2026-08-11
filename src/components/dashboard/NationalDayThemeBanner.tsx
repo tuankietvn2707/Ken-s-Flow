@@ -103,7 +103,7 @@ export function Emblem29({ className = "" }: { className?: string }) {
   );
 }
 
-export default function NationalDayThemeBanner({
+function NationalDayThemeBanner({
   subStyle,
   onChangeSubStyle,
   onOpenThemeSettings
@@ -164,3 +164,5 @@ export default function NationalDayThemeBanner({
     </motion.div>
   );
 }
+
+export default React.memo(NationalDayThemeBanner);

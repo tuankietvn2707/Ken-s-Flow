@@ -78,7 +78,7 @@ const CustomAreaTooltip = ({ active, payload, label, isNationalDayTheme = false 
   return null;
 };
 
-export default function RevenueTrendChart({ data, isNationalDayTheme = false }: RevenueTrendChartProps) {
+function RevenueTrendChart({ data, isNationalDayTheme = false }: RevenueTrendChartProps) {
   const [timeRange, setTimeRange] = useState<'4m' | 'all'>('4m');
   const displayedData = timeRange === '4m' ? data.slice(-4) : data;
 
@@ -193,3 +193,4 @@ export default function RevenueTrendChart({ data, isNationalDayTheme = false }: 
   );
 }
 
+export default React.memo(RevenueTrendChart);

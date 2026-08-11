@@ -17,7 +17,7 @@ interface TuitionRecoveryChartProps {
   isNationalDayTheme?: boolean;
 }
 
-export default function TuitionRecoveryChart({
+function TuitionRecoveryChart({
   selectedMonth,
   hasClients,
   tongTienCoTheThu,
@@ -209,3 +209,4 @@ export default function TuitionRecoveryChart({
   );
 }
 
+export default React.memo(TuitionRecoveryChart);

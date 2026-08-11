@@ -7,7 +7,7 @@ interface MonthPickerProps {
   onMonthChange: (month: string) => void;
 }
 
-export default function MonthPicker({ selectedMonth, onMonthChange }: MonthPickerProps) {
+function MonthPicker({ selectedMonth, onMonthChange }: MonthPickerProps) {
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
   const [pickerYear, setPickerYear] = useState(() => parseInt(selectedMonth.split('-')[0]));
@@ -121,3 +121,5 @@ export default function MonthPicker({ selectedMonth, onMonthChange }: MonthPicke
     </div>
   );
 }
+
+export default React.memo(MonthPicker);

@@ -20,7 +20,7 @@ export interface AppUpdateData {
   sender?: string;
 }
 
-export function StudentAppUpdateBanner({ tutorId, currentAppVersion = 'v1.19.4' }: Props) {
+export function StudentAppUpdateBanner({ tutorId, currentAppVersion = 'v1.19.6' }: Props) {
   const [updateData, setUpdateData] = useState<AppUpdateData | null>(null);
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
   const [showModal, setShowModal] = useState<boolean>(false);
