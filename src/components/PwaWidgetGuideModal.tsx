@@ -173,7 +173,7 @@ export function PwaWidgetGuideModal({ isOpen, onClose, students = [], classes = 
                       <span className="w-3 h-3 rounded-full bg-red-500/80 inline-block"></span>
                       <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block"></span>
                       <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block"></span>
-                      <span className="ml-2 font-mono text-[11px] text-slate-400">TutorFlow Widget v1.19.6</span>
+                      <span className="ml-2 font-mono text-[11px] text-slate-400">TutorFlow Widget v1.19.8</span>
                     </div>
                   ) : (
                     <div className="flex items-center gap-1.5 font-semibold text-white/90">
@@ -290,7 +290,7 @@ export function PwaWidgetGuideModal({ isOpen, onClose, students = [], classes = 
                           </div>
                         </div>
                         <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
-                          v1.19.6 Active
+                          v1.19.8 Active
                         </span>
                       </div>
 
