@@ -41,6 +41,20 @@ const getAudioContext = () => {
   return audioCtx;
 };
 
+// Track currently playing audio to allow cancellation
+let currentGlobalAudio: HTMLAudioElement | null = null;
+
+export const cancelCurrentAudio = () => {
+  if (currentGlobalAudio) {
+    currentGlobalAudio.pause();
+    currentGlobalAudio.currentTime = 0;
+    currentGlobalAudio = null;
+  }
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
+};
+
 export const playTextToSpeech = async (
   text: string, 
   rate: number = 1.0, 
@@ -48,11 +62,14 @@ export const playTextToSpeech = async (
   onPlayStateChange?: (isPlaying: boolean) => void,
   onAudioData?: (dataArray: Uint8Array) => void
 ): Promise<string | undefined> => {
+  cancelCurrentAudio();
+
   if (!text && !audioData) return;
 
   const normalizedKey = (text || '').trim().toLowerCase();
 
   const handleAudioEvents = (audio: HTMLAudioElement) => {
+    currentGlobalAudio = audio;
     let animationFrameId: number;
     let analyser: AnalyserNode | null = null;
     let source: MediaElementAudioSourceNode | null = null;
@@ -111,7 +128,7 @@ export const playTextToSpeech = async (
         audioCache.set(normalizedKey, audioData);
         saveCache();
       }
-      const audioUrl = audioData.startsWith('data:') ? audioData : `data:audio/wav;base64,${audioData}`;
+      const audioUrl = audioData.startsWith('data:') || audioData.startsWith('http') ? audioData : `data:audio/wav;base64,${audioData}`;
       const audio = new Audio();
       handleAudioEvents(audio);
       audio.src = audioUrl;
@@ -127,7 +144,7 @@ export const playTextToSpeech = async (
   if (normalizedKey && audioCache.has(normalizedKey)) {
     try {
       const cachedData = audioCache.get(normalizedKey)!;
-      const audioUrl = cachedData.startsWith('data:') ? cachedData : `data:audio/wav;base64,${cachedData}`;
+      const audioUrl = cachedData.startsWith('data:') || cachedData.startsWith('http') ? cachedData : `data:audio/wav;base64,${cachedData}`;
       const audio = new Audio();
       handleAudioEvents(audio);
       audio.src = audioUrl;

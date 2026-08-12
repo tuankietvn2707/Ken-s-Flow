@@ -436,7 +436,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
 
   // Auto-play audio when opening a listen-fill or audio question
   useEffect(() => {
-    if (currentQuestion && (currentQuestion.type === 'listen-fill' || currentQuestion.type === 'audio')) {
+    if (currentQuestion && (currentQuestion.type === 'listen-fill')) {
       const textToPlay = currentQuestion.correctText || currentQuestion.questionText || '';
       if (textToPlay) {
         setIsPlaying(true);

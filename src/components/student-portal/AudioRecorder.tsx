@@ -515,12 +515,8 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
         const recordedBlob = new Blob(audioChunksRef.current, { type: mediaRecorder.mimeType || actualMimeType || 'audio/webm' });
         const url = URL.createObjectURL(recordedBlob);
 
-                const uploadAudio = async () => {
+                const processAudio = async () => {
           try {
-            const storageRef = ref(storage, `student_audio/${Date.now()}_${Math.random().toString(36).substring(7)}.webm`);
-            const snapshot = await uploadBytes(storageRef, recordedBlob);
-            const downloadUrl = await getDownloadURL(snapshot.ref);
-            
             // Simulated 3-stage high-fidelity speech processing for premium student UX
             let currentStep = 1;
             const interval = setInterval(() => {
@@ -531,19 +527,26 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
                 clearInterval(interval);
                 setIsProcessing(false);
                 setProcessingStep(0);
-                setAudioUrl(downloadUrl);
-                const sizeInBytes = recordedBlob.size;
-                setAudioSizeKb(Math.round(sizeInBytes / 1024));
-                onAudioSave(downloadUrl);
+                
+                // Convert blob to base64
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                  const base64data = reader.result as string;
+                  setAudioUrl(url); // use local url for playback
+                  const sizeInBytes = recordedBlob.size;
+                  setAudioSizeKb(Math.round(sizeInBytes / 1024));
+                  onAudioSave(base64data); // Save base64 string to be stored in Firestore
+                };
+                reader.readAsDataURL(recordedBlob);
               }
             }, 1200);
           } catch (error) {
-            console.error("Error uploading audio:", error);
+            console.error("Error processing audio:", error);
             setIsProcessing(false);
             setProcessingStep(0);
           }
         };
-        uploadAudio();
+        processAudio();
 
         if (localStreamRef.current) {
           localStreamRef.current.getTracks().forEach(track => track.stop());
