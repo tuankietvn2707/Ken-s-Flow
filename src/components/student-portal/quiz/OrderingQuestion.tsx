@@ -118,7 +118,7 @@ export const OrderingQuestion: React.FC<Props> = ({
             value={value || ''}
             onChange={(e) => onChange(e.target.value)}
             placeholder="Gõ lại câu bạn nghe được vào đây..."
-            className="w-full min-h-[100px] p-4 text-base md:text-lg font-medium rounded-2xl border-2 border-slate-200 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/20 outline-none transition-all resize-y bg-white"
+            className="w-full min-h-[100px] p-4 text-base md:text-lg font-medium text-slate-900 rounded-2xl border-2 border-slate-200 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/20 outline-none transition-all resize-y bg-white"
           />
         ) : (
           <div className="min-h-[70px] w-full p-4 rounded-2xl border-2 border-dashed border-slate-200 bg-white flex flex-wrap gap-2 items-center">
