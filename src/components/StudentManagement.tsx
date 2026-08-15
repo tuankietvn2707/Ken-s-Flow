@@ -244,6 +244,7 @@ const StudentManagement: React.FC<StudentManagementProps> = ({ students, addStud
           classes={classes}
           onClose={() => setSelectedStudent(null)}
           onEdit={editStudent}
+          onUpdateStudent={updateStudent}
           markClassesAsPaid={markClassesAsPaid}
         />
       )}

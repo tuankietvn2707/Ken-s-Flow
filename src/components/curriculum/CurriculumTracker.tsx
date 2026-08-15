@@ -1,0 +1,960 @@
+import React, { useState, useRef } from 'react';
+import { Student, StudentCurriculum, CurriculumUnit } from '../../types';
+import { AddCurriculumModal } from './AddCurriculumModal';
+import {
+  BookOpen,
+  Plus,
+  CheckCircle2,
+  Circle,
+  Trash2,
+  Edit2,
+  FileText,
+  ExternalLink,
+  ChevronDown,
+  ChevronUp,
+  Award,
+  Sparkles,
+  Download,
+  Check,
+  Percent,
+  Layers,
+  Calendar,
+  X,
+  Camera,
+  Image as ImageIcon,
+  Maximize2
+} from 'lucide-react';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
+import { motion, AnimatePresence } from 'motion/react';
+import confetti from 'canvas-confetti';
+import { toast } from 'sonner';
+import { downloadBase64File } from '../../lib/utils';
+
+interface CurriculumTrackerProps {
+  student: Student;
+  onUpdateStudent?: (student: Student) => void;
+  readOnly?: boolean;
+  isNationalDayTheme?: boolean;
+}
+
+export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
+  student,
+  onUpdateStudent,
+  readOnly = false,
+  isNationalDayTheme = false,
+}) => {
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [expandedCurriculums, setExpandedCurriculums] = useState<Record<string, boolean>>({});
+  const [editingCurriculumId, setEditingCurriculumId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editCategory, setEditCategory] = useState('');
+  const [editCoverImage, setEditCoverImage] = useState<string | null>(null);
+  const [zoomedCoverImage, setZoomedCoverImage] = useState<{ url: string; title: string } | null>(null);
+
+  const coverFileInputRef = useRef<HTMLInputElement>(null);
+  const [activeCoverUploadCurrId, setActiveCoverUploadCurrId] = useState<string | null>(null);
+  
+  // Quick Add Unit state
+  const [addingUnitForCurrId, setAddingUnitForCurrId] = useState<string | null>(null);
+  const [newUnitTitle, setNewUnitTitle] = useState('');
+  const [newUnitDesc, setNewUnitDesc] = useState('');
+
+  const curriculums = student.curriculums || [];
+
+  const handleTriggerCoverUpload = (currId: string) => {
+    setActiveCoverUploadCurrId(currId);
+    if (coverFileInputRef.current) {
+      coverFileInputRef.current.value = '';
+      coverFileInputRef.current.click();
+    }
+  };
+
+  const handleCoverFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeCoverUploadCurrId) return;
+
+    if (!file.type.startsWith('image/') && !file.name.match(/\.(jpg|jpeg|png|webp|gif|heic)$/i)) {
+      toast.error('Vui lòng chọn tệp hình ảnh (.jpg, .jpeg, .png, .webp).');
+      return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      toast.error('Kích thước ảnh quá lớn (>15MB). Vui lòng chọn ảnh nhỏ hơn.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        const maxDim = 1200;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          handleUpdateCurriculumCover(activeCoverUploadCurrId, dataUrl);
+        } else {
+          handleUpdateCurriculumCover(activeCoverUploadCurrId, reader.result as string);
+        }
+      };
+      img.onerror = () => {
+        handleUpdateCurriculumCover(activeCoverUploadCurrId, reader.result as string);
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUpdateCurriculumCover = (currId: string, imageBase64: string | null) => {
+    const currIndex = curriculums.findIndex((c) => c.id === currId);
+    if (currIndex === -1) return;
+
+    const updatedCurr: StudentCurriculum = {
+      ...curriculums[currIndex],
+      coverImage: imageBase64 || undefined,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedCurriculums = [...curriculums];
+    updatedCurriculums[currIndex] = updatedCurr;
+
+    const updatedStudent: Student = {
+      ...student,
+      curriculums: updatedCurriculums,
+    };
+
+    if (onUpdateStudent) {
+      onUpdateStudent(updatedStudent);
+      toast.success(imageBase64 ? 'Đã cập nhật ảnh bìa sách!' : 'Đã xóa ảnh bìa sách.');
+    }
+  };
+
+  const toggleExpand = (id: string) => {
+    setExpandedCurriculums((prev) => ({
+      ...prev,
+      [id]: prev[id] === undefined ? false : !prev[id],
+    }));
+  };
+
+  const isExpanded = (id: string) => {
+    // Default to open for first curriculum, or check state
+    return expandedCurriculums[id] !== undefined ? expandedCurriculums[id] : true;
+  };
+
+  const handleAddCurriculum = (newCurr: StudentCurriculum) => {
+    const updatedCurriculums = [...curriculums, newCurr];
+    const updatedStudent: Student = {
+      ...student,
+      curriculums: updatedCurriculums,
+    };
+    if (onUpdateStudent) {
+      onUpdateStudent(updatedStudent);
+    }
+  };
+
+  const handleDeleteCurriculum = (currId: string, currTitle: string) => {
+    if (readOnly) return;
+    if (!window.confirm(`Bạn có chắc muốn xóa giáo trình "${currTitle}" không?`)) {
+      return;
+    }
+    const updatedCurriculums = curriculums.filter((c) => c.id !== currId);
+    const updatedStudent: Student = {
+      ...student,
+      curriculums: updatedCurriculums,
+    };
+    if (onUpdateStudent) {
+      onUpdateStudent(updatedStudent);
+      toast.success('Đã xóa giáo trình.');
+    }
+  };
+
+  const handleToggleUnit = (currId: string, unitId: string) => {
+    if (readOnly) return;
+
+    const currIndex = curriculums.findIndex((c) => c.id === currId);
+    if (currIndex === -1) return;
+
+    const currentCurr = curriculums[currIndex];
+    let justCompletedAll = false;
+
+    const updatedUnits: CurriculumUnit[] = currentCurr.units.map((u) => {
+      if (u.id === unitId) {
+        const nextCompleted = !u.completed;
+        return {
+          ...u,
+          completed: nextCompleted,
+          completedAt: nextCompleted ? new Date().toLocaleDateString('vi-VN') : undefined,
+        };
+      }
+      return u;
+    });
+
+    const completedCount = updatedUnits.filter((u) => u.completed).length;
+    const totalCount = updatedUnits.length;
+
+    if (completedCount === totalCount && totalCount > 0 && currentCurr.completedUnits < totalCount) {
+      justCompletedAll = true;
+    }
+
+    const updatedCurr: StudentCurriculum = {
+      ...currentCurr,
+      units: updatedUnits,
+      completedUnits: completedCount,
+      totalUnits: totalCount,
+      status: completedCount === totalCount ? 'completed' : completedCount > 0 ? 'in_progress' : 'in_progress',
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedCurriculums = [...curriculums];
+    updatedCurriculums[currIndex] = updatedCurr;
+
+    const updatedStudent: Student = {
+      ...student,
+      curriculums: updatedCurriculums,
+    };
+
+    if (onUpdateStudent) {
+      onUpdateStudent(updatedStudent);
+    }
+
+    if (justCompletedAll) {
+      confetti({
+        particleCount: 100,
+        spread: 70,
+        origin: { y: 0.6 },
+      });
+      toast.success(`🎉 Chúc mừng! Đã hoàn thành 100% giáo trình "${currentCurr.title}"!`);
+    }
+  };
+
+  const handleMarkAllUnits = (currId: string, markComplete: boolean) => {
+    if (readOnly) return;
+
+    const currIndex = curriculums.findIndex((c) => c.id === currId);
+    if (currIndex === -1) return;
+
+    const currentCurr = curriculums[currIndex];
+    const today = new Date().toLocaleDateString('vi-VN');
+
+    const updatedUnits = currentCurr.units.map((u) => ({
+      ...u,
+      completed: markComplete,
+      completedAt: markComplete ? today : undefined,
+    }));
+
+    const completedCount = markComplete ? updatedUnits.length : 0;
+
+    const updatedCurr: StudentCurriculum = {
+      ...currentCurr,
+      units: updatedUnits,
+      completedUnits: completedCount,
+      status: markComplete ? 'completed' : 'in_progress',
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedCurriculums = [...curriculums];
+    updatedCurriculums[currIndex] = updatedCurr;
+
+    const updatedStudent: Student = {
+      ...student,
+      curriculums: updatedCurriculums,
+    };
+
+    if (onUpdateStudent) {
+      onUpdateStudent(updatedStudent);
+    }
+
+    if (markComplete) {
+      confetti({
+        particleCount: 80,
+        spread: 60,
+        origin: { y: 0.6 },
+      });
+      toast.success('Đã đánh dấu hoàn thành tất cả các Units!');
+    } else {
+      toast.info('Đã bỏ chọn tất cả các Units.');
+    }
+  };
+
+  const handleSaveEditCurriculum = (currId: string) => {
+    if (!editTitle.trim()) {
+      toast.error('Tên giáo trình không được để trống.');
+      return;
+    }
+
+    const currIndex = curriculums.findIndex((c) => c.id === currId);
+    if (currIndex === -1) return;
+
+    const updatedCurr: StudentCurriculum = {
+      ...curriculums[currIndex],
+      title: editTitle.trim(),
+      levelOrCategory: editCategory.trim() || curriculums[currIndex].levelOrCategory,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedCurriculums = [...curriculums];
+    updatedCurriculums[currIndex] = updatedCurr;
+
+    const updatedStudent: Student = {
+      ...student,
+      curriculums: updatedCurriculums,
+    };
+
+    if (onUpdateStudent) {
+      onUpdateStudent(updatedStudent);
+      toast.success('Đã cập nhật thông tin giáo trình.');
+    }
+
+    setEditingCurriculumId(null);
+  };
+
+  const handleAddUnitToCurriculum = (currId: string) => {
+    if (!newUnitTitle.trim()) {
+      toast.error('Vui lòng nhập tên Unit / bài học.');
+      return;
+    }
+
+    const currIndex = curriculums.findIndex((c) => c.id === currId);
+    if (currIndex === -1) return;
+
+    const currentCurr = curriculums[currIndex];
+    const newUnit: CurriculumUnit = {
+      id: 'unit_' + Math.random().toString(36).substring(2, 9) + '_' + (currentCurr.units.length + 1),
+      unitNumber: currentCurr.units.length + 1,
+      title: newUnitTitle.trim(),
+      description: newUnitDesc.trim() || undefined,
+      completed: false,
+    };
+
+    const updatedUnits = [...currentCurr.units, newUnit];
+    const completedCount = updatedUnits.filter((u) => u.completed).length;
+
+    const updatedCurr: StudentCurriculum = {
+      ...currentCurr,
+      units: updatedUnits,
+      totalUnits: updatedUnits.length,
+      completedUnits: completedCount,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedCurriculums = [...curriculums];
+    updatedCurriculums[currIndex] = updatedCurr;
+
+    const updatedStudent: Student = {
+      ...student,
+      curriculums: updatedCurriculums,
+    };
+
+    if (onUpdateStudent) {
+      onUpdateStudent(updatedStudent);
+      toast.success(`Đã thêm ${newUnitTitle}`);
+    }
+
+    setAddingUnitForCurrId(null);
+    setNewUnitTitle('');
+    setNewUnitDesc('');
+  };
+
+  const handleDeleteUnit = (currId: string, unitId: string) => {
+    if (readOnly) return;
+    const currIndex = curriculums.findIndex((c) => c.id === currId);
+    if (currIndex === -1) return;
+
+    const currentCurr = curriculums[currIndex];
+    const updatedUnits = currentCurr.units.filter((u) => u.id !== unitId);
+    const completedCount = updatedUnits.filter((u) => u.completed).length;
+
+    const updatedCurr: StudentCurriculum = {
+      ...currentCurr,
+      units: updatedUnits,
+      totalUnits: updatedUnits.length,
+      completedUnits: completedCount,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedCurriculums = [...curriculums];
+    updatedCurriculums[currIndex] = updatedCurr;
+
+    const updatedStudent: Student = {
+      ...student,
+      curriculums: updatedCurriculums,
+    };
+
+    if (onUpdateStudent) {
+      onUpdateStudent(updatedStudent);
+      toast.success('Đã xóa bài học.');
+    }
+  };
+
+  // Overall statistics
+  const totalCurriculums = curriculums.length;
+  const totalAllUnits = curriculums.reduce((sum, c) => sum + (c.units?.length || c.totalUnits || 0), 0);
+  const totalCompletedUnits = curriculums.reduce((sum, c) => sum + (c.completedUnits || 0), 0);
+  const overallPercentage = totalAllUnits > 0 ? Math.round((totalCompletedUnits / totalAllUnits) * 100) : 0;
+
+  return (
+    <div className="space-y-6">
+      {/* Section Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-[14px] bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100 shrink-0">
+            <BookOpen className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h4 className="text-lg font-black text-slate-800 tracking-tight">
+                Tiến Độ Giáo Trình & Sách Học
+              </h4>
+              {totalCurriculums > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-slate-100 text-slate-600 border border-slate-200">
+                  {totalCurriculums} giáo trình
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-medium text-slate-500 mt-0.5">
+              Theo dõi lộ trình các chương / Units và tỷ lệ hoàn thành
+            </p>
+          </div>
+        </div>
+
+        {!readOnly && (
+          <Button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="bg-sky-500 hover:bg-sky-600 text-white rounded-xl px-4 py-2 text-xs font-bold shadow-sm flex items-center gap-2 shrink-0 self-start sm:self-auto cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Thêm Giáo Trình</span>
+          </Button>
+        )}
+      </div>
+
+      {/* Overview Progress Card (if has curriculums) */}
+      {totalCurriculums > 0 && (
+        <div className="bg-slate-50/50 rounded-[20px] p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-4 w-full sm:w-auto">
+            <div className="w-12 h-12 rounded-[16px] bg-white border border-slate-200 flex items-center justify-center text-sky-600 font-black text-sm shrink-0 shadow-xs">
+              <Percent className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tổng tiến độ học tập</p>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className="text-2xl font-black text-slate-800">{overallPercentage}%</span>
+                <span className="text-xs font-bold text-slate-500">
+                  ({totalCompletedUnits}/{totalAllUnits} Units hoàn thành)
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="w-full sm:flex-1 sm:max-w-xs">
+            <div className="w-full h-3 bg-slate-200/80 rounded-full overflow-hidden p-0.5 shadow-inner">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${overallPercentage}%` }}
+                transition={{ duration: 0.8, ease: "easeOut" }}
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-sky-600"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {totalCurriculums === 0 && (
+        <div className="text-center py-10 px-6 bg-slate-50/50 rounded-[24px] border border-slate-200 space-y-4">
+          <div className="w-14 h-14 rounded-[20px] bg-white text-sky-500 border border-slate-100 shadow-xs mx-auto flex items-center justify-center">
+            <BookOpen className="w-6 h-6" />
+          </div>
+          <div className="max-w-md mx-auto">
+            <h5 className="text-[15px] font-extrabold text-slate-800">Chưa có giáo trình nào</h5>
+            <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+              Thêm giáo trình (English File, Destination, IELTS, hoặc sách tự chọn) để tích chọn bài học và tự động tính phần trăm (%) hoàn thành lộ trình.
+            </p>
+          </div>
+          {!readOnly && (
+            <Button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="bg-white hover:bg-slate-50 text-sky-600 border border-slate-200 rounded-xl text-xs font-bold px-4 py-2 shadow-xs inline-flex items-center gap-2 mt-2"
+            >
+              <Plus className="w-4 h-4" />
+              Thêm Giáo Trình Mới
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Curriculum List */}
+      <div className="space-y-5">
+        {curriculums.map((curr) => {
+          const totalUnits = curr.units?.length || curr.totalUnits || 0;
+          const completedUnits = curr.units ? curr.units.filter((u) => u.completed).length : curr.completedUnits || 0;
+          const percentage = totalUnits > 0 ? Math.round((completedUnits / totalUnits) * 100) : 0;
+          const isCurrExpanded = isExpanded(curr.id);
+          const isDone = percentage === 100 && totalUnits > 0;
+          const isEditing = editingCurriculumId === curr.id;
+
+          return (
+            <motion.div
+              key={curr.id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden hover:border-sky-300 transition-all duration-200"
+            >
+              {/* Card Header & Controls */}
+              <div className="p-5 sm:p-6 border-b border-slate-100 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="flex items-start gap-4 flex-1 min-w-0">
+                    {/* Book Cover Image or Color Block */}
+                    <div className="relative group/cover shrink-0">
+                      {curr.coverImage ? (
+                        <div
+                          className="w-13 h-18 sm:w-16 sm:h-22 rounded-xl overflow-hidden shadow-md border border-slate-200/90 bg-slate-100 relative cursor-pointer group-hover/cover:shadow-lg transition-all"
+                          onClick={() => setZoomedCoverImage({ url: curr.coverImage!, title: curr.title })}
+                          title="Bấm để xem ảnh phóng to"
+                        >
+                          <img
+                            src={curr.coverImage}
+                            alt={curr.title}
+                            className="w-full h-full object-cover group-hover/cover:scale-105 transition-transform duration-300"
+                          />
+                          <div className="absolute inset-0 bg-black/35 opacity-0 group-hover/cover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                            <Maximize2 className="w-4 h-4" />
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm font-black transition-transform"
+                          style={{ backgroundColor: curr.coverColor || '#0284c7' }}
+                        >
+                          <BookOpen className="w-6 h-6" />
+                        </div>
+                      )}
+
+                      {!readOnly && (
+                        <div className="absolute -bottom-1 -right-1 opacity-0 group-hover/cover:opacity-100 transition-opacity z-10">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleTriggerCoverUpload(curr.id);
+                            }}
+                            className="p-1 bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-600 rounded-full shadow-md border border-slate-200 transition-transform hover:scale-110"
+                            title={curr.coverImage ? 'Đổi ảnh bìa sách' : 'Tải lên ảnh bìa sách'}
+                          >
+                            <Camera className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      {isEditing ? (
+                        <div className="space-y-2">
+                          <input
+                            type="text"
+                            value={editTitle}
+                            onChange={(e) => setEditTitle(e.target.value)}
+                            className="w-full text-base font-extrabold text-slate-900 border border-sky-300 rounded-xl px-3 py-1.5 outline-none focus:ring-2 focus:ring-sky-400"
+                            placeholder="Tên giáo trình"
+                          />
+                          <input
+                            type="text"
+                            value={editCategory}
+                            onChange={(e) => setEditCategory(e.target.value)}
+                            className="w-full text-xs text-slate-600 border border-slate-200 rounded-lg px-2.5 py-1 outline-none focus:ring-2 focus:ring-sky-400"
+                            placeholder="Phân loại / Trình độ"
+                          />
+                          <div className="flex items-center gap-2 pt-1">
+                            <Button
+                              type="button"
+                              onClick={() => handleSaveEditCurriculum(curr.id)}
+                              className="text-xs h-7 px-3 bg-sky-600 text-white rounded-lg"
+                            >
+                              Lưu
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => setEditingCurriculumId(null)}
+                              className="text-xs h-7 px-3 rounded-lg"
+                            >
+                              Hủy
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h5 className="text-base font-black text-slate-900 leading-snug">
+                              {curr.title}
+                            </h5>
+                            {isDone && (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                                <Award className="w-3.5 h-3.5 text-emerald-600" />
+                                Đã Hoàn Thành
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                            {curr.levelOrCategory || 'Giáo trình học tập'}
+                          </p>
+
+                          {/* Quick cover button if none exists */}
+                          {!curr.coverImage && !readOnly && (
+                            <button
+                              type="button"
+                              onClick={() => handleTriggerCoverUpload(curr.id)}
+                              className="inline-flex items-center gap-1 text-[11px] text-sky-600 hover:text-sky-800 font-bold mt-1.5 hover:underline"
+                            >
+                              <Camera className="w-3 h-3" /> Thêm ảnh bìa sách
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Actions & Buttons */}
+                  <div className="flex items-center gap-1.5 self-end sm:self-start">
+                    {curr.file && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (curr.file?.data) {
+                            downloadBase64File(curr.file.data, curr.file.name);
+                            toast.success(`Đang tải file ${curr.file.name}`);
+                          }
+                        }}
+                        className="px-2.5 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl transition-colors flex items-center gap-1"
+                        title="Tải tệp đính kèm"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Tải sách</span>
+                      </button>
+                    )}
+
+                    {curr.linkUrl && (
+                      <a
+                        href={curr.linkUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-2.5 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors flex items-center gap-1"
+                        title="Mở liên kết trực tuyến"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Tài liệu</span>
+                      </a>
+                    )}
+
+                    {!readOnly && !isEditing && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCurriculumId(curr.id);
+                            setEditTitle(curr.title);
+                            setEditCategory(curr.levelOrCategory || '');
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-colors"
+                          title="Sửa tên giáo trình"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCurriculum(curr.id, curr.title)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                          title="Xóa giáo trình"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => toggleExpand(curr.id)}
+                      className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors"
+                      title={isCurrExpanded ? 'Thu gọn danh sách' : 'Mở rộng danh sách'}
+                    >
+                      {isCurrExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Progress Bar & Percentage display */}
+                <div className="space-y-1.5 bg-slate-50/80 p-3 rounded-2xl border border-slate-100">
+                  <div className="flex justify-between items-center text-xs font-bold">
+                    <span className="text-slate-600 flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-sky-600" />
+                      Tiến độ: <strong className="text-slate-900">{completedUnits}/{totalUnits}</strong> Units đã học
+                    </span>
+                    <span
+                      className={`font-black text-sm px-2.5 py-0.5 rounded-full ${
+                        isDone
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : percentage > 0
+                          ? 'bg-sky-100 text-sky-800'
+                          : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {percentage}%
+                    </span>
+                  </div>
+
+                  <div className="w-full h-3 bg-slate-200/80 rounded-full overflow-hidden p-0.5">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${percentage}%` }}
+                      transition={{ duration: 0.6, ease: "easeOut" }}
+                      className={`h-full rounded-full ${
+                        isDone
+                          ? 'bg-gradient-to-r from-emerald-400 to-emerald-600'
+                          : 'bg-gradient-to-r from-sky-400 to-blue-600'
+                      }`}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Collapsible Unit List */}
+              <AnimatePresence>
+                {isCurrExpanded && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    className="p-5 sm:p-6 bg-slate-50/40 space-y-4"
+                  >
+                    {/* Unit List Controls */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Danh sách các Units / Chương ({totalUnits} bài)
+                      </span>
+
+                      {!readOnly && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleMarkAllUnits(curr.id, true)}
+                            className="text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 px-2.5 py-1 rounded-lg transition-colors border border-emerald-200/60"
+                          >
+                            ✓ Tích xong tất cả
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMarkAllUnits(curr.id, false)}
+                            className="text-[11px] font-bold text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-lg transition-colors border border-slate-200"
+                          >
+                            Bỏ chọn tất cả
+                          </button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="text-[11px] h-7 px-2.5 rounded-lg bg-white"
+                            onClick={() => {
+                              setAddingUnitForCurrId(curr.id);
+                              setNewUnitTitle(`Unit ${totalUnits + 1}: `);
+                            }}
+                          >
+                            <Plus className="w-3.5 h-3.5 mr-1" /> Thêm Unit
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Quick Add Unit Box */}
+                    {addingUnitForCurrId === curr.id && (
+                      <div className="bg-white p-3 rounded-2xl border border-sky-200 shadow-sm space-y-2.5">
+                        <p className="text-xs font-black text-sky-900">Thêm bài học mới vào giáo trình:</p>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={newUnitTitle}
+                            onChange={(e) => setNewUnitTitle(e.target.value)}
+                            placeholder="Tên Unit (ví dụ: Unit 13: Past Perfect...)"
+                            className="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-sky-400 font-bold"
+                          />
+                          <input
+                            type="text"
+                            value={newUnitDesc}
+                            onChange={(e) => setNewUnitDesc(e.target.value)}
+                            placeholder="Mô tả ngắn ngữ pháp/từ vựng (tùy chọn)"
+                            className="sm:w-1/3 text-xs border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-sky-400"
+                          />
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="text-xs h-7 px-3 rounded-lg"
+                            onClick={() => setAddingUnitForCurrId(null)}
+                          >
+                            Hủy
+                          </Button>
+                          <Button
+                            type="button"
+                            className="text-xs h-7 px-4 rounded-lg bg-sky-600 text-white font-bold"
+                            onClick={() => handleAddUnitToCurriculum(curr.id)}
+                          >
+                            Lưu bài học
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Units Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {curr.units?.map((unit, uIdx) => {
+                        const isUnitDone = !!unit.completed;
+                        return (
+                          <div
+                            key={unit.id || uIdx}
+                            onClick={() => !readOnly && handleToggleUnit(curr.id, unit.id)}
+                            className={`p-3 rounded-2xl border transition-all flex items-start gap-3 select-none ${
+                              readOnly ? '' : 'cursor-pointer hover:shadow-xs'
+                            } ${
+                              isUnitDone
+                                ? 'bg-emerald-50/50 border-emerald-200/80 text-emerald-950'
+                                : 'bg-white border-slate-200/80 hover:border-sky-300 text-slate-800'
+                            }`}
+                          >
+                            {/* Interactive Checkbox Button */}
+                            <button
+                              type="button"
+                              disabled={readOnly}
+                              className={`w-6 h-6 rounded-xl flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                                isUnitDone
+                                  ? 'bg-emerald-500 text-white shadow-xs'
+                                  : 'border-2 border-slate-300 hover:border-sky-500 bg-white'
+                              }`}
+                            >
+                              {isUnitDone ? (
+                                <Check className="w-4 h-4 stroke-[3]" />
+                              ) : (
+                                <Circle className="w-3.5 h-3.5 text-transparent" />
+                              )}
+                            </button>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <p
+                                  className={`text-xs font-bold leading-snug line-clamp-2 ${
+                                    isUnitDone ? 'text-emerald-900 line-through opacity-85' : 'text-slate-800'
+                                  }`}
+                                >
+                                  {unit.title}
+                                </p>
+                              </div>
+
+                              {unit.description && (
+                                <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                                  {unit.description}
+                                </p>
+                              )}
+
+                              {isUnitDone && unit.completedAt && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-600 mt-1">
+                                  <CheckCircle2 className="w-3 h-3" /> Đã hoàn thành: {unit.completedAt}
+                                </span>
+                              )}
+                            </div>
+
+                            {!readOnly && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteUnit(curr.id, unit.id);
+                                }}
+                                className="p-1 text-slate-300 hover:text-rose-500 opacity-0 hover:opacity-100 group-hover:opacity-100 transition-opacity"
+                                title="Xóa Unit này"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          );
+        })}
+      </div>
+
+      {/* Add Curriculum Modal */}
+      {isAddModalOpen && (
+        <AddCurriculumModal
+          isOpen={isAddModalOpen}
+          onClose={() => setIsAddModalOpen(false)}
+          onAdd={handleAddCurriculum}
+        />
+      )}
+
+      {/* Hidden Cover Image Upload Input */}
+      <input
+        type="file"
+        ref={coverFileInputRef}
+        onChange={handleCoverFileSelected}
+        accept="image/*,.jpg,.jpeg,.png,.webp,.heic"
+        className="hidden"
+      />
+
+      {/* Zoom Cover Image Modal */}
+      {zoomedCoverImage && (
+        <Modal
+          isOpen={!!zoomedCoverImage}
+          onClose={() => setZoomedCoverImage(null)}
+          title={`Bìa sách: ${zoomedCoverImage.title}`}
+          maxWidth="lg"
+        >
+          <div className="space-y-4">
+            <div className="max-h-[70vh] flex items-center justify-center bg-slate-900/5 rounded-2xl overflow-hidden p-2">
+              <img
+                src={zoomedCoverImage.url}
+                alt={zoomedCoverImage.title}
+                className="max-h-[60vh] w-auto max-w-full object-contain rounded-xl shadow-lg"
+              />
+            </div>
+            <div className="flex justify-between items-center pt-2 border-t border-slate-100">
+              <a
+                href={zoomedCoverImage.url}
+                download={`${zoomedCoverImage.title}-cover.jpg`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" /> Tải ảnh về máy
+              </a>
+              <Button
+                type="button"
+                onClick={() => setZoomedCoverImage(null)}
+                className="text-xs px-4 py-1.5 rounded-xl bg-sky-600 text-white font-bold"
+              >
+                Đóng
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+};

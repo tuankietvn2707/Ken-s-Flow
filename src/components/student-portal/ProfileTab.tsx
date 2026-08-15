@@ -1,9 +1,9 @@
 import React from 'react';
-import { User, Briefcase, CheckCircle2, Calendar, Smartphone, Check } from 'lucide-react';
+import { User, Briefcase, CheckCircle2, Calendar, Smartphone, Check, BookOpen } from 'lucide-react';
 import { DefaultAvatar } from '../ui/DefaultAvatar';
 import { Student } from '../../types';
 import { NotificationPermissionState } from '../../hooks/useSystemNotifications';
-
+import { CurriculumTracker } from '../curriculum/CurriculumTracker';
 
 interface ProfileTabProps {
   student: Student | null;
@@ -13,6 +13,7 @@ interface ProfileTabProps {
   sendSysTestNotification: () => void;
   handleInstallClick: () => void;
   setActivePortalTab: (tab: 'home' | 'history' | 'homework' | 'payment' | 'profile') => void;
+  onUpdateStudent?: (student: Student) => void;
   isNationalDayTheme?: boolean;
 }
 
@@ -24,6 +25,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   sendSysTestNotification,
   handleInstallClick,
   setActivePortalTab,
+  onUpdateStudent,
   isNationalDayTheme = false,
 }) => {
   if (!student) return null;
@@ -82,6 +84,15 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             <span className={isNationalDayTheme ? 'text-white font-extrabold' : 'text-slate-800 font-extrabold'}>{student.occupation || 'Chưa cập nhật'}</span>
           </p>
         </div>
+      </div>
+
+      {/* Curriculum Tracker for Student */}
+      <div className="pt-2">
+        <CurriculumTracker
+          student={student}
+          onUpdateStudent={onUpdateStudent}
+          isNationalDayTheme={isNationalDayTheme}
+        />
       </div>
 
       {/* Styled Columns Grid */}

@@ -42,8 +42,42 @@ export interface Student {
   unlockedAccessories?: string[];
   activeAccessory?: string;
   claimedQuests?: string[];
+  // Curriculum / Textbook progress tracking
+  curriculums?: StudentCurriculum[];
   // Legacy fields for backward compatibility
   background?: string;
+}
+
+export interface CurriculumUnit {
+  id: string;
+  unitNumber?: number;
+  title: string; // e.g. "Unit 1: Introductions & Daily Routine"
+  description?: string;
+  completed: boolean;
+  completedAt?: string;
+  notes?: string;
+}
+
+export interface StudentCurriculum {
+  id: string;
+  title: string; // e.g. "English File Elementary 4th Edition"
+  levelOrCategory?: string; // e.g. "A1-A2", "IELTS", "Giao tiếp", "Ngữ pháp"
+  coverColor?: string; // e.g. "#38bdf8", "#34d399", etc.
+  coverImage?: string; // Base64 or Image URL of the book cover
+  totalUnits: number;
+  completedUnits: number;
+  units: CurriculumUnit[];
+  file?: {
+    name: string;
+    type?: string;
+    size?: number;
+    data?: string; // Base64 data URL
+  };
+  linkUrl?: string; // Google Drive or online reference URL
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
+  status?: 'in_progress' | 'completed' | 'paused';
 }
 
 export interface SyncedEvent {

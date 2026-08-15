@@ -26,6 +26,15 @@ import { playTextToSpeech } from '../../utils/audioUtils';
 
 const normalizeString = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"'’]/g, "").replace(/\s+/g, " ").trim();
 
+const shuffleArray = <T,>(arr: T[]): T[] => {
+  const result = [...arr];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+};
+
 const checkFillBlankCorrect = (studentAns: string | number | undefined, correctAns: string | undefined): boolean => {
   const normS = normalizeString(String(studentAns || ''));
   const normC = normalizeString(String(correctAns || ''));
@@ -235,13 +244,13 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       });
 
       return {
-        initialShuffledQuestions: uncorrectQuestions.length > 0 ? uncorrectQuestions : [...cls.homeworkQuiz],
+        initialShuffledQuestions: uncorrectQuestions.length > 0 ? shuffleArray(uncorrectQuestions) : shuffleArray([...cls.homeworkQuiz]),
         initialCorrectIds: correctIds
       };
     }
     
     return {
-      initialShuffledQuestions: [...cls.homeworkQuiz],
+      initialShuffledQuestions: shuffleArray([...cls.homeworkQuiz]),
       initialCorrectIds: []
     };
   }, [cls.id, cls.studentQuizSubmission]);
@@ -632,7 +641,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
           { duration: 4500 }
         );
 
-        setActiveQuestions(remainingQuestions);
+        setActiveQuestions(shuffleArray(remainingQuestions));
         setIncorrectQuestionIds([]); // Reset queue for this next round
         setReviewRoundActive(true);
         setRoundNumber(prev => prev + 1);

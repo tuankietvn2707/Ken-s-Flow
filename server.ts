@@ -3,11 +3,16 @@ import path from "path";
 import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
+import multer from "multer";
+import fs from "fs";
+import mammoth from "mammoth";
 
 dotenv.config();
 
 const app = express();
 app.use(express.json({ limit: "50mb" }));
+
+const upload = multer({ dest: '/tmp/' });
 
 function pcmToWav(pcmBuffer: Buffer, sampleRate: number = 24000, numChannels: number = 1, bitsPerSample: number = 16): Buffer {
   const header = Buffer.alloc(44);
@@ -392,6 +397,267 @@ app.post("/api/tts", async (req, res) => {
   } catch (error: any) {
     console.error("TTS error:", error);
     res.status(500).json({ error: error.message || "Lỗi tạo TTS" });
+  }
+});
+
+app.post("/api/upload-chunk", upload.single('chunk'), (req, res) => {
+  try {
+    const chunk = req.file;
+    const { fileId, chunkIndex, totalChunks } = req.body;
+
+    if (!chunk || !fileId || chunkIndex === undefined || totalChunks === undefined) {
+      return res.status(400).json({ error: "Thiếu dữ liệu chunk." });
+    }
+
+    const chunkDir = '/tmp/chunk_uploads';
+    if (!fs.existsSync(chunkDir)) {
+      fs.mkdirSync(chunkDir, { recursive: true });
+    }
+
+    const targetFilePath = path.join(chunkDir, fileId);
+
+    // Append chunk data to the target file
+    const chunkData = fs.readFileSync(chunk.path);
+    fs.appendFileSync(targetFilePath, chunkData);
+    
+    // Clean up the temp multer chunk
+    fs.unlinkSync(chunk.path);
+
+    const isComplete = Number(chunkIndex) === Number(totalChunks) - 1;
+    res.json({ success: true, complete: isComplete, filePath: isComplete ? targetFilePath : undefined });
+  } catch (error: any) {
+    console.error("Chunk upload error:", error);
+    res.status(500).json({ error: error.message || "Lỗi khi upload chunk" });
+  }
+});
+
+app.post("/api/extract-curriculum-units-process", async (req, res) => {
+  const { filePath, mimeType, originalname } = req.body;
+  
+  try {
+    if (!filePath || !fs.existsSync(filePath)) {
+      return res.status(400).json({ error: "Không tìm thấy file tài liệu sau khi upload." });
+    }
+
+    const fileNameLower = (originalname || filePath).toLowerCase();
+    const prompt = `Phân tích sách giáo trình/tài liệu đính kèm và trích xuất danh sách các bài học (units, chương).
+Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không bọc trong markdown hay kí tự thừa).
+Mỗi đối tượng có 2 trường:
+1. "title": Tên chương/Unit (Ví dụ: "Unit 1: Introductions")
+2. "description": Mô tả ngắn gọn chủ đề của Unit đó (1-2 câu).
+Trả về tối đa 40 bài học.`;
+
+    // TRƯỜNG HỢP 1: File Hình ảnh (.jpg, .jpeg, .png, .webp, .gif) - AI Vision đọc ảnh bìa / mục lục
+    const isImage = (mimeType && mimeType.startsWith('image/')) || 
+      fileNameLower.endsWith('.jpg') || fileNameLower.endsWith('.jpeg') || 
+      fileNameLower.endsWith('.png') || fileNameLower.endsWith('.webp') || 
+      fileNameLower.endsWith('.gif');
+
+    if (isImage) {
+      console.log(`[AI Extract] Đang phân tích ảnh sách / mục lục giáo trình qua Gemini Vision...`);
+      const imageBuffer = fs.readFileSync(filePath);
+      const base64Data = imageBuffer.toString('base64');
+      let imageMime = mimeType || 'image/jpeg';
+      if (fileNameLower.endsWith('.png')) imageMime = 'image/png';
+      else if (fileNameLower.endsWith('.webp')) imageMime = 'image/webp';
+      else if (fileNameLower.endsWith('.gif')) imageMime = 'image/gif';
+      else if (fileNameLower.endsWith('.jpg') || fileNameLower.endsWith('.jpeg')) imageMime = 'image/jpeg';
+
+      const promptWithImage = `Phân tích bức ảnh chụp bìa sách / trang mục lục (Table of Contents) của cuốn sách / tài liệu này và trích xuất toàn bộ danh sách các bài học (units, bài, chương, topic).
+Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không bọc trong markdown hay kí tự thừa).
+Mỗi đối tượng bài học có 2 trường:
+1. "title": Tên chương/Unit (Ví dụ: "Unit 1: Family Life" hoặc "Chương 1: Giới thiệu")
+2. "description": Mô tả ngắn gọn chủ đề của Unit đó (1-2 câu) nếu có trong ảnh, nếu không thì tự suy luận phù hợp.
+Trả về tối đa 40 bài học.`;
+
+      const rawResult = await generateContentWithFallback({
+        prompt: promptWithImage,
+        systemInstruction: "Bạn là chuyên gia sư phạm và trợ lý nhận diện tài liệu, sách giáo trình qua hình ảnh với thị giác AI (Vision). Hãy đọc kỹ các tiêu đề Unit, chương, mục lục từ ảnh và định dạng JSON chuẩn xác.",
+        fileData: base64Data,
+        fileType: imageMime,
+        responseJson: true
+      });
+
+      let cleanJson = rawResult.trim();
+      if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace(/^```json/, '').replace(/```$/, '').trim();
+      else if (cleanJson.startsWith('```')) cleanJson = cleanJson.replace(/^```/, '').replace(/```$/, '').trim();
+
+      const units = JSON.parse(cleanJson);
+      return res.json(Array.isArray(units) ? units : (units.units || []));
+    }
+
+    // TRƯỜNG HỢP 2: File Word (.docx) - Trích xuất văn bản trực tiếp bằng mammoth
+    if (fileNameLower.endsWith('.docx')) {
+      console.log(`[AI Extract] Đang đọc nội dung file Word (.docx) bằng mammoth...`);
+      try {
+        const { value: extractedText } = await mammoth.extractRawText({ path: filePath });
+        if (extractedText && extractedText.trim().length > 20) {
+          console.log(`[AI Extract] Trích xuất thành công ${extractedText.length} ký tự từ file Word.`);
+          const rawResult = await generateContentWithFallback({
+            prompt: `${prompt}\n\nNỘI DUNG TÀI LIỆU:\n${extractedText.slice(0, 150000)}`,
+            systemInstruction: "Bạn là chuyên gia sư phạm phân tích giáo trình và cấu trúc bài giảng.",
+            responseJson: true
+          });
+          
+          let cleanJson = rawResult.trim();
+          if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace(/^```json/, '').replace(/```$/, '').trim();
+          else if (cleanJson.startsWith('```')) cleanJson = cleanJson.replace(/^```/, '').replace(/```$/, '').trim();
+          
+          const units = JSON.parse(cleanJson);
+          return res.json(Array.isArray(units) ? units : (units.units || []));
+        }
+      } catch (docxErr: any) {
+        console.warn("[AI Extract] Mammoth error:", docxErr);
+      }
+    }
+
+    // TRƯỜNG HỢP 2: File văn bản thuần (.txt, .md, .csv, .json, .rtf)
+    if (fileNameLower.endsWith('.txt') || fileNameLower.endsWith('.md') || fileNameLower.endsWith('.csv') || fileNameLower.endsWith('.json') || fileNameLower.endsWith('.rtf')) {
+      console.log(`[AI Extract] Đang đọc file văn bản thuần...`);
+      const fileText = fs.readFileSync(filePath, 'utf-8');
+      if (fileText && fileText.trim().length > 10) {
+        const rawResult = await generateContentWithFallback({
+          prompt: `${prompt}\n\nNỘI DUNG TÀI LIỆU:\n${fileText.slice(0, 150000)}`,
+          systemInstruction: "Bạn là chuyên gia sư phạm phân tích giáo trình và cấu trúc bài giảng.",
+          responseJson: true
+        });
+
+        let cleanJson = rawResult.trim();
+        if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace(/^```json/, '').replace(/```$/, '').trim();
+        else if (cleanJson.startsWith('```')) cleanJson = cleanJson.replace(/^```/, '').replace(/```$/, '').trim();
+
+        const units = JSON.parse(cleanJson);
+        return res.json(Array.isArray(units) ? units : (units.units || []));
+      }
+    }
+
+    // TRƯỜNG HỢP 3: File PDF (hoặc các file tài liệu khác tải lên Gemini File API)
+    const geminiKeys = getGeminiKeys();
+    if (geminiKeys.length === 0) {
+      throw new Error("Không tìm thấy Gemini API Key.");
+    }
+
+    let lastError: any = null;
+    for (let k = 0; k < geminiKeys.length; k++) {
+      const currentKey = geminiKeys[k];
+      const ai = new GoogleGenAI({ 
+        apiKey: currentKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
+      });
+
+      let remoteFileName = '';
+      try {
+        console.log(`[AI Upload] Đang tải lên file ${originalname || 'document'} lên Gemini (Key ${k + 1}/${geminiKeys.length})...`);
+        const uploadResult = await ai.files.upload({
+          file: filePath,
+          config: {
+            mimeType: 'application/pdf',
+          }
+        });
+
+        remoteFileName = uploadResult.name;
+        const fileUri = uploadResult.uri;
+
+        // Đợi xử lý
+        let uploadedFile = await ai.files.get({ name: remoteFileName });
+        let attempts = 0;
+        while (uploadedFile.state === "PROCESSING" && attempts < 30) {
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          uploadedFile = await ai.files.get({ name: remoteFileName });
+          attempts++;
+        }
+
+        if (uploadedFile.state === "FAILED") {
+          throw new Error("Xử lý file thất bại trên hệ thống Gemini.");
+        }
+
+        console.log(`[AI Extract] Đang phân tích PDF để tạo bài học...`);
+        const modelsToTry = ["gemini-2.5-flash", "gemini-3.7-flash", "gemini-flash-latest"];
+        let response: any = null;
+
+        for (const modelName of modelsToTry) {
+          try {
+            response = await ai.models.generateContent({
+              model: modelName,
+              contents: [
+                { role: 'user', parts: [
+                  { fileData: { fileUri, mimeType: 'application/pdf' } },
+                  { text: prompt }
+                ]}
+              ],
+              config: {
+                responseMimeType: "application/json"
+              }
+            });
+            if (response && response.text) break;
+          } catch (modelErr: any) {
+            console.warn(`[AI Extract] Model ${modelName} thất bại: ${modelErr.message}`);
+          }
+        }
+
+        // Xóa file remote sau khi phân tích xong
+        try {
+          if (remoteFileName) {
+            await ai.files.delete({ name: remoteFileName });
+          }
+        } catch (e) {
+          // ignore cleanup error
+        }
+
+        if (response && response.text) {
+          let cleanText = response.text.trim();
+          if (cleanText.startsWith('```json')) cleanText = cleanText.replace(/^```json/, '').replace(/```$/, '').trim();
+          else if (cleanText.startsWith('```')) cleanText = cleanText.replace(/^```/, '').replace(/```$/, '').trim();
+
+          const units = JSON.parse(cleanText);
+          return res.json(Array.isArray(units) ? units : (units.units || []));
+        }
+      } catch (keyErr: any) {
+        lastError = keyErr;
+        console.warn(`[AI Extract] Gemini Key ${k + 1} gặp lỗi:`, keyErr.message || keyErr);
+        try {
+          if (remoteFileName) {
+            await ai.files.delete({ name: remoteFileName });
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
+    }
+
+    throw lastError || new Error("Không thể phân tích tài liệu bằng các API Key khả dụng.");
+
+  } catch (error: any) {
+    console.error("Extract curriculum error:", error);
+    let errorMsg = error.message || "Lỗi khi phân tích giáo trình";
+    try {
+      let jsonString = error.message;
+      if (jsonString.startsWith('ApiError: ')) {
+        jsonString = jsonString.substring(10).trim();
+      } else if (jsonString.startsWith('Error: ')) {
+        jsonString = jsonString.substring(7).trim();
+      }
+      const parsed = JSON.parse(jsonString);
+      if (parsed.error && parsed.error.message) {
+        errorMsg = parsed.error.message;
+      }
+    } catch (e) {
+      // Not a JSON string
+    }
+    
+    if (errorMsg.includes('invalid argument') || errorMsg.includes('no pages') || errorMsg.includes('Unsupported MIME type')) {
+      errorMsg = "AI không thể đọc định dạng file này (hoặc file PDF bị lỗi/không có nội dung). Vui lòng thử dùng file PDF chuẩn hoặc file Word (.docx), file Text (.txt).";
+    }
+
+    res.status(500).json({ error: errorMsg });
+  } finally {
+    if (filePath && fs.existsSync(filePath)) {
+      try {
+        fs.unlinkSync(filePath);
+      } catch (e) {
+        // ignore
+      }
+    }
   }
 });
 
