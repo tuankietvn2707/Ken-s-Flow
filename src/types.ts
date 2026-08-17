@@ -48,6 +48,15 @@ export interface Student {
   background?: string;
 }
 
+export interface CurriculumSubUnit {
+  id: string;
+  subNumber?: string; // e.g. "1.1", "1.2", "1A", "1B"
+  title: string; // e.g. "1.1 Vocabulary: Family & Friends"
+  description?: string;
+  completed: boolean;
+  completedAt?: string;
+}
+
 export interface CurriculumUnit {
   id: string;
   unitNumber?: number;
@@ -56,6 +65,7 @@ export interface CurriculumUnit {
   completed: boolean;
   completedAt?: string;
   notes?: string;
+  subUnits?: CurriculumSubUnit[]; // Sub-units / Lessons (1.1, 1.2, 1.3...)
 }
 
 export interface StudentCurriculum {
@@ -272,5 +282,20 @@ export interface WorkCheckIn {
   shiftType?: 'morning' | 'afternoon' | 'full_day';
   workType: 'company' | 'ot' | 'remote' | 'teaching';
   notes?: string;
+  createdAt?: string;
+}
+
+export interface CustomBillData {
+  id?: string;
+  payerName: string;
+  amount: number;
+  transferNote: string;
+  billTitle?: string;
+  category?: string;
+  description?: string;
+  quantity?: number;
+  unitPrice?: number;
+  date?: string;
+  studentId?: string;
   createdAt?: string;
 }

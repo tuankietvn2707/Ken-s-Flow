@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { Student, StudentCurriculum, CurriculumUnit } from '../../types';
+import { Student, StudentCurriculum, CurriculumUnit, CurriculumSubUnit } from '../../types';
 import { AddCurriculumModal } from './AddCurriculumModal';
+import { saveCurriculumTemplate, CurriculumPreset } from './CurriculumPresets';
 import {
   BookOpen,
   Plus,
@@ -22,7 +23,8 @@ import {
   X,
   Camera,
   Image as ImageIcon,
-  Maximize2
+  Maximize2,
+  BookmarkPlus
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -46,10 +48,10 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
 }) => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [expandedCurriculums, setExpandedCurriculums] = useState<Record<string, boolean>>({});
+  const [expandedUnits, setExpandedUnits] = useState<Record<string, boolean>>({});
   const [editingCurriculumId, setEditingCurriculumId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState('');
-  const [editCoverImage, setEditCoverImage] = useState<string | null>(null);
   const [zoomedCoverImage, setZoomedCoverImage] = useState<{ url: string; title: string } | null>(null);
 
   const coverFileInputRef = useRef<HTMLInputElement>(null);
@@ -59,6 +61,13 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
   const [addingUnitForCurrId, setAddingUnitForCurrId] = useState<string | null>(null);
   const [newUnitTitle, setNewUnitTitle] = useState('');
   const [newUnitDesc, setNewUnitDesc] = useState('');
+
+  // Sub-unit generation & management states
+  const [generatingSubUnitsForUnitId, setGeneratingSubUnitsForUnitId] = useState<string | null>(null);
+  const [generatingAllSubUnitsForCurrId, setGeneratingAllSubUnitsForCurrId] = useState<string | null>(null);
+  const [addingSubUnitForUnitId, setAddingSubUnitForUnitId] = useState<string | null>(null);
+  const [newSubUnitTitle, setNewSubUnitTitle] = useState('');
+  const [newSubUnitDesc, setNewSubUnitDesc] = useState('');
 
   const curriculums = student.curriculums || [];
 
@@ -152,8 +161,18 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
   };
 
   const isExpanded = (id: string) => {
-    // Default to open for first curriculum, or check state
     return expandedCurriculums[id] !== undefined ? expandedCurriculums[id] : true;
+  };
+
+  const toggleUnitExpand = (unitId: string) => {
+    setExpandedUnits((prev) => ({
+      ...prev,
+      [unitId]: prev[unitId] === undefined ? true : !prev[unitId],
+    }));
+  };
+
+  const isUnitExpanded = (unitId: string) => {
+    return expandedUnits[unitId] !== undefined ? expandedUnits[unitId] : true;
   };
 
   const handleAddCurriculum = (newCurr: StudentCurriculum) => {
@@ -183,6 +202,7 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
     }
   };
 
+  // Toggle single unit (and all its sub-units)
   const handleToggleUnit = (currId: string, unitId: string) => {
     if (readOnly) return;
 
@@ -191,14 +211,21 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
 
     const currentCurr = curriculums[currIndex];
     let justCompletedAll = false;
+    const today = new Date().toLocaleDateString('vi-VN');
 
     const updatedUnits: CurriculumUnit[] = currentCurr.units.map((u) => {
       if (u.id === unitId) {
         const nextCompleted = !u.completed;
+        const updatedSubUnits = (u.subUnits || []).map((s) => ({
+          ...s,
+          completed: nextCompleted,
+          completedAt: nextCompleted ? today : undefined,
+        }));
         return {
           ...u,
           completed: nextCompleted,
-          completedAt: nextCompleted ? new Date().toLocaleDateString('vi-VN') : undefined,
+          completedAt: nextCompleted ? today : undefined,
+          subUnits: updatedSubUnits,
         };
       }
       return u;
@@ -216,7 +243,82 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
       units: updatedUnits,
       completedUnits: completedCount,
       totalUnits: totalCount,
-      status: completedCount === totalCount ? 'completed' : completedCount > 0 ? 'in_progress' : 'in_progress',
+      status: completedCount === totalCount ? 'completed' : 'in_progress',
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedCurriculums = [...curriculums];
+    updatedCurriculums[currIndex] = updatedCurr;
+
+    const updatedStudent: Student = {
+      ...student,
+      curriculums: updatedCurriculums,
+    };
+
+    if (onUpdateStudent) {
+      onUpdateStudent(updatedStudent);
+    }
+
+    if (justCompletedAll) {
+      confetti({
+        particleCount: 100,
+        spread: 70,
+        origin: { y: 0.6 },
+      });
+      toast.success(`🎉 Chúc mừng! Đã hoàn thành 100% giáo trình "${currentCurr.title}"!`);
+    }
+  };
+
+  // Toggle single sub-unit (1.1, 1.2...)
+  const handleToggleSubUnit = (currId: string, unitId: string, subUnitId: string) => {
+    if (readOnly) return;
+
+    const currIndex = curriculums.findIndex((c) => c.id === currId);
+    if (currIndex === -1) return;
+
+    const currentCurr = curriculums[currIndex];
+    const today = new Date().toLocaleDateString('vi-VN');
+    let justCompletedAll = false;
+
+    const updatedUnits: CurriculumUnit[] = currentCurr.units.map((u) => {
+      if (u.id === unitId) {
+        const currentSubUnits = u.subUnits || [];
+        const updatedSubUnits = currentSubUnits.map((s) => {
+          if (s.id === subUnitId) {
+            const nextVal = !s.completed;
+            return {
+              ...s,
+              completed: nextVal,
+              completedAt: nextVal ? today : undefined,
+            };
+          }
+          return s;
+        });
+
+        const allSubDone = updatedSubUnits.length > 0 && updatedSubUnits.every((s) => s.completed);
+        return {
+          ...u,
+          subUnits: updatedSubUnits,
+          completed: allSubDone,
+          completedAt: allSubDone ? (u.completedAt || today) : undefined,
+        };
+      }
+      return u;
+    });
+
+    const completedCount = updatedUnits.filter((u) => u.completed).length;
+    const totalCount = updatedUnits.length;
+
+    if (completedCount === totalCount && totalCount > 0 && currentCurr.completedUnits < totalCount) {
+      justCompletedAll = true;
+    }
+
+    const updatedCurr: StudentCurriculum = {
+      ...currentCurr,
+      units: updatedUnits,
+      completedUnits: completedCount,
+      totalUnits: totalCount,
+      status: completedCount === totalCount ? 'completed' : 'in_progress',
       updatedAt: new Date().toISOString(),
     };
 
@@ -255,6 +357,11 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
       ...u,
       completed: markComplete,
       completedAt: markComplete ? today : undefined,
+      subUnits: (u.subUnits || []).map((s) => ({
+        ...s,
+        completed: markComplete,
+        completedAt: markComplete ? today : undefined,
+      })),
     }));
 
     const completedCount = markComplete ? updatedUnits.length : 0;
@@ -401,11 +508,263 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
     }
   };
 
+  // AI Generate Sub-units for a single Unit
+  const handleGenerateSubUnitsForUnit = async (currId: string, unit: CurriculumUnit) => {
+    if (readOnly) return;
+    const currentCurr = curriculums.find((c) => c.id === currId);
+    if (!currentCurr) return;
+
+    try {
+      setGeneratingSubUnitsForUnitId(unit.id);
+      toast.loading(`AI đang chia nhỏ các mục bài học (1.1, 1.2...) cho "${unit.title}"...`, { id: `gen-sub-${unit.id}` });
+      
+      const res = await fetch('/api/generate-unit-subunits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          unitTitle: unit.title,
+          unitDescription: unit.description,
+          curriculumTitle: currentCurr.title,
+          levelOrCategory: currentCurr.levelOrCategory,
+          count: 4,
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error('Không thể tạo mục con bằng AI');
+      }
+
+      const data = await res.json();
+      const generated: { title: string; description?: string }[] = data.subUnits || [];
+
+      if (generated.length === 0) {
+        toast.error('AI không tạo được mục con nào. Vui lòng thử lại.', { id: `gen-sub-${unit.id}` });
+        return;
+      }
+
+      const newSubUnits: CurriculumSubUnit[] = generated.map((g, idx) => ({
+        id: 'sub_' + Math.random().toString(36).substring(2, 9) + '_' + (idx + 1),
+        title: g.title,
+        description: g.description,
+        completed: false,
+      }));
+
+      const currIndex = curriculums.findIndex((c) => c.id === currId);
+      const updatedUnits = currentCurr.units.map((u) => {
+        if (u.id === unit.id) {
+          return {
+            ...u,
+            subUnits: [...(u.subUnits || []), ...newSubUnits],
+          };
+        }
+        return u;
+      });
+
+      const updatedCurr = {
+        ...currentCurr,
+        units: updatedUnits,
+        updatedAt: new Date().toISOString(),
+      };
+      const updatedCurriculums = [...curriculums];
+      updatedCurriculums[currIndex] = updatedCurr;
+
+      if (onUpdateStudent) {
+        onUpdateStudent({ ...student, curriculums: updatedCurriculums });
+      }
+
+      setExpandedUnits((prev) => ({ ...prev, [unit.id]: true }));
+      toast.success(`✨ AI đã thêm ${newSubUnits.length} mục con cho ${unit.title}!`, { id: `gen-sub-${unit.id}` });
+    } catch (err: any) {
+      toast.error(`Lỗi: ${err.message}`, { id: `gen-sub-${unit.id}` });
+    } finally {
+      setGeneratingSubUnitsForUnitId(null);
+    }
+  };
+
+  // AI Generate Sub-units for ALL units in the curriculum
+  const handleGenerateAllSubUnits = async (currId: string) => {
+    if (readOnly) return;
+    const currentCurr = curriculums.find((c) => c.id === currId);
+    if (!currentCurr || !currentCurr.units.length) {
+      toast.error('Giáo trình chưa có bài học nào để tạo mục con.');
+      return;
+    }
+
+    try {
+      setGeneratingAllSubUnitsForCurrId(currId);
+      toast.loading(`AI đang tự động tạo các mục con (1.1, 1.2...) cho toàn bộ ${currentCurr.units.length} Unit...`, { id: `gen-all-${currId}` });
+
+      const res = await fetch('/api/generate-all-curriculum-subunits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          curriculumTitle: currentCurr.title,
+          levelOrCategory: currentCurr.levelOrCategory,
+          units: currentCurr.units.map((u) => ({ id: u.id, title: u.title, description: u.description })),
+        }),
+      });
+
+      if (!res.ok) throw new Error('Không thể tạo mục con');
+      const data = await res.json();
+      const unitsWithSubUnits = data.unitsWithSubUnits || [];
+
+      const subUnitsMap = new Map<string, CurriculumSubUnit[]>();
+      unitsWithSubUnits.forEach((item: any) => {
+        if (item.id && Array.isArray(item.subUnits)) {
+          subUnitsMap.set(
+            item.id,
+            item.subUnits.map((s: any, idx: number) => ({
+              id: 'sub_' + Math.random().toString(36).substring(2, 9) + '_' + (idx + 1),
+              title: s.title,
+              description: s.description,
+              completed: false,
+            }))
+          );
+        }
+      });
+
+      const updatedUnits = currentCurr.units.map((u) => {
+        const generated = subUnitsMap.get(u.id);
+        if (generated && generated.length > 0) {
+          return {
+            ...u,
+            subUnits: generated,
+          };
+        }
+        return u;
+      });
+
+      const currIndex = curriculums.findIndex((c) => c.id === currId);
+      const updatedCurr = {
+        ...currentCurr,
+        units: updatedUnits,
+        updatedAt: new Date().toISOString(),
+      };
+      const updatedCurriculums = [...curriculums];
+      updatedCurriculums[currIndex] = updatedCurr;
+
+      if (onUpdateStudent) {
+        onUpdateStudent({ ...student, curriculums: updatedCurriculums });
+      }
+
+      // Expand all units
+      const allExp: Record<string, boolean> = {};
+      updatedUnits.forEach((u) => {
+        allExp[u.id] = true;
+      });
+      setExpandedUnits((prev) => ({ ...prev, ...allExp }));
+
+      toast.success('✨ AI đã tự động tạo mục con cho toàn bộ các Unit thành công!', { id: `gen-all-${currId}` });
+    } catch (err: any) {
+      toast.error(`Lỗi: ${err.message}`, { id: `gen-all-${currId}` });
+    } finally {
+      setGeneratingAllSubUnitsForCurrId(null);
+    }
+  };
+
+  // Add a manual sub-unit
+  const handleAddManualSubUnit = (currId: string, unitId: string) => {
+    if (!newSubUnitTitle.trim()) {
+      toast.error('Vui lòng nhập tên mục con.');
+      return;
+    }
+    const currIndex = curriculums.findIndex((c) => c.id === currId);
+    if (currIndex === -1) return;
+    const currentCurr = curriculums[currIndex];
+
+    const newSub: CurriculumSubUnit = {
+      id: 'sub_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now().toString(36),
+      title: newSubUnitTitle.trim(),
+      description: newSubUnitDesc.trim() || undefined,
+      completed: false,
+    };
+
+    const updatedUnits = currentCurr.units.map((u) => {
+      if (u.id === unitId) {
+        return {
+          ...u,
+          subUnits: [...(u.subUnits || []), newSub],
+        };
+      }
+      return u;
+    });
+
+    const updatedCurr = {
+      ...currentCurr,
+      units: updatedUnits,
+      updatedAt: new Date().toISOString(),
+    };
+    const updatedCurriculums = [...curriculums];
+    updatedCurriculums[currIndex] = updatedCurr;
+
+    if (onUpdateStudent) {
+      onUpdateStudent({ ...student, curriculums: updatedCurriculums });
+    }
+
+    setNewSubUnitTitle('');
+    setNewSubUnitDesc('');
+    setAddingSubUnitForUnitId(null);
+    setExpandedUnits((prev) => ({ ...prev, [unitId]: true }));
+    toast.success('Đã thêm mục con mới!');
+  };
+
+  // Delete a sub-unit
+  const handleDeleteSubUnit = (currId: string, unitId: string, subUnitId: string) => {
+    if (readOnly) return;
+    const currIndex = curriculums.findIndex((c) => c.id === currId);
+    if (currIndex === -1) return;
+    const currentCurr = curriculums[currIndex];
+
+    const updatedUnits = currentCurr.units.map((u) => {
+      if (u.id === unitId) {
+        const filtered = (u.subUnits || []).filter((s) => s.id !== subUnitId);
+        const allSubDone = filtered.length > 0 && filtered.every((s) => s.completed);
+        return {
+          ...u,
+          subUnits: filtered,
+          completed: filtered.length > 0 ? allSubDone : u.completed,
+        };
+      }
+      return u;
+    });
+
+    const completedCount = updatedUnits.filter((u) => u.completed).length;
+    const updatedCurr: StudentCurriculum = {
+      ...currentCurr,
+      units: updatedUnits,
+      completedUnits: completedCount,
+      status: (completedCount === updatedUnits.length && updatedUnits.length > 0 ? 'completed' : 'in_progress') as 'completed' | 'in_progress',
+      updatedAt: new Date().toISOString(),
+    };
+    const updatedCurriculums = [...curriculums];
+    updatedCurriculums[currIndex] = updatedCurr;
+
+    if (onUpdateStudent) {
+      onUpdateStudent({ ...student, curriculums: updatedCurriculums });
+    }
+    toast.success('Đã xóa mục con.');
+  };
+
   // Overall statistics
   const totalCurriculums = curriculums.length;
   const totalAllUnits = curriculums.reduce((sum, c) => sum + (c.units?.length || c.totalUnits || 0), 0);
   const totalCompletedUnits = curriculums.reduce((sum, c) => sum + (c.completedUnits || 0), 0);
   const overallPercentage = totalAllUnits > 0 ? Math.round((totalCompletedUnits / totalAllUnits) * 100) : 0;
+
+  // Total sub-units across all curriculums
+  const totalSubUnitsCount = curriculums.reduce(
+    (sum, c) => sum + (c.units?.reduce((uSum, u) => uSum + (u.subUnits?.length || 0), 0) || 0),
+    0
+  );
+  const completedSubUnitsCount = curriculums.reduce(
+    (sum, c) =>
+      sum +
+      (c.units?.reduce(
+        (uSum, u) => uSum + (u.subUnits?.filter((s) => s.completed).length || 0),
+        0
+      ) || 0),
+    0
+  );
 
   return (
     <div className="space-y-6">
@@ -427,7 +786,7 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
               )}
             </div>
             <p className="text-xs font-medium text-slate-500 mt-0.5">
-              Theo dõi lộ trình các chương / Units và tỷ lệ hoàn thành
+              Theo dõi lộ trình các chương / Units, mục nhỏ (1.1, 1.2...) và tỷ lệ hoàn thành
             </p>
           </div>
         </div>
@@ -453,10 +812,11 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
             </div>
             <div>
               <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tổng tiến độ học tập</p>
-              <div className="flex items-baseline gap-2 mt-0.5">
+              <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
                 <span className="text-2xl font-black text-slate-800">{overallPercentage}%</span>
                 <span className="text-xs font-bold text-slate-500">
-                  ({totalCompletedUnits}/{totalAllUnits} Units hoàn thành)
+                  ({totalCompletedUnits}/{totalAllUnits} Units hoàn thành
+                  {totalSubUnitsCount > 0 && ` • ${completedSubUnitsCount}/${totalSubUnitsCount} mục con`})
                 </span>
               </div>
             </div>
@@ -484,7 +844,7 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
           <div className="max-w-md mx-auto">
             <h5 className="text-[15px] font-extrabold text-slate-800">Chưa có giáo trình nào</h5>
             <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-              Thêm giáo trình (English File, Destination, IELTS, hoặc sách tự chọn) để tích chọn bài học và tự động tính phần trăm (%) hoàn thành lộ trình.
+              Thêm giáo trình (English File, Destination, IELTS, hoặc sách tự chọn) để tích chọn bài học, mục nhỏ (1.1, 1.2...) và tự động tính phần trăm (%) hoàn thành lộ trình.
             </p>
           </div>
           {!readOnly && (
@@ -509,6 +869,9 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
           const isCurrExpanded = isExpanded(curr.id);
           const isDone = percentage === 100 && totalUnits > 0;
           const isEditing = editingCurriculumId === curr.id;
+
+          const currTotalSubUnits = curr.units?.reduce((sum, u) => sum + (u.subUnits?.length || 0), 0) || 0;
+          const currCompletedSubUnits = curr.units?.reduce((sum, u) => sum + (u.subUnits?.filter((s) => s.completed).length || 0), 0) || 0;
 
           return (
             <motion.div
@@ -555,7 +918,7 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
                               e.stopPropagation();
                               handleTriggerCoverUpload(curr.id);
                             }}
-                            className="p-1 bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-600 rounded-full shadow-md border border-slate-200 transition-transform hover:scale-110"
+                            className="p-1 bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-600 rounded-full shadow-md border border-slate-200 transition-transform hover:scale-110 cursor-pointer"
                             title={curr.coverImage ? 'Đổi ảnh bìa sách' : 'Tải lên ảnh bìa sách'}
                           >
                             <Camera className="w-3.5 h-3.5" />
@@ -621,7 +984,7 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
                             <button
                               type="button"
                               onClick={() => handleTriggerCoverUpload(curr.id)}
-                              className="inline-flex items-center gap-1 text-[11px] text-sky-600 hover:text-sky-800 font-bold mt-1.5 hover:underline"
+                              className="inline-flex items-center gap-1 text-[11px] text-sky-600 hover:text-sky-800 font-bold mt-1.5 hover:underline cursor-pointer"
                             >
                               <Camera className="w-3 h-3" /> Thêm ảnh bìa sách
                             </button>
@@ -632,7 +995,7 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
                   </div>
 
                   {/* Actions & Buttons */}
-                  <div className="flex items-center gap-1.5 self-end sm:self-start">
+                  <div className="flex items-center gap-1.5 self-end sm:self-start flex-wrap">
                     {curr.file && (
                       <button
                         type="button"
@@ -642,7 +1005,7 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
                             toast.success(`Đang tải file ${curr.file.name}`);
                           }
                         }}
-                        className="px-2.5 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl transition-colors flex items-center gap-1"
+                        className="px-2.5 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
                         title="Tải tệp đính kèm"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -655,7 +1018,7 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
                         href={curr.linkUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-2.5 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors flex items-center gap-1"
+                        className="px-2.5 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
                         title="Mở liên kết trực tuyến"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -668,11 +1031,37 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            const templateToSave: CurriculumPreset = {
+                              id: 'saved_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7),
+                              title: curr.title,
+                              category: curr.levelOrCategory || 'Tự soạn',
+                              level: 'Tùy chỉnh',
+                              coverColor: curr.coverColor || '#0284c7',
+                              units: (curr.units || []).map((u) => ({
+                                title: u.title,
+                                description: u.description || '',
+                                subUnits: u.subUnits?.map((s) => ({
+                                  title: s.title,
+                                  description: s.description || '',
+                                })),
+                              })),
+                            };
+                            saveCurriculumTemplate(templateToSave);
+                            toast.success(`Đã lưu "${curr.title}" vào Thư viện mẫu! Bạn có thể áp dụng ngay cho các học viên khác.`);
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
+                          title="Lưu giáo trình này thành mẫu dùng cho các học viên khác"
+                        >
+                          <BookmarkPlus className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
                             setEditingCurriculumId(curr.id);
                             setEditTitle(curr.title);
                             setEditCategory(curr.levelOrCategory || '');
                           }}
-                          className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-colors"
+                          className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-colors cursor-pointer"
                           title="Sửa tên giáo trình"
                         >
                           <Edit2 className="w-4 h-4" />
@@ -680,7 +1069,7 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeleteCurriculum(curr.id, curr.title)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
                           title="Xóa giáo trình"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -691,7 +1080,7 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
                     <button
                       type="button"
                       onClick={() => toggleExpand(curr.id)}
-                      className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors"
+                      className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
                       title={isCurrExpanded ? 'Thu gọn danh sách' : 'Mở rộng danh sách'}
                     >
                       {isCurrExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
@@ -701,10 +1090,15 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
 
                 {/* Progress Bar & Percentage display */}
                 <div className="space-y-1.5 bg-slate-50/80 p-3 rounded-2xl border border-slate-100">
-                  <div className="flex justify-between items-center text-xs font-bold">
+                  <div className="flex justify-between items-center text-xs font-bold flex-wrap gap-1">
                     <span className="text-slate-600 flex items-center gap-1.5">
                       <Layers className="w-3.5 h-3.5 text-sky-600" />
                       Tiến độ: <strong className="text-slate-900">{completedUnits}/{totalUnits}</strong> Units đã học
+                      {currTotalSubUnits > 0 && (
+                        <span className="text-slate-500 font-normal">
+                          ({currCompletedSubUnits}/{currTotalSubUnits} mục nhỏ)
+                        </span>
+                      )}
                     </span>
                     <span
                       className={`font-black text-sm px-2.5 py-0.5 rounded-full ${
@@ -750,25 +1144,39 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
                       </span>
 
                       {!readOnly && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <button
                             type="button"
                             onClick={() => handleMarkAllUnits(curr.id, true)}
-                            className="text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 px-2.5 py-1 rounded-lg transition-colors border border-emerald-200/60"
+                            className="text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 px-2.5 py-1 rounded-lg transition-colors border border-emerald-200/60 cursor-pointer"
                           >
                             ✓ Tích xong tất cả
                           </button>
                           <button
                             type="button"
                             onClick={() => handleMarkAllUnits(curr.id, false)}
-                            className="text-[11px] font-bold text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-lg transition-colors border border-slate-200"
+                            className="text-[11px] font-bold text-slate-600 hover:bg-slate-100 px-2.5 py-1 rounded-lg transition-colors border border-slate-200 cursor-pointer"
                           >
                             Bỏ chọn tất cả
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleGenerateAllSubUnits(curr.id)}
+                            disabled={generatingAllSubUnitsForCurrId === curr.id}
+                            className="text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                            title="AI tự động phân tích và tạo mục nhỏ (1.1, 1.2...) cho toàn bộ các Unit"
+                          >
+                            {generatingAllSubUnitsForCurrId === curr.id ? (
+                              <span className="w-3 h-3 border-2 border-amber-600 border-t-transparent rounded-full animate-spin"></span>
+                            ) : (
+                              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                            )}
+                            <span>AI tạo mục con (1.1, 1.2...)</span>
                           </button>
                           <Button
                             type="button"
                             variant="outline"
-                            className="text-[11px] h-7 px-2.5 rounded-lg bg-white"
+                            className="text-[11px] h-7 px-2.5 rounded-lg bg-white cursor-pointer"
                             onClick={() => {
                               setAddingUnitForCurrId(curr.id);
                               setNewUnitTitle(`Unit ${totalUnits + 1}: `);
@@ -821,75 +1229,273 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
                     )}
 
                     {/* Units Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {curr.units?.map((unit, uIdx) => {
                         const isUnitDone = !!unit.completed;
+                        const subUnits = unit.subUnits || [];
+                        const hasSubUnits = subUnits.length > 0;
+                        const completedSubCount = subUnits.filter((s) => s.completed).length;
+                        const totalSubCount = subUnits.length;
+                        const isUnitOpen = isUnitExpanded(unit.id);
+
                         return (
                           <div
                             key={unit.id || uIdx}
-                            onClick={() => !readOnly && handleToggleUnit(curr.id, unit.id)}
-                            className={`p-3 rounded-2xl border transition-all flex items-start gap-3 select-none ${
-                              readOnly ? '' : 'cursor-pointer hover:shadow-xs'
-                            } ${
+                            className={`rounded-2xl border transition-all select-none overflow-hidden ${
                               isUnitDone
-                                ? 'bg-emerald-50/50 border-emerald-200/80 text-emerald-950'
-                                : 'bg-white border-slate-200/80 hover:border-sky-300 text-slate-800'
+                                ? 'bg-emerald-50/40 border-emerald-200/90 text-emerald-950 shadow-2xs'
+                                : 'bg-white border-slate-200/90 hover:border-sky-300 text-slate-800 shadow-2xs'
                             }`}
                           >
-                            {/* Interactive Checkbox Button */}
-                            <button
-                              type="button"
-                              disabled={readOnly}
-                              className={`w-6 h-6 rounded-xl flex items-center justify-center shrink-0 mt-0.5 transition-all ${
-                                isUnitDone
-                                  ? 'bg-emerald-500 text-white shadow-xs'
-                                  : 'border-2 border-slate-300 hover:border-sky-500 bg-white'
-                              }`}
-                            >
-                              {isUnitDone ? (
-                                <Check className="w-4 h-4 stroke-[3]" />
-                              ) : (
-                                <Circle className="w-3.5 h-3.5 text-transparent" />
-                              )}
-                            </button>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-baseline justify-between gap-2">
-                                <p
-                                  className={`text-xs font-bold leading-snug line-clamp-2 ${
-                                    isUnitDone ? 'text-emerald-900 line-through opacity-85' : 'text-slate-800'
-                                  }`}
-                                >
-                                  {unit.title}
-                                </p>
-                              </div>
-
-                              {unit.description && (
-                                <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
-                                  {unit.description}
-                                </p>
-                              )}
-
-                              {isUnitDone && unit.completedAt && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-600 mt-1">
-                                  <CheckCircle2 className="w-3 h-3" /> Đã hoàn thành: {unit.completedAt}
-                                </span>
-                              )}
-                            </div>
-
-                            {!readOnly && (
+                            {/* Unit Header Row */}
+                            <div className="p-3.5 flex items-start gap-3">
+                              {/* Interactive Checkbox Button */}
                               <button
                                 type="button"
+                                disabled={readOnly}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleDeleteUnit(curr.id, unit.id);
+                                  handleToggleUnit(curr.id, unit.id);
                                 }}
-                                className="p-1 text-slate-300 hover:text-rose-500 opacity-0 hover:opacity-100 group-hover:opacity-100 transition-opacity"
-                                title="Xóa Unit này"
+                                className={`w-6 h-6 rounded-xl flex items-center justify-center shrink-0 mt-0.5 transition-all cursor-pointer ${
+                                  isUnitDone
+                                    ? 'bg-emerald-500 text-white shadow-xs'
+                                    : 'border-2 border-slate-300 hover:border-sky-500 bg-white hover:bg-sky-50/50'
+                                }`}
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                {isUnitDone ? (
+                                  <Check className="w-4 h-4 stroke-[3]" />
+                                ) : (
+                                  <Circle className="w-3.5 h-3.5 text-transparent" />
+                                )}
                               </button>
-                            )}
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div
+                                    className="cursor-pointer flex-1"
+                                    onClick={() => toggleUnitExpand(unit.id)}
+                                  >
+                                    <p
+                                      className={`text-xs font-bold leading-snug ${
+                                        isUnitDone ? 'text-emerald-900 line-through opacity-85' : 'text-slate-800'
+                                      }`}
+                                    >
+                                      {unit.title}
+                                    </p>
+
+                                    {unit.description && (
+                                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                                        {unit.description}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  {/* Sub-unit badge / count */}
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {hasSubUnits ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleUnitExpand(unit.id)}
+                                        className={`px-2 py-0.5 rounded-md text-[10px] font-black transition-all flex items-center gap-1 cursor-pointer ${
+                                          completedSubCount === totalSubCount && totalSubCount > 0
+                                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                            : 'bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100'
+                                        }`}
+                                      >
+                                        <span>{completedSubCount}/{totalSubCount} mục</span>
+                                        {isUnitOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                                      </button>
+                                    ) : (
+                                      !readOnly && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleGenerateSubUnitsForUnit(curr.id, unit)}
+                                          disabled={generatingSubUnitsForUnitId === unit.id}
+                                          className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1 transition-colors cursor-pointer"
+                                          title="AI tự động tạo các mục nhỏ 1.1, 1.2... cho bài này"
+                                        >
+                                          {generatingSubUnitsForUnitId === unit.id ? (
+                                            <span className="w-2.5 h-2.5 border-2 border-amber-600 border-t-transparent rounded-full animate-spin"></span>
+                                          ) : (
+                                            <Sparkles className="w-3 h-3 text-amber-500" />
+                                          )}
+                                          <span>AI chia mục</span>
+                                        </button>
+                                      )
+                                    )}
+
+                                    {!readOnly && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleDeleteUnit(curr.id, unit.id);
+                                        }}
+                                        className="p-1 text-slate-300 hover:text-rose-500 transition-colors cursor-pointer"
+                                        title="Xóa Unit này"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {isUnitDone && unit.completedAt && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-600 mt-1">
+                                    <CheckCircle2 className="w-3 h-3" /> Hoàn thành bài: {unit.completedAt}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Nested Sub-Units List */}
+                            <AnimatePresence>
+                              {isUnitOpen && (
+                                <motion.div
+                                  initial={{ opacity: 0, height: 0 }}
+                                  animate={{ opacity: 1, height: 'auto' }}
+                                  exit={{ opacity: 0, height: 0 }}
+                                  className="border-t border-slate-100 bg-slate-50/70 p-2.5 space-y-2"
+                                >
+                                  {/* Sub-unit items */}
+                                  {hasSubUnits && (
+                                    <div className="space-y-1.5">
+                                      {unit.subUnits?.map((sub) => {
+                                        const isSubDone = !!sub.completed;
+                                        return (
+                                          <div
+                                            key={sub.id}
+                                            onClick={() => !readOnly && handleToggleSubUnit(curr.id, unit.id, sub.id)}
+                                            className={`p-2 rounded-xl border transition-all flex items-start gap-2.5 cursor-pointer ${
+                                              isSubDone
+                                                ? 'bg-emerald-100/60 border-emerald-200 text-emerald-950'
+                                                : 'bg-white border-slate-200/70 hover:border-sky-300 text-slate-800'
+                                            }`}
+                                          >
+                                            <button
+                                              type="button"
+                                              disabled={readOnly}
+                                              className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition-all cursor-pointer ${
+                                                isSubDone
+                                                  ? 'bg-emerald-600 text-white'
+                                                  : 'border border-slate-300 bg-white hover:border-sky-500'
+                                              }`}
+                                            >
+                                              {isSubDone && <Check className="w-3 h-3 stroke-[3]" />}
+                                            </button>
+
+                                            <div className="min-w-0 flex-1">
+                                              <p
+                                                className={`text-[11px] font-bold leading-tight ${
+                                                  isSubDone ? 'line-through text-emerald-800 opacity-80' : 'text-slate-800'
+                                                }`}
+                                              >
+                                                {sub.title}
+                                              </p>
+                                              {sub.description && (
+                                                <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">
+                                                  {sub.description}
+                                                </p>
+                                              )}
+                                              {isSubDone && sub.completedAt && (
+                                                <span className="text-[9px] font-bold text-emerald-600">
+                                                  ✓ {sub.completedAt}
+                                                </span>
+                                              )}
+                                            </div>
+
+                                            {!readOnly && (
+                                              <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  handleDeleteSubUnit(curr.id, unit.id, sub.id);
+                                                }}
+                                                className="p-1 text-slate-300 hover:text-rose-500 transition-colors cursor-pointer"
+                                                title="Xóa mục con này"
+                                              >
+                                                <X className="w-3 h-3" />
+                                              </button>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                  {/* Inline Add Sub-Unit Form */}
+                                  {addingSubUnitForUnitId === unit.id ? (
+                                    <div className="bg-white p-2.5 rounded-xl border border-sky-200 space-y-2 shadow-2xs">
+                                      <p className="text-[11px] font-bold text-sky-900">
+                                        Thêm mục con mới (ví dụ {unit.unitNumber || uIdx + 1}.{(unit.subUnits?.length || 0) + 1}):
+                                      </p>
+                                      <input
+                                        type="text"
+                                        value={newSubUnitTitle}
+                                        onChange={(e) => setNewSubUnitTitle(e.target.value)}
+                                        placeholder={`Tên mục (ví dụ: ${unit.unitNumber || uIdx + 1}.${(unit.subUnits?.length || 0) + 1} Từ vựng & Nghe)`}
+                                        className="w-full text-[11px] border border-slate-200 rounded-lg px-2 py-1.5 outline-none focus:border-sky-400 font-bold"
+                                      />
+                                      <input
+                                        type="text"
+                                        value={newSubUnitDesc}
+                                        onChange={(e) => setNewSubUnitDesc(e.target.value)}
+                                        placeholder="Mô tả nội dung mục này (tùy chọn)"
+                                        className="w-full text-[11px] border border-slate-200 rounded-lg px-2 py-1 outline-none focus:border-sky-400"
+                                      />
+                                      <div className="flex justify-end gap-1.5 pt-1">
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          className="text-[10px] h-6 px-2 rounded-md cursor-pointer"
+                                          onClick={() => setAddingSubUnitForUnitId(null)}
+                                        >
+                                          Hủy
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          className="text-[10px] h-6 px-3 rounded-md bg-sky-600 text-white font-bold cursor-pointer"
+                                          onClick={() => handleAddManualSubUnit(curr.id, unit.id)}
+                                        >
+                                          Lưu mục
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    !readOnly && (
+                                      <div className="flex items-center justify-between pt-1 gap-2 flex-wrap">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setAddingSubUnitForUnitId(unit.id);
+                                            setNewSubUnitTitle(`${unit.unitNumber || uIdx + 1}.${(unit.subUnits?.length || 0) + 1} `);
+                                            setNewSubUnitDesc('');
+                                          }}
+                                          className="text-[10px] font-bold text-sky-700 hover:text-sky-900 flex items-center gap-1 hover:bg-sky-50 px-2 py-1 rounded-md transition-colors cursor-pointer"
+                                        >
+                                          <Plus className="w-3 h-3" /> Thêm mục con
+                                        </button>
+
+                                        <button
+                                          type="button"
+                                          onClick={() => handleGenerateSubUnitsForUnit(curr.id, unit)}
+                                          disabled={generatingSubUnitsForUnitId === unit.id}
+                                          className="text-[10px] font-bold text-amber-800 hover:text-amber-950 flex items-center gap-1 hover:bg-amber-100/70 px-2 py-1 rounded-md transition-colors cursor-pointer"
+                                        >
+                                          {generatingSubUnitsForUnitId === unit.id ? (
+                                            <span className="w-2.5 h-2.5 border-2 border-amber-600 border-t-transparent rounded-full animate-spin"></span>
+                                          ) : (
+                                            <Sparkles className="w-3 h-3 text-amber-500" />
+                                          )}
+                                          <span>AI gợi ý 3-4 mục con</span>
+                                        </button>
+                                      </div>
+                                    )
+                                  )}
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
                           </div>
                         );
                       })}
@@ -940,14 +1546,14 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
               <a
                 href={zoomedCoverImage.url}
                 download={`${zoomedCoverImage.title}-cover.jpg`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" /> Tải ảnh về máy
               </a>
               <Button
                 type="button"
                 onClick={() => setZoomedCoverImage(null)}
-                className="text-xs px-4 py-1.5 rounded-xl bg-sky-600 text-white font-bold"
+                className="text-xs px-4 py-1.5 rounded-xl bg-sky-600 text-white font-bold cursor-pointer"
               >
                 Đóng
               </Button>

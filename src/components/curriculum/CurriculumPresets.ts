@@ -4,7 +4,11 @@ export interface CurriculumPreset {
   category: string;
   level: string;
   coverColor: string;
-  units: { title: string; description?: string }[];
+  units: {
+    title: string;
+    description?: string;
+    subUnits?: { title: string; description?: string }[];
+  }[];
 }
 
 export const CURRICULUM_PRESETS: CurriculumPreset[] = [
@@ -15,11 +19,51 @@ export const CURRICULUM_PRESETS: CurriculumPreset[] = [
     level: 'A1 - A2',
     coverColor: '#0284c7', // Sky
     units: [
-      { title: 'Unit 1: Welcome to the class', description: 'Verb be, possessive adjectives, greetings' },
-      { title: 'Unit 2: Where are you from?', description: 'Countries, nationalities, simple questions' },
-      { title: 'Unit 3: Things in your bag', description: 'Singular and plural nouns, this/that/these/those' },
-      { title: 'Unit 4: Family and friends', description: 'Possessive ’s, family vocabulary, adjectives' },
-      { title: 'Unit 5: Daily Life & Routines', description: 'Present simple affirmative & negative, daily activities' },
+      {
+        title: 'Unit 1: Welcome to the class',
+        description: 'Verb be, possessive adjectives, greetings',
+        subUnits: [
+          { title: '1.1 Vocabulary: Days of the week & Numbers 0-20', description: 'Từ vựng số đếm và ngày trong tuần' },
+          { title: '1.2 Grammar: Verb be (positive, negative, questions)', description: 'Cấu trúc câu với động từ To Be' },
+          { title: '1.3 Practical English: Classroom language & Greetings', description: 'Giao tiếp thực hành trong lớp học' },
+        ]
+      },
+      {
+        title: 'Unit 2: Where are you from?',
+        description: 'Countries, nationalities, simple questions',
+        subUnits: [
+          { title: '2.1 Vocabulary: Countries & Nationalities', description: 'Tên quốc gia và quốc tịch phổ biến' },
+          { title: '2.2 Grammar: Possessive adjectives (my, your, his, her...)', description: 'Tính từ sở hữu và đại từ' },
+          { title: '2.3 Speaking: Asking and telling where you are from', description: 'Luyện nói và hỏi đáp xuất thân' },
+        ]
+      },
+      {
+        title: 'Unit 3: Things in your bag',
+        description: 'Singular and plural nouns, this/that/these/those',
+        subUnits: [
+          { title: '3.1 Vocabulary: Everyday objects & Small things', description: 'Đồ dùng cá nhân mang theo hàng ngày' },
+          { title: '3.2 Grammar: Singular/Plural nouns & Demonstratives', description: 'Danh từ số ít/nhiều và This/That/These/Those' },
+          { title: '3.3 Pronunciation: /s/, /z/, and /iz/ endings', description: 'Luyện phát âm đuôi -s/-es' },
+        ]
+      },
+      {
+        title: 'Unit 4: Family and friends',
+        description: 'Possessive ’s, family vocabulary, adjectives',
+        subUnits: [
+          { title: '4.1 Vocabulary: Family members & Relationships', description: 'Thành viên trong gia đình' },
+          { title: '4.2 Grammar: Possessive ’s & Whose...?', description: 'Sở hữu cách và câu hỏi Whose' },
+          { title: '4.3 Reading & Listening: Describing people & Appearance', description: 'Miêu tả ngoại hình và tính cách' },
+        ]
+      },
+      {
+        title: 'Unit 5: Daily Life & Routines',
+        description: 'Present simple affirmative & negative, daily activities',
+        subUnits: [
+          { title: '5.1 Vocabulary: Daily routine verbs', description: 'Các hoạt động thường nhật từ sáng đến tối' },
+          { title: '5.2 Grammar: Present simple (I/You/We/They & He/She/It)', description: 'Thì hiện tại đơn câu khẳng định & phủ định' },
+          { title: '5.3 Speaking: A typical day in my life', description: 'Luyện nói về một ngày bận rộn' },
+        ]
+      },
       { title: 'Unit 6: Jobs & Places of Work', description: 'Present simple questions, jobs, telling the time' },
       { title: 'Unit 7: Free Time & Hobbies', description: 'Can/can’t, like/love/hate + -ing, leisure activities' },
       { title: 'Unit 8: Shopping & Clothes', description: 'Object pronouns, clothes vocabulary, prices' },
@@ -247,3 +291,50 @@ export const CURRICULUM_PRESETS: CurriculumPreset[] = [
     ]
   }
 ];
+
+// Helper functions for User's Saved Curriculum Library (localStorage)
+const SAVED_CURRICULUMS_STORAGE_KEY = 'tutorflow_saved_curriculum_templates';
+
+export const getSavedCurriculumTemplates = (): CurriculumPreset[] => {
+  try {
+    const raw = localStorage.getItem(SAVED_CURRICULUMS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    console.error('Error reading saved curriculum templates:', e);
+    return [];
+  }
+};
+
+export const saveCurriculumTemplate = (preset: CurriculumPreset): boolean => {
+  try {
+    const existing = getSavedCurriculumTemplates();
+    // If already exists with same ID or Title, update it; otherwise add to top
+    const existingIndex = existing.findIndex(p => p.id === preset.id || p.title.toLowerCase().trim() === preset.title.toLowerCase().trim());
+    let updated: CurriculumPreset[];
+    if (existingIndex >= 0) {
+      updated = [...existing];
+      updated[existingIndex] = { ...preset, id: existing[existingIndex].id };
+    } else {
+      updated = [preset, ...existing];
+    }
+    localStorage.setItem(SAVED_CURRICULUMS_STORAGE_KEY, JSON.stringify(updated));
+    return true;
+  } catch (e) {
+    console.error('Error saving curriculum template:', e);
+    return false;
+  }
+};
+
+export const deleteSavedCurriculumTemplate = (presetId: string): boolean => {
+  try {
+    const existing = getSavedCurriculumTemplates();
+    const filtered = existing.filter(p => p.id !== presetId);
+    localStorage.setItem(SAVED_CURRICULUMS_STORAGE_KEY, JSON.stringify(filtered));
+    return true;
+  } catch (e) {
+    console.error('Error deleting curriculum template:', e);
+    return false;
+  }
+};

@@ -1,9 +1,34 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { StudentCurriculum, CurriculumUnit } from '../../types';
-import { CURRICULUM_PRESETS, CurriculumPreset } from './CurriculumPresets';
-import { BookOpen, Sparkles, Plus, Trash2, Upload, Link as LinkIcon, Check, FileText, Palette, Layers, AlignLeft, Image as ImageIcon, Camera, X } from 'lucide-react';
+import {
+  CURRICULUM_PRESETS,
+  CurriculumPreset,
+  getSavedCurriculumTemplates,
+  saveCurriculumTemplate,
+  deleteSavedCurriculumTemplate,
+} from './CurriculumPresets';
+import {
+  BookOpen,
+  Sparkles,
+  Plus,
+  Trash2,
+  Upload,
+  Link as LinkIcon,
+  Check,
+  FileText,
+  Palette,
+  Layers,
+  AlignLeft,
+  Image as ImageIcon,
+  Camera,
+  X,
+  Bookmark,
+  BookmarkPlus,
+  Save,
+  Library,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 interface AddCurriculumModalProps {
@@ -28,8 +53,10 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
   onClose,
   onAdd,
 }) => {
-  const [tab, setTab] = useState<'preset' | 'custom'>('preset');
+  const [tab, setTab] = useState<'preset' | 'saved' | 'custom'>('preset');
   const [selectedPresetId, setSelectedPresetId] = useState<string>(CURRICULUM_PRESETS[0]?.id || '');
+  const [savedPresets, setSavedPresets] = useState<CurriculumPreset[]>([]);
+  const [saveAsTemplate, setSaveAsTemplate] = useState(true);
   
   // Custom Form States
   const [customTitle, setCustomTitle] = useState('');
@@ -38,13 +65,36 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
   const [coverImage, setCoverImage] = useState<string | null>(null);
   const [unitGenCount, setUnitGenCount] = useState<number>(10);
   const [pasteUnitsText, setPasteUnitsText] = useState('');
-  const [unitsList, setUnitsList] = useState<{ title: string; description?: string }[]>([
-    { title: 'Unit 1: Getting Started', description: '' },
+  const [unitsList, setUnitsList] = useState<{
+    title: string;
+    description?: string;
+    subUnits?: { title: string; description?: string }[];
+  }[]>([
+    {
+      title: 'Unit 1: Getting Started',
+      description: 'Khởi động & làm quen',
+      subUnits: [
+        { title: '1.1 Vocabulary & Warm-up', description: 'Từ vựng trọng tâm' },
+        { title: '1.2 Grammar Point', description: 'Ngữ pháp cơ bản' },
+      ]
+    },
     { title: 'Unit 2: Vocabulary & Practice', description: '' },
     { title: 'Unit 3: Grammar Focus', description: '' },
   ]);
+  const [isGeneratingSubUnits, setIsGeneratingSubUnits] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [notes, setNotes] = useState('');
+
+  // Refresh saved presets on open
+  useEffect(() => {
+    if (isOpen) {
+      const saved = getSavedCurriculumTemplates();
+      setSavedPresets(saved);
+      if (saved.length > 0 && tab === 'saved' && !selectedPresetId.startsWith('saved_')) {
+        setSelectedPresetId(saved[0].id);
+      }
+    }
+  }, [isOpen, tab]);
   
   // File upload
   const [uploadedFile, setUploadedFile] = useState<{
@@ -211,7 +261,11 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
       if (Array.isArray(units) && units.length > 0) {
         setUnitsList(units.map((u: any, idx: number) => ({
           title: u.title || `Unit ${idx + 1}`,
-          description: u.description || ''
+          description: u.description || '',
+          subUnits: Array.isArray(u.subUnits) ? u.subUnits.map((s: any) => ({
+            title: s.title || '',
+            description: s.description || '',
+          })) : undefined
         })));
         toast.success(`AI đã quét và trích xuất thành công ${units.length} bài học từ ${isImageFile ? 'ảnh sách' : 'tài liệu'}!`, { id: 'ai-extract' });
         
@@ -267,6 +321,53 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
     toast.success(`Đã tạo nhanh ${count} Units`);
   };
 
+  const handleAIGenerateAllSubUnits = async () => {
+    if (unitsList.length === 0) {
+      toast.error('Vui lòng tạo ít nhất 1 bài học (Unit) trước.');
+      return;
+    }
+    try {
+      setIsGeneratingSubUnits(true);
+      toast.loading('AI đang phân tích và tạo các mục nhỏ (1.1, 1.2...) cho toàn bộ Unit...', { id: 'ai-gen-subs' });
+      const res = await fetch('/api/generate-all-curriculum-subunits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          curriculumTitle: customTitle || 'Giáo trình',
+          levelOrCategory: customCategory,
+          units: unitsList.map((u, i) => ({ id: `unit_${i}`, title: u.title, description: u.description })),
+        }),
+      });
+
+      if (!res.ok) throw new Error('Không thể tạo mục con');
+      const data = await res.json();
+      const list = data.unitsWithSubUnits || [];
+      const subMap = new Map<string, { title: string; description?: string }[]>();
+      list.forEach((item: any) => {
+        if (item.id && Array.isArray(item.subUnits)) {
+          subMap.set(item.id, item.subUnits);
+        }
+      });
+
+      setUnitsList(prev => prev.map((u, idx) => {
+        const generated = subMap.get(`unit_${idx}`);
+        if (generated && generated.length > 0) {
+          return {
+            ...u,
+            subUnits: generated,
+          };
+        }
+        return u;
+      }));
+
+      toast.success('✨ AI đã tự động tạo mục con cho toàn bộ bài học thành công!', { id: 'ai-gen-subs' });
+    } catch (err: any) {
+      toast.error(`Lỗi: ${err.message}`, { id: 'ai-gen-subs' });
+    } finally {
+      setIsGeneratingSubUnits(false);
+    }
+  };
+
   const handleParsePastedUnits = () => {
     if (!pasteUnitsText.trim()) {
       toast.error('Vui lòng dán danh sách bài học vào khung trước.');
@@ -303,9 +404,10 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
   };
 
   const handleSubmitPreset = () => {
-    const preset = CURRICULUM_PRESETS.find(p => p.id === selectedPresetId);
+    const allAvailable = [...CURRICULUM_PRESETS, ...savedPresets];
+    const preset = allAvailable.find(p => p.id === selectedPresetId);
     if (!preset) {
-      toast.error('Vui lòng chọn một giáo trình mẫu.');
+      toast.error('Vui lòng chọn một giáo trình.');
       return;
     }
 
@@ -315,6 +417,12 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
       title: u.title,
       description: u.description || '',
       completed: false,
+      subUnits: u.subUnits?.map((s, sIdx) => ({
+        id: 'sub_' + Math.random().toString(36).substring(2, 9) + '_' + (sIdx + 1),
+        title: s.title,
+        description: s.description || '',
+        completed: false,
+      })),
     }));
 
     const newCurriculum: StudentCurriculum = {
@@ -355,6 +463,12 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
       title: u.title.trim() || `Unit ${idx + 1}`,
       description: u.description?.trim() || '',
       completed: false,
+      subUnits: u.subUnits?.map((s, sIdx) => ({
+        id: 'sub_' + Math.random().toString(36).substring(2, 9) + '_' + (sIdx + 1),
+        title: s.title.trim(),
+        description: s.description?.trim() || '',
+        completed: false,
+      })),
     }));
 
     const newCurriculum: StudentCurriculum = {
@@ -373,12 +487,34 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
       status: 'in_progress',
     };
 
+    // If user checked "Save as template for other students", save to localStorage library
+    if (saveAsTemplate) {
+      const templateToSave: CurriculumPreset = {
+        id: 'saved_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7),
+        title: customTitle.trim(),
+        category: customCategory.trim() || 'Giáo trình tự soạn',
+        level: 'Tùy chỉnh',
+        coverColor: customColor,
+        units: unitsList.map((u) => ({
+          title: u.title.trim(),
+          description: u.description?.trim() || '',
+          subUnits: u.subUnits?.map(s => ({
+            title: s.title.trim(),
+            description: s.description?.trim() || '',
+          }))
+        }))
+      };
+      saveCurriculumTemplate(templateToSave);
+      toast.success('Đã lưu giáo trình vào Thư viện mẫu để dùng cho các học viên khác!');
+    }
+
     onAdd(newCurriculum);
     toast.success(`Đã tạo mới giáo trình: ${customTitle}`);
     onClose();
   };
 
-  const currentPreset = CURRICULUM_PRESETS.find(p => p.id === selectedPresetId);
+  const allAvailablePresets = [...CURRICULUM_PRESETS, ...savedPresets];
+  const currentPreset = allAvailablePresets.find(p => p.id === selectedPresetId);
 
   return (
     <Modal
@@ -389,30 +525,59 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
     >
       <div className="space-y-6">
         {/* Tab Selection */}
-        <div className="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200/80">
+        <div className="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200/80 gap-1">
           <button
             type="button"
-            onClick={() => setTab('preset')}
-            className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            onClick={() => {
+              setTab('preset');
+              if (!selectedPresetId || selectedPresetId.startsWith('saved_')) {
+                setSelectedPresetId(CURRICULUM_PRESETS[0]?.id || '');
+              }
+            }}
+            className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               tab === 'preset'
                 ? 'bg-white text-sky-700 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Sparkles className="w-4 h-4 text-amber-500" />
-            Chọn Từ Mẫu Sách Chuẩn ({CURRICULUM_PRESETS.length} Giáo trình)
+            <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+            <span className="truncate">Sách Chuẩn ({CURRICULUM_PRESETS.length})</span>
           </button>
+          
+          <button
+            type="button"
+            onClick={() => {
+              setTab('saved');
+              const saved = getSavedCurriculumTemplates();
+              setSavedPresets(saved);
+              if (saved.length > 0) {
+                setSelectedPresetId(saved[0].id);
+              }
+            }}
+            className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 relative ${
+              tab === 'saved'
+                ? 'bg-white text-sky-700 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Bookmark className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span className="truncate">Thư Viện Đã Lưu ({savedPresets.length})</span>
+            {savedPresets.length > 0 && (
+              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block shrink-0"></span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => setTab('custom')}
-            className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               tab === 'custom'
                 ? 'bg-white text-sky-700 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <BookOpen className="w-4 h-4 text-sky-600" />
-            Tạo Giáo Trình Riêng / Tự Nhập
+            <Plus className="w-4 h-4 text-sky-600 shrink-0" />
+            <span className="truncate">Tự Soạn / Tải File</span>
           </button>
         </div>
 
@@ -487,6 +652,11 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
                         {idx + 1}
                       </span>
                       <span className="font-bold text-slate-800 flex-1 truncate">{u.title}</span>
+                      {u.subUnits && u.subUnits.length > 0 && (
+                        <span className="text-[10px] font-bold text-sky-600 bg-sky-50 px-2 py-0.5 rounded-md shrink-0">
+                          {u.subUnits.length} mục con
+                        </span>
+                      )}
                       {u.description && (
                         <span className="text-[11px] text-slate-400 max-w-[200px] truncate hidden sm:inline">
                           {u.description}
@@ -559,6 +729,216 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
                 className="bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold px-6 shadow-sm"
               >
                 Áp Dụng Giáo Trình Này
+              </Button>
+            </div>
+          </div>
+        ) : tab === 'saved' ? (
+          /* SAVED TEMPLATES TAB (REUSABLE USER LIBRARY) */
+          <div className="space-y-5">
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-xs font-black uppercase text-slate-500 tracking-wider">
+                  Giáo trình bạn đã tạo & lưu lại ({savedPresets.length}):
+                </label>
+                <span className="text-[11px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100">
+                  Áp dụng tức thì cho học viên này
+                </span>
+              </div>
+
+              {savedPresets.length === 0 ? (
+                <div className="p-8 text-center bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 space-y-2">
+                  <Bookmark className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="text-xs font-bold text-slate-700">Chưa có giáo trình nào được lưu trong Thư viện</p>
+                  <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+                    Khi bạn tự tạo giáo trình hoặc dùng AI quét sách ở tab "Tự Soạn / Tải File", hãy tích chọn <strong>"Lưu vào thư viện mẫu"</strong> để tái sử dụng cho các học viên khác mà không cần tạo lại.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="text-xs mt-2 rounded-xl"
+                    onClick={() => setTab('custom')}
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1" /> Soạn giáo trình ngay
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[260px] overflow-y-auto pr-1">
+                  {savedPresets.map((p) => {
+                    const isSelected = selectedPresetId === p.id;
+                    const totalSub = p.units.reduce((acc, u) => acc + (u.subUnits?.length || 0), 0);
+                    return (
+                      <div
+                        key={p.id}
+                        onClick={() => setSelectedPresetId(p.id)}
+                        className={`text-left p-3.5 rounded-2xl border-2 transition-all flex items-start gap-3 cursor-pointer relative group ${
+                          isSelected
+                            ? 'border-emerald-500 bg-emerald-50/50 shadow-sm'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <div
+                          className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-xs"
+                          style={{ backgroundColor: p.coverColor || '#059669' }}
+                        >
+                          <Bookmark className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-extrabold text-slate-800 line-clamp-1">{p.title}</p>
+                          <div className="flex items-center gap-2 mt-1 flex-wrap">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
+                              {p.category || 'Tự soạn'}
+                            </span>
+                            <span className="text-[10px] font-semibold text-slate-400">
+                              {p.units.length} Units
+                            </span>
+                            {totalSub > 0 && (
+                              <span className="text-[10px] font-bold text-sky-600 bg-sky-50 px-1.5 py-0.5 rounded">
+                                {totalSub} mục con
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isSelected && (
+                            <div className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                              <Check className="w-3 h-3 stroke-[3]" />
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (window.confirm(`Xóa mẫu giáo trình "${p.title}" khỏi thư viện?`)) {
+                                deleteSavedCurriculumTemplate(p.id);
+                                const updated = getSavedCurriculumTemplates();
+                                setSavedPresets(updated);
+                                if (selectedPresetId === p.id && updated.length > 0) {
+                                  setSelectedPresetId(updated[0].id);
+                                }
+                                toast.success('Đã xóa mẫu giáo trình khỏi thư viện.');
+                              }
+                            }}
+                            className="p-1 text-slate-300 hover:text-rose-500 rounded-lg hover:bg-rose-50 transition-colors"
+                            title="Xóa mẫu này"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Selected Saved Preset Preview Box */}
+            {currentPreset && tab === 'saved' && (
+              <div className="bg-emerald-50/40 border border-emerald-200/80 rounded-2xl p-4 space-y-3">
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-emerald-600" />
+                    <span className="text-xs font-bold text-emerald-900 uppercase tracking-wide">
+                      Các Units & Mục con trong mẫu này ({currentPreset.units.length} bài)
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+                    Mẫu dùng chung
+                  </span>
+                </div>
+
+                <div className="max-h-[160px] overflow-y-auto space-y-1.5 pr-1 text-xs">
+                  {currentPreset.units.map((u, idx) => (
+                    <div key={idx} className="p-2 rounded-xl bg-white border border-slate-100 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-[10px] shrink-0">
+                          {idx + 1}
+                        </span>
+                        <span className="font-bold text-slate-800 flex-1 truncate">{u.title}</span>
+                        {u.subUnits && u.subUnits.length > 0 && (
+                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md shrink-0">
+                            {u.subUnits.length} mục con
+                          </span>
+                        )}
+                      </div>
+                      {u.subUnits && u.subUnits.length > 0 && (
+                        <div className="pl-7 pr-2 py-1 space-y-0.5 border-t border-slate-50">
+                          {u.subUnits.map((s, sIdx) => (
+                            <p key={sIdx} className="text-[10px] text-slate-500 truncate flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+                              <span className="font-medium text-slate-700">{s.title}</span>
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Optional Attachments for Saved Preset */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                  <LinkIcon className="w-3.5 h-3.5 text-slate-400" />
+                  Đường dẫn tài liệu online (Tùy chọn)
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://drive.google.com/..."
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 outline-none focus:border-sky-400 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5 text-slate-400" />
+                  Tải lên file giáo trình PDF/Word (Tùy chọn)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    accept=".pdf,.doc,.docx,.epub,.ppt,.pptx"
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="text-xs h-9 py-1 px-3 w-full border-dashed rounded-xl truncate flex items-center justify-center gap-1.5"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <FileText className="w-3.5 h-3.5 text-sky-600" />
+                    {uploadedFile ? uploadedFile.name : 'Chọn file sách (PDF/DOC)'}
+                  </Button>
+                  {uploadedFile && (
+                    <button
+                      type="button"
+                      onClick={() => setUploadedFile(null)}
+                      className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+              <Button type="button" variant="outline" onClick={onClose} className="rounded-xl text-xs">
+                Hủy bỏ
+              </Button>
+              <Button
+                type="button"
+                onClick={handleSubmitPreset}
+                disabled={savedPresets.length === 0}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold px-6 shadow-sm"
+              >
+                Áp Dụng Cho Học Viên Này
               </Button>
             </div>
           </div>
@@ -715,7 +1095,22 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
                     {isExtracting ? (
                       <span className="flex items-center gap-1"><span className="w-3 h-3 border-2 border-sky-600 border-t-transparent rounded-full animate-spin"></span> Đang quét...</span>
                     ) : (
-                      <span className="flex items-center gap-1"><Sparkles className="w-3 h-3 text-amber-500" /> AI Quét Ảnh Sách / File PDF</span>
+                      <span className="flex items-center gap-1"><Sparkles className="w-3 h-3 text-amber-500" /> AI Quét Ảnh Bìa/Sách PDF</span>
+                    )}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="text-[11px] h-7 px-2.5 rounded-lg bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 font-bold"
+                    onClick={handleAIGenerateAllSubUnits}
+                    disabled={isGeneratingSubUnits || unitsList.length === 0}
+                    title="AI tự động phân tích và tạo các mục con (1.1, 1.2...) cho toàn bộ Unit"
+                  >
+                    {isGeneratingSubUnits ? (
+                      <span className="flex items-center gap-1"><span className="w-3 h-3 border-2 border-amber-600 border-t-transparent rounded-full animate-spin"></span> AI đang tạo mục...</span>
+                    ) : (
+                      <span className="flex items-center gap-1"><Sparkles className="w-3 h-3 text-amber-600" /> AI Tạo Mục Con (1.1, 1.2...)</span>
                     )}
                   </Button>
 
@@ -759,7 +1154,7 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
               </div>
 
               {/* Unit list */}
-              <div className="max-h-[180px] overflow-y-auto space-y-1.5 pr-1">
+              <div className="max-h-[190px] overflow-y-auto space-y-1.5 pr-1">
                 {unitsList.map((u, idx) => (
                   <div key={idx} className="flex items-center gap-2 bg-white p-2 rounded-xl border border-slate-100 shadow-2xs">
                     <span className="w-6 h-6 rounded-lg bg-slate-100 text-slate-500 font-bold flex items-center justify-center text-[10px] shrink-0">
@@ -785,6 +1180,11 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
                       className="w-1/3 bg-slate-50 border border-slate-200/50 rounded-lg px-2 py-0.5 text-[11px] text-slate-600 outline-none hidden sm:block"
                       placeholder="Mô tả ngắn (tùy chọn)"
                     />
+                    {u.subUnits && u.subUnits.length > 0 && (
+                      <span className="text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.5 rounded-md whitespace-nowrap">
+                        {u.subUnits.length} mục con
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => setUnitsList(prev => prev.filter((_, i) => i !== idx))}
@@ -847,6 +1247,26 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
               </div>
             </div>
 
+            {/* Save to Reusable Library Checkbox */}
+            <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-3.5 flex items-start gap-3">
+              <input
+                type="checkbox"
+                id="saveAsTemplateCheckbox"
+                checked={saveAsTemplate}
+                onChange={(e) => setSaveAsTemplate(e.target.checked)}
+                className="w-4 h-4 rounded mt-0.5 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600"
+              />
+              <label htmlFor="saveAsTemplateCheckbox" className="text-xs text-slate-700 cursor-pointer select-none">
+                <span className="font-bold text-emerald-900 flex items-center gap-1.5">
+                  <BookmarkPlus className="w-3.5 h-3.5 text-emerald-600" />
+                  Lưu vào Thư Viện Mẫu (Tái sử dụng cho các học viên khác)
+                </span>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Sau khi lưu, giáo trình này sẽ xuất hiện trong tab <strong>"Thư Viện Đã Lưu"</strong> để bạn chọn ngay cho các bạn học viên khác mà không cần nhập hoặc nhờ AI tạo lại.
+                </p>
+              </label>
+            </div>
+
             <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
               <Button type="button" variant="outline" onClick={onClose} className="rounded-xl text-xs">
                 Hủy bỏ
@@ -856,7 +1276,7 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
                 onClick={handleSubmitCustom}
                 className="bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold px-6 shadow-sm"
               >
-                Tạo Giáo Trình & Lưu
+                Tạo Giáo Trình & Áp Dụng
               </Button>
             </div>
           </div>

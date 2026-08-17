@@ -440,11 +440,17 @@ app.post("/api/extract-curriculum-units-process", async (req, res) => {
     }
 
     const fileNameLower = (originalname || filePath).toLowerCase();
-    const prompt = `Phân tích sách giáo trình/tài liệu đính kèm và trích xuất danh sách các bài học (units, chương).
+    const prompt = `Phân tích sách giáo trình/tài liệu đính kèm và trích xuất danh sách các bài học (units, chương) cùng các mục bài học con nhỏ hơn nếu có (ví dụ 1.1, 1.2, 1.3... hoặc 1A, 1B, 1C...).
 Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không bọc trong markdown hay kí tự thừa).
-Mỗi đối tượng có 2 trường:
-1. "title": Tên chương/Unit (Ví dụ: "Unit 1: Introductions")
-2. "description": Mô tả ngắn gọn chủ đề của Unit đó (1-2 câu).
+Mỗi đối tượng Unit có cấu trúc:
+{
+  "title": "Unit 1: Introductions", // Tên chương/Unit
+  "description": "Mô tả ngắn gọn chủ đề của Unit đó (1-2 câu)",
+  "subUnits": [ // Mảng các mục bài học nhỏ (tùy chọn, 2-4 mục con nếu có trong tài liệu hoặc cấu trúc sách)
+    { "title": "1.1 Vocabulary: Daily Greetings", "description": "Từ vựng chào hỏi cơ bản" },
+    { "title": "1.2 Grammar: Verb To Be", "description": "Ngữ pháp và cách đặt câu" }
+  ]
+}
 Trả về tối đa 40 bài học.`;
 
     // TRƯỜNG HỢP 1: File Hình ảnh (.jpg, .jpeg, .png, .webp, .gif) - AI Vision đọc ảnh bìa / mục lục
@@ -463,16 +469,22 @@ Trả về tối đa 40 bài học.`;
       else if (fileNameLower.endsWith('.gif')) imageMime = 'image/gif';
       else if (fileNameLower.endsWith('.jpg') || fileNameLower.endsWith('.jpeg')) imageMime = 'image/jpeg';
 
-      const promptWithImage = `Phân tích bức ảnh chụp bìa sách / trang mục lục (Table of Contents) của cuốn sách / tài liệu này và trích xuất toàn bộ danh sách các bài học (units, bài, chương, topic).
+      const promptWithImage = `Phân tích bức ảnh chụp bìa sách / trang mục lục (Table of Contents) của cuốn sách / tài liệu này và trích xuất toàn bộ danh sách các bài học (units, bài, chương, topic) cùng các mục bài học con nhỏ hơn nếu có (1.1, 1.2, 1.3 hoặc 1A, 1B, 1C...).
 Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không bọc trong markdown hay kí tự thừa).
-Mỗi đối tượng bài học có 2 trường:
-1. "title": Tên chương/Unit (Ví dụ: "Unit 1: Family Life" hoặc "Chương 1: Giới thiệu")
-2. "description": Mô tả ngắn gọn chủ đề của Unit đó (1-2 câu) nếu có trong ảnh, nếu không thì tự suy luận phù hợp.
+Mỗi đối tượng Unit có cấu trúc:
+{
+  "title": "Unit 1: Family Life", // Tên chương/Unit
+  "description": "Mô tả ngắn gọn chủ đề của Unit",
+  "subUnits": [ // Mảng các mục nhỏ nếu nhìn thấy trong mục lục ảnh, hoặc tự suy luận 2-4 mục con logic
+    { "title": "1.1 Vocabulary: Family members", "description": "Từ vựng gia đình" },
+    { "title": "1.2 Grammar: Present Simple", "description": "Ngữ pháp hiện tại đơn" }
+  ]
+}
 Trả về tối đa 40 bài học.`;
 
       const rawResult = await generateContentWithFallback({
         prompt: promptWithImage,
-        systemInstruction: "Bạn là chuyên gia sư phạm và trợ lý nhận diện tài liệu, sách giáo trình qua hình ảnh với thị giác AI (Vision). Hãy đọc kỹ các tiêu đề Unit, chương, mục lục từ ảnh và định dạng JSON chuẩn xác.",
+        systemInstruction: "Bạn là chuyên gia sư phạm và trợ lý nhận diện tài liệu, sách giáo trình qua hình ảnh với thị giác AI (Vision). Hãy đọc kỹ các tiêu đề Unit, chương, mục lục và các bài học nhỏ 1.1, 1.2... từ ảnh và định dạng JSON chuẩn xác.",
         fileData: base64Data,
         fileType: imageMime,
         responseJson: true
@@ -658,6 +670,105 @@ Trả về tối đa 40 bài học.`;
         // ignore
       }
     }
+  }
+});
+
+// AI Tự động tạo / đề xuất mục con (1.1, 1.2, 1.3...) cho 1 Unit cụ thể
+app.post("/api/generate-unit-subunits", async (req, res) => {
+  try {
+    const { unitTitle, unitDescription, curriculumTitle, levelOrCategory, count } = req.body;
+    if (!unitTitle) {
+      return res.status(400).json({ error: "Tiêu đề Unit không được để trống" });
+    }
+
+    const numSubUnits = count ? Math.min(Math.max(parseInt(count, 10), 2), 8) : 4;
+    
+    // Extract unit prefix if any, e.g. "Unit 1" -> "1", "Unit 12" -> "12", or "Chương 2" -> "2"
+    const unitNumberMatch = unitTitle.match(/(?:Unit|Chương|Bài|Module)\s*(\d+)/i);
+    const unitPrefix = unitNumberMatch ? unitNumberMatch[1] : "1";
+
+    const prompt = `Bạn là một chuyên gia thiết kế giáo trình bài giảng chuẩn quốc tế.
+Hãy phân tích bài học:
+- Giáo trình: "${curriculumTitle || 'Tiếng Anh tổng quát'}" (${levelOrCategory || 'A1-B2'})
+- Bài học / Unit chính: "${unitTitle}"
+- Mô tả Unit: "${unitDescription || 'Chưa có mô tả'}"
+
+Hãy chia nhỏ Unit này thành đúng ${numSubUnits} mục bài học con (sub-units) logic, bài bản theo tiến trình sư phạm (ví dụ: Từ vựng & Khởi động, Ngữ pháp trọng tâm, Kỹ năng Nghe/Đọc, Thực hành Nói/Viết hoặc Luyện tập).
+
+Định dạng đánh số tiêu đề các mục con bắt đầu bằng "${unitPrefix}.1", "${unitPrefix}.2", "${unitPrefix}.3", "${unitPrefix}.4"... (hoặc nếu là giáo trình Cambridge/Oxford thì "1A", "1B"...).
+
+Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không có markdown hay ký tự thừa):
+[
+  {
+    "title": "${unitPrefix}.1 Vocabulary & Warm-up: ...",
+    "description": "Mô tả ngắn gọn nội dung trọng tâm của mục này (1 câu)"
+  },
+  {
+    "title": "${unitPrefix}.2 Grammar Focus: ...",
+    "description": "Mô tả ngắn cấu trúc ngữ pháp và điểm cần nhớ"
+  }
+]`;
+
+    const rawResult = await generateContentWithFallback({
+      prompt,
+      systemInstruction: "Bạn là chuyên gia sư phạm phân tích và thiết kế khung chương trình bài giảng chi tiết.",
+      responseJson: true
+    });
+
+    let cleanJson = rawResult.trim();
+    if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace(/^```json/, '').replace(/```$/, '').trim();
+    else if (cleanJson.startsWith('```')) cleanJson = cleanJson.replace(/^```/, '').replace(/```$/, '').trim();
+
+    const subUnits = JSON.parse(cleanJson);
+    return res.json({ subUnits: Array.isArray(subUnits) ? subUnits : (subUnits.subUnits || []) });
+  } catch (error: any) {
+    console.error("Generate unit sub-units error:", error);
+    res.status(500).json({ error: error.message || "Lỗi khi AI tạo mục con cho Unit" });
+  }
+});
+
+// AI Tự động tạo mục con cho toàn bộ các Unit trong một giáo trình
+app.post("/api/generate-all-curriculum-subunits", async (req, res) => {
+  try {
+    const { curriculumTitle, levelOrCategory, units } = req.body;
+    if (!Array.isArray(units) || units.length === 0) {
+      return res.status(400).json({ error: "Danh sách units không hợp lệ" });
+    }
+
+    const prompt = `Bạn là chuyên gia thiết kế giáo trình sư phạm.
+Giáo trình: "${curriculumTitle || 'Tài liệu học tập'}" (${levelOrCategory || 'Tổng quát'})
+Danh sách ${units.length} Unit cần phân nhỏ thành các mục con (1.1, 1.2, 1.3...):
+${units.map((u: any, idx: number) => `${idx + 1}. ID: "${u.id}", Tiêu đề: "${u.title}", Mô tả: "${u.description || ''}"`).join('\n')}
+
+Hãy tạo từ 2 đến 4 mục bài học con (sub-units) logic, phù hợp cho MỖI Unit trên.
+Định dạng đánh số: Với Unit n, các mục con là "n.1 Tên mục", "n.2 Tên mục"...
+
+Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG tương ứng với từng Unit (không markdown hay ký tự thừa):
+[
+  {
+    "id": "ID tương ứng của Unit",
+    "subUnits": [
+      { "title": "1.1 Từ vựng & Khởi động", "description": "Mô tả ngắn" },
+      { "title": "1.2 Ngữ pháp trọng tâm", "description": "Mô tả ngắn" }
+    ]
+  }
+]`;
+
+    const rawResult = await generateContentWithFallback({
+      prompt,
+      systemInstruction: "Bạn là chuyên gia giáo dục và phân rã bài giảng sư phạm.",
+      responseJson: true
+    });
+
+    let cleanJson = rawResult.trim();
+    if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace(/^```json/, '').replace(/```$/, '').trim();
+    else if (cleanJson.startsWith('```')) cleanJson = cleanJson.replace(/^```/, '').replace(/```$/, '').trim();
+
+    const result = JSON.parse(cleanJson);
+    return res.json({ unitsWithSubUnits: Array.isArray(result) ? result : (result.unitsWithSubUnits || []) });
+  } catch (error: any) {
+    console.error("Generate all curriculum sub-units error:", error);
+    res.status(500).json({ error: error.message || "Lỗi khi AI tạo mục con cho giáo trình" });
   }
 });
 

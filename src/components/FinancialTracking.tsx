@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Student, ClassSession, formatVND, parseDateSafe } from '../types';
-import { CheckCircle, RotateCcw, CreditCard, QrCode, Save, Sparkles, AlertCircle, Check, ToggleLeft, Copy, GraduationCap, Briefcase, TrendingUp, Users, Clock, Lock, RefreshCw, ShieldCheck, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Student, ClassSession, CustomBillData, formatVND, parseDateSafe } from '../types';
+import { CheckCircle, RotateCcw, CreditCard, QrCode, Save, Sparkles, AlertCircle, Check, ToggleLeft, Copy, GraduationCap, Briefcase, TrendingUp, Users, Clock, Lock, RefreshCw, ShieldCheck, ChevronLeft, ChevronRight, ReceiptText, Plus } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Button } from './ui/Button';
 import { NumberTicker } from './ui/NumberTicker';
 import ReceiptModal from './ReceiptModal';
 import TransferBillModal from './TransferBillModal';
+import CustomBillCreatorModal from './CustomBillCreatorModal';
 import SuccessAnimation from './SuccessAnimation';
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
 import { ThemeSettings } from './ThemeSettingsModal';
@@ -60,6 +61,9 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
 
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [isTransferBillOpen, setIsTransferBillOpen] = useState(false);
+  const [isCustomBillCreatorOpen, setIsCustomBillCreatorOpen] = useState(false);
+  const [customBillData, setCustomBillData] = useState<CustomBillData | null>(null);
+  const [customBillInitialStudent, setCustomBillInitialStudent] = useState<Student | null>(null);
   const [receiptData, setReceiptData] = useState<{
     student: Student;
     totalUnpaidSessions: number;
@@ -69,6 +73,17 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
     unpaidClasses: ClassSession[];
   } | null>(null);
   const [showSuccessAnim, setShowSuccessAnim] = useState(false);
+
+  const handleOpenCustomBillCreator = (student?: Student) => {
+    setCustomBillInitialStudent(student || null);
+    setIsCustomBillCreatorOpen(true);
+  };
+
+  const handleGenerateCustomBill = (billData: CustomBillData) => {
+    setReceiptData(null);
+    setCustomBillData(billData);
+    setIsTransferBillOpen(true);
+  };
 
   // Payment configuration states
   const [bankId, setBankId] = useState('');
@@ -358,13 +373,25 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
         />
       )}
 
-      <div className="flex flex-col gap-1 items-start">
-        <h1 className={`text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 ${isNationalDayActive ? 'text-[#ffff00] font-black drop-shadow-md' : 'animate-rainbow-text text-3d-premium'}`}>Financial Management</h1>
-        <p className={`font-medium text-lg ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'}`}>
-          {hasClients 
-            ? 'Track outstanding balances, tuition & service fees' 
-            : 'Track outstanding balances and tuition payments'}
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+        <div className="flex flex-col gap-1 items-start">
+          <h1 className={`text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 ${isNationalDayActive ? 'text-[#ffff00] font-black drop-shadow-md' : 'animate-rainbow-text text-3d-premium'}`}>Financial Management</h1>
+          <p className={`font-medium text-lg ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'}`}>
+            {hasClients 
+              ? 'Track outstanding balances, tuition & service fees' 
+              : 'Track outstanding balances and tuition payments'}
+          </p>
+        </div>
+
+        {/* Custom Bill Generator Button */}
+        <button
+          type="button"
+          onClick={() => handleOpenCustomBillCreator()}
+          className="self-start sm:self-center px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-sm border-2 border-emerald-600 border-b-[4px] active:border-b-2 active:translate-y-[2px] shadow-sm flex items-center gap-2 cursor-pointer shrink-0 transition-all"
+        >
+          <ReceiptText className="w-5 h-5 stroke-[2.5]" />
+          <span>Tạo Phiếu Thu Ngoài & In Bill</span>
+        </button>
       </div>
 
       {/* 3D KPI Cards */}
@@ -592,7 +619,7 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                 </div>
 
                 {/* Action buttons */}
-                <div className="flex items-center gap-2 self-end lg:self-center">
+                <div className="flex items-center gap-1.5 self-end lg:self-center flex-wrap justify-end">
                   <Button
                     type="button"
                     variant="outline"
@@ -614,7 +641,11 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      if (unpaidClasses.length === 0) return;
+                      if (unpaidClasses.length === 0) {
+                        handleOpenCustomBillCreator(student);
+                        return;
+                      }
+                      setCustomBillData(null);
                       setReceiptData({
                         student,
                         totalUnpaidSessions,
@@ -625,12 +656,28 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                       });
                       setIsTransferBillOpen(true);
                     }}
-                    disabled={unpaidClasses.length === 0}
-                    className="h-10 px-4 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                    title={unpaidClasses.length === 0 ? "Tạo phiếu thu ngoài cho học viên này" : "In phiếu chuyển khoản học phí"}
+                    className="h-10 px-3.5 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-extrabold"
                   >
                     <QrCode className="w-4 h-4 mr-1.5" />
-                    In Bill
+                    {unpaidClasses.length === 0 ? 'In Bill Ngoài' : 'In Bill'}
                   </Button>
+                  {unpaidClasses.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleOpenCustomBillCreator(student);
+                      }}
+                      title="In bill khoản phí ngoài khác cho học viên này"
+                      className="h-10 px-2.5 text-xs border-amber-200 text-amber-700 hover:bg-amber-50 font-bold"
+                    >
+                      <Plus className="w-3.5 h-3.5 mr-1" />
+                      Thu Ngoài
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant={unpaidClasses.length > 0 ? 'default' : 'secondary'}
@@ -643,7 +690,7 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                       handleMarkAsPaid(student, unpaidClassIds, totalUnpaidSessions, potentialRevenue, totalOwed, unpaidClasses);
                     }}
                     disabled={unpaidClasses.length === 0}
-                    className="h-10 px-4 text-xs"
+                    className="h-10 px-4 text-xs font-black"
                   >
                     <CheckCircle className="w-4 h-4 mr-1.5" />
                     Mark as Paid
@@ -775,7 +822,7 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                   </div>
 
                   {/* Action buttons */}
-                  <div className="flex items-center gap-2 self-end lg:self-center">
+                  <div className="flex items-center gap-1.5 self-end lg:self-center flex-wrap justify-end">
                     <Button
                       type="button"
                       variant="outline"
@@ -797,7 +844,11 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        if (unpaidClasses.length === 0) return;
+                        if (unpaidClasses.length === 0) {
+                          handleOpenCustomBillCreator(student);
+                          return;
+                        }
+                        setCustomBillData(null);
                         setReceiptData({
                           student,
                           totalUnpaidSessions,
@@ -808,12 +859,28 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                         });
                         setIsTransferBillOpen(true);
                       }}
-                      disabled={unpaidClasses.length === 0}
-                      className="h-10 px-4 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                      title={unpaidClasses.length === 0 ? "Tạo phiếu thu ngoài cho khách hàng này" : "In phiếu chuyển khoản"}
+                      className="h-10 px-3.5 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-extrabold"
                     >
                       <QrCode className="w-4 h-4 mr-1.5" />
-                      In Bill
+                      {unpaidClasses.length === 0 ? 'In Bill Ngoài' : 'In Bill'}
                     </Button>
+                    {unpaidClasses.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleOpenCustomBillCreator(student);
+                        }}
+                        title="In bill khoản phí ngoài khác cho khách hàng này"
+                        className="h-10 px-2.5 text-xs border-amber-200 text-amber-700 hover:bg-amber-50 font-bold"
+                      >
+                        <Plus className="w-3.5 h-3.5 mr-1" />
+                        Thu Ngoài
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant={unpaidClasses.length > 0 ? 'default' : 'secondary'}
@@ -826,7 +893,7 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                         handleMarkAsPaid(student, unpaidClassIds, totalUnpaidSessions, potentialRevenue, totalOwed, unpaidClasses);
                       }}
                       disabled={unpaidClasses.length === 0}
-                      className="h-10 px-4 text-xs animate-none"
+                      className="h-10 px-4 text-xs font-black animate-none"
                     >
                       <CheckCircle className="w-4 h-4 mr-1.5" />
                       Mark as Paid
@@ -1132,14 +1199,26 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
 
       <TransferBillModal 
         isOpen={isTransferBillOpen}
-        onClose={() => setIsTransferBillOpen(false)}
+        onClose={() => {
+          setIsTransferBillOpen(false);
+          setCustomBillData(null);
+        }}
         receiptData={receiptData}
+        customBillData={customBillData}
         getPronoun={getPronoun}
         bankId={bankId}
         accountNo={accountNo}
         accountName={accountName}
         qrTemplate={qrTemplate}
         getVietQrBankId={getVietQrBankId}
+      />
+
+      <CustomBillCreatorModal
+        isOpen={isCustomBillCreatorOpen}
+        onClose={() => setIsCustomBillCreatorOpen(false)}
+        students={students}
+        initialStudent={customBillInitialStudent}
+        onGenerateBill={handleGenerateCustomBill}
       />
 
       <SuccessAnimation 

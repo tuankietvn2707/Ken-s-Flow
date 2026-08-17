@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Download, Share2, Printer, Landmark, Copy, Check, QrCode } from 'lucide-react';
-import { Student, ClassSession, formatVND } from '../types';
+import { X, Download, Share2, Printer, Landmark, Copy, Check, QrCode, Tag, Calendar, FileText } from 'lucide-react';
+import { Student, ClassSession, CustomBillData, formatVND } from '../types';
 import { toPng } from 'html-to-image';
 import jsPDF from 'jspdf';
 import { toast } from 'sonner';
@@ -18,8 +18,9 @@ interface ReceiptData {
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  receiptData: ReceiptData | null;
-  getPronoun: (birthYear: number | '', gender?: string) => string;
+  receiptData?: ReceiptData | null;
+  customBillData?: CustomBillData | null;
+  getPronoun?: (birthYear: number | '', gender?: string) => string;
   bankId: string;
   accountNo: string;
   accountName: string;
@@ -31,6 +32,7 @@ export default function TransferBillModal({
   isOpen, 
   onClose, 
   receiptData, 
+  customBillData,
   getPronoun, 
   bankId, 
   accountNo, 
@@ -55,13 +57,20 @@ export default function TransferBillModal({
     }
   }, [isOpen, onClose]);
 
-  
-  if (!isOpen || !receiptData) return null;
+  if (!isOpen || (!receiptData && !customBillData)) return null;
 
   const qrNonce = new Date().getTime();
   
-  // Format transfer note
+  // Format transfer note and payer info based on whether it's custom or standard receipt
+  const isCustom = !!customBillData;
+  const payerName = customBillData ? customBillData.payerName : (receiptData?.student.name || 'Học viên');
+  const amountDue = customBillData ? customBillData.amount : (receiptData?.totalOwed || 0);
+  
   const getTransferNote = () => {
+    if (customBillData) {
+      return customBillData.transferNote;
+    }
+    if (!receiptData) return 'Hoc Phi';
     let base = receiptData.student.role === 'client' ? 'Thanh Toan' : 'Hoc Phi';
     let name = receiptData.student.name;
     
@@ -73,12 +82,12 @@ export default function TransferBillModal({
   };
   
   const transferNote = getTransferNote();
-  const qrUrl = `https://img.vietqr.io/image/${getVietQrBankId(bankId)}-${accountNo}-${qrTemplate}.png?amount=${receiptData.totalOwed}&addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(accountName)}&t=${qrNonce}`;
+  const qrUrl = `https://img.vietqr.io/image/${getVietQrBankId(bankId)}-${accountNo}-${qrTemplate}.png?amount=${amountDue}&addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(accountName)}&t=${qrNonce}`;
 
   const handleCopyNote = () => {
     navigator.clipboard.writeText(transferNote);
     setCopied(true);
-    toast.success('Transfer note copied to clipboard!');
+    toast.success('Đã sao chép nội dung chuyển khoản!');
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -87,13 +96,13 @@ export default function TransferBillModal({
     try {
       const dataUrl = await toPng(receiptRef.current, { cacheBust: true, pixelRatio: 3, backgroundColor: 'transparent' });
       const link = document.createElement('a');
-      link.download = `TransferBill_${receiptData.student.name.replace(/\s+/g, '_')}_${new Date().getTime()}.png`;
+      link.download = `PhieuChuyenKhoan_${payerName.replace(/\s+/g, '_')}_${new Date().getTime()}.png`;
       link.href = dataUrl;
       link.click();
-      toast.success('Bill image saved to your device!');
+      toast.success('Đã lưu ảnh phiếu chuyển khoản về thiết bị!');
     } catch (err) {
       console.error('Error creating transfer bill image:', err);
-      toast.error('Unable to generate image, please try again.');
+      toast.error('Không thể tạo ảnh, vui lòng thử lại.');
     }
   };
 
@@ -102,12 +111,12 @@ export default function TransferBillModal({
     try {
       const dataUrl = await toPng(receiptRef.current, { cacheBust: true, pixelRatio: 3, backgroundColor: 'transparent' });
       const blob = await (await fetch(dataUrl)).blob();
-      const file = new File([blob], `TransferBill_${receiptData.student.name.replace(/\s+/g, '_')}.png`, { type: 'image/png' });
+      const file = new File([blob], `PhieuChuyenKhoan_${payerName.replace(/\s+/g, '_')}.png`, { type: 'image/png' });
       
       if (navigator.share) {
         await navigator.share({
-          title: `Transfer Receipt - ${receiptData.student.name}`,
-          text: `Tuition transfer payment info for ${receiptData.student.name}: ${formatVND(receiptData.totalOwed)}`,
+          title: `Phiếu chuyển khoản - ${payerName}`,
+          text: `Thông tin chuyển khoản cho ${payerName}: ${formatVND(amountDue)} - Nội dung: ${transferNote}`,
           files: [file]
         });
       } else {
@@ -138,6 +147,12 @@ export default function TransferBillModal({
     }
   };
 
+  const formattedDate = customBillData?.date || new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  }).format(new Date());
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -152,7 +167,7 @@ export default function TransferBillModal({
             <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-[100] print:hidden">
                 <button 
                   onClick={onClose}
-                  className="p-3 bg-slate-900/40 hover:bg-slate-900/70 text-white rounded-full transition-all backdrop-blur-md shadow-lg"
+                  className="p-3 bg-slate-900/40 hover:bg-slate-900/70 text-white rounded-full transition-all backdrop-blur-md shadow-lg cursor-pointer"
                 >
                   <X className="w-7 h-7" />
                 </button>
@@ -170,20 +185,24 @@ export default function TransferBillModal({
                             <Landmark className="w-8 h-8" />
                         </div>
                         <div>
-                            <h2 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight uppercase">Bank Transfer Receipt</h2>
-                            <p className="text-sm font-bold text-slate-400 mt-1 uppercase tracking-wider">Tuition Payment • TutorFlow</p>
+                            <h2 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight uppercase">
+                              {customBillData?.billTitle || 'Bank Transfer Receipt'}
+                            </h2>
+                            <p className="text-sm font-bold text-slate-400 mt-1 uppercase tracking-wider">
+                              {customBillData ? `${customBillData.category || 'Khoản thu theo yêu cầu'} • TutorFlow` : (receiptData?.student.role === 'client' ? 'Dịch vụ giải đề • TutorFlow' : 'Học phí • TutorFlow')}
+                            </p>
                         </div>
                     </div>
 
                     {/* Amount */}
                     <div className="mb-8">
-                        <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">Amount Due</p>
+                        <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">Số tiền cần chuyển / Amount Due</p>
                         <div className="flex items-center flex-wrap gap-4">
                             <span className="text-5xl sm:text-6xl font-black text-emerald-500 tracking-tighter drop-shadow-sm">
-                                {formatVND(receiptData.totalOwed)}
+                                {formatVND(amountDue)}
                             </span>
                             <span className="text-sm font-black text-emerald-600 bg-emerald-50 border-2 border-emerald-200 px-4 py-2 rounded-2xl uppercase tracking-wider">
-                                {receiptData.student.name}
+                                {payerName}
                             </span>
                         </div>
                     </div>
@@ -192,12 +211,12 @@ export default function TransferBillModal({
                     <div className="bg-[#FFFDF9] rounded-[24px] p-6 border-2 border-amber-100 relative shadow-sm">
                         <div className="flex justify-between items-center gap-4 mb-5">
                            <div className="flex-1">
-                              <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-2">Transfer Memo / Note</span>
+                              <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-2">Nội dung chuyển khoản (Memo)</span>
                               <span className="text-xl sm:text-2xl font-black text-slate-800 tracking-wide font-mono break-all">{transferNote}</span>
                            </div>
                            <button
                              onClick={handleCopyNote}
-                             className="p-3 text-amber-500 hover:bg-amber-100 rounded-[16px] transition-all print:hidden shrink-0 border-2 border-transparent hover:border-amber-200"
+                             className="p-3 text-amber-500 hover:bg-amber-100 rounded-[16px] transition-all print:hidden shrink-0 border-2 border-transparent hover:border-amber-200 cursor-pointer"
                              title="Copy Note"
                              data-html2canvas-ignore="true"
                            >
@@ -207,20 +226,58 @@ export default function TransferBillModal({
 
                         <div className="w-full border-t-2 border-dashed border-amber-200/80 mb-5"></div>
 
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-2">
-                              {receiptData.student.role === 'client' ? 'Unpaid Items' : 'Attended Sessions'}
-                            </span>
-                            <span className="text-xl font-black text-slate-800">
-                              {receiptData.totalUnpaidSessions} <span className="text-base text-slate-400 font-bold">/ {receiptData.student.feeCycle}</span>
-                            </span>
+                        {/* Details Breakdown */}
+                        {isCustom ? (
+                          <div className="space-y-3">
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-1 flex items-center gap-1">
+                                  <Tag className="w-3 h-3 text-amber-500" />
+                                  Hạng mục / Loại phí
+                                </span>
+                                <span className="text-base sm:text-lg font-black text-slate-800 line-clamp-1">
+                                  {customBillData.category || 'Phụ phí / Khác'}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-1 flex items-center gap-1">
+                                  <Calendar className="w-3 h-3 text-amber-500" />
+                                  Ngày lập phiếu
+                                </span>
+                                <span className="text-base sm:text-lg font-black text-slate-800">
+                                  {formattedDate}
+                                </span>
+                              </div>
+                            </div>
+                            
+                            {customBillData.description && (
+                              <div className="pt-2 border-t border-amber-100/80">
+                                <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-1 flex items-center gap-1">
+                                  <FileText className="w-3 h-3 text-amber-500" />
+                                  Chi tiết / Ghi chú
+                                </span>
+                                <p className="text-xs font-bold text-slate-700 leading-relaxed bg-amber-50/50 p-2.5 rounded-xl border border-amber-200/50">
+                                  {customBillData.description}
+                                </p>
+                              </div>
+                            )}
                           </div>
-                          <div>
-                            <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-2">Unit Rate</span>
-                            <span className="text-xl font-black text-slate-800">{formatVND(receiptData.student.fee)}</span>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-2">
+                                {receiptData?.student.role === 'client' ? 'Unpaid Items' : 'Attended Sessions'}
+                              </span>
+                              <span className="text-xl font-black text-slate-800">
+                                {receiptData?.totalUnpaidSessions} <span className="text-base text-slate-400 font-bold">/ {receiptData?.student.feeCycle}</span>
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-2">Unit Rate</span>
+                              <span className="text-xl font-black text-slate-800">{formatVND(receiptData?.student.fee || 0)}</span>
+                            </div>
                           </div>
-                        </div>
+                        )}
                     </div>
                 </div>
 
@@ -238,7 +295,7 @@ export default function TransferBillModal({
                 <div className="w-full md:w-[360px] shrink-0 p-6 md:p-10 flex flex-col items-center justify-center bg-slate-50/50">
                     <div className="flex items-center gap-2 mb-6">
                         <QrCode className="w-5 h-5 text-emerald-500" />
-                        <span className="text-sm font-black uppercase tracking-widest text-slate-700">Quick Scan QR</span>
+                        <span className="text-sm font-black uppercase tracking-widest text-slate-700">Quét Mã VietQR</span>
                     </div>
 
                     <div className="bg-white rounded-[24px] p-4 border-[3px] border-slate-200 shadow-sm mb-8 w-full aspect-square flex items-center justify-center relative overflow-hidden">
@@ -250,15 +307,15 @@ export default function TransferBillModal({
                             crossOrigin="anonymous"
                           />
                         ) : (
-                          <div className="text-slate-400 text-sm font-bold text-center flex flex-col items-center justify-center w-full h-full border-2 border-dashed border-slate-200 rounded-xl">
-                            Bank account not configured
+                          <div className="text-slate-400 text-sm font-bold text-center flex flex-col items-center justify-center w-full h-full border-2 border-dashed border-slate-200 rounded-xl p-4">
+                            Chưa cấu hình tài khoản nhận tiền ở mục VietQR
                           </div>
                         )}
                     </div>
 
                     {accountNo && (
                         <div className="text-center w-full">
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Beneficiary Account</p>
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Tài khoản thụ hưởng</p>
                             <p className="text-xl font-black text-slate-800 mb-3">{accountName || 'TEACHER'}</p>
                             <p className="text-base font-black text-emerald-600 font-mono bg-emerald-50 py-2 px-5 rounded-2xl inline-block border-[3px] border-emerald-100">
                                 {accountNo}
@@ -272,26 +329,26 @@ export default function TransferBillModal({
             <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center md:justify-end print:hidden">
               <button
                 onClick={handlePrint}
-                className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-slate-600 font-black hover:bg-slate-50 transition-all text-sm border-2 border-slate-200 border-b-[4px] active:border-b-2 active:translate-y-[2px]"
+                className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-slate-600 font-black hover:bg-slate-50 transition-all text-sm border-2 border-slate-200 border-b-[4px] active:border-b-2 active:translate-y-[2px] cursor-pointer"
               >
                 <Printer className="w-5 h-5" />
-                <span className="uppercase tracking-wide">Print Bill</span>
+                <span className="uppercase tracking-wide">In Phiếu (PDF)</span>
               </button>
               
               <button
                 onClick={handleShare}
-                className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-slate-600 font-black hover:bg-slate-50 transition-all text-sm border-2 border-slate-200 border-b-[4px] active:border-b-2 active:translate-y-[2px]"
+                className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-slate-600 font-black hover:bg-slate-50 transition-all text-sm border-2 border-slate-200 border-b-[4px] active:border-b-2 active:translate-y-[2px] cursor-pointer"
               >
                 <Share2 className="w-5 h-5" />
-                <span className="uppercase tracking-wide">Share</span>
+                <span className="uppercase tracking-wide">Chia Sẻ</span>
               </button>
 
               <button
                 onClick={handleDownloadImage}
-                className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-2xl bg-emerald-500 text-white font-black hover:bg-emerald-400 transition-all text-sm border-2 border-emerald-600 border-b-[4px] active:border-b-2 active:translate-y-[2px]"
+                className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-2xl bg-emerald-500 text-white font-black hover:bg-emerald-400 transition-all text-sm border-2 border-emerald-600 border-b-[4px] active:border-b-2 active:translate-y-[2px] cursor-pointer"
               >
                 <Download className="w-5 h-5" />
-                <span className="uppercase tracking-wide">Save Image</span>
+                <span className="uppercase tracking-wide">Lưu Ảnh Bill</span>
               </button>
             </div>
           </motion.div>
