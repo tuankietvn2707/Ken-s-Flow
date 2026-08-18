@@ -446,7 +446,7 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
     onClose();
   };
 
-  const handleSubmitCustom = () => {
+  const handleSubmitCustom = async () => {
     if (!customTitle.trim()) {
       toast.error('Vui lòng nhập tên giáo trình / tài liệu.');
       return;
@@ -457,7 +457,53 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
       return;
     }
 
-    const newUnits: CurriculumUnit[] = unitsList.map((u, idx) => ({
+    let finalUnitsList = [...unitsList];
+    const needsSubUnits = finalUnitsList.some(u => !u.subUnits || u.subUnits.length === 0);
+
+    if (needsSubUnits) {
+      try {
+        setIsGeneratingSubUnits(true);
+        toast.loading('AI đang phân tích và tạo lộ trình mục con tự động...', { id: 'auto-gen-subs' });
+        const res = await fetch('/api/generate-all-curriculum-subunits', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            curriculumTitle: customTitle.trim() || 'Giáo trình',
+            levelOrCategory: customCategory.trim() || 'Tiếng Anh Tổng Quát',
+            units: finalUnitsList.map((u, i) => ({ id: `unit_${i}`, title: u.title, description: u.description })),
+          }),
+        });
+
+        if (!res.ok) throw new Error('Không thể tạo mục con');
+        const data = await res.json();
+        const list = data.unitsWithSubUnits || [];
+        const subMap = new Map<string, { title: string; description?: string }[]>();
+        list.forEach((item: any) => {
+          if (item.id && Array.isArray(item.subUnits)) {
+            subMap.set(item.id, item.subUnits);
+          }
+        });
+
+        finalUnitsList = finalUnitsList.map((u, idx) => {
+          const generated = subMap.get(`unit_${idx}`);
+          if (generated && generated.length > 0 && (!u.subUnits || u.subUnits.length === 0)) {
+            return {
+              ...u,
+              subUnits: generated,
+            };
+          }
+          return u;
+        });
+
+        toast.success('✨ Đã tự động tạo các mục con (1.1, 1.2...) bằng AI thành công!', { id: 'auto-gen-subs' });
+      } catch (err: any) {
+        toast.error(`Lỗi AI tạo mục con: ${err.message}. Đã tạo giáo trình với các mục chính.`, { id: 'auto-gen-subs' });
+      } finally {
+        setIsGeneratingSubUnits(false);
+      }
+    }
+
+    const newUnits: CurriculumUnit[] = finalUnitsList.map((u, idx) => ({
       id: 'unit_' + Math.random().toString(36).substring(2, 9) + '_' + (idx + 1),
       unitNumber: idx + 1,
       title: u.title.trim() || `Unit ${idx + 1}`,
@@ -1096,21 +1142,6 @@ export const AddCurriculumModal: React.FC<AddCurriculumModalProps> = ({
                       <span className="flex items-center gap-1"><span className="w-3 h-3 border-2 border-sky-600 border-t-transparent rounded-full animate-spin"></span> Đang quét...</span>
                     ) : (
                       <span className="flex items-center gap-1"><Sparkles className="w-3 h-3 text-amber-500" /> AI Quét Ảnh Bìa/Sách PDF</span>
-                    )}
-                  </Button>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="text-[11px] h-7 px-2.5 rounded-lg bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 font-bold"
-                    onClick={handleAIGenerateAllSubUnits}
-                    disabled={isGeneratingSubUnits || unitsList.length === 0}
-                    title="AI tự động phân tích và tạo các mục con (1.1, 1.2...) cho toàn bộ Unit"
-                  >
-                    {isGeneratingSubUnits ? (
-                      <span className="flex items-center gap-1"><span className="w-3 h-3 border-2 border-amber-600 border-t-transparent rounded-full animate-spin"></span> AI đang tạo mục...</span>
-                    ) : (
-                      <span className="flex items-center gap-1"><Sparkles className="w-3 h-3 text-amber-600" /> AI Tạo Mục Con (1.1, 1.2...)</span>
                     )}
                   </Button>
 

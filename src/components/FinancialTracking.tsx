@@ -619,7 +619,7 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                 </div>
 
                 {/* Action buttons */}
-                <div className="flex items-center gap-1.5 self-end lg:self-center flex-wrap justify-end">
+                <div className="flex items-center gap-1.5 self-end lg:self-center flex-nowrap justify-end">
                   <Button
                     type="button"
                     variant="outline"
@@ -662,22 +662,6 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                     <QrCode className="w-4 h-4 mr-1.5" />
                     {unpaidClasses.length === 0 ? 'In Bill Ngoài' : 'In Bill'}
                   </Button>
-                  {unpaidClasses.length > 0 && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleOpenCustomBillCreator(student);
-                      }}
-                      title="In bill khoản phí ngoài khác cho học viên này"
-                      className="h-10 px-2.5 text-xs border-amber-200 text-amber-700 hover:bg-amber-50 font-bold"
-                    >
-                      <Plus className="w-3.5 h-3.5 mr-1" />
-                      Thu Ngoài
-                    </Button>
-                  )}
                   <Button
                     type="button"
                     variant={unpaidClasses.length > 0 ? 'default' : 'secondary'}
@@ -822,7 +806,7 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                   </div>
 
                   {/* Action buttons */}
-                  <div className="flex items-center gap-1.5 self-end lg:self-center flex-wrap justify-end">
+                  <div className="flex items-center gap-1.5 self-end lg:self-center flex-nowrap justify-end">
                     <Button
                       type="button"
                       variant="outline"
@@ -865,22 +849,6 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                       <QrCode className="w-4 h-4 mr-1.5" />
                       {unpaidClasses.length === 0 ? 'In Bill Ngoài' : 'In Bill'}
                     </Button>
-                    {unpaidClasses.length > 0 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          handleOpenCustomBillCreator(student);
-                        }}
-                        title="In bill khoản phí ngoài khác cho khách hàng này"
-                        className="h-10 px-2.5 text-xs border-amber-200 text-amber-700 hover:bg-amber-50 font-bold"
-                      >
-                        <Plus className="w-3.5 h-3.5 mr-1" />
-                        Thu Ngoài
-                      </Button>
-                    )}
                     <Button
                       type="button"
                       variant={unpaidClasses.length > 0 ? 'default' : 'secondary'}

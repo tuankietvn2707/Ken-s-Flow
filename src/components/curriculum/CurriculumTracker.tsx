@@ -1159,20 +1159,6 @@ export const CurriculumTracker: React.FC<CurriculumTrackerProps> = ({
                           >
                             Bỏ chọn tất cả
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleGenerateAllSubUnits(curr.id)}
-                            disabled={generatingAllSubUnitsForCurrId === curr.id}
-                            className="text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                            title="AI tự động phân tích và tạo mục nhỏ (1.1, 1.2...) cho toàn bộ các Unit"
-                          >
-                            {generatingAllSubUnitsForCurrId === curr.id ? (
-                              <span className="w-3 h-3 border-2 border-amber-600 border-t-transparent rounded-full animate-spin"></span>
-                            ) : (
-                              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                            )}
-                            <span>AI tạo mục con (1.1, 1.2...)</span>
-                          </button>
                           <Button
                             type="button"
                             variant="outline"

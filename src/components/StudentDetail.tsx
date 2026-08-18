@@ -223,7 +223,7 @@ export default function StudentDetail({
     : (currentStudent.name || 'Học viên');
 
   const unpaidClasses = classes.filter(c => c.studentId === currentStudent.id && !c.isPaid);
-  const paidClasses = classes.filter(c => c.studentId === currentStudent.id && !c.isPaid ? false : c.isPaid);
+  const paidClasses = classes.filter(c => c.studentId === currentStudent.id && c.isPaid);
 
   return (
     <Modal

@@ -2088,12 +2088,6 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                     </div>
 
                                     <div className="p-3 bg-white rounded-xl border border-slate-100 text-slate-700 text-xs sm:text-sm flex flex-col gap-3 shadow-xs">
-                                      {q.audioData && (
-                                        <div className="flex flex-col gap-1.5 pb-2 border-b border-slate-100">
-                                          <p className="text-[10px] font-black text-indigo-400 uppercase tracking-wider">Audio tham khảo (Giọng mẫu):</p>
-                                          <audio src={q.audioData} controls className="w-full h-8" />
-                                        </div>
-                                      )}
                                       <div className="flex flex-col gap-1.5">
                                         <p className="text-[10px] font-black text-emerald-500 uppercase tracking-wider">Bản ghi âm bài nói của học sinh:</p>
                                         {studentAnswer ? (
