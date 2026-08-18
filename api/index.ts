@@ -394,6 +394,77 @@ app.post("/api/tts", async (req, res) => {
   }
 });
 
+// AI Quét ảnh bìa/sách hoặc tệp tài liệu và trích xuất Units & Mục con
+app.post("/api/extract-curriculum-units", async (req, res) => {
+  try {
+    const { fileData, fileType, fileName, textContent } = req.body;
+
+    if (!fileData && !textContent) {
+      return res.status(400).json({ error: "Không tìm thấy dữ liệu tệp hoặc nội dung văn bản." });
+    }
+
+    const isImage = (fileType && fileType.startsWith('image/')) || 
+      (fileName && /\.(jpg|jpeg|png|webp|heic|gif)$/i.test(fileName));
+
+    const prompt = isImage
+      ? `Phân tích bức ảnh chụp bìa sách / trang mục lục (Table of Contents) của cuốn sách / giáo trình này và trích xuất toàn bộ danh sách các bài học (units, bài, chương, topic) cùng các mục bài học con (1.1, 1.2, 1.3... hoặc 1A, 1B, 1C...) nếu có.
+Nếu ảnh không liệt kê chi tiết mục con, hãy tự động phân tích và tạo từ 2 đến 4 mục bài học con (sub-units) logic, bài bản theo tiến trình sư phạm cho mỗi Unit.
+Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không bọc trong markdown hay kí tự thừa):
+[
+  {
+    "title": "Unit 1: Introductions & Family",
+    "description": "Mô tả ngắn gọn chủ đề của Unit",
+    "subUnits": [
+      { "title": "1.1 Vocabulary: Family members", "description": "Từ vựng gia đình" },
+      { "title": "1.2 Grammar: Present Simple", "description": "Ngữ pháp hiện tại đơn" }
+    ]
+  }
+]
+Trả về tối đa 35 bài học.`
+      : `Phân tích tài liệu đính kèm (hoặc văn bản) sau đây và trích xuất danh sách các bài học (units, chương, module) kèm các mục bài học con (sub-units 1.1, 1.2, 1.3...):
+${textContent ? `\n\nNỘI DUNG VĂN BẢN:\n${textContent.slice(0, 100000)}` : ''}
+
+Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không bọc trong markdown hay kí tự thừa):
+[
+  {
+    "title": "Unit 1: Getting Started",
+    "description": "Mô tả ngắn gọn chủ đề của Unit",
+    "subUnits": [
+      { "title": "1.1 Vocabulary: Greetings", "description": "Từ vựng khởi động" },
+      { "title": "1.2 Grammar: Basic Sentences", "description": "Mẫu câu cơ bản" }
+    ]
+  }
+]
+Trả về tối đa 35 bài học.`;
+
+    const rawResult = await generateContentWithFallback({
+      prompt,
+      systemInstruction: "Bạn là chuyên gia sư phạm và trợ lý nhận diện tài liệu, sách giáo trình qua hình ảnh / tệp tin với AI. Hãy đọc kỹ các tiêu đề Unit, chương, mục lục và các bài học nhỏ 1.1, 1.2... và trả về JSON chuẩn xác.",
+      fileData: fileData || undefined,
+      fileType: fileType || (isImage ? 'image/jpeg' : 'application/pdf'),
+      responseJson: true
+    });
+
+    let cleanJson = rawResult.trim();
+    if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace(/^```json/, '').replace(/```$/, '').trim();
+    else if (cleanJson.startsWith('```')) cleanJson = cleanJson.replace(/^```/, '').replace(/```$/, '').trim();
+
+    let units = JSON.parse(cleanJson);
+    if (!Array.isArray(units) && units && Array.isArray((units as any).units)) {
+      units = (units as any).units;
+    }
+
+    if (!Array.isArray(units) || units.length === 0) {
+      return res.status(404).json({ error: "Không tìm thấy danh sách bài học nào trong tài liệu/ảnh." });
+    }
+
+    return res.json(units);
+  } catch (error: any) {
+    console.error("Extract curriculum units error:", error);
+    res.status(500).json({ error: error.message || "Lỗi khi trích xuất danh sách bài học bằng AI" });
+  }
+});
+
 // AI Tự động tạo / đề xuất mục con (1.1, 1.2, 1.3...) cho 1 Unit cụ thể
 app.post("/api/generate-unit-subunits", async (req, res) => {
   try {
