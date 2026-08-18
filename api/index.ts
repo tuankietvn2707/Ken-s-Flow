@@ -394,4 +394,103 @@ app.post("/api/tts", async (req, res) => {
   }
 });
 
+// AI Tự động tạo / đề xuất mục con (1.1, 1.2, 1.3...) cho 1 Unit cụ thể
+app.post("/api/generate-unit-subunits", async (req, res) => {
+  try {
+    const { unitTitle, unitDescription, curriculumTitle, levelOrCategory, count } = req.body;
+    if (!unitTitle) {
+      return res.status(400).json({ error: "Tiêu đề Unit không được để trống" });
+    }
+
+    const numSubUnits = count ? Math.min(Math.max(parseInt(count, 10), 2), 8) : 4;
+    
+    // Extract unit prefix if any, e.g. "Unit 1" -> "1", "Unit 12" -> "12", or "Chương 2" -> "2"
+    const unitNumberMatch = unitTitle.match(/(?:Unit|Chương|Bài|Module)\s*(\d+)/i);
+    const unitPrefix = unitNumberMatch ? unitNumberMatch[1] : "1";
+
+    const prompt = `Bạn là một chuyên gia thiết kế giáo trình bài giảng chuẩn quốc tế.
+Hãy phân tích bài học:
+- Giáo trình: "${curriculumTitle || 'Tiếng Anh tổng quát'}" (${levelOrCategory || 'A1-B2'})
+- Bài học / Unit chính: "${unitTitle}"
+- Mô tả Unit: "${unitDescription || 'Chưa có mô tả'}"
+
+Hãy chia nhỏ Unit này thành đúng ${numSubUnits} mục bài học con (sub-units) logic, bài bản theo tiến trình sư phạm (ví dụ: Từ vựng & Khởi động, Ngữ pháp trọng tâm, Kỹ năng Nghe/Đọc, Thực hành Nói/Viết hoặc Luyện tập).
+
+Định dạng đánh số tiêu đề các mục con bắt đầu bằng "${unitPrefix}.1", "${unitPrefix}.2", "${unitPrefix}.3", "${unitPrefix}.4"... (hoặc nếu là giáo trình Cambridge/Oxford thì "1A", "1B"...).
+
+Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không có markdown hay ký tự thừa):
+[
+  {
+    "title": "${unitPrefix}.1 Vocabulary & Warm-up: ...",
+    "description": "Mô tả ngắn gọn nội dung trọng tâm của mục này (1 câu)"
+  },
+  {
+    "title": "${unitPrefix}.2 Grammar Focus: ...",
+    "description": "Mô tả ngắn cấu trúc ngữ pháp và điểm cần nhớ"
+  }
+]`;
+
+    const rawResult = await generateContentWithFallback({
+      prompt,
+      systemInstruction: "Bạn là chuyên gia sư phạm phân tích và thiết kế khung chương trình bài giảng chi tiết.",
+      responseJson: true
+    });
+
+    let cleanJson = rawResult.trim();
+    if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace(/^```json/, '').replace(/```$/, '').trim();
+    else if (cleanJson.startsWith('```')) cleanJson = cleanJson.replace(/^```/, '').replace(/```$/, '').trim();
+
+    const subUnits = JSON.parse(cleanJson);
+    return res.json({ subUnits: Array.isArray(subUnits) ? subUnits : (subUnits.subUnits || []) });
+  } catch (error: any) {
+    console.error("Generate unit sub-units error:", error);
+    res.status(500).json({ error: error.message || "Lỗi khi AI tạo mục con cho Unit" });
+  }
+});
+
+// AI Tự động tạo mục con cho toàn bộ các Unit trong một giáo trình
+app.post("/api/generate-all-curriculum-subunits", async (req, res) => {
+  try {
+    const { curriculumTitle, levelOrCategory, units } = req.body;
+    if (!Array.isArray(units) || units.length === 0) {
+      return res.status(400).json({ error: "Danh sách units không hợp lệ" });
+    }
+
+    const prompt = `Bạn là chuyên gia thiết kế giáo trình sư phạm.
+Giáo trình: "${curriculumTitle || 'Tài liệu học tập'}" (${levelOrCategory || 'Tổng quát'})
+Danh sách ${units.length} Unit cần phân nhỏ thành các mục con (1.1, 1.2, 1.3...):
+${units.map((u: any, idx: number) => `${idx + 1}. ID: "${u.id}", Tiêu đề: "${u.title}", Mô tả: "${u.description || ''}"`).join('\n')}
+
+Hãy tạo từ 2 đến 4 mục bài học con (sub-units) logic, phù hợp cho MỖI Unit trên.
+Định dạng đánh số: Với Unit n, các mục con là "n.1 Tên mục", "n.2 Tên mục"...
+
+Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG tương ứng với từng Unit (không markdown hay ký tự thừa):
+[
+  {
+    "id": "ID tương ứng của Unit",
+    "subUnits": [
+      { "title": "1.1 Từ vựng & Khởi động", "description": "Mô tả ngắn" },
+      { "title": "1.2 Ngữ pháp trọng tâm", "description": "Mô tả ngắn" }
+    ]
+  }
+]`;
+
+    const rawResult = await generateContentWithFallback({
+      prompt,
+      systemInstruction: "Bạn là chuyên gia giáo dục và phân rã bài giảng sư phạm.",
+      responseJson: true
+    });
+
+    let cleanJson = rawResult.trim();
+    if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace(/^```json/, '').replace(/```$/, '').trim();
+    else if (cleanJson.startsWith('```')) cleanJson = cleanJson.replace(/^```/, '').replace(/```$/, '').trim();
+
+    const result = JSON.parse(cleanJson);
+    return res.json({ unitsWithSubUnits: Array.isArray(result) ? result : (result.unitsWithSubUnits || []) });
+  } catch (error: any) {
+    console.error("Generate all curriculum sub-units error:", error);
+    res.status(500).json({ error: error.message || "Lỗi khi AI tạo mục con cho giáo trình" });
+  }
+});
+
 export default app;
