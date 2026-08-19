@@ -13,24 +13,27 @@ export interface ModalProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl' | '7xl' | 'full';
 }
 
 const maxWidthClasses = {
-  sm: 'max-w-sm',
-  md: 'max-w-md',
-  lg: 'max-w-lg',
-  xl: 'max-w-xl',
-  '2xl': 'max-w-2xl',
-  '3xl': 'max-w-3xl',
-  '4xl': 'max-w-4xl',
-  '5xl': 'max-w-5xl',
+  sm: 'max-w-xl',
+  md: 'max-w-2xl',
+  lg: 'max-w-3xl',
+  xl: 'max-w-4xl',
+  '2xl': 'max-w-5xl',
+  '3xl': 'max-w-6xl',
+  '4xl': 'max-w-7xl',
+  '5xl': 'max-w-[92rem]',
+  '6xl': 'max-w-[102rem]',
+  '7xl': 'max-w-[112rem]',
+  full: 'max-w-[96vw]',
 };
 
 const panelVariants: any = {
   hidden: {
     opacity: 0,
-    scale: 0.95,
+    scale: 0.96,
     y: 16,
     transition: {
       duration: 0.2,
@@ -43,8 +46,8 @@ const panelVariants: any = {
     y: 0,
     transition: {
       type: 'spring',
-      stiffness: 400,
-      damping: 30,
+      stiffness: 380,
+      damping: 28,
     },
   },
 };
@@ -57,7 +60,7 @@ export function Modal({
   children,
   footer,
   className,
-  maxWidth = 'md',
+  maxWidth = '4xl',
 }: ModalProps) {
   const closeButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const previousActiveElementRef = React.useRef<HTMLElement | null>(null);
@@ -97,13 +100,13 @@ export function Modal({
   const modalContent = (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 md:p-6 overflow-hidden">
           <motion.div
             initial={{ opacity: 0, backdropFilter: 'blur(0px)', WebkitBackdropFilter: 'blur(0px)' } as any}
-            animate={{ opacity: 1, backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' } as any}
+            animate={{ opacity: 1, backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } as any}
             exit={{ opacity: 0, backdropFilter: 'blur(0px)', WebkitBackdropFilter: 'blur(0px)' } as any}
-            transition={{ duration: 0.3 }}
-            className="absolute inset-0 bg-slate-950/40"
+            transition={{ duration: 0.25 }}
+            className="absolute inset-0 bg-slate-950/50"
             onClick={onClose}
           />
           <motion.div
@@ -112,21 +115,30 @@ export function Modal({
             animate="visible"
             exit="hidden"
             className={cn(
-              "bg-white rounded-[32px] w-full flex flex-col border border-slate-100 relative max-h-[90vh] shadow-[0_24px_64px_rgba(15,23,42,0.12)] ring-1 ring-slate-100 z-10",
+              "bg-white rounded-[32px] w-full flex flex-col border border-slate-200/90 relative max-h-[92vh] shadow-[0_28px_80px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/5 z-10 overflow-hidden",
               maxWidthClasses[maxWidth],
               className
             )}
           >
             {(title || description) && (
-              <div className="px-8 py-6 border-b border-sky-100/50 flex justify-between items-start bg-gradient-to-b from-white/60 to-transparent rounded-t-[32px]">
-                <div>
-                  {title && <h2 className="text-[22px] font-extrabold text-sky-950 tracking-tight">{title}</h2>}
-                  {description && <p className="text-[15px] font-medium text-sky-700/70 mt-1.5">{description}</p>}
+              <div className="px-6 sm:px-8 py-5 border-b border-slate-100 flex justify-between items-center bg-gradient-to-r from-slate-50/90 via-white to-sky-50/40 rounded-t-[32px] shrink-0">
+                <div className="min-w-0 pr-4">
+                  {title && (
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate">
+                      {title}
+                    </h2>
+                  )}
+                  {description && (
+                    <p className="text-xs sm:text-sm font-medium text-slate-500 mt-1 truncate">
+                      {description}
+                    </p>
+                  )}
                 </div>
                 <button
                   ref={closeButtonRef}
                   onClick={onClose}
-                  className="p-2 -mr-2 -mt-2 text-sky-400 hover:text-sky-600 hover:bg-white border border-transparent hover:border-sky-100 hover:shadow-sm rounded-2xl transition-all duration-300"
+                  className="p-2.5 -mr-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 border border-transparent hover:border-slate-200 hover:shadow-xs rounded-2xl transition-all duration-200 cursor-pointer shrink-0"
+                  aria-label="Đóng cửa sổ"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -136,18 +148,19 @@ export function Modal({
               <button
                 ref={closeButtonRef}
                 onClick={onClose}
-                className="absolute top-6 right-6 p-2 text-sky-400 hover:text-sky-600 hover:bg-white border border-transparent hover:border-sky-100 hover:shadow-sm rounded-2xl transition-all duration-300 z-10"
+                className="absolute top-5 right-5 p-2.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 border border-transparent hover:border-slate-200 hover:shadow-xs rounded-2xl transition-all duration-200 z-10 cursor-pointer"
+                aria-label="Đóng cửa sổ"
               >
                 <X className="w-5 h-5" />
               </button>
             )}
             
-            <div className="px-8 py-6 overflow-y-auto min-h-0 bg-transparent flex-1">
+            <div className="px-6 sm:px-8 py-6 overflow-y-auto min-h-0 bg-transparent flex-1 custom-scrollbar">
               {children}
             </div>
 
             {footer && (
-              <div className="px-8 py-5 border-t border-sky-100/50 flex justify-end gap-3 rounded-b-[32px] bg-white/80 backdrop-blur-xl">
+              <div className="px-6 sm:px-8 py-4 border-t border-slate-100 flex justify-end gap-3 rounded-b-[32px] bg-slate-50/80 backdrop-blur-xl shrink-0">
                 {footer}
               </div>
             )}

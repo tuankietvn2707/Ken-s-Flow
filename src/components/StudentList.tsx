@@ -3,7 +3,7 @@ import { Student, ClassSession, formatVND } from '../types';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { GripVertical, Edit2, Trash2, Search, Filter, LayoutGrid, List, AlertTriangle, MoreVertical, Calendar, DollarSign, BookOpen, Wallet, ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { getAvatarColor } from './StudentManagementUtils';
+import { getAvatarColor, getStudentPastelColor } from './StudentManagementUtils';
 import { Select } from './ui/Select';
 import { Input } from './ui/Input';
 import { Button } from './ui/Button';
@@ -182,9 +182,9 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
   };
 
   const renderGridItem = (student: Student, index: number) => {
-    // Extract a color from getAvatarColor for the ribbon (e.g., from "bg-sky-50 text-sky-600" to "bg-sky-500")
-    const avatarColorStr = getAvatarColor(student.id);
-    const colorMatch = avatarColorStr.match(/text-([a-z]+)-600/);
+    // Extract a color from getAvatarColor for the ribbon (e.g., from "bg-sky-50 text-sky-900" to "bg-sky-500")
+    const avatarColorStr = getAvatarColor(student.id, student.targetColor);
+    const colorMatch = avatarColorStr.match(/text-([a-z]+)-[0-9]+/);
     const themeColor = colorMatch ? colorMatch[1] : 'sky';
 
     return (
@@ -206,8 +206,8 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         
         <div className="flex justify-between items-start mb-4 relative z-10 pl-2">
           <div className="relative">
-            <div className={`absolute -inset-1 rounded-2xl bg-gradient-to-br from-${themeColor}-300 to-${themeColor}-100 opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
-            <div className={`relative w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl shadow-md border-2 border-white/60 ${avatarColorStr} transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6 group-hover:shadow-${themeColor}-500/30`}>
+            <div className={`absolute -inset-1 rounded-2xl bg-${themeColor}-100 opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
+            <div className={`relative w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6 group-hover:shadow-${themeColor}-500/30 ${avatarColorStr}`}>
               {student.firstName ? student.firstName.charAt(0).toUpperCase() : student.name.charAt(0).toUpperCase()}
             </div>
           </div>
@@ -231,7 +231,9 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
           <div className="space-y-3 mt-4">
             <div className="flex justify-between items-center text-sm bg-slate-50/50 p-2.5 rounded-xl border border-slate-100/50">
               <span className="text-slate-500 font-semibold flex items-center gap-1.5"><BookOpen className="w-4 h-4 text-slate-400"/> Goal</span>
-              <span className="font-bold text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200/50 shadow-sm" style={{ backgroundColor: student.targetColor || '#f8fafc' }}>
+              <span 
+                className={`font-bold px-2.5 py-1 rounded-lg shadow-sm border text-[11px] leading-tight flex items-center gap-1 ${getStudentPastelColor(student.id, student.targetColor).tailwindBg} ${getStudentPastelColor(student.id, student.targetColor).tailwindText} ${getStudentPastelColor(student.id, student.targetColor).tailwindBorder}`}
+              >
                 {student.goal || 'N/A'}
               </span>
             </div>
@@ -291,7 +293,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         </td>
         <td className="px-6 py-5 whitespace-nowrap border-b border-sky-50/50">
           <div className="flex items-center gap-4">
-            <div className={`w-11 h-11 rounded-[16px] flex items-center justify-center font-bold text-sm shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-white/60  transition-transform group-hover:scale-105 duration-300 ${getAvatarColor(student.id)}`}>
+            <div className={`w-11 h-11 rounded-[16px] flex items-center justify-center font-bold text-sm transition-transform group-hover:scale-105 duration-300 ${getAvatarColor(student.id, student.targetColor)}`}>
               {student.firstName ? student.firstName.charAt(0).toUpperCase() : student.name.charAt(0).toUpperCase()}
             </div>
             <div>
@@ -314,8 +316,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         </td>
         <td className="px-6 py-5 whitespace-nowrap border-b border-sky-50/50">
           <span 
-            className="px-3 py-1.5 inline-flex text-[11px] leading-5 font-bold rounded-full text-sky-900 border border-white shadow-sm "
-            style={{ backgroundColor: student.targetColor || '#f1f5f9' }}
+            className={`px-3 py-1.5 inline-flex text-[11px] leading-5 font-bold rounded-full border shadow-sm ${getStudentPastelColor(student.id, student.targetColor).tailwindBg} ${getStudentPastelColor(student.id, student.targetColor).tailwindText} ${getStudentPastelColor(student.id, student.targetColor).tailwindBorder}`}
           >
             {student.goal || 'No Goal Set'}
           </span>

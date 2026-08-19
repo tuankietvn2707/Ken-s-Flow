@@ -641,10 +641,7 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      if (unpaidClasses.length === 0) {
-                        handleOpenCustomBillCreator(student);
-                        return;
-                      }
+                      if (unpaidClasses.length === 0) return;
                       setCustomBillData(null);
                       setReceiptData({
                         student,
@@ -656,11 +653,12 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                       });
                       setIsTransferBillOpen(true);
                     }}
-                    title={unpaidClasses.length === 0 ? "Tạo phiếu thu ngoài cho học viên này" : "In phiếu chuyển khoản học phí"}
-                    className="h-10 px-3.5 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-extrabold"
+                    disabled={unpaidClasses.length === 0}
+                    title={unpaidClasses.length === 0 ? "Không có buổi học chưa thanh toán để in bill" : "In phiếu chuyển khoản học phí"}
+                    className="h-10 px-3.5 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-extrabold disabled:opacity-40 disabled:pointer-events-none"
                   >
                     <QrCode className="w-4 h-4 mr-1.5" />
-                    {unpaidClasses.length === 0 ? 'In Bill Ngoài' : 'In Bill'}
+                    In Bill
                   </Button>
                   <Button
                     type="button"
@@ -828,10 +826,7 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        if (unpaidClasses.length === 0) {
-                          handleOpenCustomBillCreator(student);
-                          return;
-                        }
+                        if (unpaidClasses.length === 0) return;
                         setCustomBillData(null);
                         setReceiptData({
                           student,
@@ -843,11 +838,12 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
                         });
                         setIsTransferBillOpen(true);
                       }}
-                      title={unpaidClasses.length === 0 ? "Tạo phiếu thu ngoài cho khách hàng này" : "In phiếu chuyển khoản"}
-                      className="h-10 px-3.5 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-extrabold"
+                      disabled={unpaidClasses.length === 0}
+                      title={unpaidClasses.length === 0 ? "Không có buổi học/dịch vụ chưa thanh toán để in bill" : "In phiếu chuyển khoản"}
+                      className="h-10 px-3.5 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-extrabold disabled:opacity-40 disabled:pointer-events-none"
                     >
                       <QrCode className="w-4 h-4 mr-1.5" />
-                      {unpaidClasses.length === 0 ? 'In Bill Ngoài' : 'In Bill'}
+                      In Bill
                     </Button>
                     <Button
                       type="button"

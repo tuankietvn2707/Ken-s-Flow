@@ -116,6 +116,9 @@ export interface ClassSession {
   mistakes?: string;
   remedies?: string;
   nextLessonPrep?: string;
+  notes?: string;
+  homework?: string;
+  homeworkDone?: boolean;
   homeworkFile?: {
     name: string;
     type: string;

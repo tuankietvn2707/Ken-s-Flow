@@ -3,17 +3,19 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X, Check, CheckCircle2, AlertTriangle, Smartphone } from 'lucide-react';
 import { getCachedAccessToken, auth, googleCalendarProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
 import { signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider } from 'firebase/auth';
-import { doc, updateDoc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, updateDoc, getDoc, setDoc, getDocFromCache } from 'firebase/firestore';
 import { Student, ClassSession, SyncedEvent } from '../types';
-import { getAvatarColor } from './StudentManagementUtils';
+import { getAvatarColor, PASTEL_PALETTE, getPastelColorConfig, getGoogleCalendarColorId } from './StudentManagementUtils';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
+import { Select } from './ui/Select';
 import { toast } from 'sonner';
 
 interface CalendarEvent {
   id: string;
   summary: string;
+  colorId?: string;
   start: {
     dateTime?: string;
     date?: string;
@@ -41,6 +43,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
   const [error, setError] = useState('');
   const [accessToken, setAccessToken] = useState<string | null>(getCachedAccessToken());
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
   const [newSummary, setNewSummary] = useState('');
   const [newDate, setNewDate] = useState('');
   const [newStartTime, setNewStartTime] = useState('');
@@ -130,16 +133,40 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     const student = students.find(s => s.id === studentId);
     if (!student) return;
 
-    const updatedEvents = (student.syncedEvents || []).map(e => {
-      if (e.id === eventId) {
-        return {
-          ...e,
+    let updatedEvents = student.syncedEvents ? [...student.syncedEvents] : [];
+    const eventDetails = events.find(e => e.id === eventId);
+    
+    if (eventDetails) {
+      const existingIndex = updatedEvents.findIndex(e => e.id === eventId);
+      if (existingIndex >= 0) {
+        updatedEvents[existingIndex] = {
+          ...updatedEvents[existingIndex],
           confirmed,
           confirmedAt: confirmed ? new Date().toISOString() : ''
         };
+      } else {
+        updatedEvents.push({
+          id: eventId,
+          summary: eventDetails.summary,
+          startTime: eventDetails.start.dateTime || eventDetails.start.date || '',
+          weekStart: getWeekStart(new Date()),
+          confirmed,
+          confirmedAt: confirmed ? new Date().toISOString() : ''
+        });
       }
-      return e;
-    });
+    } else {
+      // Fallback if event is somehow not in the current events list but exists in syncedEvents
+      updatedEvents = updatedEvents.map(e => {
+        if (e.id === eventId) {
+          return {
+            ...e,
+            confirmed,
+            confirmedAt: confirmed ? new Date().toISOString() : ''
+          };
+        }
+        return e;
+      });
+    }
 
     try {
       if (updateStudent) {
@@ -421,6 +448,13 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
       const startDateTime = new Date(`${newDate}T${newStartTime}`);
       const endDateTime = new Date(`${newDate}T${newEndTime}`);
       
+      // Determine pastel color for this student / event
+      const matchedStudent = selectedStudentId
+        ? students.find(s => s.id === selectedStudentId)
+        : getMatchedStudent(newSummary);
+      const studentPastelColor = matchedStudent?.targetColor;
+      const gcalColorId = getGoogleCalendarColorId(studentPastelColor);
+
       const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events`, {
         method: 'POST',
         headers: { 
@@ -429,6 +463,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
         },
         body: JSON.stringify({
           summary: newSummary,
+          colorId: gcalColorId,
           start: {
             dateTime: startDateTime.toISOString(),
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -442,7 +477,9 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
       
       if (!res.ok) throw new Error('Không thể thêm sự kiện');
       
+      toast.success('Đã thêm sự kiện với màu Pastel tương ứng lên Google Calendar!');
       setIsAddModalOpen(false);
+      setSelectedStudentId('');
       setNewSummary('');
       setNewDate('');
       setNewStartTime('');
@@ -450,7 +487,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
       fetchEvents();
     } catch (err) {
       console.error(err);
-      alert('Đã xảy ra lỗi khi thêm sự kiện.');
+      toast.error('Đã xảy ra lỗi khi thêm sự kiện.');
     }
   };
 
@@ -515,8 +552,17 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     const loadSavedEvents = async (uid: string) => {
       try {
         const docRef = doc(db, 'users', uid, 'settings', 'googleCalendar');
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
+        let docSnap: any;
+        try {
+          docSnap = await getDoc(docRef);
+        } catch (err) {
+          try {
+            docSnap = await getDocFromCache(docRef);
+          } catch (cacheErr) {
+            docSnap = null;
+          }
+        }
+        if (docSnap && docSnap.exists()) {
           const data = docSnap.data();
           if (data && Array.isArray(data.events)) {
             setEvents(data.events);
@@ -526,7 +572,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
           }
         }
       } catch (err) {
-        console.error('Error loading saved calendar events from Firestore:', err);
+        console.warn('Could not load saved calendar events from network or cache:', err);
       } finally {
         setFirestoreLoading(false);
       }
@@ -747,71 +793,72 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                         let gradientTo = 'to-purple-50';
                         let iconColor = 'text-indigo-400';
 
-                        const themeMap: Record<string, any> = {
-                          red: { bg: 'bg-red-50/80', text: 'text-red-900', hoverText: 'group-hover:text-red-700', borderHover: 'hover:border-red-300', gradFrom: 'from-red-100', icon: 'text-red-500' },
-                          orange: { bg: 'bg-orange-50/80', text: 'text-orange-900', hoverText: 'group-hover:text-orange-700', borderHover: 'hover:border-orange-300', gradFrom: 'from-orange-100', icon: 'text-orange-500' },
-                          amber: { bg: 'bg-amber-50/80', text: 'text-amber-900', hoverText: 'group-hover:text-amber-700', borderHover: 'hover:border-amber-300', gradFrom: 'from-amber-100', icon: 'text-amber-500' },
-                          yellow: { bg: 'bg-yellow-50/80', text: 'text-yellow-900', hoverText: 'group-hover:text-yellow-700', borderHover: 'hover:border-yellow-300', gradFrom: 'from-yellow-100', icon: 'text-yellow-500' },
-                          lime: { bg: 'bg-lime-50/80', text: 'text-lime-900', hoverText: 'group-hover:text-lime-700', borderHover: 'hover:border-lime-300', gradFrom: 'from-lime-100', icon: 'text-lime-500' },
-                          green: { bg: 'bg-green-50/80', text: 'text-green-900', hoverText: 'group-hover:text-green-700', borderHover: 'hover:border-green-300', gradFrom: 'from-green-100', icon: 'text-green-500' },
-                          emerald: { bg: 'bg-emerald-50/80', text: 'text-emerald-900', hoverText: 'group-hover:text-emerald-700', borderHover: 'hover:border-emerald-300', gradFrom: 'from-emerald-100', icon: 'text-emerald-500' },
-                          teal: { bg: 'bg-teal-50/80', text: 'text-teal-900', hoverText: 'group-hover:text-teal-700', borderHover: 'hover:border-teal-300', gradFrom: 'from-teal-100', icon: 'text-teal-500' },
-                          cyan: { bg: 'bg-cyan-50/80', text: 'text-cyan-900', hoverText: 'group-hover:text-cyan-700', borderHover: 'hover:border-cyan-300', gradFrom: 'from-cyan-100', icon: 'text-cyan-500' },
-                          blue: { bg: 'bg-blue-50/80', text: 'text-blue-900', hoverText: 'group-hover:text-blue-700', borderHover: 'hover:border-blue-300', gradFrom: 'from-blue-100', icon: 'text-blue-500' },
-                          sky: { bg: 'bg-sky-50/80', text: 'text-sky-900', hoverText: 'group-hover:text-sky-700', borderHover: 'hover:border-sky-300', gradFrom: 'from-sky-100', icon: 'text-sky-500' },
-                          indigo: { bg: 'bg-indigo-50/80', text: 'text-indigo-900', hoverText: 'group-hover:text-indigo-700', borderHover: 'hover:border-indigo-300', gradFrom: 'from-indigo-100', icon: 'text-indigo-500' },
-                          violet: { bg: 'bg-violet-50/80', text: 'text-violet-900', hoverText: 'group-hover:text-violet-700', borderHover: 'hover:border-violet-300', gradFrom: 'from-violet-100', icon: 'text-violet-500' },
-                          purple: { bg: 'bg-purple-50/80', text: 'text-purple-900', hoverText: 'group-hover:text-purple-700', borderHover: 'hover:border-purple-300', gradFrom: 'from-purple-100', icon: 'text-purple-500' },
-                          fuchsia: { bg: 'bg-fuchsia-50/80', text: 'text-fuchsia-900', hoverText: 'group-hover:text-fuchsia-700', borderHover: 'hover:border-fuchsia-300', gradFrom: 'from-fuchsia-100', icon: 'text-fuchsia-500' },
-                          pink: { bg: 'bg-pink-50/80', text: 'text-pink-900', hoverText: 'group-hover:text-pink-700', borderHover: 'hover:border-pink-300', gradFrom: 'from-pink-100', icon: 'text-pink-500' },
-                          rose: { bg: 'bg-rose-50/80', text: 'text-rose-900', hoverText: 'group-hover:text-rose-700', borderHover: 'hover:border-rose-300', gradFrom: 'from-rose-100', icon: 'text-rose-500' },
-                          slate: { bg: 'bg-slate-50/80', text: 'text-slate-900', hoverText: 'group-hover:text-slate-700', borderHover: 'hover:border-slate-300', gradFrom: 'from-slate-100', icon: 'text-slate-500' },
-                        };
-
                         const matchedStudent = getMatchedStudent(event.summary);
-                        const matchedTheme = matchEventColor(matchedStudent);
-                        if (matchedTheme && themeMap[matchedTheme]) {
-                           const t = themeMap[matchedTheme];
-                           bgColor = t.bg;
-                           textColor = t.text;
-                           hoverTextColor = t.hoverText;
-                           borderHover = t.borderHover;
-                           gradientFrom = t.gradFrom;
-                           iconColor = t.icon;
-                        }
+                        
+                        // Pastel color config resolution
+                        let pastel = matchedStudent
+                          ? getPastelColorConfig(matchedStudent.targetColor)
+                          : (event.colorId ? PASTEL_PALETTE.find(p => p.colorId === event.colorId) || getPastelColorConfig() : null);
 
                         const endStr = event.end?.dateTime || event.end?.date;
                         const endDateObj = endStr ? new Date(endStr) : null;
-                        
                         const isConfirmed = matchedStudent?.syncedEvents?.find(se => se.id === event.id)?.confirmed;
                         
                         return (
                           <div
                             key={event.id}
                             onClick={() => addClass && matchedStudent ? openRecordModal(event, matchedStudent, dateObj) : null}
-                            className={`group block ${bgColor} border border-slate-100 ${borderHover} shadow-sm hover:shadow-md rounded-[16px] p-3 transition-all duration-300 relative overflow-hidden ${addClass && matchedStudent ? 'cursor-pointer' : ''}`}
+                            className={`group block border shadow-2xs hover:shadow-md rounded-[18px] p-3.5 transition-all duration-300 relative overflow-hidden ${
+                              addClass && matchedStudent ? 'cursor-pointer' : ''
+                            }`}
+                            style={{
+                              backgroundColor: pastel ? pastel.lightHex : '#FFFFFF',
+                              borderColor: pastel ? pastel.borderHex : '#E2E8F0',
+                            }}
                           >
-                            <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-br ${gradientFrom} ${gradientTo} rounded-full  -mr-8 -mt-8 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none`}></div>
+                            <div 
+                              className="absolute top-0 right-0 w-24 h-24 rounded-full -mr-8 -mt-8 opacity-20 pointer-events-none"
+                              style={{ backgroundColor: pastel ? pastel.hex : '#A0C4FF' }}
+                            />
                             <div className="relative z-10 w-full pr-6">
-                              <h4 className={`font-bold ${textColor} text-sm line-clamp-2 ${hoverTextColor} transition-colors leading-tight`}>
-                                {event.summary || '(No Title)'}
+                              <div className="flex items-center gap-1.5 mb-1.5">
+                                {pastel && (
+                                  <span 
+                                    className="w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs border border-white"
+                                    style={{ backgroundColor: pastel.hex }}
+                                  />
+                                )}
+                                {matchedStudent && (
+                                  <span 
+                                    className="text-[11px] font-extrabold uppercase tracking-wide truncate max-w-[130px]"
+                                    style={{ color: pastel ? pastel.textHex : '#475569' }}
+                                  >
+                                    {matchedStudent.name}
+                                  </span>
+                                )}
+                              </div>
+                              <h4 
+                                className="font-bold text-sm line-clamp-2 leading-tight transition-colors"
+                                style={{ color: pastel ? pastel.textHex : '#1E293B' }}
+                              >
+                                {event.summary || '(Không có tiêu đề)'}
                               </h4>
-                              <div className="mt-2 flex flex-col gap-1">
+                              <div className="mt-2.5 flex flex-col gap-1">
                                 <div className="flex items-center justify-between">
-                                  <div className="flex flex-col gap-1.5 text-[11px] text-slate-500">
-                                    <div className="flex items-center gap-1.5">
-                                      <Clock className={`w-3.5 h-3.5 ${iconColor} shrink-0`} />
-                                      <span className="font-medium truncate">
+                                  <div className="flex flex-col gap-1.5 text-[11px] text-slate-600">
+                                    <div className="flex items-center gap-1.5 font-medium">
+                                      <Clock className="w-3.5 h-3.5 shrink-0 opacity-70" style={{ color: pastel ? pastel.textHex : '#64748B' }} />
+                                      <span className="truncate">
                                         {isAllDay ? 'Cả ngày' : `${dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${endDateObj ? ` - ${endDateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : ''}`}
                                       </span>
                                     </div>
                                   </div>
                                 </div>
                                 {matchedStudent ? (
-                                  <div className="mt-2 pt-2 border-t border-slate-200/40 flex items-center justify-between gap-1">
+                                  <div className="mt-2.5 pt-2 border-t border-black/5 flex items-center justify-between gap-1">
                                     {isConfirmed ? (
                                       <>
-                                        <div className="flex items-center gap-1 bg-emerald-500 text-white text-[10px] font-black px-2 py-0.5 rounded-md shadow-xs">
+                                        <div className="flex items-center gap-1 bg-emerald-600 text-white text-[10px] font-black px-2 py-0.5 rounded-md shadow-xs">
                                           <Check className="w-2.5 h-2.5 stroke-[3.5px]" />
                                           Đã xác nhận
                                         </div>
@@ -820,7 +867,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                                             e.stopPropagation();
                                             handleToggleConfirmEvent(event.id, matchedStudent.id, false);
                                           }}
-                                          className="text-[10px] text-slate-500 hover:text-rose-500 hover:underline transition-colors font-bold cursor-pointer bg-transparent border-none"
+                                          className="text-[10px] text-slate-500 hover:text-rose-600 hover:underline transition-colors font-bold cursor-pointer bg-transparent border-none"
                                         >
                                           Hủy
                                         </button>
@@ -859,10 +906,10 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                               onClick={(e) => e.stopPropagation()}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className={`absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-all translate-x-2 group-hover:translate-x-0 z-20`}
+                              className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-all translate-x-2 group-hover:translate-x-0 z-20"
                               title="Mở trong Google Calendar"
                             >
-                              <ExternalLink className={`w-3.5 h-3.5 ${iconColor} hover:text-indigo-600 transition-colors`} />
+                              <ExternalLink className="w-3.5 h-3.5 text-slate-400 hover:text-indigo-600 transition-colors" />
                             </a>
                           </div>
                         );
@@ -926,14 +973,55 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
         )}
       </Modal>
 
-      <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Thêm Lịch Mới">
+      <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Thêm Lịch Học Trên Google Calendar">
         <form onSubmit={addEvent} className="p-1 space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">Tiêu đề</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">Chọn Học Viên (Tự động gán màu Pastel & Tiêu đề)</label>
+            <Select
+              value={selectedStudentId}
+              onChange={e => {
+                const sId = e.target.value;
+                setSelectedStudentId(sId);
+                if (sId) {
+                  const std = students.find(s => s.id === sId);
+                  if (std) {
+                    setNewSummary(`Lớp học: ${std.name}`);
+                  }
+                }
+              }}
+            >
+              <option value="">-- Tự động nhận diện từ Tiêu đề hoặc chọn học viên --</option>
+              {students.map(s => (
+                <option key={s.id} value={s.id}>
+                  {s.name} {s.goal ? `(${s.goal})` : ''}
+                </option>
+              ))}
+            </Select>
+
+            {selectedStudentId && (() => {
+              const std = students.find(s => s.id === selectedStudentId);
+              const pastel = getPastelColorConfig(std?.targetColor);
+              return (
+                <div 
+                  className="mt-2 flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs font-bold shadow-2xs"
+                  style={{ backgroundColor: pastel.lightHex, borderColor: pastel.borderHex, color: pastel.textHex }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full shrink-0 shadow-2xs border border-white" style={{ backgroundColor: pastel.hex }} />
+                    <span>Màu Pastel đồng bộ lên Google Calendar: {pastel.name}</span>
+                  </div>
+                  <span className="text-[11px] opacity-80">Mã màu GCal: #{pastel.colorId}</span>
+                </div>
+              );
+            })()}
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">Tiêu đề sự kiện</label>
             <Input 
               value={newSummary} 
               onChange={e => setNewSummary(e.target.value)} 
-              placeholder="Nhập tiêu đề sự kiện..." 
+              placeholder="Nhập tiêu đề hoặc tên học viên..." 
               required
             />
           </div>
@@ -968,7 +1056,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
           </div>
           <div className="pt-4 flex justify-end gap-3 border-t border-slate-100 mt-6">
             <Button type="button" variant="ghost" onClick={() => setIsAddModalOpen(false)}>Hủy</Button>
-            <Button type="submit">Lưu sự kiện</Button>
+            <Button type="submit">Lưu sự kiện & Đồng bộ Pastel</Button>
           </div>
         </form>
       </Modal>

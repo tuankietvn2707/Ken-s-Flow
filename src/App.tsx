@@ -10,7 +10,7 @@ import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, Ch
 import { soundEffects } from './utils/soundEffects';
 import { auth, db, setCachedAccessToken } from './firebase';
 import { onAuthStateChanged, signOut, User, updatePassword } from 'firebase/auth';
-import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, orderBy, addDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, orderBy, addDoc, getDocsFromCache, getDocFromCache } from 'firebase/firestore';
 import { Toaster, toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { useSystemNotifications } from './hooks/useSystemNotifications';
@@ -521,19 +521,45 @@ export default function App() {
     }
   };
 
+  const safeGetDocs = async (queryRef: any) => {
+    try {
+      return await getDocs(queryRef);
+    } catch (err: any) {
+      try {
+        return await getDocsFromCache(queryRef);
+      } catch (cacheErr) {
+        console.warn("Could not get docs from network or cache, falling back to empty snapshot:", err?.message);
+        return { docs: [], empty: true, size: 0 } as any;
+      }
+    }
+  };
+
+  const safeGetDoc = async (docRef: any) => {
+    try {
+      return await getDoc(docRef);
+    } catch (err: any) {
+      try {
+        return await getDocFromCache(docRef);
+      } catch (cacheErr) {
+        console.warn("Could not get doc from network or cache, falling back to empty doc:", err?.message);
+        return { exists: () => false, data: () => undefined } as any;
+      }
+    }
+  };
+
   const fetchData = async (uid: string) => {
     setLoadingData(true);
     try {
       console.log('Fetching data for user:', uid);
       const [studentsSnap, classesSnap, transactionsSnap, historySnap, goalsSnap, salarySlipsSnap, settingsSnap, profileSnap] = await Promise.all([
-        getDocs(collection(db, `users/${uid}/students`)).catch(e => { console.error('Error fetching students:', e); throw e; }),
-        getDocs(collection(db, `users/${uid}/classes`)).catch(e => { console.error('Error fetching classes:', e); throw e; }),
-        getDocs(collection(db, `users/${uid}/transactions`)).catch(e => { console.error('Error fetching transactions:', e); throw e; }),
-        getDocs(collection(db, `users/${uid}/financeHistory`)).catch(e => { console.error('Error fetching financeHistory:', e); throw e; }),
-        getDocs(collection(db, `users/${uid}/goals`)).catch(e => { console.error('Error fetching goals:', e); throw e; }),
-        getDocs(collection(db, `users/${uid}/salarySlips`)).catch(e => { console.error('Error fetching salarySlips:', e); throw e; }),
-        getDoc(doc(db, `users/${uid}/settings/finance`)).catch(e => { console.error('Error fetching settings/finance:', e); throw e; }),
-        getDoc(doc(db, `users/${uid}/profile/info`)).catch(e => { console.error('Error fetching profile/info:', e); throw e; })
+        safeGetDocs(collection(db, `users/${uid}/students`)),
+        safeGetDocs(collection(db, `users/${uid}/classes`)),
+        safeGetDocs(collection(db, `users/${uid}/transactions`)),
+        safeGetDocs(collection(db, `users/${uid}/financeHistory`)),
+        safeGetDocs(collection(db, `users/${uid}/goals`)),
+        safeGetDocs(collection(db, `users/${uid}/salarySlips`)),
+        safeGetDoc(doc(db, `users/${uid}/settings/finance`)),
+        safeGetDoc(doc(db, `users/${uid}/profile/info`))
       ]);
       console.log('Successfully fetched all data snaps');
       
@@ -1924,7 +1950,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.20.7</span>
+            <span>Version v1.21.4</span>
           </div>
         </footer>
       </main>

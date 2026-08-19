@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Student } from '../types';
-import { User, BookOpen, CreditCard, AlertCircle } from 'lucide-react';
+import { User, BookOpen, CreditCard, AlertCircle, Palette, Sparkles, Check, Calendar } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
@@ -8,6 +8,7 @@ import { Input } from './ui/Input';
 import { Select } from './ui/Select';
 import { Textarea } from './ui/Textarea';
 import { soundEffects } from '../utils/soundEffects';
+import { PASTEL_PALETTE, getPastelColorConfig } from './StudentManagementUtils';
 
 interface Props {
   editingId: string | null;
@@ -335,19 +336,89 @@ export default function StudentForm({ editingId, initialData, students, onClose,
                 onChange={e => setFormData({...formData, goal: e.target.value})}
               />
             </div>
-            <div className="sm:col-span-2 mt-1">
-              <label className="block text-xs font-medium text-sky-700/80 mb-2">Goal Card Color</label>
-              <div className="flex flex-wrap gap-2">
-                {['#D0E8FF', '#D1F2EB', '#D4EFDF', '#FCF3CF', '#FDEBD0', '#FAE5D3', '#FADBD8', '#E8DAEF', '#D7BDE2', '#F5B7B1', '#E5E7E9', '#E6E2D3'].map(color => (
-                  <button
-                    key={color}
-                    type="button"
-                    onClick={() => setFormData({...formData, targetColor: color})}
-                    className={`w-6 h-6 rounded-full border-2 transition-all ${formData.targetColor === color ? 'border-sky-600 scale-110 shadow-sm' : 'border-transparent hover:scale-110'}`}
-                    style={{ backgroundColor: color }}
-                    title={color}
+            <div className="sm:col-span-2 mt-2 bg-white/70 p-3.5 rounded-2xl border border-sky-100 shadow-2xs">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-sky-950">
+                  <Palette className="w-3.5 h-3.5 text-sky-600" />
+                  Màu sắc Pastel đại diện (Google Calendar & Avatar)
+                </label>
+                <span className="text-[11px] font-semibold text-sky-700/80">
+                  Tự động đồng bộ màu Google Calendar
+                </span>
+              </div>
+
+              {/* Pastel Swatches Grid */}
+              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 mb-3">
+                {PASTEL_PALETTE.map(pastel => {
+                  const isSelected = formData.targetColor?.toLowerCase() === pastel.hex.toLowerCase();
+                  return (
+                    <button
+                      key={pastel.id}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, targetColor: pastel.hex })}
+                      className={`relative flex items-center justify-center p-2 rounded-xl border-2 transition-all cursor-pointer ${
+                        isSelected
+                          ? 'border-sky-600 scale-105 shadow-sm ring-2 ring-sky-200'
+                          : 'border-slate-200/80 hover:border-slate-300 hover:scale-102'
+                      }`}
+                      style={{ backgroundColor: pastel.hex }}
+                      title={`${pastel.name} - Google Calendar Code: ${pastel.colorId}`}
+                    >
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span className="w-2.5 h-2.5 rounded-full border border-black/10" style={{ backgroundColor: pastel.lightHex }} />
+                        {isSelected && (
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/10 rounded-[10px]">
+                            <Check className="w-4 h-4 text-slate-800 stroke-[3]" />
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Custom Color Input & Live Preview */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2.5 border-t border-sky-100/80">
+                <div className="flex items-center gap-2">
+                  <div className="relative flex items-center">
+                    <input
+                      type="color"
+                      value={formData.targetColor || '#A0C4FF'}
+                      onChange={e => setFormData({ ...formData, targetColor: e.target.value })}
+                      className="w-8 h-8 rounded-lg cursor-pointer border border-slate-300 p-0.5 bg-white"
+                      title="Chọn màu pastel tùy thích"
+                    />
+                  </div>
+                  <Input
+                    type="text"
+                    value={formData.targetColor || ''}
+                    onChange={e => setFormData({ ...formData, targetColor: e.target.value })}
+                    placeholder="#A0C4FF"
+                    className="w-28 h-8 text-xs font-mono py-1 px-2 uppercase"
                   />
-                ))}
+                  <span className="text-xs text-slate-500 font-medium hidden sm:inline">Màu tùy chỉnh (HEX)</span>
+                </div>
+
+                {/* Live Preview Tag */}
+                {(() => {
+                  const activeConfig = getPastelColorConfig(formData.targetColor);
+                  return (
+                    <div 
+                      className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold shadow-2xs self-start sm:self-auto transition-all"
+                      style={{
+                        backgroundColor: activeConfig.lightHex || `${formData.targetColor}20`,
+                        borderColor: activeConfig.borderHex || `${formData.targetColor}50`,
+                        color: activeConfig.textHex || '#1e293b'
+                      }}
+                    >
+                      <span 
+                        className="w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs border border-white" 
+                        style={{ backgroundColor: formData.targetColor || '#A0C4FF' }} 
+                      />
+                      <span>Xem trước thẻ & Lịch: {formData.firstName || 'Học viên'}</span>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
