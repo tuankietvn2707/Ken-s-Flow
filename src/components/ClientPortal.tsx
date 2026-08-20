@@ -563,8 +563,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
           
           <div className="flex items-center justify-between w-full md:w-auto">
             <div className="flex items-center gap-2.5">
-              <div className="bg-sky-500 text-white p-1.5 rounded-lg shadow-sm">
-                <Wallet className="w-5 h-5" />
+              <div className="p-0.5 rounded-xl shadow-xs border border-sky-100 bg-white overflow-hidden">
+                <img src="/icon.svg" alt="TutorFlow Logo" className="w-7 h-7 rounded-lg object-contain" />
               </div>
               <div className="text-left flex items-center gap-2">
                 <span className="font-extrabold text-[22px] tracking-tight text-slate-900 bg-gradient-to-r from-sky-500 to-teal-500 bg-clip-text text-transparent">
@@ -1315,7 +1315,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.21.4</span>
+          <span>Version v1.21.5</span>
         </div>
       </footer>
 
@@ -1567,7 +1567,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
           <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.21.4</span>
+            <span>Version v1.21.5</span>
           </div>
         </footer>
 
@@ -1698,7 +1698,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.21.4</span>
+          <span>Version v1.21.5</span>
         </div>
       </footer>
 

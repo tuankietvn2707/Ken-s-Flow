@@ -1476,13 +1476,13 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           
           {/* LEFT: Logo & Brand */}
           <div className="flex items-center gap-2 shrink-0 md:w-1/4 justify-start">
-            <div className={`p-1.5 rounded-xl shadow-xs border ${
-              isNationalDayActive ? 'bg-[#ffff00] border-[#ffc107]' : 'bg-sky-50 border-sky-200'
+            <div className={`p-1 rounded-xl shadow-xs border overflow-hidden ${
+              isNationalDayActive ? 'bg-[#ffff00] border-[#ffc107] p-1.5' : 'bg-white border-sky-100'
             }`}>
               {isNationalDayActive ? (
                 <SharpStar className="w-5 h-5 text-[#da251d] fill-[#da251d] animate-pulse" />
               ) : (
-                <Wallet className="w-5 h-5 text-sky-500 animate-pulse" />
+                <img src="/icon.svg" alt="TutorFlow Logo" className="w-6 h-6 rounded-lg object-contain" />
               )}
             </div>
             <div className="text-left hidden md:block">
@@ -2478,7 +2478,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.21.4</span>
+          <span>Version v1.21.5</span>
         </div>
       </footer>
 

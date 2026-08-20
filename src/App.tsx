@@ -1418,17 +1418,22 @@ export default function App() {
               transition={{ duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94] }}
               className="flex flex-col items-center justify-center relative z-10"
             >
-              <div className="bg-sky-500 text-white p-4 rounded-2xl shadow-lg mb-6 ring-4 ring-sky-100 relative">
+              <div className="relative mb-6">
                 <motion.div
                   animate={{ 
-                    rotate: [0, 10, -10, 0],
-                    scale: [1, 1.1, 1]
+                    rotate: [0, 4, -4, 0],
+                    scale: [1, 1.04, 1]
                   }}
-                  transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                  transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                  className="relative z-10"
                 >
-                  <Wallet className="w-12 h-12" />
+                  <img 
+                    src="/icon.svg" 
+                    alt="TutorFlow Logo" 
+                    className="w-20 h-20 rounded-[22px] shadow-2xl shadow-indigo-500/25 ring-4 ring-white/80" 
+                  />
                 </motion.div>
-                <div className="absolute inset-0 bg-sky-400  opacity-50 -z-10 rounded-full"></div>
+                <div className="absolute inset-0 bg-sky-400 blur-xl opacity-40 -z-10 rounded-full"></div>
               </div>
               
               <div className="h-28 flex items-center justify-center mb-0 overflow-visible relative">
@@ -1950,7 +1955,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.21.4</span>
+            <span>Version v1.21.5</span>
           </div>
         </footer>
       </main>

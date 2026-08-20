@@ -30,12 +30,14 @@ if (isSharedPath) {
         description: "Cổng thông tin học viên TutorFlow",
         start_url: window.location.pathname + window.location.search,
         display: "standalone",
-        background_color: "#ffffff",
-        theme_color: "#0ea5e9",
+        background_color: "#0f172a",
+        theme_color: "#1e1b4b",
         icons: [
-          { src: "/icon.svg", sizes: "192x192", type: "image/svg+xml" },
-          { src: "/icon.svg", sizes: "512x512", type: "image/svg+xml" },
-          { src: "/logo.png", sizes: "512x512", type: "image/png" }
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+          { src: "/icon.svg", sizes: "512x512", type: "image/svg+xml" }
         ]
       };
       

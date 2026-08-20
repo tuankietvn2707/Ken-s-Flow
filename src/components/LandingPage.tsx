@@ -153,9 +153,9 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
           <div className="flex items-center gap-3">
             <motion.div 
               whileHover={{ rotate: 12, scale: 1.08 }}
-              className="bg-gradient-to-tr from-sky-500 via-indigo-600 to-teal-500 text-white p-2.5 rounded-2xl shadow-lg shadow-sky-500/25 ring-1 ring-white/50"
+              className="p-0.5 rounded-2xl shadow-lg shadow-sky-500/25 ring-1 ring-white/50 overflow-hidden"
             >
-              <GraduationCap className="w-6 h-6" />
+              <img src="/icon.svg" alt="TutorFlow Logo" className="w-9 h-9 rounded-xl object-contain" />
             </motion.div>
             <div className="flex flex-col">
               <span className="font-extrabold text-xl tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-sky-700 bg-clip-text text-transparent">
@@ -167,7 +167,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
             {/* Version Badge */}
             <div className="hidden sm:flex items-center gap-1.5 ml-3 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>v1.19.9</span>
+              <span>v1.21.5</span>
             </div>
           </div>
 
@@ -1108,7 +1108,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
       <footer className="bg-white border-t border-slate-200 py-8 px-4 sm:px-8 text-xs font-semibold text-slate-500">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <GraduationCap className="w-5 h-5 text-sky-600" />
+            <img src="/icon.svg" alt="TutorFlow Logo" className="w-5 h-5 rounded-md object-contain" />
             <span className="font-extrabold text-slate-900">TutorFlow Platform</span>
             <span>© 2026. Tất cả quyền lợi được bảo lưu.</span>
           </div>
@@ -1116,7 +1116,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-100 border border-slate-200 rounded-full select-none text-slate-700">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Version v1.21.4</span>
+              <span>Version v1.21.5</span>
             </div>
           </div>
         </div>
