@@ -380,7 +380,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   const handleCreateStickyNoteOnPage = (pageNum: number, e: React.MouseEvent<HTMLDivElement>) => {
     if (activeTool !== 'sticky') return;
     const target = e.target as HTMLElement;
-    if (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON' || target.closest('button')) return;
+    if (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON' || target.closest('button') || target.closest('.sticky-note')) return;
     
     const rect = e.currentTarget.getBoundingClientRect();
     const xPct = Math.max(2, Math.min(75, ((e.clientX - rect.left) / rect.width) * 100));
@@ -1169,6 +1169,34 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                       <div>
                         <div className="font-black text-xs text-slate-900 group-hover:text-rose-700">Xúc Xắc</div>
                         <div className="text-[10px] text-slate-500">Chia nhóm game</div>
+                      </div>
+                    </button>
+
+                    {/* 7. Reading Ruler */}
+                    <button
+                      onClick={() => { setIsReadingRulerActive(true); setIsToolsMenuOpen(false); }}
+                      className="p-2 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200/70 hover:border-orange-300 text-left transition-all cursor-pointer flex items-center gap-2 group"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                        <Move className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-black text-xs text-slate-900 group-hover:text-orange-700">Thước Kẻ</div>
+                        <div className="text-[10px] text-slate-500">Dẫn đọc tập trung</div>
+                      </div>
+                    </button>
+
+                    {/* 8. Curtain */}
+                    <button
+                      onClick={() => { setIsCurtainActive(true); setIsToolsMenuOpen(false); }}
+                      className="p-2 rounded-xl bg-slate-50 hover:bg-slate-200 border border-slate-200/70 hover:border-slate-400 text-left transition-all cursor-pointer flex items-center gap-2 group"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                        <EyeOff className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-black text-xs text-slate-900 group-hover:text-slate-800">Rèm Che</div>
+                        <div className="text-[10px] text-slate-500">Che đáp án/nội dung</div>
                       </div>
                     </button>
                   </div>

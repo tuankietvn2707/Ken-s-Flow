@@ -141,11 +141,11 @@ export const TeachingTimerModal: React.FC<TimerModalProps> = ({ isOpen, onClose 
   if (!isOpen) return null;
 
   return (
-    <div className={`fixed z-50 transition-all ${isMinimized ? 'bottom-4 right-4' : 'inset-0 flex items-center justify-center bg-slate-900/30 backdrop-blur-xs p-4'}`}>
+    <div className={`fixed z-50 transition-all pointer-events-none ${isMinimized ? 'bottom-4 right-4' : 'bottom-20 right-6 flex items-end justify-end p-4'}`}>
       <motion.div 
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className={`bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 ${isMinimized ? 'w-64 p-3 border-2 border-sky-400' : 'w-full max-w-sm'}`}
+        initial={{ scale: 0.9, opacity: 0, y: 20 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        className={`bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 pointer-events-auto ${isMinimized ? 'w-64 p-3 border-2 border-sky-400' : 'w-full max-w-sm'}`}
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2 font-bold text-slate-800 text-sm">
@@ -298,11 +298,11 @@ export const RandomStudentPickerModal: React.FC<StudentPickerModalProps> = ({ is
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div className="fixed bottom-20 right-6 z-50 flex items-end justify-end p-4 pointer-events-none">
       <motion.div 
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-full max-w-md space-y-4"
+        initial={{ scale: 0.9, opacity: 0, y: 20 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-[360px] space-y-4 pointer-events-auto"
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2 font-bold text-slate-800 text-sm">
@@ -396,11 +396,11 @@ export const RewardScoresModal: React.FC<RewardScoresModalProps> = ({ isOpen, on
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div className="fixed bottom-20 right-6 z-50 flex items-end justify-end p-4 pointer-events-none">
       <motion.div 
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-full max-w-md space-y-4 max-h-[85vh] flex flex-col"
+        initial={{ scale: 0.9, opacity: 0, y: 20 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-[360px] space-y-4 max-h-[85vh] flex flex-col pointer-events-auto"
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-2 font-bold text-slate-800 text-sm">
@@ -508,12 +508,12 @@ export const ReadingRulerOverlay: React.FC<ReadingRulerProps> = ({ active, onClo
 
   return (
     <div 
-      className="fixed inset-x-0 z-40 pointer-events-auto select-none"
+      className="fixed inset-x-0 z-40 pointer-events-none select-none h-0"
       style={{ top: `${topPos}px` }}
     >
       <div 
         onMouseDown={() => setIsDragging(true)}
-        className="w-full h-14 bg-amber-400/25 border-y-2 border-amber-500/80 shadow-md backdrop-blur-[1px] flex items-center justify-between px-6 cursor-grab active:cursor-grabbing group transition-colors hover:bg-amber-400/35"
+        className="w-full h-14 bg-amber-400/25 border-y-2 border-amber-500/80 shadow-md backdrop-blur-[1px] flex items-center justify-between px-6 cursor-grab active:cursor-grabbing group transition-colors hover:bg-amber-400/35 pointer-events-auto"
       >
         <div className="flex items-center gap-2 bg-amber-500 text-slate-950 px-2.5 py-1 rounded-full text-[10px] font-black tracking-wide shadow-xs">
           <Move className="w-3 h-3" />
@@ -522,7 +522,7 @@ export const ReadingRulerOverlay: React.FC<ReadingRulerProps> = ({ active, onClo
 
         <button
           onClick={onClose}
-          className="w-6 h-6 rounded-full bg-slate-900/60 hover:bg-slate-900 text-white flex items-center justify-center cursor-pointer"
+          className="w-6 h-6 rounded-full bg-slate-900/60 hover:bg-slate-900 text-white flex items-center justify-center cursor-pointer pointer-events-auto"
           title="Tắt thước kẻ"
         >
           <X className="w-3.5 h-3.5" />
@@ -566,7 +566,7 @@ export const ClassroomCurtainOverlay: React.FC<ClassroomCurtainProps> = ({ activ
 
   return (
     <div 
-      className="fixed inset-x-0 top-12 z-35 bg-slate-900/90 text-white flex flex-col justify-between shadow-2xl backdrop-blur-md transition-all select-none"
+      className="fixed inset-x-0 top-12 z-35 bg-slate-900/90 text-white flex flex-col justify-between shadow-2xl backdrop-blur-md transition-all select-none pointer-events-auto"
       style={{ height: `${curtainHeight}px` }}
     >
       <div className="p-4 flex items-center justify-between">
@@ -574,14 +574,14 @@ export const ClassroomCurtainOverlay: React.FC<ClassroomCurtainProps> = ({ activ
           <EyeOff className="w-4 h-4 text-sky-400" />
           <span>Rèm che nội dung & đáp án bài học</span>
         </div>
-        <button onClick={onClose} className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">
+        <button onClick={onClose} className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer pointer-events-auto">
           <X className="w-4 h-4" />
         </button>
       </div>
 
       <div 
         onMouseDown={() => setIsDragging(true)}
-        className="w-full h-8 bg-sky-600 hover:bg-sky-500 cursor-row-resize flex items-center justify-center gap-2 text-[11px] font-bold text-white shadow-lg"
+        className="w-full h-8 bg-sky-600 hover:bg-sky-500 cursor-row-resize flex items-center justify-center gap-2 text-[11px] font-bold text-white shadow-lg pointer-events-auto"
       >
         <Move className="w-3.5 h-3.5 rotate-90" />
         <span>Kéo để che hoặc mở dần đáp án</span>
@@ -646,11 +646,11 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ isOpen, onClos
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
       <motion.div 
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        className="bg-white border border-slate-200 rounded-3xl shadow-2xl w-full max-w-4xl h-[80vh] flex flex-col overflow-hidden"
+        className="bg-white border border-slate-200 rounded-3xl shadow-2xl w-full max-w-4xl h-[80vh] flex flex-col overflow-hidden pointer-events-auto"
       >
         {/* HEADER TOOLBAR */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50 shrink-0">
@@ -767,11 +767,11 @@ export const TextToSpeechModal: React.FC<TtsModalProps> = ({ isOpen, onClose }) 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div className="fixed bottom-20 right-6 z-50 flex items-end justify-end p-4 pointer-events-none">
       <motion.div 
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-full max-w-md space-y-4"
+        initial={{ scale: 0.9, opacity: 0, y: 20 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-[360px] space-y-4 pointer-events-auto"
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2 font-bold text-slate-800 text-sm">
@@ -905,11 +905,11 @@ export const DiceAndTeamsModal: React.FC<DiceAndTeamsModalProps> = ({ isOpen, on
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div className="fixed bottom-20 right-6 z-50 flex items-end justify-end p-4 pointer-events-none">
       <motion.div 
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-full max-w-md space-y-4 max-h-[85vh] flex flex-col"
+        initial={{ scale: 0.9, opacity: 0, y: 20 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-[360px] space-y-4 max-h-[85vh] flex flex-col pointer-events-auto"
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-2 font-bold text-slate-800 text-sm">
@@ -1029,7 +1029,7 @@ export const StickyNotesLayer: React.FC<StickyNotesProps> = ({
         return (
           <div
             key={note.id}
-            className={`absolute z-25 p-2.5 rounded-xl border shadow-lg w-40 text-xs space-y-1.5 transition-transform duration-100 group ${bgColors[note.color] || bgColors.yellow}`}
+            className={`sticky-note absolute z-25 p-2.5 rounded-xl border shadow-lg w-40 text-xs space-y-1.5 transition-transform duration-100 group ${bgColors[note.color] || bgColors.yellow}`}
             style={{ left: `${note.x}%`, top: `${note.y}%` }}
           >
             <div className="flex items-center justify-between pb-1 border-b border-black/10">
