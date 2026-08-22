@@ -149,37 +149,39 @@ export function detectBlanksFromText(text: string, pageNumber: number): Flipbook
 
 /**
  * Smart Auto Table of Contents Generator from Book Content & Page Headings
+ * High-accuracy multi-tier heuristic recognition for Units, Sub-units, Lessons, and Chapters
  */
 export function autoGenerateTableOfContents(pages: { pageNumber: number; textContent?: string; title?: string }[]): FlipbookTOCItem[] {
   const tocList: FlipbookTOCItem[] = [];
-  const addedTitles = new Set<string>();
+  const addedKeys = new Set<string>();
 
   if (!pages || pages.length === 0) return tocList;
 
-  // 1. Scan only introductory pages (pages 1 to 8) for explicit "Contents" / "Table of Contents" / "Mục lục"
-  const introPages = pages.slice(0, Math.min(8, pages.length));
+  // 1. Scan introductory pages (pages 1 to 12) for explicit "Contents" / "Table of Contents" / "Mục lục"
+  const introPages = pages.slice(0, Math.min(12, pages.length));
   
   for (const p of introPages) {
     const text = p.textContent || '';
     if (!text) continue;
 
-    const firstFewLines = text.split(/[\r\n]+/).slice(0, 4).join(' ');
+    const firstFewLines = text.split(/[\r\n]+/).slice(0, 5).join(' ');
     const isContentsHeader = /^(contents|table of contents|mục lục|danh mục|bảng mục lục|table des matières)\b/i.test(firstFewLines.trim());
     
     if (isContentsHeader) {
       const rawLines = text.split(/[\r\n]+/);
       for (const rawLine of rawLines) {
         const trimmed = rawLine.trim();
-        if (!trimmed || trimmed.length < 5) continue;
+        if (!trimmed || trimmed.length < 4) continue;
 
         // Skip heading itself or generic boilerplate
         if (/^(contents|table of contents|mục lục|page|trang|unit|lesson)$/i.test(trimmed)) continue;
 
-        // Match structured entries: "Unit 1: Friends ... 6", "1. Introduction ..... 4", "Chương 1: Tổng quan (trang 10)"
+        // Match structured entries: "Unit 1: Friends ... 6", "1.1 Meeting people ... 6", "6.3 Has each flat got a kitchen? ... 60", "1. Introduction ..... 4", "Chương 1: Tổng quan (trang 10)"
         const patterns = [
-          /^((?:Unit|Lesson|Chapter|Chương|Bài|Module|Part|Phần|Topic|Review)\s+\d+[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\:\-\,\'\"\(\)\?\/&]+?)(?:[\.·\s\-–—_…]{2,}|\s+(?:trang|page|p\.?)\s*|\s{2,})(\d{1,4})$/i,
+          /^((?:Starter\s+Unit|Unit\s+\d+|Lesson\s+\d+|Chapter\s+[0-9IVXLCDM]+|Chương\s+[0-9IVXLCDM]+|Bài\s+\d+|Module\s+\d+|Part\s+[0-9IVXLCDM|A-Z]+|Phần\s+[0-9IVXLCDM|A-Z]+|Topic\s+\d+|Review\s+\d+)[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\:\-\,\'\"\(\)\?\/&]+?)(?:[\.·\s\-–—_…]{2,}|\s+(?:trang|page|p\.?)\s*|\s{2,})(\d{1,4})$/i,
+          /^(\d+\.\d+\s+[A-Za-z0-9À-ỹ\s\:\-\,\'\"\(\)\?\/&]+?)(?:[\.·\s\-–—_…]{2,}|\s+(?:trang|page|p\.?)\s*|\s{2,})(\d{1,4})$/i,
           /^(\d+[\.\:\-]\s*[A-Za-z0-9À-ỹ\s\:\-\,\'\"\(\)\?\/&]+?)(?:[\.·\s\-–—_…]{2,}|\s+(?:trang|page|p\.?)\s*)(\d{1,4})$/i,
-          /^([A-Za-zÀ-ỹ][A-Za-z0-9À-ỹ\s\:\-\,\'\"\(\)\?\/&]{3,60}?)(?:[\.·\-–—_…]{2,}|\s+(?:trang|page|p\.?)\s*)(\d{1,4})$/i
+          /^([A-Za-zÀ-ỹ][A-Za-z0-9À-ỹ\s\:\-\,\'\"\(\)\?\/&]{3,65}?)(?:[\.·\-–—_…]{2,}|\s+(?:trang|page|p\.?)\s*)(\d{1,4})$/i
         ];
 
         for (const pattern of patterns) {
@@ -189,24 +191,25 @@ export function autoGenerateTableOfContents(pages: { pageNumber: number; textCon
             rawTitle = rawTitle.replace(/^[\.\-\—\_\s]+/, '').replace(/[\.\-\—\_\s]+$/, '').trim();
             const pageNum = parseInt(match[2], 10);
 
-            // Filter out common false positives (e.g. sentences with question marks or instructions)
+            // Filter out common non-title sentences
             if (
               rawTitle.length >= 3 && 
-              rawTitle.length <= 70 && 
+              rawTitle.length <= 80 && 
               pageNum >= 1 && 
               pageNum <= pages.length &&
-              !rawTitle.includes('?') &&
-              !/^(read|listen|look|write|match|complete|choose|ask|answer)\b/i.test(rawTitle)
+              !/^(read|listen|look|write|match|complete|choose|ask|answer|work\s+in|check\s+your)\b/i.test(rawTitle)
             ) {
-              const isSub = /^(bài|lesson|section|phần phụ|\d+\.\d+)/i.test(rawTitle);
+              const isMajorUnit = /^(unit\s+\d+|chapter\s+|chương\s+|part\s+|phần\s+|starter\s+unit|review\s+\d+)/i.test(rawTitle);
+              const isSubUnit = /^(\d+\.\d+|\b[1-9][A-D]\b|lesson\s+\d+|bài\s+\d+|section\s+)/i.test(rawTitle);
               const key = `${rawTitle.toLowerCase()}-${pageNum}`;
-              if (!addedTitles.has(key)) {
-                addedTitles.add(key);
+              
+              if (!addedKeys.has(key)) {
+                addedKeys.add(key);
                 tocList.push({
                   id: `toc-parsed-${tocList.length + 1}-${pageNum}`,
                   title: rawTitle,
                   pageNumber: pageNum,
-                  level: isSub ? 2 : 1
+                  level: isMajorUnit ? 1 : (isSubUnit ? 2 : 3)
                 });
               }
             }
@@ -217,52 +220,58 @@ export function autoGenerateTableOfContents(pages: { pageNumber: number; textCon
     }
   }
 
-  // 2. If TOC table wasn't found or was short, scan top headers of each page for Unit/Chapter markers
-  if (tocList.length < 3) {
-    const headingPatterns = [
-      /^(Unit\s+\d+[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,50})/i,
-      /^(Chapter\s+[0-9IVXLCDM]+[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,50})/i,
-      /^(Chương\s+[0-9IVXLCDM]+[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,50})/i,
-      /^(Bài\s+[0-9IVXLCDM\d]+[\:\.\-]\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,50})/i,
-      /^(Module\s+\d+[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,50})/i,
-      /^(Part\s+[0-9IVXLCDM|A-Z]+[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,50})/i,
-      /^(Phần\s+[0-9IVXLCDM|A-Z]+[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,50})/i,
-      /^(Review\s+\d+[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\(\)\,\'\"]{0,40})/i,
-      /^(Grammar\s+Reference[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i,
-      /^(Vocabulary\s+Builder[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i,
-      /^(Wordlist[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i,
-      /^(Audioscripts?[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i
-    ];
+  // 2. Scan top headers of every page for Unit/Chapter/Lesson markers (prominent headings in first 6 lines)
+  const headingPatterns = [
+    // Major Units & Chapters (Level 1)
+    { pattern: /^((?:Starter\s+Unit|UNIT\s+\d+|Unit\s+\d+|Chapter\s+[0-9IVXLCDM\d]+|Chương\s+[0-9IVXLCDM\d]+|Module\s+\d+|Part\s+[0-9IVXLCDM|A-Z]+|Phần\s+[0-9IVXLCDM|A-Z]+|Topic\s+\d+|Theme\s+\d+)[\:\.\-\—]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,60})/i, level: 1 },
+    { pattern: /^(Review\s+(?:and\s+Check\s+)?\d+(?:[\&\-]\d+)?[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\(\)\,\'\"]{0,40})/i, level: 1 },
+    { pattern: /^(Grammar\s+Reference[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 1 },
+    { pattern: /^(Vocabulary\s+(?:Builder|Bank)[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 1 },
+    { pattern: /^(Wordlist[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 1 },
+    { pattern: /^(Audioscripts?[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 1 },
 
-    for (const page of pages) {
-      const text = page.textContent || '';
-      if (!text) continue;
+    // Sub-units & Lessons (e.g. 6.3 Has each flat got a kitchen?, 1.1, 1A, Lesson 1, Bài 1) (Level 2)
+    { pattern: /^(\d+\.\d+\s+[A-Za-z0-9À-ỹ\s\:\-\,\'\"\(\)\?\/&]{2,65})/i, level: 2 },
+    { pattern: /^((?:Unit\s+\d+\.\d+|Lesson\s+\d+|Bài\s+\d+|Section\s+[A-Z0-9]+|[1-9][A-D])[\:\.\-\—]?\s*[A-Za-z0-9À-ỹ\s\,\'\"\(\)\?\/&]{0,60})/i, level: 2 },
 
-      // Scan ONLY the first 3 lines of the page
-      const topLines = text.split(/[\r\n]+/).slice(0, 3);
-      for (const line of topLines) {
-        const cleanLine = line.trim();
-        if (cleanLine.length < 3) continue;
+    // Skills & Focus topics (Level 3)
+    { pattern: /^(Grammar\s+\&\s+Speaking[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 3 },
+    { pattern: /^(Listening\s+\&\s+Vocabulary[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 3 },
+    { pattern: /^(Reading\s+\&\s+Writing[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 3 },
+    { pattern: /^(Speaking\s+\&\s+Listening[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 3 }
+  ];
 
-        for (const pattern of headingPatterns) {
-          const match = cleanLine.match(pattern);
-          if (match) {
-            let title = match[1].trim().replace(/[\r\n]+/g, ' ');
-            if (title.length > 55) title = title.substring(0, 52) + '...';
-            
-            const key = title.toLowerCase();
-            if (!addedTitles.has(key)) {
-              addedTitles.add(key);
-              const isSub = /^(bài|lesson|review)/i.test(title);
-              tocList.push({
-                id: `toc-head-${page.pageNumber}-${tocList.length + 1}`,
-                title,
-                pageNumber: page.pageNumber,
-                level: isSub ? 2 : 1
-              });
-            }
-            break;
+  for (const page of pages) {
+    const text = page.textContent || '';
+    if (!text) continue;
+
+    // Scan the first 8 lines of each page
+    const topLines = text.split(/[\r\n]+/).slice(0, 8);
+    for (const line of topLines) {
+      const cleanLine = line.trim();
+      if (cleanLine.length < 3) continue;
+
+      for (const item of headingPatterns) {
+        const match = cleanLine.match(item.pattern);
+        if (match) {
+          let title = match[1].trim().replace(/[\r\n]+/g, ' ');
+          if (title.length > 65) title = title.substring(0, 63) + '...';
+          
+          const key = `${title.toLowerCase()}-${page.pageNumber}`;
+          const titleOnlyKey = title.toLowerCase();
+          
+          // Avoid duplicate headers on same page or immediate consecutive repeats
+          if (!addedKeys.has(key) && !addedKeys.has(titleOnlyKey)) {
+            addedKeys.add(key);
+            addedKeys.add(titleOnlyKey);
+            tocList.push({
+              id: `toc-head-${page.pageNumber}-${tocList.length + 1}`,
+              title,
+              pageNumber: page.pageNumber,
+              level: item.level
+            });
           }
+          break;
         }
       }
     }
@@ -283,10 +292,65 @@ export function autoGenerateTableOfContents(pages: { pageNumber: number; textCon
     }
   }
 
-  // Sort TOC sequentially by pageNumber
-  tocList.sort((a, b) => a.pageNumber - b.pageNumber);
+  // Sort TOC sequentially by pageNumber, then by level
+  tocList.sort((a, b) => {
+    if (a.pageNumber !== b.pageNumber) return a.pageNumber - b.pageNumber;
+    return (a.level || 1) - (b.level || 1);
+  });
 
   return tocList;
+}
+
+/**
+ * AI-powered High Precision Table of Contents Generator (Unit 1, Unit 2, 6.3, Sub-lessons)
+ * Calls Gemini server endpoint /api/generate-material-toc with fallback to local heuristic
+ */
+export async function generateAiTableOfContents(
+  pages: { pageNumber: number; textContent?: string; title?: string }[],
+  materialTitle?: string
+): Promise<FlipbookTOCItem[]> {
+  if (!pages || pages.length === 0) return [];
+
+  try {
+    // Select informative sample pages: All pages (or top 150 pages), taking first 350 chars of each
+    const pagesSample = pages.slice(0, 150).map(p => ({
+      pageNumber: p.pageNumber,
+      textSample: (p.textContent || p.title || '').trim().substring(0, 350)
+    })).filter(p => p.textSample.length > 0);
+
+    if (pagesSample.length === 0) {
+      return autoGenerateTableOfContents(pages);
+    }
+
+    const response = await fetch('/api/generate-material-toc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        materialTitle: materialTitle || 'Giáo trình tài liệu',
+        totalPages: pages.length,
+        pagesSample
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`AI TOC server returned status ${response.status}`);
+    }
+
+    const data = await response.json();
+    if (data.toc && Array.isArray(data.toc) && data.toc.length > 0) {
+      return data.toc.map((item: any, idx: number) => ({
+        id: item.id || `toc-ai-${idx + 1}-${item.pageNumber || 1}`,
+        title: item.title || `Mục ${idx + 1}`,
+        pageNumber: Math.max(1, Math.min(pages.length, parseInt(item.pageNumber, 10) || 1)),
+        level: item.level ? Math.max(1, Math.min(3, parseInt(item.level, 10) || 1)) : 1
+      }));
+    }
+  } catch (err) {
+    console.warn('AI TOC generation fallback to heuristic scanner:', err);
+  }
+
+  // Fallback to enhanced local regex scanner
+  return autoGenerateTableOfContents(pages);
 }
 
 export async function convertPdfToPages(

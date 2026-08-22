@@ -843,6 +843,68 @@ Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC �
   }
 });
 
+// AI Tự động nhận diện và phân cấp mục lục giáo trình (Unit 1, Unit 2, Unit Title, 6.3, Sub-lessons, Page Numbers)
+app.post("/api/generate-material-toc", async (req, res) => {
+  try {
+    const { materialTitle, pagesSample, totalPages } = req.body;
+    if (!Array.isArray(pagesSample) || pagesSample.length === 0) {
+      return res.status(400).json({ error: "Dữ liệu mẫu trang sách không hợp lệ" });
+    }
+
+    const prompt = `Bạn là chuyên gia phân tích cấu trúc giáo trình sư phạm và sách giáo khoa chuẩn quốc tế (như Oxford Navigate, English File, Cambridge, Family and Friends, SGK Tiếng Anh, Toán, Khoa học...).
+Giáo trình: "${materialTitle || 'Tài liệu học tập'}" (Tổng cộng ${totalPages || pagesSample.length} trang).
+
+Dưới đây là trích xuất tiêu đề và văn bản mở đầu của các trang trong sách:
+${pagesSample.map((p: any) => `[Trang ${p.pageNumber}]: ${String(p.textSample || '').replace(/\s+/g, ' ').substring(0, 280)}`).join('\n')}
+
+NHIỆM VỤ CỦA BẠN:
+1. Nhận diện các Đại mục / Thư mục / Chương / Unit chính (Ví dụ: "Starter Unit", "Unit 1: Friends and Family", "Unit 2: Places and Buildings", "Chương 1: Khái niệm cơ bản", "Chapter 3: Thermodynamics", "Review 1", "Grammar Reference", "Wordlist", "Vocabulary Bank"...). Gán level = 1.
+2. Nhận diện các Bài học con / Phân mục / Section cụ thể (Ví dụ: "1.1 Meeting people", "1.2 Vocabulary", "6.1 In the city", "6.2 Places to live", "6.3 Has each flat got a kitchen?", "1A", "1B", "Reading & Writing", "Speaking & Listening", "Bài 1.1"...). Gán level = 2.
+3. Nếu có phân nhánh kỹ năng hoặc bài đọc nhỏ hơn, gán level = 3.
+4. Gán chính xác số trang bắt đầu (pageNumber) theo đúng nội dung thực tế xuất hiện trong tài liệu.
+5. Sắp xếp mảng tăng dần theo pageNumber. Bỏ qua các câu hướng dẫn bài tập thông thường không phải tiêu đề (như "Listen and repeat", "Work in pairs", "Complete the sentences").
+
+Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không có markdown hay ký tự thừa):
+[
+  {
+    "id": "toc-1",
+    "title": "Unit 1: Friends and Family",
+    "pageNumber": 4,
+    "level": 1
+  },
+  {
+    "id": "toc-2",
+    "title": "1.1 Meeting people",
+    "pageNumber": 4,
+    "level": 2
+  },
+  {
+    "id": "toc-3",
+    "title": "Unit 2: Places and Buildings",
+    "pageNumber": 16,
+    "level": 1
+  }
+]`;
+
+    const rawResult = await generateContentWithFallback({
+      prompt,
+      systemInstruction: "Bạn là chuyên gia sư phạm phân tích và trích xuất cấu trúc mục lục sách (Table of Contents / Units / Chapters) với độ chính xác cao nhất.",
+      responseJson: true
+    });
+
+    let cleanJson = rawResult.trim();
+    if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace(/^```json/, '').replace(/```$/, '').trim();
+    else if (cleanJson.startsWith('```')) cleanJson = cleanJson.replace(/^```/, '').replace(/```$/, '').trim();
+
+    const result = JSON.parse(cleanJson);
+    const tocItems = Array.isArray(result) ? result : (result.toc || result.items || []);
+    return res.json({ toc: tocItems });
+  } catch (error: any) {
+    console.error("Generate material TOC error:", error);
+    res.status(500).json({ error: error.message || "Lỗi khi AI nhận diện mục lục sách" });
+  }
+});
+
 async function startServer() {
   const PORT = 3000;
 

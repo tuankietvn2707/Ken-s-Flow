@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { TeachingMaterial, FlipbookPage, FlipbookAnnotation, FlipbookBookmark, Student, ClassSession, FlipbookFillableField, FlipbookTOCItem } from '../../types';
 import { saveTeachingMaterial } from './materialsStorage';
-import { autoGenerateTableOfContents, detectBlanksFromText, convertPdfToPages } from './pdfHelper';
+import { autoGenerateTableOfContents, generateAiTableOfContents, detectBlanksFromText, convertPdfToPages } from './pdfHelper';
 import { toast } from 'sonner';
 
 const leftPageFlipVariants: Variants = {
@@ -472,8 +472,41 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   };
 
   // -------------------------------------------------------------
-  // AUTO TABLE OF CONTENTS GENERATOR
+  // AUTO TABLE OF CONTENTS GENERATOR (AI + HEURISTIC)
   // -------------------------------------------------------------
+  const [isScanningAiToc, setIsScanningAiToc] = useState(false);
+
+  const handleAiGenerateTOC = async () => {
+    setIsScanningAiToc(true);
+    const toastId = toast.loading('AI đang phân tích cấu trúc Unit, bài học con & mục lục...');
+    try {
+      const aiToc = await generateAiTableOfContents(material.pages, material.title);
+      if (aiToc && aiToc.length > 0) {
+        setCurrentToc(aiToc);
+        const updatedMat = { ...material, toc: aiToc };
+        await saveTeachingMaterial(updatedMat);
+        if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+        toast.success(`✨ AI đã nhận diện thành công ${aiToc.length} mục giáo trình (Unit / Chapter)!`, { id: toastId });
+      } else {
+        const generated = autoGenerateTableOfContents(material.pages);
+        setCurrentToc(generated);
+        const updatedMat = { ...material, toc: generated };
+        await saveTeachingMaterial(updatedMat);
+        if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+        toast.success(`Đã tự động tạo ${generated.length} mục lục bài giảng!`, { id: toastId });
+      }
+    } catch (e) {
+      const generated = autoGenerateTableOfContents(material.pages);
+      setCurrentToc(generated);
+      const updatedMat = { ...material, toc: generated };
+      await saveTeachingMaterial(updatedMat);
+      if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+      toast.success(`Đã quét nhanh được ${generated.length} mục lục!`, { id: toastId });
+    } finally {
+      setIsScanningAiToc(false);
+    }
+  };
+
   const handleAutoGenerateTOC = () => {
     const generated = autoGenerateTableOfContents(material.pages);
     if (generated && generated.length > 0) {
@@ -1511,24 +1544,36 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
               {/* 🌟 1. TABLE OF CONTENTS (TỰ ĐỘNG TẠO THEO MỤC LỤC SÁCH) */}
               {activeSidebar === 'toc' && (
                 <div className="space-y-3">
-                  {/* Actions Header: Auto Generate + Manual Add */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={handleAutoGenerateTOC}
-                      className="flex-1 px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md shadow-sky-500/20"
-                      title="Tự động quét nội dung sách để tạo mục lục bài giảng"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Quét & Tạo Mục Lục Tự Động</span>
-                    </button>
+                  {/* Actions Header: AI Generate + Quick Scan + Manual Add */}
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={handleAiGenerateTOC}
+                        disabled={isScanningAiToc}
+                        className="flex-1 px-3 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md shadow-purple-600/25 disabled:opacity-50"
+                        title="AI nhận diện chính xác các Unit, Chapter và phân mục bài học"
+                      >
+                        <Sparkles className={`w-3.5 h-3.5 ${isScanningAiToc ? 'animate-spin' : ''}`} />
+                        <span>{isScanningAiToc ? 'AI đang phân tích...' : '✨ AI Quét Mục Lục'}</span>
+                      </button>
 
-                    <button
-                      onClick={() => setIsAddingTocItem(!isAddingTocItem)}
-                      className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer border border-slate-700"
-                      title="Thêm mục lục thủ công"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        onClick={handleAutoGenerateTOC}
+                        className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer border border-slate-700"
+                        title="Quét nhanh theo tiêu đề trang sách"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Quét nhanh</span>
+                      </button>
+
+                      <button
+                        onClick={() => setIsAddingTocItem(!isAddingTocItem)}
+                        className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer border border-slate-700"
+                        title="Thêm mục lục thủ công"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   {/* Add Manual Item Form */}
