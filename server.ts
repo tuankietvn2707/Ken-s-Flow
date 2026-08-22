@@ -116,7 +116,7 @@ async function generateContentWithFallback(options: GenerateOptions): Promise<st
       }
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.5-flash',
+        model: 'gemini-2.5-flash',
         contents,
         config: {
           systemInstruction: options.systemInstruction,
@@ -843,7 +843,7 @@ Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC �
   }
 });
 
-// AI Tự động nhận diện và phân cấp mục lục giáo trình (Unit 1, Unit 2, Unit Title, 6.3, Sub-lessons, Page Numbers)
+// AI Tự động nhận diện và phân cấp mục lục giáo trình chuẩn (Level 1: ALL-CAPS Unit/Chương, Level 2: Topic/Lesson rõ ràng, loại bỏ bài tập vụn vặt)
 app.post("/api/generate-material-toc", async (req, res) => {
   try {
     const { materialTitle, pagesSample, totalPages } = req.body;
@@ -851,44 +851,60 @@ app.post("/api/generate-material-toc", async (req, res) => {
       return res.status(400).json({ error: "Dữ liệu mẫu trang sách không hợp lệ" });
     }
 
-    const prompt = `Bạn là chuyên gia phân tích cấu trúc giáo trình sư phạm và sách giáo khoa chuẩn quốc tế (như Oxford Navigate, English File, Cambridge, Family and Friends, SGK Tiếng Anh, Toán, Khoa học...).
+    const prompt = `Bạn là chuyên gia phân tích cấu trúc sách giáo trình học thuật chuẩn quốc tế (như Oxford Navigate, English File, Cambridge, Family & Friends, SGK Tiếng Anh, Toán học...).
 Giáo trình: "${materialTitle || 'Tài liệu học tập'}" (Tổng cộng ${totalPages || pagesSample.length} trang).
 
-Dưới đây là trích xuất tiêu đề và văn bản mở đầu của các trang trong sách:
-${pagesSample.map((p: any) => `[Trang ${p.pageNumber}]: ${String(p.textSample || '').replace(/\s+/g, ' ').substring(0, 280)}`).join('\n')}
+Dưới đây là trích xuất văn bản tiêu đề và mở đầu từng trang trong sách:
+${pagesSample.map((p: any) => `[Trang ${p.pageNumber}]: ${String(p.textSample || '').replace(/\s+/g, ' ').substring(0, 320)}`).join('\n')}
 
-NHIỆM VỤ CỦA BẠN:
-1. Nhận diện các Đại mục / Thư mục / Chương / Unit chính (Ví dụ: "Starter Unit", "Unit 1: Friends and Family", "Unit 2: Places and Buildings", "Chương 1: Khái niệm cơ bản", "Chapter 3: Thermodynamics", "Review 1", "Grammar Reference", "Wordlist", "Vocabulary Bank"...). Gán level = 1.
-2. Nhận diện các Bài học con / Phân mục / Section cụ thể (Ví dụ: "1.1 Meeting people", "1.2 Vocabulary", "6.1 In the city", "6.2 Places to live", "6.3 Has each flat got a kitchen?", "1A", "1B", "Reading & Writing", "Speaking & Listening", "Bài 1.1"...). Gán level = 2.
-3. Nếu có phân nhánh kỹ năng hoặc bài đọc nhỏ hơn, gán level = 3.
-4. Gán chính xác số trang bắt đầu (pageNumber) theo đúng nội dung thực tế xuất hiện trong tài liệu.
-5. Sắp xếp mảng tăng dần theo pageNumber. Bỏ qua các câu hướng dẫn bài tập thông thường không phải tiêu đề (như "Listen and repeat", "Work in pairs", "Complete the sentences").
+QUY TẮC PHÂN CẤP & ĐỊNH DẠNG MỤC LỤC CHÍNH XÁC 100%:
+1. LEVEL 1 (UNIT LỚN / CHƯƠNG LỚN / PHẦN CHÍNH):
+   - BẮT BUỘC ĐỊNH DẠNG VIẾT HOA TOÀN BỘ (CAPSLOCK) TỰA ĐỀ LỚN.
+   - Ví dụ: "UNIT 1: FRIENDS AND FAMILY", "STARTER UNIT: HELLO", "UNIT 2: PLACES AND BUILDINGS", "CHƯƠNG 1: ĐẠI SỐ TUYẾN TÍNH", "REVIEW 1-2", "GRAMMAR REFERENCE", "VOCABULARY BANK", "WRITING BANK", "AUDIOSCRIPTS".
+   - Gán level = 1.
 
-Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không có markdown hay ký tự thừa):
+2. LEVEL 2 (TOPIC NHỎ / BÀI HỌC CON / BÀI GIẢNG CỤ THỂ):
+   - Định dạng chuẩn bài học (Title Case): Ví dụ "1.1 On business or on holiday?", "1.2 Where are you from?", "6.1 In the city", "6.3 Has each flat got a kitchen?", "Lesson 1: Introduction", "Phần 1.2: Phương trình bậc hai".
+   - Gán level = 2.
+
+3. QUY TẮC LỌC BỎ RÁC (TUYỆT ĐỐI TUÂN THỦ):
+   - TUYỆT ĐỐI KHÔNG LẤY các mã số bài tập nhỏ, câu hỏi hoặc yêu cầu làm bài như: "1a", "1b", "2a", "2b", "3c", "4d", "7a", "7b", "1/1)))", "1a 1/1))) Listen and read", "7a Complete the conversation...", "1a 1", "7a 1".
+   - TUYỆT ĐỐI KHÔNG LẤY các câu lệnh thông thường: "Listen and read", "Work in pairs", "Complete the table", "Write sentences", "Check your answers", "Grammar focus box".
+   - Mỗi trang bắt đầu của một bài học chỉ trích xuất duy nhất 1 tiêu đề chính (Unit hoặc Topic đại diện), KHÔNG lấy nhiều mục vụn vặt trên cùng một trang.
+
+4. Gán chính xác số trang bắt đầu (pageNumber) theo số trang thực tế trong tài liệu.
+
+Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không có giải thích, không có markdown):
 [
   {
     "id": "toc-1",
-    "title": "Unit 1: Friends and Family",
+    "title": "UNIT 1: FRIENDS AND FAMILY",
     "pageNumber": 4,
     "level": 1
   },
   {
     "id": "toc-2",
-    "title": "1.1 Meeting people",
+    "title": "1.1 On business or on holiday?",
     "pageNumber": 4,
     "level": 2
   },
   {
     "id": "toc-3",
-    "title": "Unit 2: Places and Buildings",
-    "pageNumber": 16,
+    "title": "1.2 Where are you from?",
+    "pageNumber": 8,
+    "level": 2
+  },
+  {
+    "id": "toc-4",
+    "title": "UNIT 2: PLACES AND BUILDINGS",
+    "pageNumber": 14,
     "level": 1
   }
 ]`;
 
     const rawResult = await generateContentWithFallback({
       prompt,
-      systemInstruction: "Bạn là chuyên gia sư phạm phân tích và trích xuất cấu trúc mục lục sách (Table of Contents / Units / Chapters) với độ chính xác cao nhất.",
+      systemInstruction: "Bạn là AI chuyên gia phân tích cấu trúc mục lục giáo trình sách giáo khoa (Table of Contents / Units / Lessons) với tiêu đề Level 1 viết hoa toàn bộ CAPSLOCK, phân cấp rõ ràng Unit lớn và Topic nhỏ, loại bỏ 100% các bài tập vụn vặt.",
       responseJson: true
     });
 
@@ -897,8 +913,43 @@ Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC �
     else if (cleanJson.startsWith('```')) cleanJson = cleanJson.replace(/^```/, '').replace(/```$/, '').trim();
 
     const result = JSON.parse(cleanJson);
-    const tocItems = Array.isArray(result) ? result : (result.toc || result.items || []);
-    return res.json({ toc: tocItems });
+    const rawTocItems: any[] = Array.isArray(result) ? result : (result.toc || result.items || []);
+
+    // Post-process: Filter out exercise artifacts and enforce uppercase on Level 1
+    const bannedPrefixes = /^(?:\d+[a-z]|\d+\/\d+|\b(?:listen|complete|work\s+with|practise|read|match|tick|circle|choose|write|check)\b)/i;
+    const sanitizedToc: any[] = [];
+    const seenTitles = new Set<string>();
+
+    for (let i = 0; i < rawTocItems.length; i++) {
+      const item = rawTocItems[i];
+      let title = String(item.title || '').trim().replace(/[\r\n]+/g, ' ');
+      if (!title || title.length < 3) continue;
+
+      // Filter out exercise numbers like "1a 1/1))) Listen and read", "7a 1", "2a"
+      if (bannedPrefixes.test(title) && !/^(?:unit|chapter|chương|lesson|bài\s+\d|\d+\.\d+)/i.test(title)) {
+        continue;
+      }
+
+      let level = parseInt(item.level, 10) || 2;
+      const isUnit = /^(?:unit\s+\d+|starter\s+unit|chapter\s+|chương\s+|module\s+|review\s+|grammar\s+reference|vocabulary\s+bank|wordlist|audioscripts?)/i.test(title);
+      if (isUnit) {
+        level = 1;
+        title = title.toUpperCase();
+      }
+
+      const dedupeKey = `${title.toLowerCase()}-${item.pageNumber}`;
+      if (!seenTitles.has(dedupeKey)) {
+        seenTitles.add(dedupeKey);
+        sanitizedToc.push({
+          id: item.id || `toc-${sanitizedToc.length + 1}-${item.pageNumber || 1}`,
+          title,
+          pageNumber: parseInt(item.pageNumber, 10) || 1,
+          level
+        });
+      }
+    }
+
+    return res.json({ toc: sanitizedToc });
   } catch (error: any) {
     console.error("Generate material TOC error:", error);
     res.status(500).json({ error: error.message || "Lỗi khi AI nhận diện mục lục sách" });

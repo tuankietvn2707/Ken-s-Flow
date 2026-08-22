@@ -222,7 +222,7 @@ export function autoGenerateTableOfContents(pages: { pageNumber: number; textCon
 
   // 2. Scan top headers of every page for Unit/Chapter/Lesson markers (prominent headings in first 6 lines)
   const headingPatterns = [
-    // Major Units & Chapters (Level 1)
+    // Major Units & Chapters (Level 1) - ALL CAPS
     { pattern: /^((?:Starter\s+Unit|UNIT\s+\d+|Unit\s+\d+|Chapter\s+[0-9IVXLCDM\d]+|Chương\s+[0-9IVXLCDM\d]+|Module\s+\d+|Part\s+[0-9IVXLCDM|A-Z]+|Phần\s+[0-9IVXLCDM|A-Z]+|Topic\s+\d+|Theme\s+\d+)[\:\.\-\—]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,60})/i, level: 1 },
     { pattern: /^(Review\s+(?:and\s+Check\s+)?\d+(?:[\&\-]\d+)?[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\(\)\,\'\"]{0,40})/i, level: 1 },
     { pattern: /^(Grammar\s+Reference[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 1 },
@@ -230,16 +230,13 @@ export function autoGenerateTableOfContents(pages: { pageNumber: number; textCon
     { pattern: /^(Wordlist[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 1 },
     { pattern: /^(Audioscripts?[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 1 },
 
-    // Sub-units & Lessons (e.g. 6.3 Has each flat got a kitchen?, 1.1, 1A, Lesson 1, Bài 1) (Level 2)
+    // Sub-units & Lessons (e.g. 6.3 Has each flat got a kitchen?, 1.1 On business or on holiday?, Lesson 1, Bài 1) (Level 2)
     { pattern: /^(\d+\.\d+\s+[A-Za-z0-9À-ỹ\s\:\-\,\'\"\(\)\?\/&]{2,65})/i, level: 2 },
-    { pattern: /^((?:Unit\s+\d+\.\d+|Lesson\s+\d+|Bài\s+\d+|Section\s+[A-Z0-9]+|[1-9][A-D])[\:\.\-\—]?\s*[A-Za-z0-9À-ỹ\s\,\'\"\(\)\?\/&]{0,60})/i, level: 2 },
-
-    // Skills & Focus topics (Level 3)
-    { pattern: /^(Grammar\s+\&\s+Speaking[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 3 },
-    { pattern: /^(Listening\s+\&\s+Vocabulary[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 3 },
-    { pattern: /^(Reading\s+\&\s+Writing[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 3 },
-    { pattern: /^(Speaking\s+\&\s+Listening[\:\.\-]?\s*[A-Za-z0-9À-ỹ\s\,\'\"]{0,40})/i, level: 3 }
+    { pattern: /^((?:Unit\s+\d+\.\d+|Lesson\s+\d+|Bài\s+\d+|Section\s+[A-Z0-9]+)[\:\.\-\—]?\s*[A-Za-z0-9À-ỹ\s\,\'\"\(\)\?\/&]{0,60})/i, level: 2 }
   ];
+
+  // Banned pattern regex to strictly exclude exercises like "1a", "2a 1", "7a Complete...", "1/1)))"
+  const bannedExerciseRegex = /^(?:\d+[a-z]|\d+\/\d+|\b(?:listen|complete|work\s+with|practise|read|match|tick|circle|choose|write|check|look\s+at)\b)/i;
 
   for (const page of pages) {
     const text = page.textContent || '';
@@ -247,15 +244,28 @@ export function autoGenerateTableOfContents(pages: { pageNumber: number; textCon
 
     // Scan the first 8 lines of each page
     const topLines = text.split(/[\r\n]+/).slice(0, 8);
+    let matchedOnThisPage = 0;
+
     for (const line of topLines) {
+      if (matchedOnThisPage >= 2) break; // Maximum 2 headers per page
       const cleanLine = line.trim();
       if (cleanLine.length < 3) continue;
+
+      // Skip lines that look like exercise items
+      if (bannedExerciseRegex.test(cleanLine) && !/^(?:unit|chapter|chương|lesson|bài\s+\d|\d+\.\d+)/i.test(cleanLine)) {
+        continue;
+      }
 
       for (const item of headingPatterns) {
         const match = cleanLine.match(item.pattern);
         if (match) {
           let title = match[1].trim().replace(/[\r\n]+/g, ' ');
           if (title.length > 65) title = title.substring(0, 63) + '...';
+
+          // Enforce CAPSLOCK on Level 1
+          if (item.level === 1) {
+            title = title.toUpperCase();
+          }
           
           const key = `${title.toLowerCase()}-${page.pageNumber}`;
           const titleOnlyKey = title.toLowerCase();
@@ -270,6 +280,7 @@ export function autoGenerateTableOfContents(pages: { pageNumber: number; textCon
               pageNumber: page.pageNumber,
               level: item.level
             });
+            matchedOnThisPage++;
           }
           break;
         }
