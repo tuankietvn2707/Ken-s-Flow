@@ -1,0 +1,1819 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { motion, AnimatePresence, Variants } from 'motion/react';
+import { 
+  BookOpen, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight,
+  Maximize2, Minimize2, ZoomIn, ZoomOut, RotateCcw, PenTool, Highlighter,
+  Eraser, Bookmark, BookmarkCheck, List, Sparkles, Volume2, VolumeX,
+  Share2, ArrowLeft, Play, Pause, Search, Eye, Download, Printer,
+  FileText, MessageSquare, Check, X, Layers, Lightbulb, HelpCircle,
+  MousePointer, Palette, Trash2, Sliders, ExternalLink, Edit3, 
+  CheckCircle2, Plus, Sparkle, RefreshCw, CornerUpRight, AlertCircle, FileCheck
+} from 'lucide-react';
+import { TeachingMaterial, FlipbookPage, FlipbookAnnotation, FlipbookBookmark, Student, ClassSession, FlipbookFillableField, FlipbookTOCItem } from '../../types';
+import { saveTeachingMaterial } from './materialsStorage';
+import { autoGenerateTableOfContents, detectBlanksFromText, convertPdfToPages } from './pdfHelper';
+import { toast } from 'sonner';
+
+const leftPageFlipVariants: Variants = {
+  initial: (dir: 'next' | 'prev') => ({
+    opacity: 0.6,
+    rotateY: dir === 'next' ? 90 : -90,
+    transformOrigin: 'right center',
+    boxShadow: dir === 'next' ? '-25px 0 35px rgba(0,0,0,0.35)' : 'none'
+  }),
+  animate: {
+    opacity: 1,
+    rotateY: 0,
+    boxShadow: 'inset 20px 0 40px rgba(0,0,0,0.04)',
+    transition: { duration: 0.48, ease: 'easeOut' }
+  },
+  exit: (dir: 'next' | 'prev') => ({
+    opacity: 0,
+    rotateY: dir === 'next' ? -90 : 90,
+    transformOrigin: 'right center',
+    boxShadow: dir === 'prev' ? '25px 0 35px rgba(0,0,0,0.35)' : 'none',
+    transition: { duration: 0.48, ease: 'easeOut' }
+  })
+};
+
+const rightPageFlipVariants: Variants = {
+  initial: (dir: 'next' | 'prev') => ({
+    opacity: 0.6,
+    rotateY: dir === 'prev' ? -90 : 0,
+    transformOrigin: 'left center',
+    boxShadow: dir === 'prev' ? '25px 0 35px rgba(0,0,0,0.35)' : 'none'
+  }),
+  animate: {
+    opacity: 1,
+    rotateY: 0,
+    boxShadow: 'inset -20px 0 40px rgba(0,0,0,0.04)',
+    transition: { duration: 0.48, ease: 'easeOut' }
+  },
+  exit: (dir: 'next' | 'prev') => ({
+    opacity: 0,
+    rotateY: dir === 'next' ? -90 : 90,
+    transformOrigin: 'left center',
+    boxShadow: dir === 'next' ? '-25px 0 35px rgba(0,0,0,0.35)' : 'none',
+    transition: { duration: 0.48, ease: 'easeOut' }
+  })
+};
+
+interface FlipbookViewerProps {
+  material: TeachingMaterial;
+  students?: Student[];
+  classes?: ClassSession[];
+  onBack?: () => void;
+  onUpdateMaterial?: (updated: TeachingMaterial) => void;
+  standalone?: boolean;
+}
+
+// Synthesized Realistic Paper Turn Sound using Web Audio API
+function playPageFlipSound() {
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    
+    // Create soft noise buffer for paper rustle
+    const bufferSize = Math.round(ctx.sampleRate * 0.14); // 140ms
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      // Natural pink noise rustle decay
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+    }
+    
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    
+    // Filter to simulate page swoosh frequency sweep
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1600, ctx.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(350, ctx.currentTime + 0.14);
+    filter.Q.setValueAtTime(1.8, ctx.currentTime);
+    
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.005, ctx.currentTime + 0.14);
+    
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    
+    noise.start();
+  } catch (e) {
+    // Silent fallback if audio context restricted by user policy
+  }
+}
+
+export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
+  material,
+  students = [],
+  classes = [],
+  onBack,
+  onUpdateMaterial,
+  standalone = false
+}) => {
+  const [currentPage, setCurrentPage] = useState<number>(material.lastReadPage || 1);
+  const [viewMode, setViewMode] = useState<'double' | 'single'>('double');
+  const [zoomLevel, setZoomLevel] = useState<number>(100);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  
+  // Sidebars & Drawers
+  const [activeSidebar, setActiveSidebar] = useState<'toc' | 'bookmarks' | 'thumbnails' | 'ai' | 'notes' | 'blanksList' | null>(null);
+  const [tocSearchQuery, setTocSearchQuery] = useState<string>('');
+  
+  // 1. FILL-IN-THE-BLANKS (CHẾ ĐỘ ĐIỀN KHUYẾT / LÀM BÀI TRỰC TIẾP TRÊN SÁCH)
+  const [fillModeActive, setFillModeActive] = useState<boolean>(false);
+  const [fillableFields, setFillableFields] = useState<FlipbookFillableField[]>(
+    material.fillableFields || 
+    material.pages.flatMap(p => p.fillableFields || []) || 
+    []
+  );
+  const [isAddingCustomBlank, setIsAddingCustomBlank] = useState<boolean>(false);
+  const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
+  const [showAnswerKeyModal, setShowAnswerKeyModal] = useState<boolean>(false);
+  const [isReloadingPdf, setIsReloadingPdf] = useState<boolean>(false);
+  const reloadPdfInputRef = useRef<HTMLInputElement>(null);
+  
+  // Table of Contents State
+  const [currentToc, setCurrentToc] = useState<FlipbookTOCItem[]>(material.toc || []);
+  const [isAddingTocItem, setIsAddingTocItem] = useState<boolean>(false);
+  const [newTocTitle, setNewTocTitle] = useState<string>('');
+  const [newTocPage, setNewTocPage] = useState<number>(currentPage);
+
+  // Teaching Annotation Tools
+  const [activeTool, setActiveTool] = useState<'cursor' | 'pen' | 'highlighter' | 'eraser' | 'laser'>('cursor');
+  const [penColor, setPenColor] = useState<string>('#ef4444'); // Crimson red default
+  const [penSize, setPenSize] = useState<number>(3);
+  const [annotations, setAnnotations] = useState<FlipbookAnnotation[]>(material.annotations || []);
+  const [isDrawing, setIsDrawing] = useState<boolean>(false);
+  const [currentStroke, setCurrentStroke] = useState<number[]>([]);
+  
+  // Laser Pointer Coordinates
+  const [laserPos, setLaserPos] = useState<{ x: number; y: number; visible: boolean }>({ x: 0, y: 0, visible: false });
+  
+  // Bookmarks & Sticky Notes
+  const [bookmarks, setBookmarks] = useState<FlipbookBookmark[]>(material.bookmarks || []);
+  const [isAddingBookmark, setIsAddingBookmark] = useState<boolean>(false);
+  const [bookmarkLabel, setBookmarkLabel] = useState<string>('');
+  
+  // Slideshow
+  const [isAutoPlaying, setIsAutoPlaying] = useState<boolean>(false);
+  const [autoPlayInterval, setAutoPlayInterval] = useState<number>(8); // 8s
+  
+  // AI Assistant States
+  const [aiLoading, setAiLoading] = useState<boolean>(false);
+  const [aiResponse, setAiResponse] = useState<{ title: string; content: string } | null>(null);
+  
+  // Flip Animation Direction State
+  const [flipDirection, setFlipDirection] = useState<'next' | 'prev'>('next');
+  
+  const viewerContainerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const totalPages = Math.max(material.totalPages || material.pages?.length || 1, 1);
+
+  // Responsive default view mode
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 1024) {
+        setViewMode('single');
+      }
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Determine current active pages for spread
+  const leftPageNum = viewMode === 'double' 
+    ? (currentPage % 2 === 0 ? currentPage - 1 : currentPage)
+    : currentPage;
+  const rightPageNum = viewMode === 'double' ? leftPageNum + 1 : null;
+
+  const leftPageData = material.pages.find(p => p.pageNumber === leftPageNum);
+  const rightPageData = rightPageNum ? material.pages.find(p => p.pageNumber === rightPageNum) : null;
+
+  // Active fillable fields for currently visible spread
+  const activeSpreadPageNumbers = viewMode === 'double' ? [leftPageNum, rightPageNum].filter(Boolean) : [leftPageNum];
+  const currentPageBlanks = fillableFields.filter(f => activeSpreadPageNumbers.includes(f.pageNumber));
+
+  // Auto flip effect
+  useEffect(() => {
+    let timer: any;
+    if (isAutoPlaying) {
+      timer = setInterval(() => {
+        handleNextPage();
+      }, autoPlayInterval * 1000);
+    }
+    return () => clearInterval(timer);
+  }, [isAutoPlaying, autoPlayInterval, currentPage, viewMode, totalPages]);
+
+  // Turn page logic
+  const turnToPage = useCallback((targetPage: number) => {
+    const clamped = Math.max(1, Math.min(targetPage, totalPages));
+    if (clamped === currentPage) return;
+    
+    setFlipDirection(clamped > currentPage ? 'next' : 'prev');
+    setCurrentPage(clamped);
+    if (soundEnabled) {
+      playPageFlipSound();
+    }
+    
+    // Save last read page
+    const updated = { 
+      ...material, 
+      lastReadPage: clamped, 
+      annotations, 
+      bookmarks, 
+      fillableFields,
+      toc: currentToc 
+    };
+    saveTeachingMaterial(updated).catch(console.warn);
+    if (onUpdateMaterial) onUpdateMaterial(updated);
+  }, [currentPage, totalPages, soundEnabled, material, annotations, bookmarks, fillableFields, currentToc, onUpdateMaterial]);
+
+  const handleNextPage = () => {
+    const step = viewMode === 'double' ? 2 : 1;
+    if (currentPage + step <= totalPages + 1) {
+      turnToPage(currentPage + step);
+    } else {
+      setIsAutoPlaying(false);
+    }
+  };
+
+  const handlePrevPage = () => {
+    const step = viewMode === 'double' ? 2 : 1;
+    if (currentPage - step >= 1) {
+      turnToPage(currentPage - step);
+    }
+  };
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+        e.preventDefault();
+        handleNextPage();
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        handlePrevPage();
+      } else if (e.key === 'Home') {
+        turnToPage(1);
+      } else if (e.key === 'End') {
+        turnToPage(totalPages);
+      } else if (e.key === 'f' || e.key === 'F') {
+        toggleFullscreen();
+      } else if (e.key === 'Escape') {
+        if (isFullscreen) toggleFullscreen();
+        setActiveSidebar(null);
+        setIsAddingCustomBlank(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [currentPage, viewMode, totalPages, isFullscreen]);
+
+  // Fullscreen toggle
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      viewerContainerRef.current?.requestFullscreen().catch(err => {
+        toast.error(`Không thể bật toàn màn hình: ${err.message}`);
+      });
+      setIsFullscreen(true);
+    } else {
+      document.exitFullscreen().catch(console.warn);
+      setIsFullscreen(false);
+    }
+  };
+
+  // -------------------------------------------------------------
+  // FILL-IN-THE-BLANK HANDLERS & SMART SCANNER
+  // -------------------------------------------------------------
+  const handleFieldValueChange = (fieldId: string, value: string) => {
+    const updated = fillableFields.map(f => f.id === fieldId ? { ...f, value } : f);
+    setFillableFields(updated);
+    
+    // Debounce save material
+    const updatedMat = { ...material, fillableFields: updated };
+    saveTeachingMaterial(updatedMat).catch(console.warn);
+    if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+  };
+
+  const handleScanBlanksOnCurrentSpread = () => {
+    const newFields: FlipbookFillableField[] = [];
+    const activePages = [leftPageData, rightPageData].filter(Boolean) as FlipbookPage[];
+    
+    activePages.forEach(p => {
+      // If page already has fillable fields, keep or refresh
+      const existing = fillableFields.filter(f => f.pageNumber === p.pageNumber);
+      if (existing.length > 0) {
+        newFields.push(...existing);
+      } else if (p.textContent) {
+        const detected = detectBlanksFromText(p.textContent, p.pageNumber);
+        newFields.push(...detected);
+      }
+    });
+
+    if (newFields.length > 0) {
+      // Merge unique fields
+      const map = new Map<string, FlipbookFillableField>();
+      fillableFields.forEach(f => map.set(f.id, f));
+      newFields.forEach(f => map.set(f.id, f));
+      const merged = Array.from(map.values());
+      setFillableFields(merged);
+      
+      const updatedMat = { ...material, fillableFields: merged };
+      saveTeachingMaterial(updatedMat);
+      if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+      toast.success(`Đã nhận diện ${newFields.length} ô điền trên trang hiện tại!`);
+    } else {
+      toast.info('Không tìm thấy mẫu điền khuyết tự động. Bạn có thể nhấn "+ Thêm ô điền" để tạo ô tùy ý.');
+    }
+  };
+
+  const handleScanAllBookBlanks = () => {
+    const newFields: FlipbookFillableField[] = [];
+    material.pages.forEach(p => {
+      if (p.textContent) {
+        const detected = detectBlanksFromText(p.textContent, p.pageNumber);
+        newFields.push(...detected);
+      }
+    });
+
+    if (newFields.length > 0) {
+      // Merge unique fields, preferring existing ones (which have better PDF coordinates)
+      const map = new Map<string, FlipbookFillableField>();
+      newFields.forEach(f => map.set(f.id, f));
+      fillableFields.forEach(f => map.set(f.id, f)); // overwrite with existing
+      
+      const merged = Array.from(map.values());
+      setFillableFields(merged);
+      
+      const updatedMat = { ...material, fillableFields: merged };
+      saveTeachingMaterial(updatedMat);
+      if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+      toast.success(`Đã quét toàn bộ sách: Cập nhật thành ${merged.length} ô trống!`);
+    } else {
+      toast.info('Chưa tìm thấy mẫu điền khuyết tự động.');
+    }
+  };
+
+  const handleCreateCustomBlankOnPage = (pageNum: number, e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isAddingCustomBlank) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xPct = Math.max(2, Math.min(80, ((e.clientX - rect.left) / rect.width) * 100));
+    const yPct = Math.max(2, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100));
+
+    const newField: FlipbookFillableField = {
+      id: `blank-custom-${pageNum}-${Date.now()}`,
+      pageNumber: pageNum,
+      x: Math.round(xPct * 10) / 10,
+      y: Math.round(yPct * 10) / 10,
+      width: 22,
+      height: 4.2,
+      placeholder: 'Điền đáp án...',
+      label: `Ô ${fillableFields.filter(f => f.pageNumber === pageNum).length + 1}`,
+      value: ''
+    };
+
+    const updated = [...fillableFields, newField];
+    setFillableFields(updated);
+    setIsAddingCustomBlank(false);
+    
+    const updatedMat = { ...material, fillableFields: updated };
+    saveTeachingMaterial(updatedMat);
+    if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+    toast.success(`Đã tạo ô điền khuyết trên trang ${pageNum}!`);
+  };
+
+  const handleDeleteBlankField = (fieldId: string) => {
+    const filtered = fillableFields.filter(f => f.id !== fieldId);
+    setFillableFields(filtered);
+    const updatedMat = { ...material, fillableFields: filtered };
+    saveTeachingMaterial(updatedMat);
+    if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+    toast.info('Đã xóa ô điền');
+  };
+
+  const handleClearAllBlankFields = () => {
+    if (window.confirm('Bạn có chắc chắn muốn xóa toàn bộ các ô điền khuyết trên tài liệu này?')) {
+      setFillableFields([]);
+      const updatedMat = { ...material, fillableFields: [] };
+      saveTeachingMaterial(updatedMat);
+      if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+      toast.success('Đã xóa sạch tất cả các ô điền');
+    }
+  };
+
+  const handleClearCurrentPageAnswers = () => {
+    const updated = fillableFields.map(f => 
+      activeSpreadPageNumbers.includes(f.pageNumber) ? { ...f, value: '' } : f
+    );
+    setFillableFields(updated);
+    const updatedMat = { ...material, fillableFields: updated };
+    saveTeachingMaterial(updatedMat);
+    if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+    toast.success('Đã xóa toàn bộ câu trả lời trên trang này');
+  };
+
+  // -------------------------------------------------------------
+  // RESTORE / RELOAD PDF IMAGES (PHỤC HỒI HÌNH ẢNH SÁCH TỪ FILE PDF GỐC)
+  // -------------------------------------------------------------
+  const handleReloadPdfFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsReloadingPdf(true);
+    const toastId = toast.loading('Đang xử lý và tạo lại hình ảnh sắc nét từ tệp PDF...');
+    try {
+      const res = await convertPdfToPages(file, {
+        maxPages: Math.max(material.totalPages || 200, material.pages?.length || 200),
+        quality: 0.82
+      });
+      if (res.pages && res.pages.length > 0) {
+        const mergedPages = material.pages.map((p, idx) => {
+          const newP = res.pages[idx] || res.pages.find(np => np.pageNumber === p.pageNumber);
+          return newP ? { 
+            ...p, 
+            imageUrl: newP.imageUrl, 
+            width: newP.width, 
+            height: newP.height,
+            textContent: newP.textContent || p.textContent
+          } : p;
+        });
+
+        // Also update TOC if not present
+        const mergedToc = (material.toc && material.toc.length > 0) 
+          ? material.toc 
+          : (res.toc || autoGenerateTableOfContents(mergedPages));
+
+        const updatedMat = { 
+          ...material, 
+          pages: mergedPages,
+          toc: mergedToc
+        };
+        
+        await saveTeachingMaterial(updatedMat);
+        setCurrentToc(mergedToc);
+        if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+        toast.success(`Phục hồi thành công ${mergedPages.length} trang sách sắc nét!`, { id: toastId });
+      }
+    } catch (err) {
+      console.error('Error reloading PDF images:', err);
+      toast.error('Lỗi khi nạp lại tệp PDF. Vui lòng thử lại.', { id: toastId });
+    } finally {
+      setIsReloadingPdf(false);
+      if (reloadPdfInputRef.current) reloadPdfInputRef.current.value = '';
+    }
+  };
+
+  // -------------------------------------------------------------
+  // AUTO TABLE OF CONTENTS GENERATOR
+  // -------------------------------------------------------------
+  const handleAutoGenerateTOC = () => {
+    const generated = autoGenerateTableOfContents(material.pages);
+    if (generated && generated.length > 0) {
+      setCurrentToc(generated);
+      const updatedMat = { ...material, toc: generated };
+      saveTeachingMaterial(updatedMat);
+      if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+      toast.success(`Đã tự động tạo ${generated.length} mục lục bài giảng từ trang sách!`);
+    } else {
+      toast.info('Không thể tự động trích xuất mục lục. Bạn có thể thêm thủ công bằng nút bên dưới.');
+    }
+  };
+
+  const handleDeleteTocItem = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const updated = currentToc.filter(t => t.id !== id);
+    setCurrentToc(updated);
+    const updatedMat = { ...material, toc: updated };
+    saveTeachingMaterial(updatedMat);
+    if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+    toast.info('Đã xóa mục lục');
+  };
+
+  const handleClearAllToc = () => {
+    if (window.confirm('Bạn có chắc chắn muốn xóa toàn bộ danh mục mục lục hiện tại?')) {
+      setCurrentToc([]);
+      const updatedMat = { ...material, toc: [] };
+      saveTeachingMaterial(updatedMat);
+      if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+      toast.info('Đã xóa toàn bộ mục lục');
+    }
+  };
+
+  const handleAddManualTocItem = () => {
+    if (!newTocTitle.trim()) {
+      toast.error('Vui lòng nhập tên mục lục');
+      return;
+    }
+    const newItem: FlipbookTOCItem = {
+      id: `toc-${Date.now()}`,
+      title: newTocTitle.trim(),
+      pageNumber: Math.max(1, Math.min(newTocPage, totalPages)),
+      level: 1
+    };
+    const updated = [...currentToc, newItem].sort((a, b) => a.pageNumber - b.pageNumber);
+    setCurrentToc(updated);
+    setIsAddingTocItem(false);
+    setNewTocTitle('');
+    
+    const updatedMat = { ...material, toc: updated };
+    saveTeachingMaterial(updatedMat);
+    if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+    toast.success(`Đã thêm "${newItem.title}" vào mục lục!`);
+  };
+
+  // Redraw canvas annotations
+  const redrawCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const activePageNums = viewMode === 'double' ? [leftPageNum, rightPageNum].filter(Boolean) : [leftPageNum];
+    const currentAnnotations = annotations.filter(a => activePageNums.includes(a.pageNumber));
+
+    currentAnnotations.forEach(ann => {
+      if (ann.points && ann.points.length >= 4) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.strokeStyle = ann.color;
+        ctx.lineWidth = ann.strokeWidth || 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        
+        if (ann.type === 'highlighter') {
+          ctx.globalAlpha = 0.35;
+          ctx.lineWidth = (ann.strokeWidth || 3) * 3.5;
+        }
+
+        const pts = ann.points;
+        ctx.moveTo(pts[0] * canvas.width, pts[1] * canvas.height);
+        for (let i = 2; i < pts.length; i += 2) {
+          ctx.lineTo(pts[i] * canvas.width, pts[i + 1] * canvas.height);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
+  }, [annotations, leftPageNum, rightPageNum, viewMode]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const updateCanvasSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const newW = Math.round(rect.width);
+        const newH = Math.round(rect.height);
+        if (canvas.width !== newW || canvas.height !== newH) {
+          canvas.width = newW;
+          canvas.height = newH;
+          redrawCanvas();
+        }
+      }
+    };
+
+    updateCanvasSize();
+    const observer = new ResizeObserver(updateCanvasSize);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [viewMode, zoomLevel, redrawCanvas, currentPage]);
+
+  useEffect(() => {
+    redrawCanvas();
+  }, [redrawCanvas]);
+
+  // Canvas drawing handlers
+  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (activeTool !== 'pen' && activeTool !== 'highlighter' && activeTool !== 'eraser') return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+
+    if (activeTool === 'eraser') {
+      const threshold = 0.04;
+      const filtered = annotations.filter(ann => {
+        if (!ann.points) return true;
+        for (let i = 0; i < ann.points.length; i += 2) {
+          const dx = ann.points[i] - x;
+          const dy = ann.points[i + 1] - y;
+          if (Math.sqrt(dx * dx + dy * dy) < threshold) {
+            return false;
+          }
+        }
+        return true;
+      });
+      setAnnotations(filtered);
+      return;
+    }
+
+    setIsDrawing(true);
+    setCurrentStroke([x, y]);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+
+    if (activeTool === 'laser') {
+      setLaserPos({ x: e.clientX - rect.left, y: e.clientY - rect.top, visible: true });
+    }
+
+    if (!isDrawing || (activeTool !== 'pen' && activeTool !== 'highlighter')) return;
+
+    setCurrentStroke(prev => [...prev, x, y]);
+
+    const ctx = canvas.getContext('2d');
+    if (ctx && currentStroke.length >= 2) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.strokeStyle = penColor;
+      ctx.lineWidth = penSize;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (activeTool === 'highlighter') {
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = penSize * 3.5;
+      }
+      const lastX = currentStroke[currentStroke.length - 2] * canvas.width;
+      const lastY = currentStroke[currentStroke.length - 1] * canvas.height;
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(x * canvas.width, y * canvas.height);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  const handleMouseUp = () => {
+    if (isDrawing && currentStroke.length >= 4) {
+      const newAnnotation: FlipbookAnnotation = {
+        id: `ann-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+        pageNumber: leftPageNum,
+        type: activeTool === 'highlighter' ? 'highlighter' : 'pen',
+        color: penColor,
+        strokeWidth: penSize,
+        points: currentStroke
+      };
+      const updated = [...annotations, newAnnotation];
+      setAnnotations(updated);
+      const updatedMat = { ...material, annotations: updated };
+      saveTeachingMaterial(updatedMat).catch(console.warn);
+      if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+    }
+    setIsDrawing(false);
+    setCurrentStroke([]);
+  };
+
+  const clearAllCurrentPageAnnotations = () => {
+    const activePageNums = viewMode === 'double' ? [leftPageNum, rightPageNum].filter(Boolean) : [leftPageNum];
+    const filtered = annotations.filter(a => !activePageNums.includes(a.pageNumber));
+    setAnnotations(filtered);
+    toast.success('Đã xóa nét vẽ trên trang hiện tại');
+  };
+
+  // Bookmarks
+  const isCurrentPageBookmarked = bookmarks.some(b => b.pageNumber === leftPageNum || (rightPageNum && b.pageNumber === rightPageNum));
+
+  const toggleBookmark = () => {
+    if (isCurrentPageBookmarked) {
+      const filtered = bookmarks.filter(b => b.pageNumber !== leftPageNum && b.pageNumber !== rightPageNum);
+      setBookmarks(filtered);
+      const updated = { ...material, bookmarks: filtered };
+      saveTeachingMaterial(updated).catch(console.warn);
+      if (onUpdateMaterial) onUpdateMaterial(updated);
+      toast.info('Đã gỡ ruy-băng đánh dấu');
+    } else {
+      setIsAddingBookmark(true);
+      setBookmarkLabel(`Trang ${leftPageNum}: ${leftPageData?.title || 'Bài giảng'}`);
+    }
+  };
+
+  const handleSaveBookmark = () => {
+    const newBm: FlipbookBookmark = {
+      id: `bm-${Date.now()}`,
+      pageNumber: leftPageNum,
+      label: bookmarkLabel.trim() || `Trang ${leftPageNum}`,
+      color: penColor,
+      createdAt: new Date().toISOString()
+    };
+    const updated = [...bookmarks, newBm];
+    setBookmarks(updated);
+    setIsAddingBookmark(false);
+    setBookmarkLabel('');
+    const updatedMat = { ...material, bookmarks: updated };
+    saveTeachingMaterial(updatedMat).catch(console.warn);
+    if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+    toast.success(`Đã gài ruy-băng trang ${leftPageNum}`);
+  };
+
+  // AI Teaching Assistant Functions
+  const handleAiAction = async (type: 'summary' | 'explain' | 'quiz') => {
+    setAiLoading(true);
+    setActiveSidebar('ai');
+    
+    const pageText = [
+      leftPageData?.textContent,
+      rightPageData?.textContent,
+      leftPageData?.summary,
+      rightPageData?.summary
+    ].filter(Boolean).join('\n\n');
+
+    if (!pageText || pageText.trim().length < 10) {
+      setAiResponse({
+        title: 'Chưa có nội dung chữ',
+        content: 'Trang hiện tại chưa có nội dung văn bản để AI phân tích. Bạn có thể sử dụng chế độ điền khuyết và bút vẽ để giảng bài trực quan.'
+      });
+      setAiLoading(false);
+      return;
+    }
+
+    try {
+      let prompt = '';
+      let title = '';
+
+      if (type === 'summary') {
+        title = `💡 Tóm tắt trọng tâm Trang ${leftPageNum}${rightPageNum ? ` - ${rightPageNum}` : ''}`;
+        prompt = `Hãy tóm tắt ngắn gọn 3-5 điểm cốt lõi nhất của bài học sau để giáo viên giảng bài cho học sinh:\n\n${pageText}`;
+      } else if (type === 'explain') {
+        title = `🔍 Giải thích thuật ngữ & Công thức`;
+        prompt = `Trích xuất và giải thích dễ hiểu các khái niệm, công thức hoặc từ vựng trong đoạn văn sau:\n\n${pageText}`;
+      } else {
+        title = `⚡ 3 Câu hỏi trắc nghiệm kiểm tra nhanh`;
+        prompt = `Dựa vào nội dung bài học sau, hãy tạo 3 câu hỏi trắc nghiệm A, B, C, D kèm đáp án đúng:\n\n${pageText}`;
+      }
+
+      const res = await fetch('/api/ai/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, systemInstruction: 'Bạn là chuyên gia sư phạm và trợ giảng ảo thông minh TutorFlow.' })
+      });
+
+      if (!res.ok) throw new Error('Lỗi kết nối AI');
+      const data = await res.json();
+      setAiResponse({
+        title,
+        content: data.text || data.result || 'Hoàn tất phân tích.'
+      });
+    } catch (err: any) {
+      setAiResponse({
+        title: `💡 Gợi ý bài giảng Trang ${leftPageNum}`,
+        content: leftPageData?.summary || `Nội dung trọng tâm: ${leftPageData?.title || material.title}. Giáo viên có thể hướng dẫn học sinh đọc hiểu và điền câu trả lời trực tiếp trên sách.`
+      });
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleCopyShareLink = () => {
+    const origin = window.location.origin;
+    const shareUrl = `${origin}/materials?bookId=${material.id}&page=${currentPage}`;
+    navigator.clipboard.writeText(shareUrl).then(() => {
+      toast.success('Đã sao chép liên kết giáo trình vào clipboard!');
+    }).catch(() => {
+      toast.info(`Link giáo trình: ${shareUrl}`);
+    });
+  };
+
+  // Filter TOC by search query
+  const filteredToc = currentToc.filter(item => 
+    !tocSearchQuery.trim() || item.title.toLowerCase().includes(tocSearchQuery.toLowerCase())
+  );
+
+  return (
+    <div 
+      ref={viewerContainerRef}
+      className={`relative flex flex-col w-full h-screen bg-slate-900/90 text-slate-100 select-none overflow-hidden font-sans ${isFullscreen ? 'p-0' : ''}`}
+      style={{
+        background: 'radial-gradient(ellipse at center, #1e293b 0%, #0f172a 100%)'
+      }}
+    >
+      {/* TOP TEACHING APP BAR */}
+      <header className="flex items-center justify-between px-3 sm:px-5 py-2.5 bg-slate-900/90 backdrop-blur-md border-b border-slate-700/80 shadow-md z-30 shrink-0 text-slate-100">
+        <div className="flex items-center gap-2.5">
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-xl border border-slate-700 active:translate-y-[1px] transition-all cursor-pointer shadow-xs"
+              title="Quay lại danh sách"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">Quay lại</span>
+            </button>
+          )}
+
+          <div className="flex items-center gap-2.5">
+            <div 
+              className="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-white shadow-md text-xs shrink-0"
+              style={{ backgroundColor: material.coverColor || '#0284c7' }}
+            >
+              <BookOpen className="w-4 h-4" />
+            </div>
+            <div className="flex flex-col">
+              <h2 className="text-xs sm:text-sm font-black text-white line-clamp-1 max-w-[160px] sm:max-w-xs md:max-w-md">
+                {material.title}
+              </h2>
+              <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
+                {material.subject} {material.gradeLevel ? `• ${material.gradeLevel}` : ''} • {totalPages} trang
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* CENTER CONTROLS: INTERACTIVE FILL-IN-THE-BLANKS & ANNOTATION TOOLS */}
+        <div className="flex items-center gap-1.5">
+          {/* 🌟 1. FEATURE: CHẾ ĐỘ ĐIỀN KHUYẾT TRỰC TIẾP (FILL-IN-THE-BLANK MODE) */}
+          <div className="flex items-center bg-slate-800/90 p-1 rounded-2xl border border-slate-700 shadow-inner">
+            <button
+              onClick={() => {
+                const nextState = !fillModeActive;
+                setFillModeActive(nextState);
+                if (nextState) {
+                  setActiveTool('cursor');
+                  toast.success('Đã BẬT chế độ Điền Khuyết: Nhấp vào các ô trống trên trang sách để gõ câu trả lời!');
+                } else {
+                  toast.info('Đã tắt chế độ Điền Khuyết');
+                }
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                fillModeActive 
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30 ring-2 ring-emerald-400 animate-pulse-subtle' 
+                  : 'text-slate-300 hover:text-white hover:bg-slate-700'
+              }`}
+              title="Bật/Tắt chế độ nhận diện và điền vào ô trống trong sách"
+            >
+              <Edit3 className="w-4 h-4 text-emerald-300" />
+              <span className="hidden md:inline">Điền Ô Trống</span>
+              {currentPageBlanks.length > 0 && (
+                <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${fillModeActive ? 'bg-white text-emerald-800' : 'bg-emerald-600 text-white'}`}>
+                  {currentPageBlanks.length} ô
+                </span>
+              )}
+            </button>
+
+            {/* If Fill Mode is Active: Extra Fill Tool Actions */}
+            {fillModeActive && (
+              <div className="flex items-center gap-1 pl-1.5 ml-1 border-l border-slate-700 animate-fadeIn">
+                <button
+                  onClick={handleScanBlanksOnCurrentSpread}
+                  className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-700 rounded-lg text-xs cursor-pointer flex items-center gap-1"
+                  title="Tự động quét ô trống trên trang này"
+                >
+                  <Search className="w-3.5 h-3.5 text-sky-400" />
+                  <span className="text-[10px] hidden lg:inline font-bold">Quét ô</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsAddingCustomBlank(!isAddingCustomBlank);
+                    if (!isAddingCustomBlank) {
+                      toast.info('Nhấp vào bất kỳ vị trí nào trên trang sách để tạo ô điền mới!');
+                    }
+                  }}
+                  className={`p-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                    isAddingCustomBlank ? 'bg-sky-500 text-white ring-2 ring-sky-300' : 'text-slate-300 hover:text-white hover:bg-slate-700'
+                  }`}
+                  title="Nhấp vào trang để đặt thêm ô điền mới"
+                >
+                  <Plus className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="text-[10px] hidden lg:inline">Thêm ô</span>
+                </button>
+
+                {fillableFields.length > 0 && (
+                  <button
+                    onClick={handleClearAllBlankFields}
+                    className="p-1.5 text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 rounded-lg text-xs cursor-pointer"
+                    title="Xóa toàn bộ các ô điền trên sách"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                {currentPageBlanks.some(b => Boolean(b.value)) && (
+                  <button
+                    onClick={handleClearCurrentPageAnswers}
+                    className="p-1.5 text-amber-400 hover:text-amber-300 hover:bg-amber-950/40 rounded-lg text-xs cursor-pointer"
+                    title="Xóa câu trả lời trên trang hiện tại"
+                  >
+                    <Eraser className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* TEACHING PEN & HIGHLIGHTER TOOLS */}
+          <div className="hidden lg:flex items-center gap-1 bg-slate-800/90 p-1 rounded-2xl border border-slate-700">
+            <button
+              onClick={() => { setActiveTool('cursor'); setFillModeActive(false); }}
+              className={`p-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'cursor' && !fillModeActive ? 'bg-sky-500 text-white shadow-md' : 'text-slate-300 hover:text-white hover:bg-slate-700'}`}
+              title="Con trỏ"
+            >
+              <MousePointer className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              onClick={() => { setActiveTool('pen'); setFillModeActive(false); }}
+              className={`p-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'pen' ? 'bg-sky-500 text-white shadow-md' : 'text-slate-300 hover:text-white hover:bg-slate-700'}`}
+              title="Bút vẽ bài giảng"
+            >
+              <PenTool className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              onClick={() => { setActiveTool('highlighter'); setFillModeActive(false); }}
+              className={`p-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'highlighter' ? 'bg-amber-500 text-slate-950 shadow-md' : 'text-slate-300 hover:text-white hover:bg-slate-700'}`}
+              title="Bút dạ quang (Highlight)"
+            >
+              <Highlighter className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              onClick={() => { setActiveTool('laser'); setFillModeActive(false); }}
+              className={`p-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'laser' ? 'bg-rose-500 text-white shadow-md animate-pulse' : 'text-slate-300 hover:text-white hover:bg-slate-700'}`}
+              title="Bút Laser phát sáng"
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              onClick={() => { setActiveTool('eraser'); setFillModeActive(false); }}
+              className={`p-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'eraser' ? 'bg-slate-600 text-white shadow-md' : 'text-slate-300 hover:text-white hover:bg-slate-700'}`}
+              title="Tẩy nét vẽ"
+            >
+              <Eraser className="w-3.5 h-3.5" />
+            </button>
+
+            {(activeTool === 'pen' || activeTool === 'highlighter') && (
+              <div className="flex items-center gap-1 pl-1.5 border-l border-slate-700">
+                {['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#a855f7'].map(c => (
+                  <button
+                    key={c}
+                    onClick={() => setPenColor(c)}
+                    className={`w-4 h-4 rounded-full transition-transform cursor-pointer ${penColor === c ? 'scale-125 ring-2 ring-white shadow-sm' : 'opacity-70 hover:opacity-100'}`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+                <button
+                  onClick={clearAllCurrentPageAnnotations}
+                  className="p-1 text-rose-400 hover:text-rose-300 rounded text-xs cursor-pointer ml-1"
+                  title="Xóa nét vẽ trên trang"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT ACTION BUTTONS */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* AI Teaching Assistant */}
+          <button
+            onClick={() => setActiveSidebar(activeSidebar === 'ai' ? null : 'ai')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeSidebar === 'ai' ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg ring-2 ring-purple-400' : 'bg-purple-900/40 text-purple-200 hover:bg-purple-800/60 border border-purple-700/60'}`}
+            title="Trợ giảng AI"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-purple-300 animate-spin-slow" />
+            <span className="hidden sm:inline">AI Trợ Giảng</span>
+          </button>
+
+          {/* Bookmark Silk Ribbon Toggle */}
+          <button
+            onClick={toggleBookmark}
+            className={`p-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${isCurrentPageBookmarked ? 'bg-amber-500 text-slate-950 shadow-md' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+            title={isCurrentPageBookmarked ? 'Đã gài ruy-băng đánh dấu' : 'Gài ruy-băng đánh dấu trang'}
+          >
+            <Bookmark className="w-4 h-4" />
+          </button>
+
+          {/* Sound Mute/Unmute */}
+          <button
+            onClick={() => setSoundEnabled(!soundEnabled)}
+            className={`p-2 rounded-xl text-xs transition-all cursor-pointer ${soundEnabled ? 'bg-sky-950 text-sky-400 border border-sky-800' : 'bg-slate-800 text-slate-500'}`}
+            title={soundEnabled ? 'Tắt âm thanh lật sách' : 'Bật âm thanh lật sách chân thực'}
+          >
+            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          </button>
+
+          {/* Share Link */}
+          <button
+            onClick={handleCopyShareLink}
+            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-all cursor-pointer"
+            title="Sao chép liên kết giáo trình"
+          >
+            <Share2 className="w-4 h-4" />
+          </button>
+
+          {/* Fullscreen Toggle */}
+          <button
+            onClick={toggleFullscreen}
+            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-all cursor-pointer"
+            title={isFullscreen ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình giảng dạy (F)'}
+          >
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
+        </div>
+      </header>
+
+      {/* 2. ENHANCED 3D FLIPBOOK READING STAGE */}
+      <main className="relative flex-1 flex items-center justify-center overflow-hidden p-2 sm:p-6 bg-slate-950/80">
+        {/* Laser Pointer */}
+        {activeTool === 'laser' && laserPos.visible && (
+          <div
+            className="pointer-events-none fixed z-50 w-5 h-5 rounded-full bg-rose-500 shadow-[0_0_20px_#f43f5e,0_0_40px_#f43f5e] border-2 border-white transform -translate-x-1/2 -translate-y-1/2"
+            style={{ left: laserPos.x, top: laserPos.y }}
+          />
+        )}
+
+        {/* PREV PAGE FLOATING FLIP BUTTON */}
+        <button
+          onClick={handlePrevPage}
+          disabled={currentPage <= 1}
+          className="absolute left-2 sm:left-6 z-25 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-slate-800/90 hover:bg-sky-500 hover:text-white text-slate-200 border border-slate-700 shadow-2xl flex items-center justify-center transition-all cursor-pointer disabled:opacity-10 disabled:cursor-not-allowed group active:scale-95 backdrop-blur-sm"
+          title="Trang trước (← hoặc Phím mũi tên Trái)"
+        >
+          <ChevronLeft className="w-7 h-7 group-hover:-translate-x-0.5 transition-transform" />
+        </button>
+
+        {/* 3D BOOK STAGE WITH PERSPECTIVE & REALISTIC STACKED EDGES */}
+        <div 
+          className="relative max-w-7xl w-full h-full flex items-center justify-center"
+          style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'center center', transition: 'transform 0.2s ease-out' }}
+        >
+          <div className="relative w-full h-full flex items-center justify-center perspective-[2500px] p-2">
+            {/* BOOK CAST SHADOW */}
+            <div className="absolute inset-x-8 bottom-1 h-14 bg-black/60 blur-3xl rounded-full -z-10 transform scale-95 pointer-events-none" />
+
+            {/* REALISTIC SILK BOOKMARK RIBBON (RUY-BĂNG ĐÁNH DẤU SÁCH) */}
+            {isCurrentPageBookmarked && (
+              <div 
+                onClick={toggleBookmark}
+                className="absolute top-0 right-1/4 -translate-y-2 z-30 w-7 h-18 bg-gradient-to-b from-amber-500 via-amber-600 to-amber-700 shadow-lg cursor-pointer hover:h-20 transition-all filter drop-shadow-md rounded-b-sm flex items-end justify-center pb-1 text-slate-900 font-bold text-[9px]"
+                title="Ruy-băng đánh dấu trang (Nhấp để gỡ)"
+              >
+                ★
+              </div>
+            )}
+
+            {/* MAIN BOOK SPREAD WRAPPER WITH STACKED BOOK THICKNESS EDGES */}
+            <div 
+              className={`relative flex bg-[#fdfbf7] rounded-xl shadow-[0_25px_60px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.08)] overflow-hidden ${
+                viewMode === 'double' ? 'divide-x divide-stone-300' : ''
+              }`}
+              style={{
+                aspectRatio: `${(material.pageAspectRatio || leftPageData?.aspectRatio || 0.707) * (viewMode === 'double' ? 2 : 1)}`,
+                maxHeight: '84vh',
+                maxWidth: viewMode === 'double' ? '94vw' : '65vw',
+                width: '100%',
+                height: 'auto',
+                boxShadow: '0 30px 70px -10px rgba(0,0,0,0.7), 0 0 0 1px rgba(0,0,0,0.3), inset 0 0 30px rgba(0,0,0,0.02)'
+              }}
+            >
+              <AnimatePresence mode="popLayout" custom={flipDirection}>
+                {/* LEFT PAGE CONTAINER */}
+                <motion.div
+                  key={`left-page-${leftPageNum}`}
+                  custom={flipDirection}
+                  variants={leftPageFlipVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  onClick={(e) => isAddingCustomBlank && handleCreateCustomBlankOnPage(leftPageNum, e)}
+                  className={`relative flex-1 h-full bg-[#fdfbf7] text-slate-900 select-text flex flex-col overflow-hidden ${
+                    isAddingCustomBlank ? 'cursor-cell ring-2 ring-sky-400/50 ring-inset' : ''
+                  }`}
+                  style={{ backfaceVisibility: 'hidden', perspective: 1800, transformStyle: 'preserve-3d' }}
+                >
+                {leftPageData?.imageUrl ? (
+                  <div className="relative w-full h-full flex items-center justify-center bg-white overflow-hidden group">
+                    <img 
+                      src={leftPageData.imageUrl} 
+                      alt={`Trang ${leftPageNum}`}
+                      className="w-full h-full object-contain pointer-events-none select-none block" 
+                    />
+                    
+                    {/* PAGE NUMBER BADGE */}
+                    <div className="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full bg-slate-900/75 backdrop-blur-xs text-white text-[10px] font-bold tracking-wide pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
+                      Trang {leftPageNum} / {totalPages}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative flex-1 h-full p-6 sm:p-10 overflow-y-auto flex flex-col justify-between">
+                    <div className="flex items-center justify-between pb-3 border-b border-stone-200 text-[11px] font-semibold text-stone-500 uppercase tracking-wider shrink-0">
+                      <span className="truncate max-w-[200px]">{material.title}</span>
+                      <span>Trang {leftPageNum} / {totalPages}</span>
+                    </div>
+
+                    <div className="flex-1 py-6 flex flex-col">
+                      <h3 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight mb-4 font-serif leading-snug">
+                        {leftPageData?.title || `Nội dung Trang ${leftPageNum}`}
+                      </h3>
+
+                      <div className="text-stone-800 leading-relaxed font-serif text-sm sm:text-base space-y-3 whitespace-pre-wrap">
+                        {leftPageData?.textContent || 'Nội dung bài học...'}
+                      </div>
+
+                      {/* PDF Image Restore Helper */}
+                      <div className="mt-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-sans">
+                        <div>
+                          <div className="font-bold text-amber-950">Bạn muốn xem bản in PDF chuẩn ảnh gốc?</div>
+                          <div className="text-amber-800 text-[11px]">Nạp lại tệp PDF của sách này để hệ thống kết xuất hình ảnh sắc nét từng trang.</div>
+                        </div>
+                        <button
+                          onClick={() => reloadPdfInputRef.current?.click()}
+                          disabled={isReloadingPdf}
+                          className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 cursor-pointer shadow-xs"
+                        >
+                          {isReloadingPdf ? 'Đang xử lý PDF...' : 'Tải lại tệp PDF'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3 border-t border-stone-200 text-[11px] text-stone-400 font-serif shrink-0">
+                      <span>{material.subject}</span>
+                      <span className="font-bold text-stone-700 font-sans">{leftPageNum}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* 🌟 INTERACTIVE FILL-IN-THE-BLANKS OVERLAY ON LEFT PAGE (ONLY VISIBLE WHEN FILL MODE IS ACTIVE) */}
+                {fillModeActive && fillableFields
+                  .filter(f => f.pageNumber === leftPageNum)
+                  .map((field) => (
+                    <div
+                      key={field.id}
+                      className="absolute z-20 transition-transform duration-100"
+                      style={{
+                        left: `${field.x}%`,
+                        top: `${field.y}%`,
+                        width: `${field.width}%`,
+                        height: `${field.height}%`
+                      }}
+                    >
+                      <div className="relative w-full h-full group">
+                        <input
+                          type="text"
+                          value={field.value || ''}
+                          onChange={(e) => handleFieldValueChange(field.id, e.target.value)}
+                          placeholder={field.placeholder || 'Điền vào đây...'}
+                          disabled={!fillModeActive}
+                          className="w-full h-full px-2 text-xs sm:text-sm font-semibold rounded-md border transition-all outline-none bg-white/95 text-slate-900 border-sky-400 shadow-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-400/40 focus:bg-white"
+                        />
+
+                        {/* Question Label Tooltip */}
+                        {field.label && (
+                          <div className="absolute -top-3.5 left-1 px-1.5 py-0.2 bg-emerald-600 text-white rounded text-[9px] font-black tracking-tight shadow-xs pointer-events-none">
+                            {field.label}
+                          </div>
+                        )}
+
+                        {/* Delete Field Button when in fill edit mode */}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteBlankField(field.id);
+                          }}
+                          className="absolute -top-2 -right-2 w-4 h-4 bg-rose-500 hover:bg-rose-600 text-white rounded-full flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-30"
+                          title="Xóa ô này"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                {/* 🌟 3D CORNER CURL INDICATOR (GÓC LẬT TRANG BÊN TRÁI) */}
+                <div 
+                  onClick={handlePrevPage}
+                  className="absolute bottom-0 left-0 w-10 h-10 group cursor-pointer overflow-hidden z-20"
+                  title="Nhấp để lật về trang trước"
+                >
+                  <div className="w-full h-full bg-gradient-to-tr from-stone-400/30 to-transparent transform -translate-x-3 translate-y-3 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:from-sky-500/40 transition-all rounded-tr-lg" />
+                </div>
+              </motion.div>
+
+                {/* RIGHT PAGE CONTAINER (FOR DOUBLE SPREAD) */}
+                {viewMode === 'double' && (
+                  <motion.div
+                    key={`right-page-${rightPageNum}`}
+                    custom={flipDirection}
+                    variants={rightPageFlipVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    onClick={(e) => rightPageNum && isAddingCustomBlank && handleCreateCustomBlankOnPage(rightPageNum, e)}
+                    className={`relative flex-1 h-full bg-[#faf7f2] text-slate-900 select-text flex flex-col overflow-hidden ${
+                      isAddingCustomBlank ? 'cursor-cell ring-2 ring-sky-400/50 ring-inset' : ''
+                    }`}
+                    style={{ backfaceVisibility: 'hidden', perspective: 1800, transformStyle: 'preserve-3d' }}
+                  >
+                  {rightPageNum && rightPageNum <= totalPages ? (
+                    rightPageData?.imageUrl ? (
+                      <div className="relative w-full h-full flex items-center justify-center bg-white overflow-hidden group">
+                        <img 
+                          src={rightPageData.imageUrl} 
+                          alt={`Trang ${rightPageNum}`}
+                          className="w-full h-full object-contain pointer-events-none select-none block" 
+                        />
+                        <div className="absolute bottom-2.5 right-3 px-2.5 py-0.5 rounded-full bg-slate-900/75 backdrop-blur-xs text-white text-[10px] font-bold tracking-wide pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
+                          Trang {rightPageNum} / {totalPages}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="relative flex-1 h-full p-6 sm:p-10 overflow-y-auto flex flex-col justify-between">
+                        <div className="flex items-center justify-between pb-3 border-b border-stone-200 text-[11px] font-semibold text-stone-500 uppercase tracking-wider shrink-0">
+                          <span>Trang {rightPageNum} / {totalPages}</span>
+                          <span className="truncate max-w-[200px]">{material.title}</span>
+                        </div>
+
+                        <div className="flex-1 py-6 flex flex-col">
+                          <h3 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight mb-4 font-serif leading-snug">
+                            {rightPageData?.title || `Nội dung Trang ${rightPageNum}`}
+                          </h3>
+
+                          <div className="text-stone-800 leading-relaxed font-serif text-sm sm:text-base space-y-3 whitespace-pre-wrap">
+                            {rightPageData?.textContent || 'Nội dung bài học đang được cập nhật...'}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-3 border-t border-stone-200 text-[11px] text-stone-400 font-serif shrink-0">
+                          <span className="font-bold text-stone-700 font-sans">{rightPageNum}</span>
+                          <span>{material.gradeLevel || material.subject}</span>
+                        </div>
+                      </div>
+                    )
+                  ) : (
+                    <div className="h-full flex flex-col items-center justify-center text-stone-400 p-8 text-center bg-[#f7f5f0]">
+                      <div className="w-16 h-16 rounded-full bg-stone-200/80 flex items-center justify-center mb-3">
+                        <BookOpen className="w-8 h-8 text-stone-400" />
+                      </div>
+                      <h4 className="font-bold text-stone-700 mb-1">Trang cuối giáo trình</h4>
+                      <p className="text-xs text-stone-500 max-w-xs">Bạn đã đọc đến trang cuối cùng của tài liệu này.</p>
+                    </div>
+                  )}
+
+                  {/* 🌟 INTERACTIVE FILL-IN-THE-BLANKS OVERLAY ON RIGHT PAGE (ONLY VISIBLE WHEN FILL MODE IS ACTIVE) */}
+                  {fillModeActive && rightPageNum && fillableFields
+                    .filter(f => f.pageNumber === rightPageNum)
+                    .map((field) => (
+                      <div
+                        key={field.id}
+                        className="absolute z-20 transition-transform duration-100"
+                        style={{
+                          left: `${field.x}%`,
+                          top: `${field.y}%`,
+                          width: `${field.width}%`,
+                          height: `${field.height}%`
+                        }}
+                      >
+                        <div className="relative w-full h-full group">
+                          <input
+                            type="text"
+                            value={field.value || ''}
+                            onChange={(e) => handleFieldValueChange(field.id, e.target.value)}
+                            placeholder={field.placeholder || 'Điền vào đây...'}
+                            disabled={!fillModeActive}
+                            className="w-full h-full px-2 text-xs sm:text-sm font-semibold rounded-md border transition-all outline-none bg-white/95 text-slate-900 border-sky-400 shadow-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-400/40 focus:bg-white"
+                          />
+
+                          {/* Question Label Tooltip */}
+                          {field.label && (
+                            <div className="absolute -top-3.5 left-1 px-1.5 py-0.2 bg-emerald-600 text-white rounded text-[9px] font-black tracking-tight shadow-xs pointer-events-none">
+                              {field.label}
+                            </div>
+                          )}
+
+                          {/* Delete Field Button when in fill edit mode */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteBlankField(field.id);
+                            }}
+                            className="absolute -top-2 -right-2 w-4 h-4 bg-rose-500 hover:bg-rose-600 text-white rounded-full flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-30"
+                            title="Xóa ô này"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+
+                  {/* 🌟 3D CORNER CURL INDICATOR (GÓC LẬT TRANG BÊN PHẢI) */}
+                  <div 
+                    onClick={handleNextPage}
+                    className="absolute bottom-0 right-0 w-10 h-10 group cursor-pointer overflow-hidden z-20"
+                    title="Nhấp để lật sang trang tiếp theo"
+                  >
+                    <div className="w-full h-full bg-gradient-to-tl from-stone-400/30 to-transparent transform translate-x-3 translate-y-3 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:from-sky-500/40 transition-all rounded-tl-lg" />
+                  </div>
+                </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* OVERLAY TRANSPARENT CANVAS FOR DRAWING & ANNOTATIONS */}
+              <canvas
+                ref={canvasRef}
+                width={1200}
+                height={800}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={handleMouseUp}
+                className={`absolute inset-0 w-full h-full z-15 ${
+                  activeTool !== 'cursor' && activeTool !== 'laser' && !fillModeActive 
+                    ? 'cursor-crosshair' 
+                    : 'pointer-events-none'
+                }`}
+              />
+
+              {/* REALISTIC BOOK CENTER SPINE SHADOW */}
+              {viewMode === 'double' && (
+                <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-10 bg-gradient-to-r from-black/20 via-transparent to-black/20 pointer-events-none z-15" />
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* NEXT PAGE FLOATING FLIP BUTTON */}
+        <button
+          onClick={handleNextPage}
+          disabled={currentPage >= totalPages}
+          className="absolute right-2 sm:right-6 z-25 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-slate-800/90 hover:bg-sky-500 hover:text-white text-slate-200 border border-slate-700 shadow-2xl flex items-center justify-center transition-all cursor-pointer disabled:opacity-10 disabled:cursor-not-allowed group active:scale-95 backdrop-blur-sm"
+          title="Trang tiếp theo (→ hoặc Phím cách/Phím mũi tên Phải)"
+        >
+          <ChevronRight className="w-7 h-7 group-hover:translate-x-0.5 transition-transform" />
+        </button>
+      </main>
+
+      {/* BOTTOM CONTROL DOCK & PAGINATION BAR */}
+      <footer className="px-3 sm:px-5 py-2 bg-slate-900/90 backdrop-blur-md border-t border-slate-700/80 shadow-xl flex items-center justify-between z-30 shrink-0 gap-2 text-slate-200">
+        {/* LEFT DOCK: SIDEBAR DRAWERS */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* 🌟 3. FEATURE: MỤC LỤC TỰ ĐỘNG (TABLE OF CONTENTS) */}
+          <button
+            onClick={() => setActiveSidebar(activeSidebar === 'toc' ? null : 'toc')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${activeSidebar === 'toc' ? 'bg-sky-500 text-white shadow-md' : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'}`}
+            title="Mục lục sách (Tự động tạo)"
+          >
+            <List className="w-4 h-4 text-sky-400" />
+            <span className="hidden sm:inline">Mục lục ({currentToc.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveSidebar(activeSidebar === 'thumbnails' ? null : 'thumbnails')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${activeSidebar === 'thumbnails' ? 'bg-sky-500 text-white shadow-md' : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'}`}
+            title="Xem trước tất cả các trang"
+          >
+            <Layers className="w-4 h-4 text-emerald-400" />
+            <span className="hidden sm:inline">Trang thu nhỏ</span>
+          </button>
+
+          <button
+            onClick={() => setActiveSidebar(activeSidebar === 'bookmarks' ? null : 'bookmarks')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${activeSidebar === 'bookmarks' ? 'bg-amber-500 text-slate-950 shadow-md' : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'}`}
+            title="Trang đã đánh dấu"
+          >
+            <BookmarkCheck className="w-4 h-4 text-amber-400" />
+            <span className="hidden sm:inline">Đánh dấu ({bookmarks.length})</span>
+          </button>
+        </div>
+
+        {/* CENTER DOCK: FAST PAGE JUMP & SLIDER */}
+        <div className="flex items-center gap-2 sm:gap-3 bg-slate-800/90 px-3 py-1.5 rounded-2xl border border-slate-700">
+          <button
+            onClick={() => turnToPage(1)}
+            disabled={currentPage <= 1}
+            className="p-1 rounded text-slate-400 hover:text-white disabled:opacity-20 cursor-pointer"
+            title="Về trang đầu"
+          >
+            <ChevronsLeft className="w-4 h-4" />
+          </button>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-bold text-slate-400 hidden sm:inline">Trang</span>
+            <input 
+              type="number"
+              min={1}
+              max={totalPages}
+              value={currentPage}
+              onChange={(e) => {
+                const val = parseInt(e.target.value);
+                if (!isNaN(val)) turnToPage(val);
+              }}
+              className="w-12 text-center bg-slate-900 border border-slate-700 text-white text-xs font-black rounded-lg py-1 px-1 focus:ring-1 focus:ring-sky-500 outline-none"
+            />
+            <span className="text-xs font-bold text-slate-400">/ {totalPages}</span>
+          </div>
+
+          <button
+            onClick={() => turnToPage(totalPages)}
+            disabled={currentPage >= totalPages}
+            className="p-1 rounded text-slate-400 hover:text-white disabled:opacity-20 cursor-pointer"
+            title="Đến trang cuối"
+          >
+            <ChevronsRight className="w-4 h-4" />
+          </button>
+
+          {/* Auto Slideshow Play/Pause */}
+          <button
+            onClick={() => setIsAutoPlaying(!isAutoPlaying)}
+            className={`p-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${isAutoPlaying ? 'bg-emerald-500 text-white animate-pulse' : 'text-slate-400 hover:text-white'}`}
+            title={isAutoPlaying ? 'Dừng tự động lật trang' : 'Tự động trình chiếu giáo trình'}
+          >
+            {isAutoPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+
+        {/* RIGHT DOCK: VIEW MODE & ZOOM */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Double / Single Page Switch */}
+          <button
+            onClick={() => setViewMode(viewMode === 'double' ? 'single' : 'double')}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-all cursor-pointer hidden md:flex items-center gap-1"
+            title="Chuyển đổi 1 trang / 2 trang"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>{viewMode === 'double' ? '2 trang' : '1 trang'}</span>
+          </button>
+
+          {/* Zoom Controls */}
+          <div className="flex items-center gap-1 bg-slate-800 rounded-xl p-0.5 border border-slate-700">
+            <button
+              onClick={() => setZoomLevel(Math.max(60, zoomLevel - 15))}
+              className="p-1 text-slate-400 hover:text-white cursor-pointer"
+              title="Thu nhỏ"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <span className="text-[11px] font-bold text-slate-300 px-1 min-w-[32px] text-center">
+              {zoomLevel}%
+            </span>
+            <button
+              onClick={() => setZoomLevel(Math.min(200, zoomLevel + 15))}
+              className="p-1 text-slate-400 hover:text-white cursor-pointer"
+              title="Phóng to"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {/* 3. SIDEBAR OVERLAYS (TOC, BOOKMARKS, AI, THUMBNAILS) */}
+      <AnimatePresence>
+        {activeSidebar && (
+          <motion.div
+            initial={{ x: activeSidebar === 'ai' ? 340 : -340, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: activeSidebar === 'ai' ? 340 : -340, opacity: 0 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+            className={`fixed top-12 bottom-12 ${activeSidebar === 'ai' ? 'right-0' : 'left-0'} w-80 sm:w-96 bg-slate-900/95 backdrop-blur-xl border-${activeSidebar === 'ai' ? 'l' : 'r'} border-slate-700 shadow-2xl z-40 flex flex-col text-slate-100`}
+          >
+            {/* Sidebar Header */}
+            <div className="flex items-center justify-between p-4 border-b border-slate-800">
+              <h3 className="font-bold text-white text-sm flex items-center gap-2">
+                {activeSidebar === 'toc' && <List className="w-4 h-4 text-sky-400" />}
+                {activeSidebar === 'bookmarks' && <BookmarkCheck className="w-4 h-4 text-amber-400" />}
+                {activeSidebar === 'thumbnails' && <Layers className="w-4 h-4 text-emerald-400" />}
+                {activeSidebar === 'ai' && <Sparkles className="w-4 h-4 text-purple-400" />}
+                <span>
+                  {activeSidebar === 'toc' && 'Mục lục giáo trình'}
+                  {activeSidebar === 'bookmarks' && 'Trang đã đánh dấu'}
+                  {activeSidebar === 'thumbnails' && 'Tất cả trang thu nhỏ'}
+                  {activeSidebar === 'ai' && 'Trợ giảng AI Thông Minh'}
+                </span>
+              </h3>
+              <button
+                onClick={() => setActiveSidebar(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Sidebar Body */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {/* 🌟 1. TABLE OF CONTENTS (TỰ ĐỘNG TẠO THEO MỤC LỤC SÁCH) */}
+              {activeSidebar === 'toc' && (
+                <div className="space-y-3">
+                  {/* Actions Header: Auto Generate + Manual Add */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={handleAutoGenerateTOC}
+                      className="flex-1 px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md shadow-sky-500/20"
+                      title="Tự động quét nội dung sách để tạo mục lục bài giảng"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Quét & Tạo Mục Lục Tự Động</span>
+                    </button>
+
+                    <button
+                      onClick={() => setIsAddingTocItem(!isAddingTocItem)}
+                      className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer border border-slate-700"
+                      title="Thêm mục lục thủ công"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Add Manual Item Form */}
+                  {isAddingTocItem && (
+                    <div className="p-3 rounded-xl bg-slate-800/90 border border-slate-700 space-y-2 text-xs">
+                      <div className="font-bold text-sky-400">Thêm mục mới:</div>
+                      <input 
+                        type="text"
+                        placeholder="Tên chương / Unit..."
+                        value={newTocTitle}
+                        onChange={(e) => setNewTocTitle(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white outline-none focus:border-sky-500"
+                        autoFocus
+                      />
+                      <div className="flex items-center gap-2">
+                        <span className="text-slate-400">Tại trang:</span>
+                        <input 
+                          type="number"
+                          min={1}
+                          max={totalPages}
+                          value={newTocPage}
+                          onChange={(e) => setNewTocPage(parseInt(e.target.value) || 1)}
+                          className="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white text-center"
+                        />
+                        <div className="flex-1 flex justify-end gap-1.5">
+                          <button onClick={() => setIsAddingTocItem(false)} className="px-2 py-1 rounded bg-slate-700 text-slate-300">Hủy</button>
+                          <button onClick={handleAddManualTocItem} className="px-3 py-1 rounded bg-sky-500 text-white font-bold">Lưu</button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Search TOC */}
+                  {currentToc.length > 5 && (
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input 
+                        type="text"
+                        placeholder="Tìm bài học, Unit, Chapter..."
+                        value={tocSearchQuery}
+                        onChange={(e) => setTocSearchQuery(e.target.value)}
+                        className="w-full bg-slate-800/80 border border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-sky-500"
+                      />
+                    </div>
+                  )}
+
+                  {/* TOC Item List */}
+                  <div className="space-y-1 max-h-[55vh] overflow-y-auto pr-1">
+                    {filteredToc.length > 0 ? (
+                      <>
+                        <div className="flex items-center justify-between pb-1 text-[11px] text-slate-400 font-semibold px-1">
+                          <span>{filteredToc.length} mục bài học</span>
+                          <button
+                            onClick={handleClearAllToc}
+                            className="text-rose-400 hover:text-rose-300 text-[10px] cursor-pointer"
+                          >
+                            Xóa tất cả
+                          </button>
+                        </div>
+                        {filteredToc.map((item, idx) => (
+                          <div
+                            key={item.id || idx}
+                            onClick={() => {
+                              turnToPage(item.pageNumber);
+                              setActiveSidebar(null);
+                            }}
+                            className={`w-full text-left p-2.5 rounded-xl transition-all cursor-pointer flex items-center justify-between group ${
+                              currentPage === item.pageNumber 
+                                ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold' 
+                                : 'text-slate-300 hover:bg-slate-800 hover:text-white border border-transparent'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0 pr-2">
+                              <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0 opacity-70 group-hover:opacity-100" />
+                              <span className="text-xs line-clamp-1">{item.title}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-800 group-hover:bg-slate-700 text-slate-400 group-hover:text-slate-200">
+                                Trang {item.pageNumber}
+                              </span>
+                              <button
+                                onClick={(e) => handleDeleteTocItem(item.id, e)}
+                                className="w-5 h-5 rounded-md text-slate-500 hover:text-rose-400 hover:bg-slate-700 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-xs"
+                                title="Xóa mục này"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    ) : (
+                      <div className="text-center py-8 text-slate-500 text-xs space-y-2">
+                        <p>Chưa có mục lục. Nhấn "Quét & Tạo Mục Lục Tự Động" để hệ thống tự động tìm Unit, Chương, Bài giảng từ sách.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* 2. BOOKMARKS */}
+              {activeSidebar === 'bookmarks' && (
+                <div className="space-y-2">
+                  {bookmarks.length > 0 ? (
+                    bookmarks.map(bm => (
+                      <div
+                        key={bm.id}
+                        className="p-3 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-between gap-2"
+                      >
+                        <button
+                          onClick={() => {
+                            turnToPage(bm.pageNumber);
+                            setActiveSidebar(null);
+                          }}
+                          className="flex-1 text-left cursor-pointer"
+                        >
+                          <div className="text-xs font-bold text-white line-clamp-1">{bm.label}</div>
+                          <div className="text-[11px] text-amber-400 font-semibold mt-0.5">Trang {bm.pageNumber}</div>
+                        </button>
+                        <button
+                          onClick={() => {
+                            const filtered = bookmarks.filter(b => b.id !== bm.id);
+                            setBookmarks(filtered);
+                            saveTeachingMaterial({ ...material, bookmarks: filtered });
+                          }}
+                          className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                          title="Xóa đánh dấu"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-8 text-slate-500 text-xs">
+                      Chưa có trang nào được gài ruy-băng. Nhấn biểu tượng 🔖 trên thanh công cụ để lưu trang quan trọng.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 3. THUMBNAILS FILMSTRIP */}
+              {activeSidebar === 'thumbnails' && (
+                <div className="grid grid-cols-2 gap-3">
+                  {material.pages.map(page => (
+                    <button
+                      key={page.pageNumber}
+                      onClick={() => {
+                        turnToPage(page.pageNumber);
+                        setActiveSidebar(null);
+                      }}
+                      className={`relative rounded-xl overflow-hidden border-2 transition-all p-2 bg-slate-800 flex flex-col items-center justify-between text-left cursor-pointer ${
+                        currentPage === page.pageNumber 
+                          ? 'border-sky-500 ring-2 ring-sky-400/50 bg-sky-950/40' 
+                          : 'border-slate-700 hover:border-slate-500'
+                      }`}
+                    >
+                      <div className="w-full h-24 bg-white rounded flex items-center justify-center overflow-hidden p-1 shadow-inner">
+                        {page.imageUrl ? (
+                          <img src={page.imageUrl} alt={`Trang ${page.pageNumber}`} className="max-w-full max-h-full object-contain" />
+                        ) : (
+                          <div className="text-[9px] text-stone-700 font-serif p-1 line-clamp-4 leading-tight">
+                            {page.title || page.textContent || `Trang ${page.pageNumber}`}
+                          </div>
+                        )}
+                      </div>
+                      <span className="mt-1 text-[11px] font-bold text-slate-200">Trang {page.pageNumber}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* 4. AI TEACHING ASSISTANT */}
+              {activeSidebar === 'ai' && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      onClick={() => handleAiAction('summary')}
+                      disabled={aiLoading}
+                      className="p-2.5 rounded-xl bg-purple-900/40 hover:bg-purple-800/60 border border-purple-700/60 text-purple-200 text-xs font-bold flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer"
+                    >
+                      <Lightbulb className="w-4 h-4 text-amber-400" />
+                      <span>Tóm tắt</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleAiAction('explain')}
+                      disabled={aiLoading}
+                      className="p-2.5 rounded-xl bg-indigo-900/40 hover:bg-indigo-800/60 border border-indigo-700/60 text-indigo-200 text-xs font-bold flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer"
+                    >
+                      <HelpCircle className="w-4 h-4 text-sky-400" />
+                      <span>Giải thích</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleAiAction('quiz')}
+                      disabled={aiLoading}
+                      className="p-2.5 rounded-xl bg-emerald-900/40 hover:bg-emerald-800/60 border border-emerald-700/60 text-emerald-200 text-xs font-bold flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer"
+                    >
+                      <Sparkles className="w-4 h-4 text-emerald-400" />
+                      <span>Đố nhanh</span>
+                    </button>
+                  </div>
+
+                  {aiLoading ? (
+                    <div className="p-8 flex flex-col items-center justify-center text-center space-y-3">
+                      <div className="w-8 h-8 rounded-full border-2 border-purple-500 border-t-transparent animate-spin" />
+                      <span className="text-xs text-purple-300 font-medium animate-pulse">
+                        AI đang đọc hiểu nội dung trang {leftPageNum} để gợi ý...
+                      </span>
+                    </div>
+                  ) : aiResponse ? (
+                    <div className="p-4 rounded-2xl bg-purple-950/60 border border-purple-700/60 space-y-2.5 text-xs sm:text-sm">
+                      <h4 className="font-black text-purple-200">{aiResponse.title}</h4>
+                      <div className="text-slate-200 whitespace-pre-wrap leading-relaxed">
+                        {aiResponse.content}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-6 text-center text-slate-500 text-xs">
+                      Chọn một tác vụ ở trên để AI hỗ trợ tóm tắt hoặc sinh câu hỏi đố vui từ trang hiện tại.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL ADD BOOKMARK DIALOG */}
+      {isAddingBookmark && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl space-y-4 text-slate-100"
+          >
+            <div className="flex items-center justify-between">
+              <h4 className="font-bold text-white text-sm flex items-center gap-2">
+                <Bookmark className="w-4 h-4 text-amber-400" />
+                <span>Gài ruy-băng trang {leftPageNum}</span>
+              </h4>
+              <button onClick={() => setIsAddingBookmark(false)} className="text-slate-400 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs text-slate-400 font-semibold">Tên ghi chú trang:</label>
+              <input
+                type="text"
+                value={bookmarkLabel}
+                onChange={(e) => setBookmarkLabel(e.target.value)}
+                placeholder="Nhập ghi chú cho trang..."
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:bg-slate-800 focus:ring-2 focus:ring-amber-400 outline-none"
+                autoFocus
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                onClick={() => setIsAddingBookmark(false)}
+                className="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white text-xs font-bold cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={handleSaveBookmark}
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer shadow-xs"
+              >
+                Lưu ruy-băng
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Hidden File Input for PDF Image Restoration */}
+      <input
+        ref={reloadPdfInputRef}
+        type="file"
+        accept="application/pdf"
+        className="hidden"
+        onChange={handleReloadPdfFile}
+      />
+    </div>
+  );
+};

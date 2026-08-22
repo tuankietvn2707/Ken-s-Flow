@@ -1059,14 +1059,25 @@ export default function StudentDetail({
                         {copiedLink ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4 text-slate-600" />}
                       </Button>
                     </div>
-                    <a
-                      href={`${window.location.origin}/shared/${auth.currentUser?.uid}/${currentStudent.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600 hover:text-sky-800 underline"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" /> Mở thử giao diện học viên
-                    </a>
+                    <div className="flex items-center gap-4 flex-wrap pt-1">
+                      <a
+                        href={`${window.location.origin}/shared/${auth.currentUser?.uid}/${currentStudent.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600 hover:text-sky-800 underline"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> Mở thử giao diện học viên
+                      </a>
+                      <span className="text-slate-300">|</span>
+                      <a
+                        href={`${window.location.origin}/materials`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 underline"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" /> Mở Thư viện Giáo trình (Flipbook)
+                      </a>
+                    </div>
                   </div>
 
                   {/* QR Preview Card */}

@@ -4,13 +4,19 @@ import App from './App.tsx';
 import StudentPortal from './components/StudentPortal';
 import PrivacyPolicy from './components/PrivacyPolicy';
 import TermsOfService from './components/TermsOfService';
+import { CurriculumMaterialManager } from './components/materials/CurriculumMaterialManager';
 import './index.css';
 import ErrorBoundary from './components/ErrorBoundary';
 
 const path = window.location.pathname;
+const search = window.location.search;
+const urlParams = new URLSearchParams(search);
+const initialBookId = urlParams.get('bookId');
+
 const isSharedPath = path.startsWith('/shared/');
 const isPrivacyPath = path === '/privacy';
 const isTermsPath = path === '/terms';
+const isMaterialsPath = path === '/materials' || path.startsWith('/materials') || path === '/curriculum' || path.startsWith('/curriculum') || urlParams.get('view') === 'materials';
 
 let tutorId = '';
 let studentId = '';
@@ -67,6 +73,14 @@ createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       {isSharedPath && tutorId && studentId ? (
         <StudentPortal tutorId={tutorId} studentId={studentId} />
+      ) : isMaterialsPath ? (
+        <CurriculumMaterialManager 
+          initialMaterialId={initialBookId}
+          onBackToApp={() => {
+            window.location.href = '/';
+          }}
+          standalone={true}
+        />
       ) : isPrivacyPath ? (
         <PrivacyPolicy />
       ) : isTermsPath ? (

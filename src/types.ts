@@ -90,6 +90,90 @@ export interface StudentCurriculum {
   status?: 'in_progress' | 'completed' | 'paused';
 }
 
+export interface FlipbookFillableField {
+  id: string;
+  pageNumber: number;
+  x: number; // percentage (0 - 100) from left edge of page
+  y: number; // percentage (0 - 100) from top edge of page
+  width: number; // percentage width
+  height: number; // percentage height
+  placeholder?: string;
+  label?: string;
+  value?: string; // current student/teacher answer
+  correctAnswer?: string; // optional answer key for auto-grading/hints
+  fontSize?: number;
+  detectedPattern?: string;
+}
+
+export interface FlipbookPage {
+  pageNumber: number;
+  title?: string;
+  imageUrl?: string;
+  textContent?: string;
+  summary?: string;
+  notes?: string;
+  aspectRatio?: number;
+  width?: number;
+  height?: number;
+  fillableFields?: FlipbookFillableField[];
+}
+
+export interface FlipbookAnnotation {
+  id: string;
+  pageNumber: number;
+  type: 'pen' | 'highlighter' | 'text' | 'sticky';
+  color: string;
+  strokeWidth?: number;
+  points?: number[]; // [x0, y0, x1, y1, ...] percentages or pixels
+  x?: number;
+  y?: number;
+  text?: string;
+}
+
+export interface FlipbookBookmark {
+  id: string;
+  pageNumber: number;
+  label: string;
+  color?: string;
+  createdAt: string;
+}
+
+export interface FlipbookTOCItem {
+  id: string;
+  title: string;
+  pageNumber: number;
+  level?: number;
+}
+
+export interface TeachingMaterial {
+  id: string;
+  title: string;
+  subject: string;
+  gradeLevel?: string;
+  description?: string;
+  author?: string;
+  coverImage?: string;
+  coverColor?: string;
+  pageAspectRatio?: number;
+  totalPages: number;
+  pages: FlipbookPage[];
+  toc: FlipbookTOCItem[];
+  bookmarks?: FlipbookBookmark[];
+  annotations?: FlipbookAnnotation[];
+  fillableFields?: FlipbookFillableField[];
+  assignedStudentIds?: string[];
+  assignedClassIds?: string[];
+  tags?: string[];
+  fileType?: 'pdf' | 'docx' | 'images' | 'custom';
+  originalFileName?: string;
+  originalFileSize?: number;
+  pdfData?: string; // Base64 Data URL or remote blob
+  createdAt: string;
+  updatedAt?: string;
+  lastReadPage?: number;
+  isPreset?: boolean;
+}
+
 export interface SyncedEvent {
   id: string;
   summary: string;

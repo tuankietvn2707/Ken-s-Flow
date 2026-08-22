@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Student, ClassSession, formatVND } from '../types';
-import { Plus, Users, UserCheck, Wallet, Banknote, ArrowUpRight } from 'lucide-react';
+import { Plus, Users, UserCheck, Wallet, Banknote, ArrowUpRight, BookOpen } from 'lucide-react';
 import { motion } from 'motion/react';
 import StudentForm from './StudentForm';
 import StudentList from './StudentList';
@@ -20,12 +20,28 @@ interface StudentManagementProps {
   themeSettings?: ThemeSettings;
   setThemeSettings?: React.Dispatch<React.SetStateAction<ThemeSettings>>;
   onOpenThemeSettings?: () => void;
+  onOpenMaterials?: () => void;
 }
 
-const StudentManagement: React.FC<StudentManagementProps> = ({ students, addStudent, updateStudent, deleteStudent, classes, markClassesAsPaid, themeSettings, setThemeSettings, onOpenThemeSettings }: StudentManagementProps) => {
+const StudentManagement: React.FC<StudentManagementProps> = ({ 
+  students, 
+  addStudent, 
+  updateStudent, 
+  deleteStudent, 
+  classes, 
+  markClassesAsPaid, 
+  themeSettings, 
+  setThemeSettings, 
+  onOpenThemeSettings,
+  onOpenMaterials
+}: StudentManagementProps) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+
+  const handleOpenMaterialsManager = () => {
+    window.open('/materials', '_blank', 'noopener,noreferrer');
+  };
 
   const handleDelete = (id: string) => {
     deleteStudent(id);
@@ -98,13 +114,27 @@ const StudentManagement: React.FC<StudentManagementProps> = ({ students, addStud
           <h1 className={`text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 ${isNationalDayActive ? 'text-[#ffff00] font-black drop-shadow-md' : 'animate-rainbow-text text-3d-premium'}`}>Students Management</h1>
           <p className={`font-medium text-lg ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'}`}>Track information, goals, and status</p>
         </div>
-        <Button
-          onClick={() => setIsFormOpen(true)}
-          className={`flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] hover:border-[#ffff00] hover:shadow-[0_0_15px_rgba(255,255,0,0.6)] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'} font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
-        >
-          <Plus className="w-5 h-5 shrink-0" />
-          <span>Add Student</span>
-        </Button>
+        <div className="flex items-center gap-3 w-full sm:w-auto justify-start sm:justify-end flex-wrap sm:flex-nowrap">
+          {/* Quản lý Giáo trình & Sách Lật 3D (FlipBuilder) */}
+          <Button
+            onClick={handleOpenMaterialsManager}
+            className={`flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00] bg-[#8a1713] hover:bg-[#b01e18] border-[#ffff00]/60 border-b-[#5a0e0b] shadow-[0_0_15px_rgba(255,255,0,0.3)]' : 'text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 border-indigo-700 border-b-indigo-900 shadow-indigo-500/20'} font-black h-12 px-5 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0 group`}
+            title="Mở Quản lý Giáo trình dạy học & Trình lật sách 3D Flipbook"
+          >
+            <BookOpen className="w-5 h-5 shrink-0 text-indigo-200 group-hover:scale-110 transition-transform" />
+            <span className="whitespace-nowrap">Quản lý Giáo trình (Flipbook)</span>
+            <ArrowUpRight className="w-4 h-4 text-indigo-300 opacity-80 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
+          </Button>
+
+          {/* Add Student Button */}
+          <Button
+            onClick={() => setIsFormOpen(true)}
+            className={`flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] hover:border-[#ffff00] hover:shadow-[0_0_15px_rgba(255,255,0,0.6)] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'} font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
+          >
+            <Plus className="w-5 h-5 shrink-0" />
+            <span>Add Student</span>
+          </Button>
+        </div>
       </motion.div>
 
       {isFormOpen && (

@@ -148,7 +148,8 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
         updatedEvents.push({
           id: eventId,
           summary: eventDetails.summary,
-          startTime: eventDetails.start.dateTime || eventDetails.start.date || '',
+          startDateTime: eventDetails.start.dateTime || eventDetails.start.date || '',
+          endDateTime: eventDetails.end.dateTime || eventDetails.end.date || '',
           weekStart: getWeekStart(new Date()),
           confirmed,
           confirmedAt: confirmed ? new Date().toISOString() : ''
