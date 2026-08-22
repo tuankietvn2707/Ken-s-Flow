@@ -1,15 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   BookOpen, Plus, Search, Filter, Sparkles, Upload, FileText, 
   ExternalLink, Share2, Users, Trash2, Edit3, Eye, Check, X,
   Bookmark, ChevronRight, ArrowLeft, ArrowUpRight, GraduationCap,
-  Layers, Download, RefreshCw, Star, Tag, FolderOpen, List, Cloud
+  Layers, Download, RefreshCw, Star, Tag, FolderOpen, List, Cloud,
+  Volume2, Film, Play, Pause, Music, Video, Link2, Headphones, PlayCircle,
+  Subtitles, Languages
 } from 'lucide-react';
-import { TeachingMaterial, Student, ClassSession, FlipbookPage, FlipbookFillableField, FlipbookTOCItem } from '../../types';
+import { TeachingMaterial, Student, ClassSession, FlipbookPage, FlipbookFillableField, FlipbookTOCItem, MaterialMediaItem } from '../../types';
 import { getAllTeachingMaterials, saveTeachingMaterial, deleteTeachingMaterial, ensureMaterialPagesLoaded } from './materialsStorage';
 import { convertPdfToPages, autoGenerateTableOfContents, generateAiTableOfContents } from './pdfHelper';
 import { FlipbookViewer } from './FlipbookViewer';
+import { VideoSubtitleModal } from './VideoSubtitleModal';
 import { toast } from 'sonner';
 
 interface CurriculumMaterialManagerProps {
@@ -59,7 +62,22 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   const [formAssignedStudents, setFormAssignedStudents] = useState<string[]>([]);
   const [formPages, setFormPages] = useState<FlipbookPage[]>([]);
   const [formFillableFields, setFormFillableFields] = useState<FlipbookFillableField[]>([]);
+  const [formMediaFiles, setFormMediaFiles] = useState<MaterialMediaItem[]>([]);
   const [uploadedFileName, setUploadedFileName] = useState<string>('');
+
+  // Audio preview in modal
+  const [previewMediaId, setPreviewMediaId] = useState<string | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // New URL media input state
+  const [newMediaUrl, setNewMediaUrl] = useState<string>('');
+  const [newMediaTitle, setNewMediaTitle] = useState<string>('');
+  const [newMediaType, setNewMediaType] = useState<'audio' | 'video'>('audio');
+  const [isAddingUrlMedia, setIsAddingUrlMedia] = useState<boolean>(false);
+  const [isUploadingMedia, setIsUploadingMedia] = useState<boolean>(false);
+  const [mediaUploadProgress, setMediaUploadProgress] = useState<{ current: number; total: number; currentFileName?: string } | null>(null);
+  const [modalMediaFilter, setModalMediaFilter] = useState<'all' | 'audio' | 'video'>('all');
+  const [editingSubtitleMedia, setEditingSubtitleMedia] = useState<MaterialMediaItem | null>(null);
 
   // Assign Student Modal
   const [assigningMaterial, setAssigningMaterial] = useState<TeachingMaterial | null>(null);
@@ -170,6 +188,8 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
           pageNumber: p.pageNumber,
           title: `Trang ${p.pageNumber}`,
           imageUrl: p.imageUrl,
+          blob: p.blob,
+          isTemporaryPreview: p.isTemporaryPreview,
           textContent: p.textContent || '',
           width: p.width,
           height: p.height,
@@ -227,8 +247,132 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
     }
   };
 
+  // Upload multiple audio/video files with real-time success counter
+  const handleMediaUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const totalFiles = files.length;
+    setIsUploadingMedia(true);
+    setMediaUploadProgress({ current: 0, total: totalFiles, currentFileName: files[0].name });
+
+    let successCount = 0;
+
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setMediaUploadProgress({ current: successCount, total: totalFiles, currentFileName: file.name });
+
+        const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|mkv|avi)$/i.test(file.name);
+        const type: 'audio' | 'video' = isVideo ? 'video' : 'audio';
+        
+        // Clean title: "Track 01 - Unit 1.mp3" -> "Track 01 - Unit 1"
+        const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
+
+        try {
+          const reader = new FileReader();
+          const fileDataPromise = new Promise<string>((resolve) => {
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => resolve('');
+          });
+          reader.readAsDataURL(file);
+          const dataUrl = await fileDataPromise;
+
+          const mediaItem: MaterialMediaItem = {
+            id: `media-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 6)}`,
+            title: cleanTitle,
+            type,
+            fileData: dataUrl,
+            blob: file,
+            fileName: file.name,
+            fileSize: file.size,
+            createdAt: new Date().toISOString()
+          };
+
+          // Increment success count and immediately append item to list so it jumps/updates in real-time
+          successCount++;
+          setFormMediaFiles(prev => [...prev, mediaItem]);
+          setMediaUploadProgress({ current: successCount, total: totalFiles, currentFileName: file.name });
+        } catch (fileErr) {
+          console.error(`Error reading file ${file.name}:`, fileErr);
+        }
+      }
+
+      toast.success(`Đã tải lên thành công ${successCount}/${totalFiles} file âm thanh/video!`);
+    } catch (err) {
+      console.error('Error uploading media:', err);
+      toast.error('Lỗi khi tải file audio/video');
+    } finally {
+      setIsUploadingMedia(false);
+      setMediaUploadProgress(null);
+      e.target.value = '';
+    }
+  };
+
+  // Add media item from direct URL / YouTube / Drive link
+  const handleAddMediaFromUrl = () => {
+    if (!newMediaUrl.trim()) {
+      toast.error('Vui lòng nhập đường dẫn URL');
+      return;
+    }
+
+    const title = newMediaTitle.trim() || `Tệp ${newMediaType === 'video' ? 'Video' : 'Audio'} đính kèm`;
+    const newItem: MaterialMediaItem = {
+      id: `media-url-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      title,
+      type: newMediaType,
+      url: newMediaUrl.trim(),
+      fileName: title,
+      createdAt: new Date().toISOString()
+    };
+
+    setFormMediaFiles(prev => [...prev, newItem]);
+    setNewMediaUrl('');
+    setNewMediaTitle('');
+    setIsAddingUrlMedia(false);
+    toast.success('Đã thêm link audio/video vào sách!');
+  };
+
+  // Remove media item
+  const handleRemoveMediaItem = (mediaId: string) => {
+    setFormMediaFiles(prev => prev.filter(m => m.id !== mediaId));
+    if (previewMediaId === mediaId) {
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+      }
+      setPreviewMediaId(null);
+    }
+  };
+
+  // Toggle preview audio
+  const handleTogglePreviewAudio = (media: MaterialMediaItem) => {
+    if (previewMediaId === media.id) {
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+      }
+      setPreviewMediaId(null);
+    } else {
+      setPreviewMediaId(media.id);
+      const audioSrc = media.url || media.fileData;
+      if (audioSrc) {
+        if (!previewAudioRef.current) {
+          previewAudioRef.current = new Audio(audioSrc);
+        } else {
+          previewAudioRef.current.src = audioSrc;
+        }
+        previewAudioRef.current.play().catch(e => console.warn('Preview play note:', e));
+        previewAudioRef.current.onended = () => setPreviewMediaId(null);
+      }
+    }
+  };
+
   // Open Add/Edit Modal
   const openUploadModal = (materialToEdit?: TeachingMaterial) => {
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+    }
+    setPreviewMediaId(null);
+
     if (materialToEdit) {
       setEditingMaterial(materialToEdit);
       setFormTitle(materialToEdit.title);
@@ -241,6 +385,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       setFormAssignedStudents(materialToEdit.assignedStudentIds || []);
       setFormPages(materialToEdit.pages || []);
       setFormFillableFields(materialToEdit.fillableFields || []);
+      setFormMediaFiles(materialToEdit.mediaFiles || []);
       setPageAspectRatio(materialToEdit.pageAspectRatio);
       setUploadedFileName(materialToEdit.originalFileName || '');
       setExtractedToc(materialToEdit.toc || []);
@@ -255,6 +400,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       setFormTags('');
       setFormAssignedStudents([]);
       setFormFillableFields([]);
+      setFormMediaFiles([]);
       setPageAspectRatio(undefined);
       setExtractedToc([]);
       setFormPages([]);
@@ -269,6 +415,11 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       toast.error('Vui lòng nhập tên giáo trình');
       return;
     }
+
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+    }
+    setPreviewMediaId(null);
 
     const tagsArray = formTags.split(',').map(t => t.trim()).filter(Boolean);
 
@@ -297,6 +448,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       bookmarks: editingMaterial && !uploadedFileName ? (editingMaterial.bookmarks || []) : [],
       annotations: editingMaterial && !uploadedFileName ? (editingMaterial.annotations || []) : [],
       fillableFields: formFillableFields,
+      mediaFiles: formMediaFiles,
       assignedStudentIds: formAssignedStudents,
       tags: tagsArray,
       originalFileName: uploadedFileName || undefined,
@@ -636,6 +788,18 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                             #{tag}
                           </span>
                         ))}
+                      </div>
+                    )}
+
+                    {/* Media Files badge */}
+                    {mat.mediaFiles && mat.mediaFiles.length > 0 && (
+                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-200/80 text-purple-800 text-[11px] font-bold">
+                        <Headphones className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                        <span>
+                          {mat.mediaFiles.filter(m => m.type === 'audio').length > 0 && `${mat.mediaFiles.filter(m => m.type === 'audio').length} Audio `}
+                          {mat.mediaFiles.filter(m => m.type === 'video').length > 0 && `${mat.mediaFiles.filter(m => m.type === 'video').length} Video`}
+                        </span>
+                        <span className="text-[10px] text-purple-500 font-normal ml-auto">Đính kèm sách</span>
                       </div>
                     )}
 
@@ -986,6 +1150,297 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                     </div>
                   )}
                 </div>
+
+                {/* 🌟 AUDIO & VIDEO MEDIA UPLOAD SECTION */}
+                <div className="space-y-3 pt-4 border-t border-slate-100">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                          <Headphones className="w-4 h-4 text-purple-600" />
+                          <span>Âm Thanh & Video Bài Giảng (Audio / Video)</span>
+                        </label>
+                        <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-[10px] font-black">
+                          {formMediaFiles.length} tệp
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Phân loại danh sách Audio bài nghe MP3 và Video MP4 kèm phụ đề tiếng Anh & dịch nghĩa
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* Upload Audio Only */}
+                      <label className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black shadow-xs cursor-pointer transition-all ${
+                        isUploadingMedia 
+                          ? 'bg-purple-700 text-white cursor-not-allowed opacity-90' 
+                          : 'bg-purple-600 hover:bg-purple-700 text-white'
+                      }`}>
+                        <input
+                          type="file"
+                          multiple
+                          accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac"
+                          onChange={handleMediaUpload}
+                          className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                          disabled={isUploadingMedia}
+                        />
+                        <Music className="w-3.5 h-3.5" />
+                        <span>+ Tải Audio</span>
+                      </label>
+
+                      {/* Upload Video Only */}
+                      <label className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black shadow-xs cursor-pointer transition-all ${
+                        isUploadingMedia 
+                          ? 'bg-sky-700 text-white cursor-not-allowed opacity-90' 
+                          : 'bg-sky-600 hover:bg-sky-700 text-white'
+                      }`}>
+                        <input
+                          type="file"
+                          multiple
+                          accept="video/*,.mp4,.webm,.mov,.mkv"
+                          onChange={handleMediaUpload}
+                          className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                          disabled={isUploadingMedia}
+                        />
+                        <Film className="w-3.5 h-3.5" />
+                        <span>+ Tải Video</span>
+                      </label>
+
+                      {/* Add from URL */}
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingUrlMedia(!isAddingUrlMedia)}
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer transition-all"
+                      >
+                        <Link2 className="w-3.5 h-3.5" />
+                        <span>+ Link</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* REAL-TIME UPLOAD PROGRESS BANNER */}
+                  {mediaUploadProgress && (
+                    <div className="p-3.5 rounded-2xl bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200/80 shadow-xs space-y-2 animate-fadeIn">
+                      <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2 font-black text-purple-900">
+                          <span className="w-2.5 h-2.5 rounded-full bg-purple-600 animate-ping" />
+                          <span>Đang nạp file: <strong className="text-purple-700 font-mono text-sm">{mediaUploadProgress.current}</strong> / <strong className="font-mono text-sm">{mediaUploadProgress.total}</strong> thành công</span>
+                        </div>
+                        <span className="text-xs font-mono font-bold text-purple-600 bg-purple-100/80 px-2 py-0.5 rounded-full">
+                          {Math.round((mediaUploadProgress.current / mediaUploadProgress.total) * 100)}%
+                        </span>
+                      </div>
+
+                      {/* Progress bar */}
+                      <div className="h-2 w-full bg-purple-100 rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-gradient-to-r from-purple-600 to-indigo-600 rounded-full transition-all duration-300 ease-out"
+                          style={{ width: `${(mediaUploadProgress.current / mediaUploadProgress.total) * 100}%` }}
+                        />
+                      </div>
+
+                      {mediaUploadProgress.currentFileName && (
+                        <p className="text-[11px] text-slate-500 truncate">
+                          Đang xử lý: <span className="font-medium text-slate-700">{mediaUploadProgress.currentFileName}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Add URL Drawer */}
+                  {isAddingUrlMedia && (
+                    <div className="p-3.5 rounded-2xl bg-purple-50/80 border border-purple-200 space-y-2.5 text-xs">
+                      <div className="font-bold text-purple-900 flex items-center gap-1.5">
+                        <Link2 className="w-3.5 h-3.5 text-purple-600" />
+                        <span>Thêm file qua đường dẫn trực tuyến (Direct URL, YouTube, Drive, MP3 link...):</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div className="sm:col-span-2">
+                          <input
+                            type="text"
+                            placeholder="Nhập đường dẫn URL (https://...)..."
+                            value={newMediaUrl}
+                            onChange={(e) => setNewMediaUrl(e.target.value)}
+                            className="w-full bg-white border border-purple-200 rounded-xl px-3 py-2 text-slate-800 outline-none focus:border-purple-500 shadow-xs"
+                          />
+                        </div>
+                        <div>
+                          <select
+                            value={newMediaType}
+                            onChange={(e) => setNewMediaType(e.target.value as 'audio' | 'video')}
+                            className="w-full bg-white border border-purple-200 rounded-xl px-2 py-2 text-slate-800 outline-none focus:border-purple-500 font-bold"
+                          >
+                            <option value="audio">🎵 Âm thanh (Audio/MP3)</option>
+                            <option value="video">🎬 Video (MP4/Clip)</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div>
+                        <input
+                          type="text"
+                          placeholder="Tên bài nghe/video (VD: Track 01 - Conversation Unit 1)..."
+                          value={newMediaTitle}
+                          onChange={(e) => setNewMediaTitle(e.target.value)}
+                          className="w-full bg-white border border-purple-200 rounded-xl px-3 py-2 text-slate-800 outline-none focus:border-purple-500"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setIsAddingUrlMedia(false)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 font-bold hover:bg-slate-300 cursor-pointer"
+                        >
+                          Hủy
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleAddMediaFromUrl}
+                          className="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold cursor-pointer shadow-xs"
+                        >
+                          Thêm vào danh sách
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* MEDIA FILTER TABS */}
+                  <div className="flex items-center gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setModalMediaFilter('all')}
+                      className={`px-3 py-1 rounded-xl font-bold text-xs transition-all cursor-pointer ${
+                        modalMediaFilter === 'all'
+                          ? 'bg-purple-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      Tất cả ({formMediaFiles.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModalMediaFilter('audio')}
+                      className={`px-3 py-1 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1 ${
+                        modalMediaFilter === 'audio'
+                          ? 'bg-purple-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      <Music className="w-3.5 h-3.5" />
+                      <span>Audio ({formMediaFiles.filter(m => m.type === 'audio').length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModalMediaFilter('video')}
+                      className={`px-3 py-1 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1 ${
+                        modalMediaFilter === 'video'
+                          ? 'bg-sky-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      <Film className="w-3.5 h-3.5" />
+                      <span>Video ({formMediaFiles.filter(m => m.type === 'video').length})</span>
+                    </button>
+                  </div>
+
+                  {/* Media List */}
+                  {formMediaFiles.length > 0 ? (
+                    <div className="max-h-60 overflow-y-auto space-y-2 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                      {formMediaFiles
+                        .filter(m => modalMediaFilter === 'all' || m.type === modalMediaFilter)
+                        .map((media, idx) => {
+                          const isAudio = media.type === 'audio';
+                          const isPreviewing = previewMediaId === media.id;
+                          const hasSubtitles = Boolean(media.subtitleCues && media.subtitleCues.length > 0);
+
+                          return (
+                            <div
+                              key={media.id || idx}
+                              className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-xs gap-3 text-xs"
+                            >
+                              <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                                {/* Track Index Badge */}
+                                <span className="w-5 text-center text-[10px] font-mono font-bold text-slate-400">
+                                  #{idx + 1}
+                                </span>
+
+                                {/* Type Icon & Play Preview Button */}
+                                <button
+                                  type="button"
+                                  onClick={() => handleTogglePreviewAudio(media)}
+                                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                                    isPreviewing 
+                                      ? 'bg-purple-600 text-white animate-pulse shadow-xs' 
+                                      : isAudio
+                                        ? 'bg-purple-50 text-purple-600 hover:bg-purple-100 border border-purple-200'
+                                        : 'bg-sky-50 text-sky-600 hover:bg-sky-100 border border-sky-200'
+                                  }`}
+                                  title={isPreviewing ? 'Tạm dừng nghe thử' : 'Nghe thử'}
+                                >
+                                  {isPreviewing ? <Pause className="w-4 h-4" /> : isAudio ? <Play className="w-4 h-4 ml-0.5" /> : <Film className="w-4 h-4" />}
+                                </button>
+
+                                {/* Title & File Info */}
+                                <div className="flex-1 min-w-0">
+                                  <input
+                                    type="text"
+                                    value={media.title}
+                                    onChange={(e) => {
+                                      const updated = formMediaFiles.map(m => m.id === media.id ? { ...m, title: e.target.value } : m);
+                                      setFormMediaFiles(updated);
+                                    }}
+                                    className="w-full font-bold text-slate-800 bg-transparent hover:bg-slate-50 focus:bg-white px-1.5 py-0.5 rounded border border-transparent focus:border-purple-400 outline-none truncate"
+                                    placeholder="Tên tệp âm thanh / video..."
+                                  />
+                                  <div className="flex items-center gap-2 text-[10px] text-slate-500 px-1.5 mt-0.5">
+                                    <span className={`font-semibold uppercase px-1 py-0.2 rounded ${
+                                      isAudio ? 'bg-purple-100 text-purple-700' : 'bg-sky-100 text-sky-700'
+                                    }`}>
+                                      {isAudio ? 'Audio' : 'Video'}
+                                    </span>
+                                    {media.fileSize && (
+                                      <span>{(media.fileSize / (1024 * 1024)).toFixed(2)} MB</span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Actions: Subtitles button (for video) & Delete */}
+                              <div className="flex items-center gap-2 shrink-0">
+                                {!isAudio && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingSubtitleMedia(media)}
+                                    className={`px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                                      hasSubtitles
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100'
+                                        : 'bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100'
+                                    }`}
+                                    title="Quản lý phụ đề & dịch nghĩa cho video này"
+                                  >
+                                    <Subtitles className="w-3.5 h-3.5" />
+                                    <span>{hasSubtitles ? `CC (${media.subtitleCues?.length})` : '+ Phụ đề CC'}</span>
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveMediaItem(media.id)}
+                                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors"
+                                  title="Xóa tệp này"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-2xl bg-purple-50/40 border border-dashed border-purple-200 text-center text-xs text-purple-700">
+                      Chưa có file âm thanh hoặc video. Nhấn <strong>"+ Tải Audio"</strong> hoặc <strong>"+ Tải Video"</strong> để chọn các file từ máy tính hoặc <strong>"+ Link"</strong> để dán liên kết URL.
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* FOOTER ACTIONS */}
@@ -1076,6 +1531,24 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
           </div>
         )}
       </AnimatePresence>
+
+      {/* VIDEO SUBTITLES & TRANSCRIPT MODAL */}
+      {editingSubtitleMedia && (
+        <VideoSubtitleModal
+          mediaItem={editingSubtitleMedia}
+          isOpen={Boolean(editingSubtitleMedia)}
+          onClose={() => setEditingSubtitleMedia(null)}
+          onSave={(updated) => {
+            setFormMediaFiles(prev => prev.map(m => m.id === updated.id ? updated : m));
+            if (selectedMaterial && selectedMaterial.mediaFiles) {
+              const updatedMedias = selectedMaterial.mediaFiles.map(m => m.id === updated.id ? updated : m);
+              const updatedMat = { ...selectedMaterial, mediaFiles: updatedMedias };
+              setSelectedMaterial(updatedMat);
+              saveTeachingMaterial(updatedMat).catch(err => console.error(err));
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

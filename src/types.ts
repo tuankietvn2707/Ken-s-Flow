@@ -109,6 +109,8 @@ export interface FlipbookPage {
   pageNumber: number;
   title?: string;
   imageUrl?: string;
+  blob?: Blob;
+  isTemporaryPreview?: boolean;
   textContent?: string;
   summary?: string;
   notes?: string;
@@ -116,6 +118,19 @@ export interface FlipbookPage {
   width?: number;
   height?: number;
   fillableFields?: FlipbookFillableField[];
+}
+
+export interface PageTextBox {
+  id: string;
+  pageNumber: number;
+  x: number; // percentage (0 - 100)
+  y: number; // percentage (0 - 100)
+  text: string;
+  fontSize?: number; // 13, 16, 20, 26
+  color?: string; // hex color e.g. '#0f172a', '#2563eb', '#dc2626'
+  bgColor?: 'transparent' | 'white' | 'yellow' | 'blue' | 'dark' | 'red';
+  isBold?: boolean;
+  width?: number; // percentage width
 }
 
 export interface FlipbookAnnotation {
@@ -145,6 +160,34 @@ export interface FlipbookTOCItem {
   level?: number;
 }
 
+export interface MediaSubtitleCue {
+  id: string;
+  start: number; // in seconds (e.g. 1.5)
+  end: number; // in seconds (e.g. 4.2)
+  text: string; // Original English text
+  translation?: string; // Optional Vietnamese translation
+}
+
+export interface MaterialMediaItem {
+  id: string;
+  title: string;
+  type: 'audio' | 'video';
+  url?: string; // Direct HTTP URL / Firebase Storage CDN or external link (MP3, MP4, YouTube, Drive)
+  fileData?: string; // Base64 data URL for offline storage
+  blob?: Blob;
+  fileName: string;
+  fileSize?: number;
+  duration?: number; // In seconds
+  linkedPage?: number; // Optional page number (e.g. Page 12 Listening)
+  description?: string;
+  // Subtitles / Captions & Interactive Transcript
+  subtitleUrl?: string; // URL / Blob data of .vtt or .srt file
+  subtitleFileName?: string;
+  subtitleRawText?: string; // Raw SRT or VTT content or pasted text
+  subtitleCues?: MediaSubtitleCue[]; // Structured parsed cues for live sync
+  createdAt: string;
+}
+
 export interface TeachingMaterial {
   id: string;
   title: string;
@@ -161,7 +204,9 @@ export interface TeachingMaterial {
   bookmarks?: FlipbookBookmark[];
   annotations?: FlipbookAnnotation[];
   stickyNotes?: any[];
+  textBoxes?: PageTextBox[];
   fillableFields?: FlipbookFillableField[];
+  mediaFiles?: MaterialMediaItem[];
   assignedStudentIds?: string[];
   assignedClassIds?: string[];
   tags?: string[];

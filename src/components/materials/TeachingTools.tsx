@@ -8,11 +8,11 @@ import {
   Flame, Gem, ChevronUp, ChevronDown, Download,
   Undo2, Redo2, Circle, Square, ArrowRight, Minus,
   Sliders, Volume1, Shuffle, CheckCircle2, GripHorizontal,
-  Lightbulb, Music, VolumeOff, Trophy, Heart, HelpCircle
+  Lightbulb, Music, VolumeOff, Trophy, Heart, HelpCircle, Type
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-import { Student } from '../../types';
+import { Student, PageTextBox } from '../../types';
 
 // =============================================================
 // HIGH-FIDELITY WEB AUDIO SYNTHESIZER FOR ONLINE CLASSROOM
@@ -101,26 +101,38 @@ export function playAlertChime(type: 'timer' | 'win' | 'star' | 'dice' | 'tick' 
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + 0.035);
     } else if (type === 'paper') {
-      // Soft luxury whisper paper turn
-      const bufferSize = Math.round(ctx.sampleRate * 0.18);
+      // Ultra-gentle, soothing, soft organic book paper turn
+      const bufferSize = Math.round(ctx.sampleRate * 0.16); // 160ms
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const data = buffer.getChannelData(0);
+      
+      // Warm brown/pink noise with soft gentle envelope (gentle attack, soft roll-off)
+      let lastOut = 0.0;
       for (let i = 0; i < bufferSize; i++) {
-        const env = i < bufferSize * 0.12 
-          ? i / (bufferSize * 0.12)
-          : Math.exp(- (i - bufferSize * 0.12) / (bufferSize * 0.35));
-        data[i] = (Math.random() * 2 - 1) * env;
+        const white = Math.random() * 2 - 1;
+        // Brown noise integration for warm, low-frequency presence without harsh hiss
+        lastOut = (lastOut + 0.02 * white) / 1.02;
+        const progress = i / bufferSize;
+        // Smooth bell curve envelope
+        const env = Math.sin(progress * Math.PI) * Math.exp(-progress * 1.8);
+        data[i] = (lastOut * 3.5 + white * 0.15) * env;
       }
+      
       const noise = ctx.createBufferSource();
       noise.buffer = buffer;
+      
+      // Gentle lowpass filter to remove any annoying sharp friction/hiss
       const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1400, ctx.currentTime);
-      filter.frequency.exponentialRampToValueAtTime(420, ctx.currentTime + 0.18);
-      filter.Q.setValueAtTime(1.2, ctx.currentTime);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(650, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(280, ctx.currentTime + 0.16);
+      filter.Q.setValueAtTime(0.7, ctx.currentTime);
+      
+      // Subtle low gain for a whisper-quiet, premium book feel
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.12, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.04, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+      
       noise.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
@@ -910,6 +922,7 @@ export const ReadingRulerOverlay: React.FC<ReadingRulerProps> = ({ active, onClo
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!active) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'ArrowUp') {
         e.preventDefault();
         setTopPos(prev => Math.max(60, prev - 24));
@@ -1866,3 +1879,445 @@ export const StickyNotesLayer: React.FC<StickyNotesProps> = ({
     </>
   );
 };
+
+// =============================================================
+// 10. PRO TEXT BOXES LAYER ON FLIPBOOK (DRAGGABLE & RICH STYLING)
+// =============================================================
+export interface PageTextBoxItemProps {
+  textBox: PageTextBox;
+  onUpdate: (id: string, updates: Partial<PageTextBox>) => void;
+  onDelete: (id: string) => void;
+}
+
+export const PageTextBoxItem: React.FC<PageTextBoxItemProps> = ({
+  textBox,
+  onUpdate,
+  onDelete
+}) => {
+  const [isEditing, setIsEditing] = useState<boolean>(!textBox.text);
+  const [isHovered, setIsHovered] = useState<boolean>(false);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const dragStartRef = useRef<{ startX: number; startY: number; startLeft: number; startTop: number } | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('textarea, button, input, select')) return;
+    
+    e.stopPropagation();
+    setIsDragging(true);
+    dragStartRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      startLeft: textBox.x,
+      startTop: textBox.y
+    };
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging || !dragStartRef.current || !boxRef.current?.parentElement) return;
+      const parentRect = boxRef.current.parentElement.getBoundingClientRect();
+      if (parentRect.width === 0 || parentRect.height === 0) return;
+
+      const deltaXPercent = ((e.clientX - dragStartRef.current.startX) / parentRect.width) * 100;
+      const deltaYPercent = ((e.clientY - dragStartRef.current.startY) / parentRect.height) * 100;
+
+      const newX = Math.max(1, Math.min(88, dragStartRef.current.startLeft + deltaXPercent));
+      const newY = Math.max(1, Math.min(92, dragStartRef.current.startTop + deltaYPercent));
+
+      onUpdate(textBox.id, { x: newX, y: newY });
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+      dragStartRef.current = null;
+    };
+
+    if (isDragging) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    }
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging, textBox.id, onUpdate]);
+
+  // Background styles
+  const bgStyles: Record<string, string> = {
+    transparent: 'bg-transparent border border-dashed border-slate-300/80 hover:border-sky-400 focus-within:border-sky-500 focus-within:bg-white/80',
+    white: 'bg-white/95 border border-slate-200/90 shadow-md focus-within:ring-2 focus-within:ring-sky-400/50',
+    yellow: 'bg-amber-50/95 border border-amber-300/90 shadow-sm focus-within:ring-2 focus-within:ring-amber-400/50',
+    blue: 'bg-sky-50/95 border border-sky-300/90 shadow-sm focus-within:ring-2 focus-within:ring-sky-400/50',
+    dark: 'bg-slate-900/95 border border-slate-700 shadow-md text-white focus-within:ring-2 focus-within:ring-slate-500',
+    red: 'bg-rose-50/95 border border-rose-300/90 shadow-sm focus-within:ring-2 focus-within:ring-rose-400/50'
+  };
+
+  const fontSize = textBox.fontSize || 16;
+  const color = textBox.color || (textBox.bgColor === 'dark' ? '#ffffff' : '#0f172a');
+  const isBold = textBox.isBold || false;
+  const currentBg = textBox.bgColor || 'transparent';
+
+  return (
+    <div
+      ref={boxRef}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onMouseDown={handleMouseDown}
+      onClick={(e) => e.stopPropagation()}
+      className={`page-textbox absolute z-25 rounded-xl transition-all duration-75 select-none pointer-events-auto p-1.5 min-w-[140px] max-w-[80%] ${
+        bgStyles[currentBg] || bgStyles.transparent
+      } ${isDragging ? 'cursor-grabbing opacity-90 scale-[1.01]' : 'cursor-grab'}`}
+      style={{
+        left: `${textBox.x}%`,
+        top: `${textBox.y}%`,
+      }}
+    >
+      {/* FLOATING ACTION TOOLBAR ON HOVER OR EDITING */}
+      {(isHovered || isEditing) && (
+        <div 
+          className="absolute -top-9 left-0 flex items-center gap-1 bg-slate-900/95 backdrop-blur-md text-white px-2 py-1 rounded-xl shadow-xl z-30 select-none text-xs whitespace-nowrap"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          {/* Drag grip icon */}
+          <GripHorizontal className="w-3.5 h-3.5 text-slate-400 cursor-grab active:cursor-grabbing mr-0.5" />
+
+          {/* Font size presets */}
+          <div className="flex items-center gap-0.5 border-r border-slate-700 pr-1.5">
+            {[13, 16, 20, 26].map(s => (
+              <button
+                key={s}
+                onClick={() => onUpdate(textBox.id, { fontSize: s })}
+                className={`px-1 py-0.5 rounded text-[10px] font-bold cursor-pointer transition-colors ${
+                  fontSize === s ? 'bg-sky-500 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                }`}
+                title={`Cỡ chữ ${s}px`}
+              >
+                {s === 13 ? 'S' : s === 16 ? 'M' : s === 20 ? 'L' : 'XL'}
+              </button>
+            ))}
+          </div>
+
+          {/* Bold toggle */}
+          <button
+            onClick={() => onUpdate(textBox.id, { isBold: !isBold })}
+            className={`px-1.5 py-0.5 rounded text-[11px] font-black cursor-pointer transition-colors ${
+              isBold ? 'bg-sky-500 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800'
+            }`}
+            title="In đậm (Bold)"
+          >
+            B
+          </button>
+
+          {/* Color palette */}
+          <div className="flex items-center gap-1 border-x border-slate-700 px-1.5">
+            {['#0f172a', '#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#ffffff'].map(c => (
+              <button
+                key={c}
+                onClick={() => onUpdate(textBox.id, { color: c })}
+                className={`w-3 h-3 rounded-full cursor-pointer transition-transform ${
+                  color === c ? 'scale-125 ring-2 ring-sky-400' : 'opacity-80 hover:opacity-100'
+                }`}
+                style={{ backgroundColor: c }}
+                title="Đổi màu chữ"
+              />
+            ))}
+          </div>
+
+          {/* Background switcher */}
+          <div className="flex items-center gap-0.5 border-r border-slate-700 pr-1.5">
+            {[
+              { id: 'transparent', label: '∅', title: 'Trong suốt' },
+              { id: 'white', label: '⬜', title: 'Nền trắng' },
+              { id: 'yellow', label: '🟨', title: 'Nền vàng' },
+              { id: 'blue', label: '🟦', title: 'Nền xanh' },
+              { id: 'dark', label: '⬛', title: 'Nền tối' }
+            ].map(b => (
+              <button
+                key={b.id}
+                onClick={() => onUpdate(textBox.id, { bgColor: b.id as any })}
+                className={`px-1 py-0.5 rounded text-[9px] cursor-pointer ${
+                  currentBg === b.id ? 'bg-white/20' : 'opacity-70 hover:opacity-100'
+                }`}
+                title={b.title}
+              >
+                {b.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Delete button */}
+          <button
+            onClick={() => onDelete(textBox.id)}
+            className="p-0.5 text-rose-400 hover:text-rose-200 hover:bg-rose-900/50 rounded cursor-pointer"
+            title="Xóa hộp văn bản"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* TEXTAREA INPUT */}
+      <textarea
+        ref={textareaRef}
+        rows={1}
+        value={textBox.text}
+        autoFocus={!textBox.text}
+        onFocus={() => setIsEditing(true)}
+        onBlur={() => setIsEditing(false)}
+        onChange={(e) => {
+          onUpdate(textBox.id, { text: e.target.value });
+          // Auto resize height
+          e.target.style.height = 'auto';
+          e.target.style.height = `${e.target.scrollHeight}px`;
+        }}
+        placeholder="Nhấp để gõ lời giải, ghi chú..."
+        className="w-full bg-transparent resize-none outline-none leading-relaxed overflow-hidden block font-sans"
+        style={{
+          fontSize: `${fontSize}px`,
+          color: color,
+          fontWeight: isBold ? 700 : 500,
+          minHeight: '28px'
+        }}
+      />
+    </div>
+  );
+};
+
+export interface PageTextBoxesLayerProps {
+  pageNumber: number;
+  textBoxes: PageTextBox[];
+  onUpdateTextBox: (id: string, updates: Partial<PageTextBox>) => void;
+  onDeleteTextBox: (id: string) => void;
+}
+
+export const PageTextBoxesLayer: React.FC<PageTextBoxesLayerProps> = ({
+  pageNumber,
+  textBoxes,
+  onUpdateTextBox,
+  onDeleteTextBox
+}) => {
+  const currentBoxes = textBoxes.filter(b => b.pageNumber === pageNumber);
+
+  return (
+    <>
+      {currentBoxes.map(box => (
+        <PageTextBoxItem
+          key={box.id}
+          textBox={box}
+          onUpdate={onUpdateTextBox}
+          onDelete={onDeleteTextBox}
+        />
+      ))}
+    </>
+  );
+};
+
+// =============================================================
+// 11. TEACHER SPOTLIGHT OVERLAY (RỌI ĐÈN ĐIỂM NHẤN THEO CHUỘT)
+// =============================================================
+export interface SpotlightOverlayProps {
+  active: boolean;
+  onClose: () => void;
+}
+
+export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({ active, onClose }) => {
+  const [pos, setPos] = useState<{ x: number; y: number }>({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+  const [radius, setRadius] = useState<number>(140);
+
+  useEffect(() => {
+    if (!active) return;
+    const handleMouseMove = (e: MouseEvent) => {
+      setPos({ x: e.clientX, y: e.clientY });
+    };
+    const handleWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.altKey || e.shiftKey) {
+        e.preventDefault();
+        setRadius(r => Math.max(70, Math.min(320, r - Math.sign(e.deltaY) * 15)));
+      }
+    };
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('wheel', handleWheel);
+    };
+  }, [active]);
+
+  if (!active) return null;
+
+  return (
+    <div className="fixed inset-0 z-45 pointer-events-none select-none overflow-hidden">
+      {/* Dark overlay with radial spotlight cut-out */}
+      <div
+        className="absolute inset-0 transition-opacity duration-300 pointer-events-none"
+        style={{
+          background: `radial-gradient(circle ${radius}px at ${pos.x}px ${pos.y}px, transparent 0%, transparent 95%, rgba(15, 23, 42, 0.78) 100%)`
+        }}
+      />
+
+      {/* Spotlight ring highlight */}
+      <div
+        className="absolute rounded-full border-2 border-amber-400/80 shadow-[0_0_30px_rgba(251,191,36,0.35)] pointer-events-none transition-all duration-75"
+        style={{
+          left: `${pos.x - radius}px`,
+          top: `${pos.y - radius}px`,
+          width: `${radius * 2}px`,
+          height: `${radius * 2}px`
+        }}
+      />
+
+      {/* Floating control helper badge */}
+      <div 
+        className="fixed top-4 right-20 pointer-events-auto bg-slate-900/90 text-white backdrop-blur-md px-3 py-1.5 rounded-full border border-amber-500/30 text-xs shadow-xl flex items-center gap-2"
+      >
+        <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span className="font-bold text-amber-300">Đèn rọi Spotlight</span>
+        <span className="text-slate-400 text-[10px]">(Giữ Ctrl + Cuộn chuột đổi cỡ)</span>
+        <div className="flex items-center gap-1 border-l border-slate-700 pl-2">
+          <button 
+            onClick={() => setRadius(r => Math.max(70, r - 25))} 
+            className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold cursor-pointer"
+            title="Thu nhỏ vùng rọi"
+          >
+            -
+          </button>
+          <span className="text-[10px] min-w-[28px] text-center font-mono">{radius}px</span>
+          <button 
+            onClick={() => setRadius(r => Math.min(320, r + 25))} 
+            className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold cursor-pointer"
+            title="Phóng to vùng rọi"
+          >
+            +
+          </button>
+          <button 
+            onClick={onClose} 
+            className="ml-1 px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white text-[10px] font-bold cursor-pointer"
+          >
+            Tắt (S)
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// =============================================================
+// 12. BLACKOUT SCREEN OVERLAY (TẬP TRUNG NHÌN GIÁO VIÊN)
+// =============================================================
+export interface BlackoutOverlayProps {
+  active: boolean;
+  onClose: () => void;
+}
+
+export const BlackoutOverlay: React.FC<BlackoutOverlayProps> = ({ active, onClose }) => {
+  if (!active) return null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-slate-950/98 backdrop-blur-xl flex flex-col items-center justify-center text-white cursor-pointer select-none p-6"
+    >
+      <motion.div
+        initial={{ scale: 0.9, opacity: 0, y: 20 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        className="text-center max-w-md space-y-4"
+      >
+        <div className="w-16 h-16 rounded-3xl bg-slate-900 border border-slate-800 text-sky-400 mx-auto flex items-center justify-center shadow-2xl">
+          <Eye className="w-8 h-8 animate-pulse" />
+        </div>
+        <h2 className="text-2xl font-black tracking-tight text-slate-100">
+          Tạm dừng chia sẻ màn hình
+        </h2>
+        <p className="text-sm text-slate-400 leading-relaxed">
+          Hãy hướng sự chú ý lên giáo viên và webcam giảng bài. Nhấp chuột hoặc bấm phím <kbd className="px-2 py-0.5 bg-slate-800 rounded font-mono text-sky-400 border border-slate-700">B</kbd> để tiếp tục bài học.
+        </p>
+        <div className="pt-4">
+          <button
+            onClick={onClose}
+            className="px-5 py-2.5 rounded-full bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs shadow-lg shadow-sky-500/25 transition-all cursor-pointer"
+          >
+            Tiếp tục hiển thị sách (Bấm B hoặc nhấp chuột)
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+};
+
+// =============================================================
+// 13. KEYBOARD SHORTCUTS QUICK CHEATSHEET MODAL
+// =============================================================
+export interface KeyboardShortcutsModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({ isOpen, onClose }) => {
+  if (!isOpen) return null;
+
+  const shortcuts = [
+    { key: 'Phím cách / Space', desc: 'Chuyển sang trang tiếp theo' },
+    { key: '← / Mũi tên Trái', desc: 'Quay lại trang trước' },
+    { key: '→ / Mũi tên Phải', desc: 'Sang trang tiếp theo' },
+    { key: 'P', desc: 'Bật / Tắt Chế độ trình chiếu siêu gọn (Presenter Mode)' },
+    { key: 'M', desc: 'Bật / Tắt Trình phát Audio & Video bài giảng' },
+    { key: 'T', desc: 'Bật / Tắt Hộp văn bản (gõ chữ trực tiếp lên trang)' },
+    { key: 'L', desc: 'Bật / Tắt Bút Laser chỉ điểm' },
+    { key: 'S', desc: 'Bật / Tắt Đèn rọi Spotlight' },
+    { key: 'C', desc: 'Bật / Tắt Rèm che bài & giấu đáp án' },
+    { key: 'B', desc: 'Bật / Tắt Màn hình đen tập trung (Blackout)' },
+    { key: 'F', desc: 'Bật / Tắt Toàn màn hình (Fullscreen)' },
+    { key: 'Ctrl + Cuộn chuột', desc: 'Phóng to / Thu nhỏ trang sách' },
+    { key: 'Esc', desc: 'Thoát chế độ trình chiếu / Đặt lại con trỏ chuột' },
+    { key: '?', desc: 'Mở bảng phím tắt này' },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm select-none pointer-events-auto">
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.95, opacity: 0 }}
+        className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden flex flex-col"
+      >
+        <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between">
+          <div className="flex items-center gap-2.5 font-black text-sm">
+            <Sliders className="w-4 h-4 text-sky-400" />
+            <span>Phím Tắt Trình Chiếu Nhanh Cho Giáo Viên</span>
+          </div>
+          <button onClick={onClose} className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-6 max-h-[65vh] overflow-y-auto divide-y divide-slate-100">
+          {shortcuts.map((sc, i) => (
+            <div key={i} className="py-2.5 flex items-center justify-between gap-4">
+              <span className="text-xs font-medium text-slate-700">{sc.desc}</span>
+              <kbd className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-900 border border-slate-300/80 font-mono text-[11px] font-bold shrink-0 shadow-2xs">
+                {sc.key}
+              </kbd>
+            </div>
+          ))}
+        </div>
+
+        <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <span>Dạy online qua Google Meet / Zoom mượt mà</span>
+          <button
+            onClick={onClose}
+            className="px-4 py-1.5 rounded-full bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 cursor-pointer"
+          >
+            Đã hiểu
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+

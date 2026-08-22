@@ -16,6 +16,8 @@ if (typeof window !== 'undefined') {
 export interface RenderedPdfPage {
   pageNumber: number;
   imageUrl: string;
+  blob?: Blob;
+  isTemporaryPreview?: boolean;
   textContent?: string;
   width: number;
   height: number;
@@ -569,9 +571,21 @@ export async function convertPdfToPages(
         const quality = options.quality || 0.82;
         const imageUrl = canvas.toDataURL('image/jpeg', quality);
 
+        // Convert canvas to Blob for lightweight high-performance Firebase Storage upload
+        let pageBlob: Blob | undefined = undefined;
+        try {
+          pageBlob = await new Promise<Blob | undefined>((resolve) => {
+            canvas.toBlob((b) => resolve(b || undefined), 'image/jpeg', quality);
+          });
+        } catch (blobErr) {
+          console.warn('Canvas toBlob note:', blobErr);
+        }
+
         renderedPages.push({
           pageNumber: pageNum,
           imageUrl,
+          blob: pageBlob,
+          isTemporaryPreview: true,
           textContent: extractedText,
           width: canvas.width,
           height: canvas.height,
