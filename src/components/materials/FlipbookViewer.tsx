@@ -7,71 +7,50 @@ import {
   Share2, ArrowLeft, Play, Pause, Search, Eye, Download, Printer,
   FileText, MessageSquare, Check, X, Layers, Lightbulb, HelpCircle,
   MousePointer, Palette, Trash2, Sliders, ExternalLink, Edit3, 
-  CheckCircle2, Plus, Sparkle, RefreshCw, CornerUpRight, AlertCircle, FileCheck
+  CheckCircle2, Plus, Sparkle, RefreshCw, CornerUpRight, AlertCircle, FileCheck,
+  Timer, Award, Star, Dices, Users, Move, EyeOff, StickyNote, Camera, Copy,
+  Volume1, LayoutGrid
 } from 'lucide-react';
 import { TeachingMaterial, FlipbookPage, FlipbookAnnotation, FlipbookBookmark, Student, ClassSession, FlipbookFillableField, FlipbookTOCItem } from '../../types';
 import { saveTeachingMaterial } from './materialsStorage';
-import { autoGenerateTableOfContents, generateAiTableOfContents, detectBlanksFromText, convertPdfToPages } from './pdfHelper';
+import { autoGenerateTableOfContents, generateAiTableOfContents, convertPdfToPages } from './pdfHelper';
+import { 
+  TeachingTimerModal, 
+  RandomStudentPickerModal, 
+  RewardScoresModal, 
+  ReadingRulerOverlay, 
+  ClassroomCurtainOverlay, 
+  WhiteboardModal, 
+  TextToSpeechModal, 
+  DiceAndTeamsModal, 
+  StickyNotesLayer, 
+  PageStickyNote 
+} from './TeachingTools';
 import { toast } from 'sonner';
 
-const leftPageFlipVariants: Variants = {
+// Smooth, Soft Fade In-Out & Swipe Left-Right Transitions (Anti-eye-strain)
+const pageFadeSwipeVariants: Variants = {
   initial: (dir: 'next' | 'prev') => ({
-    opacity: dir === 'prev' ? 0.35 : 1,
-    rotateY: dir === 'prev' ? -28 : 0,
-    transformOrigin: 'right center',
-    boxShadow: dir === 'prev' ? '25px 0 35px rgba(0,0,0,0.18)' : 'inset 15px 0 25px rgba(0,0,0,0.03)',
-    filter: dir === 'prev' ? 'brightness(0.95)' : 'brightness(1)'
+    opacity: 0,
+    x: dir === 'next' ? 35 : -35,
+    filter: 'blur(3px)',
   }),
   animate: {
     opacity: 1,
-    rotateY: 0,
-    boxShadow: 'inset 15px 0 25px rgba(0,0,0,0.02)',
-    filter: 'brightness(1)',
+    x: 0,
+    filter: 'blur(0px)',
     transition: { 
-      duration: 0.75, 
-      ease: [0.25, 1, 0.35, 1] 
+      duration: 0.38, 
+      ease: [0.22, 1, 0.36, 1] 
     }
   },
   exit: (dir: 'next' | 'prev') => ({
-    opacity: dir === 'next' ? 0.4 : 0,
-    rotateY: dir === 'next' ? -25 : 20,
-    transformOrigin: 'right center',
-    boxShadow: dir === 'next' ? '-25px 0 35px rgba(0,0,0,0.18)' : 'none',
-    filter: dir === 'next' ? 'brightness(0.95)' : 'brightness(1)',
+    opacity: 0,
+    x: dir === 'next' ? -35 : 35,
+    filter: 'blur(2px)',
     transition: { 
-      duration: 0.68, 
-      ease: [0.25, 1, 0.35, 1] 
-    }
-  })
-};
-
-const rightPageFlipVariants: Variants = {
-  initial: (dir: 'next' | 'prev') => ({
-    opacity: dir === 'next' ? 0.35 : 1,
-    rotateY: dir === 'next' ? 28 : 0,
-    transformOrigin: 'left center',
-    boxShadow: dir === 'next' ? '-25px 0 35px rgba(0,0,0,0.18)' : 'inset -15px 0 25px rgba(0,0,0,0.03)',
-    filter: dir === 'next' ? 'brightness(0.95)' : 'brightness(1)'
-  }),
-  animate: {
-    opacity: 1,
-    rotateY: 0,
-    boxShadow: 'inset -15px 0 25px rgba(0,0,0,0.02)',
-    filter: 'brightness(1)',
-    transition: { 
-      duration: 0.75, 
-      ease: [0.25, 1, 0.35, 1] 
-    }
-  },
-  exit: (dir: 'next' | 'prev') => ({
-    opacity: dir === 'prev' ? 0.4 : 0,
-    rotateY: dir === 'prev' ? 25 : -20,
-    transformOrigin: 'left center',
-    boxShadow: dir === 'prev' ? '25px 0 35px rgba(0,0,0,0.18)' : 'none',
-    filter: dir === 'prev' ? 'brightness(0.95)' : 'brightness(1)',
-    transition: { 
-      duration: 0.68, 
-      ease: [0.25, 1, 0.35, 1] 
+      duration: 0.26, 
+      ease: [0.22, 1, 0.36, 1] 
     }
   })
 };
@@ -143,18 +122,30 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   const [activeSidebar, setActiveSidebar] = useState<'toc' | 'bookmarks' | 'thumbnails' | 'ai' | 'notes' | 'blanksList' | null>(null);
   const [tocSearchQuery, setTocSearchQuery] = useState<string>('');
   
-  // 1. FILL-IN-THE-BLANKS (CHẾ ĐỘ ĐIỀN KHUYẾT / LÀM BÀI TRỰC TIẾP TRÊN SÁCH)
+  // 1. FILL-IN-THE-BLANKS (CHẾ ĐỘ ĐIỀN Ô TRỐNG GỌN GÀNG)
   const [fillModeActive, setFillModeActive] = useState<boolean>(false);
   const [fillableFields, setFillableFields] = useState<FlipbookFillableField[]>(
     material.fillableFields || 
     material.pages.flatMap(p => p.fillableFields || []) || 
     []
   );
-  const [isAddingCustomBlank, setIsAddingCustomBlank] = useState<boolean>(false);
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
-  const [showAnswerKeyModal, setShowAnswerKeyModal] = useState<boolean>(false);
   const [isReloadingPdf, setIsReloadingPdf] = useState<boolean>(false);
   const reloadPdfInputRef = useRef<HTMLInputElement>(null);
+
+  // 2. TEACHING UTILITY SUITE STATES (10+ CHỨC NĂNG SƯ PHẠM)
+  const [isToolsMenuOpen, setIsToolsMenuOpen] = useState<boolean>(false);
+  const [isTimerOpen, setIsTimerOpen] = useState<boolean>(false);
+  const [isPickerOpen, setIsPickerOpen] = useState<boolean>(false);
+  const [isScoresOpen, setIsScoresOpen] = useState<boolean>(false);
+  const [isWhiteboardOpen, setIsWhiteboardOpen] = useState<boolean>(false);
+  const [isTtsOpen, setIsTtsOpen] = useState<boolean>(false);
+  const [isDiceTeamsOpen, setIsDiceTeamsOpen] = useState<boolean>(false);
+  const [isReadingRulerActive, setIsReadingRulerActive] = useState<boolean>(false);
+  const [isCurtainActive, setIsCurtainActive] = useState<boolean>(false);
+  const [isMagnifierActive, setIsMagnifierActive] = useState<boolean>(false);
+  const [magnifierPos, setMagnifierPos] = useState<{ x: number; y: number; visible: boolean }>({ x: 0, y: 0, visible: false });
+  const [stickyNotes, setStickyNotes] = useState<PageStickyNote[]>([]);
   
   // Table of Contents State
   const [currentToc, setCurrentToc] = useState<FlipbookTOCItem[]>(material.toc || []);
@@ -163,7 +154,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   const [newTocPage, setNewTocPage] = useState<number>(currentPage);
 
   // Teaching Annotation Tools
-  const [activeTool, setActiveTool] = useState<'cursor' | 'pen' | 'highlighter' | 'eraser' | 'laser'>('cursor');
+  const [activeTool, setActiveTool] = useState<'cursor' | 'pen' | 'highlighter' | 'eraser' | 'laser' | 'sticky'>('cursor');
   const [penColor, setPenColor] = useState<string>('#ef4444'); // Crimson red default
   const [penSize, setPenSize] = useState<number>(3);
   const [annotations, setAnnotations] = useState<FlipbookAnnotation[]>(material.annotations || []);
@@ -289,7 +280,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
       } else if (e.key === 'Escape') {
         if (isFullscreen) toggleFullscreen();
         setActiveSidebar(null);
-        setIsAddingCustomBlank(false);
+        setFillModeActive(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -310,7 +301,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   };
 
   // -------------------------------------------------------------
-  // FILL-IN-THE-BLANK HANDLERS & SMART SCANNER
+  // FILL-IN-THE-BLANK HANDLERS (COMPACT & DIRECT CLICK-TO-TYPE)
   // -------------------------------------------------------------
   const handleFieldValueChange = (fieldId: string, value: string) => {
     const updated = fillableFields.map(f => f.id === fieldId ? { ...f, value } : f);
@@ -322,91 +313,35 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
     if (onUpdateMaterial) onUpdateMaterial(updatedMat);
   };
 
-  const handleScanBlanksOnCurrentSpread = () => {
-    const newFields: FlipbookFillableField[] = [];
-    const activePages = [leftPageData, rightPageData].filter(Boolean) as FlipbookPage[];
-    
-    activePages.forEach(p => {
-      // If page already has fillable fields, keep or refresh
-      const existing = fillableFields.filter(f => f.pageNumber === p.pageNumber);
-      if (existing.length > 0) {
-        newFields.push(...existing);
-      } else if (p.textContent) {
-        const detected = detectBlanksFromText(p.textContent, p.pageNumber);
-        newFields.push(...detected);
-      }
-    });
-
-    if (newFields.length > 0) {
-      // Merge unique fields
-      const map = new Map<string, FlipbookFillableField>();
-      fillableFields.forEach(f => map.set(f.id, f));
-      newFields.forEach(f => map.set(f.id, f));
-      const merged = Array.from(map.values());
-      setFillableFields(merged);
-      
-      const updatedMat = { ...material, fillableFields: merged };
-      saveTeachingMaterial(updatedMat);
-      if (onUpdateMaterial) onUpdateMaterial(updatedMat);
-      toast.success(`Đã nhận diện ${newFields.length} ô điền trên trang hiện tại!`);
-    } else {
-      toast.info('Không tìm thấy mẫu điền khuyết tự động. Bạn có thể nhấn "+ Thêm ô điền" để tạo ô tùy ý.');
-    }
-  };
-
-  const handleScanAllBookBlanks = () => {
-    const newFields: FlipbookFillableField[] = [];
-    material.pages.forEach(p => {
-      if (p.textContent) {
-        const detected = detectBlanksFromText(p.textContent, p.pageNumber);
-        newFields.push(...detected);
-      }
-    });
-
-    if (newFields.length > 0) {
-      // Merge unique fields, preferring existing ones (which have better PDF coordinates)
-      const map = new Map<string, FlipbookFillableField>();
-      newFields.forEach(f => map.set(f.id, f));
-      fillableFields.forEach(f => map.set(f.id, f)); // overwrite with existing
-      
-      const merged = Array.from(map.values());
-      setFillableFields(merged);
-      
-      const updatedMat = { ...material, fillableFields: merged };
-      saveTeachingMaterial(updatedMat);
-      if (onUpdateMaterial) onUpdateMaterial(updatedMat);
-      toast.success(`Đã quét toàn bộ sách: Cập nhật thành ${merged.length} ô trống!`);
-    } else {
-      toast.info('Chưa tìm thấy mẫu điền khuyết tự động.');
-    }
-  };
-
   const handleCreateCustomBlankOnPage = (pageNum: number, e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isAddingCustomBlank) return;
+    if (!fillModeActive) return;
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'INPUT' || target.tagName === 'BUTTON' || target.closest('button')) {
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     const xPct = Math.max(2, Math.min(80, ((e.clientX - rect.left) / rect.width) * 100));
     const yPct = Math.max(2, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100));
 
     const newField: FlipbookFillableField = {
-      id: `blank-custom-${pageNum}-${Date.now()}`,
+      id: `blank-${pageNum}-${Date.now()}`,
       pageNumber: pageNum,
       x: Math.round(xPct * 10) / 10,
       y: Math.round(yPct * 10) / 10,
-      width: 22,
+      width: 20,
       height: 4.2,
-      placeholder: 'Điền đáp án...',
+      placeholder: 'Gõ đáp án...',
       label: `Ô ${fillableFields.filter(f => f.pageNumber === pageNum).length + 1}`,
       value: ''
     };
 
     const updated = [...fillableFields, newField];
     setFillableFields(updated);
-    setIsAddingCustomBlank(false);
     
     const updatedMat = { ...material, fillableFields: updated };
     saveTeachingMaterial(updatedMat);
     if (onUpdateMaterial) onUpdateMaterial(updatedMat);
-    toast.success(`Đã tạo ô điền khuyết trên trang ${pageNum}!`);
+    toast.success(`Đã tạo ô điền chữ trên trang ${pageNum}! Nhập trực tiếp vào ô.`);
   };
 
   const handleDeleteBlankField = (fieldId: string) => {
@@ -437,6 +372,74 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
     saveTeachingMaterial(updatedMat);
     if (onUpdateMaterial) onUpdateMaterial(updatedMat);
     toast.success('Đã xóa toàn bộ câu trả lời trên trang này');
+  };
+
+  // -------------------------------------------------------------
+  // STICKY NOTES & SCREENSHOT UTILITIES
+  // -------------------------------------------------------------
+  const handleCreateStickyNoteOnPage = (pageNum: number, e: React.MouseEvent<HTMLDivElement>) => {
+    if (activeTool !== 'sticky') return;
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON' || target.closest('button')) return;
+    
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xPct = Math.max(2, Math.min(75, ((e.clientX - rect.left) / rect.width) * 100));
+    const yPct = Math.max(2, Math.min(80, ((e.clientY - rect.top) / rect.height) * 100));
+
+    const colors: Array<'yellow' | 'green' | 'blue' | 'pink'> = ['yellow', 'green', 'blue', 'pink'];
+    const randomColor = colors[stickyNotes.length % colors.length];
+
+    const newNote: PageStickyNote = {
+      id: `sticky-${Date.now()}`,
+      pageNumber: pageNum,
+      x: Math.round(xPct),
+      y: Math.round(yPct),
+      color: randomColor,
+      content: ''
+    };
+
+    setStickyNotes(prev => [...prev, newNote]);
+    setActiveTool('cursor');
+    toast.success('Đã dán thẻ ghi chú! Bạn có thể nhập lưu ý từ vựng cho học sinh.');
+  };
+
+  const handleUpdateStickyNote = (noteId: string, content: string) => {
+    setStickyNotes(prev => prev.map(n => n.id === noteId ? { ...n, content } : n));
+  };
+
+  const handleDeleteStickyNote = (noteId: string) => {
+    setStickyNotes(prev => prev.filter(n => n.id !== noteId));
+    toast.info('Đã gỡ ghi chú');
+  };
+
+  // Capture Page Screenshot / Copy to clipboard
+  const handleCaptureScreenshot = () => {
+    if (leftPageData?.imageUrl) {
+      const link = document.createElement('a');
+      link.href = leftPageData.imageUrl;
+      link.download = `${material.title}-Trang-${leftPageNum}.png`;
+      link.click();
+      toast.success(`Đã tải ảnh chụp bài giảng trang ${leftPageNum}!`);
+    } else {
+      toast.info('Trang này sử dụng định dạng văn bản trực tiếp.');
+    }
+  };
+
+  const handleCopyPageImage = async () => {
+    try {
+      if (leftPageData?.imageUrl) {
+        const response = await fetch(leftPageData.imageUrl);
+        const blob = await response.blob();
+        await navigator.clipboard.write([
+          new ClipboardItem({ [blob.type]: blob })
+        ]);
+        toast.success('Đã sao chép ảnh trang vào clipboard (nhấn Ctrl+V để dán trực tiếp vào Zalo/Tin nhắn)!');
+      } else {
+        toast.info('Trang này sử dụng định dạng văn bản trực tiếp.');
+      }
+    } catch (err) {
+      handleCaptureScreenshot();
+    }
   };
 
   // -------------------------------------------------------------
@@ -885,101 +888,21 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
           </div>
         </div>
 
-        {/* CENTER CONTROLS: INTERACTIVE FILL-IN-THE-BLANKS & ANNOTATION TOOLS */}
-        <div className="flex items-center gap-1.5">
-          {/* 🌟 1. FEATURE: CHẾ ĐỘ ĐIỀN KHUYẾT TRỰC TIẾP (FILL-IN-THE-BLANK MODE) */}
-          <div className="flex items-center bg-slate-100/90 p-1 rounded-2xl border border-slate-200/90 shadow-xs">
-            <button
-              onClick={() => {
-                const nextState = !fillModeActive;
-                setFillModeActive(nextState);
-                if (nextState) {
-                  setActiveTool('cursor');
-                  toast.success('Đã BẬT chế độ Điền Khuyết: Nhấp vào các ô trống trên trang sách để gõ câu trả lời!');
-                } else {
-                  toast.info('Đã tắt chế độ Điền Khuyết');
-                }
-              }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
-                fillModeActive 
-                  ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-300' 
-                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
-              }`}
-              title="Bật/Tắt chế độ nhận diện và điền vào ô trống trong sách"
-            >
-              <Edit3 className={`w-4 h-4 ${fillModeActive ? 'text-white' : 'text-emerald-600'}`} />
-              <span className="hidden md:inline">Điền Ô Trống</span>
-              {currentPageBlanks.length > 0 && (
-                <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${fillModeActive ? 'bg-white text-emerald-800' : 'bg-emerald-600 text-white'}`}>
-                  {currentPageBlanks.length} ô
-                </span>
-              )}
-            </button>
-
-            {/* If Fill Mode is Active: Extra Fill Tool Actions */}
-            {fillModeActive && (
-              <div className="flex items-center gap-1 pl-1.5 ml-1 border-l border-slate-200 animate-fadeIn">
-                <button
-                  onClick={handleScanBlanksOnCurrentSpread}
-                  className="p-1.5 text-slate-700 hover:text-slate-900 hover:bg-white rounded-lg text-xs cursor-pointer flex items-center gap-1"
-                  title="Tự động quét ô trống trên trang này"
-                >
-                  <Search className="w-3.5 h-3.5 text-sky-600" />
-                  <span className="text-[10px] hidden lg:inline font-bold">Quét ô</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setIsAddingCustomBlank(!isAddingCustomBlank);
-                    if (!isAddingCustomBlank) {
-                      toast.info('Nhấp vào bất kỳ vị trí nào trên trang sách để tạo ô điền mới!');
-                    }
-                  }}
-                  className={`p-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-all ${
-                    isAddingCustomBlank ? 'bg-sky-500 text-white ring-2 ring-sky-300' : 'text-slate-700 hover:text-slate-900 hover:bg-white'
-                  }`}
-                  title="Nhấp vào trang để đặt thêm ô điền mới"
-                >
-                  <Plus className="w-3.5 h-3.5 text-amber-500" />
-                  <span className="text-[10px] hidden lg:inline">Thêm ô</span>
-                </button>
-
-                {fillableFields.length > 0 && (
-                  <button
-                    onClick={handleClearAllBlankFields}
-                    className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg text-xs cursor-pointer"
-                    title="Xóa toàn bộ các ô điền trên sách"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
-
-                {currentPageBlanks.some(b => Boolean(b.value)) && (
-                  <button
-                    onClick={handleClearCurrentPageAnswers}
-                    className="p-1.5 text-amber-600 hover:text-amber-700 hover:bg-amber-50 rounded-lg text-xs cursor-pointer"
-                    title="Xóa câu trả lời trên trang hiện tại"
-                  >
-                    <Eraser className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* TEACHING PEN & HIGHLIGHTER TOOLS */}
-          <div className="hidden lg:flex items-center gap-1 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/90 shadow-xs">
+        {/* CENTER CONTROLS: COMPACT INTEGRATED TEACHING SUITE & ANNOTATIONS */}
+        <div className="flex items-center gap-1.5 flex-wrap justify-center">
+          {/* Main Drawing & Navigation Toolset */}
+          <div className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/90 shadow-xs">
             <button
               onClick={() => { setActiveTool('cursor'); setFillModeActive(false); }}
-              className={`p-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'cursor' && !fillModeActive ? 'bg-sky-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'}`}
-              title="Con trỏ"
+              className={`p-1.5 px-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'cursor' && !fillModeActive ? 'bg-sky-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'}`}
+              title="Con trỏ chuột"
             >
               <MousePointer className="w-3.5 h-3.5" />
             </button>
 
             <button
               onClick={() => { setActiveTool('pen'); setFillModeActive(false); }}
-              className={`p-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'pen' ? 'bg-sky-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'}`}
+              className={`p-1.5 px-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'pen' ? 'bg-sky-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'}`}
               title="Bút vẽ bài giảng"
             >
               <PenTool className="w-3.5 h-3.5" />
@@ -987,7 +910,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
 
             <button
               onClick={() => { setActiveTool('highlighter'); setFillModeActive(false); }}
-              className={`p-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'highlighter' ? 'bg-amber-400 text-amber-950 font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'}`}
+              className={`p-1.5 px-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'highlighter' ? 'bg-amber-400 text-amber-950 font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'}`}
               title="Bút dạ quang (Highlight)"
             >
               <Highlighter className="w-3.5 h-3.5" />
@@ -995,7 +918,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
 
             <button
               onClick={() => { setActiveTool('laser'); setFillModeActive(false); }}
-              className={`p-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'laser' ? 'bg-rose-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'}`}
+              className={`p-1.5 px-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'laser' ? 'bg-rose-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'}`}
               title="Bút Laser phát sáng"
             >
               <Eye className="w-3.5 h-3.5" />
@@ -1003,10 +926,114 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
 
             <button
               onClick={() => { setActiveTool('eraser'); setFillModeActive(false); }}
-              className={`p-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'eraser' ? 'bg-slate-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'}`}
+              className={`p-1.5 px-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${activeTool === 'eraser' ? 'bg-slate-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'}`}
               title="Tẩy nét vẽ"
             >
               <Eraser className="w-3.5 h-3.5" />
+            </button>
+
+            {/* 🌟 COMPACT FILL-IN-THE-BLANKS BUTTON */}
+            <button
+              onClick={() => {
+                const nextState = !fillModeActive;
+                setFillModeActive(nextState);
+                if (nextState) {
+                  setActiveTool('cursor');
+                  toast.success('Chế độ điền ô trống: Nhấp vào vị trí bất kỳ trên trang sách để tạo ô gõ đáp án!');
+                } else {
+                  toast.info('Đã tắt chế độ điền ô trống');
+                }
+              }}
+              className={`p-1.5 px-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                fillModeActive 
+                  ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-300' 
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+              }`}
+              title="Điền ô trống / Tạo ô gõ chữ trực tiếp"
+            >
+              <Edit3 className={`w-3.5 h-3.5 ${fillModeActive ? 'text-white' : 'text-emerald-600'}`} />
+              <span className="hidden sm:inline">Điền ô trống</span>
+              {currentPageBlanks.length > 0 && (
+                <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${fillModeActive ? 'bg-white text-emerald-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                  {currentPageBlanks.length}
+                </span>
+              )}
+            </button>
+
+            {/* If blanks active and answers exist on page, quick clear button */}
+            {fillModeActive && currentPageBlanks.some(b => Boolean(b.value)) && (
+              <button
+                onClick={handleClearCurrentPageAnswers}
+                className="p-1.5 text-amber-600 hover:text-amber-800 hover:bg-amber-50 rounded-lg text-xs cursor-pointer"
+                title="Xóa nhanh đáp án trên trang này"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            {/* 🌟 COMPACT STICKY NOTE BUTTON */}
+            <button
+              onClick={() => {
+                if (activeTool === 'sticky') {
+                  setActiveTool('cursor');
+                } else {
+                  setActiveTool('sticky');
+                  setFillModeActive(false);
+                  toast.info('Nhấp vào bất kỳ đâu trên trang để dán ghi chú!');
+                }
+              }}
+              className={`p-1.5 px-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                activeTool === 'sticky' ? 'bg-amber-400 text-amber-950 ring-2 ring-amber-300 shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+              }`}
+              title="Ghi chú dán (Sticky Note)"
+            >
+              <StickyNote className="w-3.5 h-3.5 text-amber-600" />
+              <span className="hidden xl:inline">Ghi chú</span>
+            </button>
+
+            {/* 🌟 COMPACT MAGNIFIER LOUPE BUTTON */}
+            <button
+              onClick={() => {
+                const next = !isMagnifierActive;
+                setIsMagnifierActive(next);
+                if (next) toast.info('Kính lúp đang bật: Di chuyển chuột trên trang để soi chi tiết');
+              }}
+              className={`p-1.5 px-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                isMagnifierActive ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+              }`}
+              title="Kính lúp soi chi tiết"
+            >
+              <Search className="w-3.5 h-3.5" />
+            </button>
+
+            {/* 🌟 COMPACT READING RULER BUTTON */}
+            <button
+              onClick={() => {
+                const next = !isReadingRulerActive;
+                setIsReadingRulerActive(next);
+                if (next) toast.info('Đã bật thước kẻ đọc sách! Kéo thước lên/xuống để tập trung dòng đọc.');
+              }}
+              className={`p-1.5 px-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                isReadingRulerActive ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+              }`}
+              title="Thước kẻ dẫn dòng đọc tập trung"
+            >
+              <Move className="w-3.5 h-3.5" />
+            </button>
+
+            {/* 🌟 COMPACT CLASSROOM CURTAIN (RÈM CHE BÀI HỌC) */}
+            <button
+              onClick={() => {
+                const next = !isCurtainActive;
+                setIsCurtainActive(next);
+                if (next) toast.info('Đã bật rèm che bài học! Kéo mép rèm để che hoặc mở dần đáp án.');
+              }}
+              className={`p-1.5 px-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                isCurtainActive ? 'bg-purple-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+              }`}
+              title="Rèm che bài học & che đáp án"
+            >
+              <EyeOff className="w-3.5 h-3.5" />
             </button>
 
             {(activeTool === 'pen' || activeTool === 'highlighter') && (
@@ -1015,19 +1042,159 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                   <button
                     key={c}
                     onClick={() => setPenColor(c)}
-                    className={`w-4 h-4 rounded-full transition-transform cursor-pointer ${penColor === c ? 'scale-125 ring-2 ring-slate-400 shadow-xs' : 'opacity-70 hover:opacity-100'}`}
+                    className={`w-3.5 h-3.5 rounded-full transition-transform cursor-pointer ${penColor === c ? 'scale-125 ring-2 ring-slate-400 shadow-xs' : 'opacity-70 hover:opacity-100'}`}
                     style={{ backgroundColor: c }}
                   />
                 ))}
                 <button
                   onClick={clearAllCurrentPageAnnotations}
-                  className="p-1 text-rose-500 hover:text-rose-700 rounded text-xs cursor-pointer ml-1"
+                  className="p-1 text-rose-500 hover:text-rose-700 rounded text-xs cursor-pointer ml-0.5"
                   title="Xóa nét vẽ trên trang"
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>
               </div>
             )}
+          </div>
+
+          {/* 🌟 10+ TEACHING UTILITY SUITE DROPDOWN MENU */}
+          <div className="relative">
+            <button
+              onClick={() => setIsToolsMenuOpen(!isToolsMenuOpen)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-black transition-all cursor-pointer border shadow-xs ${
+                isToolsMenuOpen 
+                  ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-slate-400' 
+                  : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200'
+              }`}
+              title="Mở bộ công cụ giảng dạy sư phạm"
+            >
+              <LayoutGrid className="w-3.5 h-3.5 text-sky-600" />
+              <span className="hidden md:inline">Công Cụ Sư Phạm</span>
+              <span className="bg-sky-100 text-sky-800 text-[10px] font-black px-1.5 py-0.2 rounded-full">10+</span>
+            </button>
+
+            {/* Quick Tools Popup Drawer */}
+            <AnimatePresence>
+              {isToolsMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                  className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 bg-white border border-slate-200/90 rounded-2xl p-2.5 shadow-2xl z-50 text-slate-800 space-y-1.5"
+                >
+                  <div className="text-[10px] font-black uppercase text-slate-400 px-2 pt-1 tracking-wider flex items-center justify-between">
+                    <span>Tiện ích sư phạm</span>
+                    <span className="text-emerald-600 font-bold">Online & Offline</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 pt-1">
+                    {/* 1. Timer */}
+                    <button
+                      onClick={() => { setIsTimerOpen(true); setIsToolsMenuOpen(false); }}
+                      className="p-2 rounded-xl bg-slate-50 hover:bg-sky-50 border border-slate-200/70 hover:border-sky-300 text-left transition-all cursor-pointer flex items-center gap-2 group"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                        <Timer className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-black text-xs text-slate-900 group-hover:text-sky-700">Đồng Hồ</div>
+                        <div className="text-[10px] text-slate-500">Đếm ngược / Giờ</div>
+                      </div>
+                    </button>
+
+                    {/* 2. Random Picker */}
+                    <button
+                      onClick={() => { setIsPickerOpen(true); setIsToolsMenuOpen(false); }}
+                      className="p-2 rounded-xl bg-slate-50 hover:bg-amber-50 border border-slate-200/70 hover:border-amber-300 text-left transition-all cursor-pointer flex items-center gap-2 group"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                        <Award className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-black text-xs text-slate-900 group-hover:text-amber-700">Gọi Tên</div>
+                        <div className="text-[10px] text-slate-500">Vòng quay HS</div>
+                      </div>
+                    </button>
+
+                    {/* 3. Star Tracker */}
+                    <button
+                      onClick={() => { setIsScoresOpen(true); setIsToolsMenuOpen(false); }}
+                      className="p-2 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200/70 hover:border-emerald-300 text-left transition-all cursor-pointer flex items-center gap-2 group"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                        <Star className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-black text-xs text-slate-900 group-hover:text-emerald-700">Tặng Sao</div>
+                        <div className="text-[10px] text-slate-500">Tích điểm thi đua</div>
+                      </div>
+                    </button>
+
+                    {/* 4. TTS */}
+                    <button
+                      onClick={() => { setIsTtsOpen(true); setIsToolsMenuOpen(false); }}
+                      className="p-2 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200/70 hover:border-indigo-300 text-left transition-all cursor-pointer flex items-center gap-2 group"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                        <Volume1 className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-black text-xs text-slate-900 group-hover:text-indigo-700">Phát Âm AI</div>
+                        <div className="text-[10px] text-slate-500">Đọc to văn bản</div>
+                      </div>
+                    </button>
+
+                    {/* 5. Whiteboard */}
+                    <button
+                      onClick={() => { setIsWhiteboardOpen(true); setIsToolsMenuOpen(false); }}
+                      className="p-2 rounded-xl bg-slate-50 hover:bg-purple-50 border border-slate-200/70 hover:border-purple-300 text-left transition-all cursor-pointer flex items-center gap-2 group"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
+                        <PenTool className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-black text-xs text-slate-900 group-hover:text-purple-700">Bảng Trắng</div>
+                        <div className="text-[10px] text-slate-500">Viết nháp nhanh</div>
+                      </div>
+                    </button>
+
+                    {/* 6. Dice & Teams */}
+                    <button
+                      onClick={() => { setIsDiceTeamsOpen(true); setIsToolsMenuOpen(false); }}
+                      className="p-2 rounded-xl bg-slate-50 hover:bg-rose-50 border border-slate-200/70 hover:border-rose-300 text-left transition-all cursor-pointer flex items-center gap-2 group"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                        <Dices className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-black text-xs text-slate-900 group-hover:text-rose-700">Xúc Xắc</div>
+                        <div className="text-[10px] text-slate-500">Chia nhóm game</div>
+                      </div>
+                    </button>
+                  </div>
+
+                  <div className="pt-1 border-t border-slate-100 flex items-center gap-1.5">
+                    <button
+                      onClick={() => { handleCopyPageImage(); setIsToolsMenuOpen(false); }}
+                      className="flex-1 py-1.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-all"
+                      title="Sao chép ảnh bài giảng vào clipboard để dán vào Zalo/Tin nhắn"
+                    >
+                      <Copy className="w-3.5 h-3.5 text-sky-600" />
+                      <span>Sao chép ảnh</span>
+                    </button>
+
+                    <button
+                      onClick={() => { handleCaptureScreenshot(); setIsToolsMenuOpen(false); }}
+                      className="flex-1 py-1.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-all"
+                      title="Tải ảnh chụp trang bài giảng"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Tải ảnh trang</span>
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
 
@@ -1140,13 +1307,16 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                 <motion.div
                   key={`left-page-${leftPageNum}`}
                   custom={flipDirection}
-                  variants={leftPageFlipVariants}
+                  variants={pageFadeSwipeVariants}
                   initial="initial"
                   animate="animate"
                   exit="exit"
-                  onClick={(e) => isAddingCustomBlank && handleCreateCustomBlankOnPage(leftPageNum, e)}
+                  onClick={(e) => {
+                    if (fillModeActive) handleCreateCustomBlankOnPage(leftPageNum, e);
+                    else if (activeTool === 'sticky') handleCreateStickyNoteOnPage(leftPageNum, e);
+                  }}
                   className={`relative flex-1 h-full bg-[#fdfbf7] text-slate-900 select-text flex flex-col overflow-hidden ${
-                    isAddingCustomBlank ? 'cursor-cell ring-2 ring-sky-400/50 ring-inset' : ''
+                    fillModeActive || activeTool === 'sticky' ? 'cursor-cell ring-2 ring-sky-400/50 ring-inset' : ''
                   }`}
                   style={{ backfaceVisibility: 'hidden', perspective: 1800, transformStyle: 'preserve-3d' }}
                 >
@@ -1202,7 +1372,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                   </div>
                 )}
 
-                {/* 🌟 INTERACTIVE FILL-IN-THE-BLANKS OVERLAY ON LEFT PAGE (ONLY VISIBLE WHEN FILL MODE IS ACTIVE) */}
+                {/* 🌟 INTERACTIVE FILL-IN-THE-BLANKS OVERLAY ON LEFT PAGE */}
                 {fillModeActive && fillableFields
                   .filter(f => f.pageNumber === leftPageNum)
                   .map((field) => (
@@ -1221,9 +1391,8 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                           type="text"
                           value={field.value || ''}
                           onChange={(e) => handleFieldValueChange(field.id, e.target.value)}
-                          placeholder={field.placeholder || 'Điền vào đây...'}
-                          disabled={!fillModeActive}
-                          className="w-full h-full px-2 text-xs sm:text-sm font-semibold rounded-md border transition-all outline-none bg-white/95 text-slate-900 border-sky-400 shadow-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-400/40 focus:bg-white"
+                          placeholder={field.placeholder || 'Gõ đáp án...'}
+                          className="w-full h-full px-2 text-xs sm:text-sm font-bold rounded-lg border-2 transition-all outline-none bg-white text-slate-900 border-emerald-500 shadow-md focus:border-sky-500 focus:ring-2 focus:ring-sky-400/40"
                         />
 
                         {/* Question Label Tooltip */}
@@ -1239,7 +1408,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                             e.stopPropagation();
                             handleDeleteBlankField(field.id);
                           }}
-                          className="absolute -top-2 -right-2 w-4 h-4 bg-rose-500 hover:bg-rose-600 text-white rounded-full flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-30"
+                          className="absolute -top-2 -right-2 w-4 h-4 bg-rose-500 hover:bg-rose-600 text-white rounded-full flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-30 font-bold"
                           title="Xóa ô này"
                         >
                           ×
@@ -1247,6 +1416,15 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                       </div>
                     </div>
                   ))}
+
+                {/* 🌟 STICKY NOTES ON LEFT PAGE */}
+                <StickyNotesLayer
+                  pageNumber={leftPageNum}
+                  notes={stickyNotes}
+                  onAddNote={() => {}}
+                  onUpdateNote={handleUpdateStickyNote}
+                  onDeleteNote={handleDeleteStickyNote}
+                />
 
                 {/* 🌟 3D CORNER CURL INDICATOR (GÓC LẬT TRANG BÊN TRÁI) */}
                 <div 
@@ -1263,13 +1441,17 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                   <motion.div
                     key={`right-page-${rightPageNum}`}
                     custom={flipDirection}
-                    variants={rightPageFlipVariants}
+                    variants={pageFadeSwipeVariants}
                     initial="initial"
                     animate="animate"
                     exit="exit"
-                    onClick={(e) => rightPageNum && isAddingCustomBlank && handleCreateCustomBlankOnPage(rightPageNum, e)}
+                    onClick={(e) => {
+                      if (!rightPageNum) return;
+                      if (fillModeActive) handleCreateCustomBlankOnPage(rightPageNum, e);
+                      else if (activeTool === 'sticky') handleCreateStickyNoteOnPage(rightPageNum, e);
+                    }}
                     className={`relative flex-1 h-full bg-[#faf7f2] text-slate-900 select-text flex flex-col overflow-hidden ${
-                      isAddingCustomBlank ? 'cursor-cell ring-2 ring-sky-400/50 ring-inset' : ''
+                      fillModeActive || activeTool === 'sticky' ? 'cursor-cell ring-2 ring-sky-400/50 ring-inset' : ''
                     }`}
                     style={{ backfaceVisibility: 'hidden', perspective: 1800, transformStyle: 'preserve-3d' }}
                   >
@@ -1318,7 +1500,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                     </div>
                   )}
 
-                  {/* 🌟 INTERACTIVE FILL-IN-THE-BLANKS OVERLAY ON RIGHT PAGE (ONLY VISIBLE WHEN FILL MODE IS ACTIVE) */}
+                  {/* 🌟 INTERACTIVE FILL-IN-THE-BLANKS OVERLAY ON RIGHT PAGE */}
                   {fillModeActive && rightPageNum && fillableFields
                     .filter(f => f.pageNumber === rightPageNum)
                     .map((field) => (
@@ -1337,9 +1519,8 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                             type="text"
                             value={field.value || ''}
                             onChange={(e) => handleFieldValueChange(field.id, e.target.value)}
-                            placeholder={field.placeholder || 'Điền vào đây...'}
-                            disabled={!fillModeActive}
-                            className="w-full h-full px-2 text-xs sm:text-sm font-semibold rounded-md border transition-all outline-none bg-white/95 text-slate-900 border-sky-400 shadow-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-400/40 focus:bg-white"
+                            placeholder={field.placeholder || 'Gõ đáp án...'}
+                            className="w-full h-full px-2 text-xs sm:text-sm font-bold rounded-lg border-2 transition-all outline-none bg-white text-slate-900 border-emerald-500 shadow-md focus:border-sky-500 focus:ring-2 focus:ring-sky-400/40"
                           />
 
                           {/* Question Label Tooltip */}
@@ -1355,7 +1536,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                               e.stopPropagation();
                               handleDeleteBlankField(field.id);
                             }}
-                            className="absolute -top-2 -right-2 w-4 h-4 bg-rose-500 hover:bg-rose-600 text-white rounded-full flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-30"
+                            className="absolute -top-2 -right-2 w-4 h-4 bg-rose-500 hover:bg-rose-600 text-white rounded-full flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-30 font-bold"
                             title="Xóa ô này"
                           >
                             ×
@@ -1363,6 +1544,17 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                         </div>
                       </div>
                     ))}
+
+                  {/* 🌟 STICKY NOTES ON RIGHT PAGE */}
+                  {rightPageNum && (
+                    <StickyNotesLayer
+                      pageNumber={rightPageNum}
+                      notes={stickyNotes}
+                      onAddNote={() => {}}
+                      onUpdateNote={handleUpdateStickyNote}
+                      onDeleteNote={handleDeleteStickyNote}
+                    />
+                  )}
 
                   {/* 🌟 3D CORNER CURL INDICATOR (GÓC LẬT TRANG BÊN PHẢI) */}
                   <div 
@@ -1868,6 +2060,19 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
           </motion.div>
         </div>
       )}
+
+      {/* 🌟 10+ INTERACTIVE TEACHING UTILITIES (MODALS & OVERLAYS) */}
+      <TeachingTimerModal isOpen={isTimerOpen} onClose={() => setIsTimerOpen(false)} />
+      <RandomStudentPickerModal isOpen={isPickerOpen} onClose={() => setIsPickerOpen(false)} students={students} />
+      <RewardScoresModal isOpen={isScoresOpen} onClose={() => setIsScoresOpen(false)} students={students} />
+      <ReadingRulerOverlay active={isReadingRulerActive} onClose={() => setIsReadingRulerActive(false)} />
+      <ClassroomCurtainOverlay active={isCurtainActive} onClose={() => setIsCurtainActive(false)} />
+      <WhiteboardModal isOpen={isWhiteboardOpen} onClose={() => setIsWhiteboardOpen(false)} />
+      <TextToSpeechModal 
+        isOpen={isTtsOpen} 
+        onClose={() => setIsTtsOpen(false)} 
+      />
+      <DiceAndTeamsModal isOpen={isDiceTeamsOpen} onClose={() => setIsDiceTeamsOpen(false)} students={students} />
 
       {/* Hidden File Input for PDF Image Restoration */}
       <input
