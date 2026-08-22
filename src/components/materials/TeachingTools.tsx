@@ -4,84 +4,268 @@ import {
   Volume2, VolumeX, Dices, Users, Eye, EyeOff, 
   StickyNote, Search, Camera, Copy, Plus, X, 
   Check, Trash2, Maximize2, Minimize2, Move, 
-  Sparkles, RefreshCw, Bookmark, PenTool, Eraser
+  Sparkles, RefreshCw, Bookmark, PenTool, Eraser,
+  Flame, Gem, ChevronUp, ChevronDown, Download,
+  Undo2, Redo2, Circle, Square, ArrowRight, Minus,
+  Sliders, Volume1, Shuffle, CheckCircle2, GripHorizontal,
+  Lightbulb, Music, VolumeOff, Trophy, Heart, HelpCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { Student } from '../../types';
 
-// Audio Chime Synthesis using Web Audio API
-function playAlertChime(type: 'timer' | 'win' | 'star' | 'dice') {
+// =============================================================
+// HIGH-FIDELITY WEB AUDIO SYNTHESIZER FOR ONLINE CLASSROOM
+// =============================================================
+export function playAlertChime(type: 'timer' | 'win' | 'star' | 'dice' | 'tick' | 'click' | 'paper') {
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
 
     if (type === 'timer') {
-      // Gentle school bell chime
-      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      // Warm, joyful resonant harmonic chord progression
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.15);
-        gain.gain.setValueAtTime(0.3, ctx.currentTime + idx * 0.15);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.15 + 0.8);
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.12);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.12 + 0.85);
         osc.connect(gain);
         gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + idx * 0.15);
-        osc.stop(ctx.currentTime + idx * 0.15 + 0.85);
+        osc.start(ctx.currentTime + idx * 0.12);
+        osc.stop(ctx.currentTime + idx * 0.12 + 0.9);
       });
     } else if (type === 'star') {
-      // Pleasant coin/star chime
-      [587.33, 880, 1174.66].forEach((freq, idx) => {
+      // Crisp crystal star chime
+      [783.99, 1046.5, 1318.51, 1567.98].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.06);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime + idx * 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.06 + 0.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.06);
+        osc.stop(ctx.currentTime + idx * 0.06 + 0.45);
+      });
+    } else if (type === 'win') {
+      // Victory fanfare
+      [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.08);
         gain.gain.setValueAtTime(0.2, ctx.currentTime + idx * 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.08 + 0.5);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.08 + 0.6);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(ctx.currentTime + idx * 0.08);
-        osc.stop(ctx.currentTime + idx * 0.08 + 0.55);
-      });
-    } else if (type === 'win') {
-      // Victory fanfare
-      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.1);
-        gain.gain.setValueAtTime(0.25, ctx.currentTime + idx * 0.1);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.1 + 0.7);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + idx * 0.1);
-        osc.stop(ctx.currentTime + idx * 0.1 + 0.75);
+        osc.stop(ctx.currentTime + idx * 0.08 + 0.65);
       });
     } else if (type === 'dice') {
-      // Dice rattle
       for (let i = 0; i < 5; i++) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(200 + Math.random() * 300, ctx.currentTime + i * 0.05);
-        gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.05);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.05 + 0.06);
+        osc.frequency.setValueAtTime(260 + Math.random() * 320, ctx.currentTime + i * 0.035);
+        gain.gain.setValueAtTime(0.09, ctx.currentTime + i * 0.035);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.035 + 0.04);
         osc.connect(gain);
         gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + i * 0.05);
-        osc.stop(ctx.currentTime + i * 0.05 + 0.07);
+        osc.start(ctx.currentTime + i * 0.035);
+        osc.stop(ctx.currentTime + i * 0.035 + 0.05);
       }
+    } else if (type === 'tick') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(800, ctx.currentTime);
+      gain.gain.setValueAtTime(0.05, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.035);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.04);
+    } else if (type === 'click') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, ctx.currentTime);
+      gain.gain.setValueAtTime(0.04, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.03);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.035);
+    } else if (type === 'paper') {
+      // Soft luxury whisper paper turn
+      const bufferSize = Math.round(ctx.sampleRate * 0.18);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        const env = i < bufferSize * 0.12 
+          ? i / (bufferSize * 0.12)
+          : Math.exp(- (i - bufferSize * 0.12) / (bufferSize * 0.35));
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1400, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(420, ctx.currentTime + 0.18);
+      filter.Q.setValueAtTime(1.2, ctx.currentTime);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.12, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start();
     }
   } catch (e) {
-    // Ignore audio context error
+    // Ignore audio error if unsupported
   }
 }
 
-// -------------------------------------------------------------
-// 1. TEACHING TIMER & STOPWATCH
-// -------------------------------------------------------------
+// =============================================================
+// DRAGGABLE FLOATING CONTAINER COMPONENT
+// =============================================================
+interface DraggableCardProps {
+  children: React.ReactNode;
+  title: string;
+  icon: React.ReactNode;
+  onClose: () => void;
+  isMinimized?: boolean;
+  onToggleMinimize?: () => void;
+  headerActions?: React.ReactNode;
+  initialPos?: { x: number; y: number };
+  widthClass?: string;
+  badge?: string;
+}
+
+export const DraggableCard: React.FC<DraggableCardProps> = ({
+  children,
+  title,
+  icon,
+  onClose,
+  isMinimized = false,
+  onToggleMinimize,
+  headerActions,
+  widthClass = 'w-88 sm:w-96',
+  badge
+}) => {
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const dragRef = useRef<{ startX: number; startY: number; posX: number; posY: number }>({ startX: 0, startY: 0, posX: 0, posY: 0 });
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('button, input, textarea, select, a')) return;
+    setIsDragging(true);
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      posX: pos.x,
+      posY: pos.y
+    };
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragRef.current.startX;
+      const dy = e.clientY - dragRef.current.startY;
+      setPos({
+        x: dragRef.current.posX + dx,
+        y: dragRef.current.posY + dy
+      });
+    };
+
+    const handleMouseUp = () => setIsDragging(false);
+
+    if (isDragging) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    }
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging]);
+
+  return (
+    <div 
+      className="fixed z-50 bottom-16 right-6 pointer-events-auto select-none"
+      style={{
+        transform: `translate(${pos.x}px, ${pos.y}px)`
+      }}
+    >
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0, y: 15 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        exit={{ scale: 0.95, opacity: 0, y: 15 }}
+        transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+        className={`bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-2xl shadow-2xl overflow-hidden transition-all duration-150 ${widthClass}`}
+        style={{
+          boxShadow: '0 20px 45px -12px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.05)'
+        }}
+      >
+        {/* DRAGGABLE HEADER */}
+        <div 
+          onMouseDown={handleMouseDown}
+          className="px-4 py-2.5 bg-gradient-to-r from-slate-50 via-slate-100/80 to-slate-50 border-b border-slate-200/80 flex items-center justify-between cursor-grab active:cursor-grabbing select-none"
+        >
+          <div className="flex items-center gap-2 font-black text-slate-800 text-xs">
+            <GripHorizontal className="w-3.5 h-3.5 text-slate-400" />
+            <div className="flex items-center gap-1.5">
+              {icon}
+              <span className="tracking-tight">{title}</span>
+              {badge && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-700 font-black">
+                  {badge}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1">
+            {headerActions}
+            {onToggleMinimize && (
+              <button
+                onClick={onToggleMinimize}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                title={isMinimized ? 'Mở rộng' : 'Thu gọn'}
+              >
+                {isMinimized ? <Maximize2 className="w-3.5 h-3.5" /> : <Minimize2 className="w-3.5 h-3.5" />}
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+              title="Đóng tiện ích"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* CONTENT */}
+        {!isMinimized && (
+          <div className="p-4 select-text max-h-[75vh] overflow-y-auto">
+            {children}
+          </div>
+        )}
+      </motion.div>
+    </div>
+  );
+};
+
+// =============================================================
+// 1. PRO TEACHING TIMER & STOPWATCH
+// =============================================================
 interface TimerModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -89,10 +273,11 @@ interface TimerModalProps {
 
 export const TeachingTimerModal: React.FC<TimerModalProps> = ({ isOpen, onClose }) => {
   const [mode, setMode] = useState<'countdown' | 'stopwatch'>('countdown');
-  const [secondsLeft, setSecondsLeft] = useState<number>(300); // 5 min default
+  const [secondsLeft, setSecondsLeft] = useState<number>(300); // 5 min
   const [initialSeconds, setInitialSeconds] = useState<number>(300);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [stopwatchSeconds, setStopwatchSeconds] = useState<number>(0);
+  const [laps, setLaps] = useState<number[]>([]);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
   useEffect(() => {
@@ -106,6 +291,9 @@ export const TeachingTimerModal: React.FC<TimerModalProps> = ({ isOpen, onClose 
               playAlertChime('timer');
               toast.success('🔔 Hết giờ làm bài!');
               return 0;
+            }
+            if (prev === 11 || prev === 6) {
+              playAlertChime('tick');
             }
             return prev - 1;
           });
@@ -121,6 +309,14 @@ export const TeachingTimerModal: React.FC<TimerModalProps> = ({ isOpen, onClose 
     setIsRunning(false);
     setSecondsLeft(secs);
     setInitialSeconds(secs);
+    playAlertChime('click');
+  };
+
+  const handleAddExtraTime = (extraSecs: number) => {
+    setSecondsLeft(prev => prev + extraSecs);
+    setInitialSeconds(prev => prev + extraSecs);
+    playAlertChime('click');
+    toast.info(`+${extraSecs < 60 ? `${extraSecs}s` : `${extraSecs / 60} phút`}`);
   };
 
   const handleReset = () => {
@@ -129,7 +325,14 @@ export const TeachingTimerModal: React.FC<TimerModalProps> = ({ isOpen, onClose 
       setSecondsLeft(initialSeconds);
     } else {
       setStopwatchSeconds(0);
+      setLaps([]);
     }
+    playAlertChime('click');
+  };
+
+  const handleRecordLap = () => {
+    setLaps(prev => [stopwatchSeconds, ...prev]);
+    playAlertChime('tick');
   };
 
   const formatTime = (totalSec: number) => {
@@ -138,116 +341,181 @@ export const TeachingTimerModal: React.FC<TimerModalProps> = ({ isOpen, onClose 
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
+  const progressPercent = mode === 'countdown' 
+    ? (secondsLeft / Math.max(initialSeconds, 1)) * 100 
+    : 100;
+
   if (!isOpen) return null;
 
   return (
-    <div className={`fixed z-50 transition-all pointer-events-none ${isMinimized ? 'bottom-4 right-4' : 'bottom-20 right-6 flex items-end justify-end p-4'}`}>
-      <motion.div 
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        className={`bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 pointer-events-auto ${isMinimized ? 'w-64 p-3 border-2 border-sky-400' : 'w-full max-w-sm'}`}
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2 font-bold text-slate-800 text-sm">
-            <Timer className="w-4 h-4 text-sky-600" />
-            <span>{mode === 'countdown' ? 'Đồng Hồ Đếm Ngược' : 'Bấm Giờ Bài Học'}</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <button 
-              onClick={() => setIsMinimized(!isMinimized)} 
-              className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
-              title={isMinimized ? 'Mở rộng' : 'Thu nhỏ'}
-            >
-              {isMinimized ? <Maximize2 className="w-3.5 h-3.5" /> : <Minimize2 className="w-3.5 h-3.5" />}
-            </button>
-            <button 
-              onClick={onClose} 
-              className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+    <DraggableCard
+      title={mode === 'countdown' ? 'Đồng Hồ Đếm Ngược' : 'Bấm Giờ Lớp Học'}
+      icon={<Timer className="w-4 h-4 text-sky-600" />}
+      onClose={onClose}
+      isMinimized={isMinimized}
+      onToggleMinimize={() => setIsMinimized(!isMinimized)}
+      badge={mode === 'countdown' ? `${Math.ceil(secondsLeft / 60)}m` : 'Bấm giờ'}
+    >
+      {/* MODE SELECTOR */}
+      <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl mb-4 text-xs font-bold">
+        <button
+          onClick={() => { setMode('countdown'); setIsRunning(false); }}
+          className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+            mode === 'countdown' ? 'bg-white text-sky-700 font-black shadow-xs' : 'text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <Timer className="w-3.5 h-3.5" />
+          <span>Đếm ngược</span>
+        </button>
+        <button
+          onClick={() => { setMode('stopwatch'); setIsRunning(false); }}
+          className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+            mode === 'stopwatch' ? 'bg-white text-sky-700 font-black shadow-xs' : 'text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span>Bấm giờ</span>
+        </button>
+      </div>
+
+      {/* CIRCULAR TIMER DISPLAY */}
+      <div className="relative flex flex-col items-center justify-center my-2">
+        <div className="relative w-44 h-44 flex items-center justify-center">
+          <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 100 100">
+            <circle
+              cx="50"
+              cy="50"
+              r="44"
+              className="stroke-slate-100"
+              strokeWidth="6"
+              fill="transparent"
+            />
+            <circle
+              cx="50"
+              cy="50"
+              r="44"
+              className={`transition-all duration-1000 ${
+                secondsLeft <= 10 && mode === 'countdown'
+                  ? 'stroke-rose-500'
+                  : secondsLeft <= 30 && mode === 'countdown'
+                  ? 'stroke-amber-500'
+                  : 'stroke-sky-500'
+              }`}
+              strokeWidth="6"
+              strokeDasharray={276.46}
+              strokeDashoffset={276.46 - (276.46 * progressPercent) / 100}
+              strokeLinecap="round"
+              fill="transparent"
+            />
+          </svg>
+
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="font-mono text-4xl font-black text-slate-900 tracking-tight">
+              {formatTime(mode === 'countdown' ? secondsLeft : stopwatchSeconds)}
+            </span>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
+              {isRunning ? 'Đang chạy...' : 'Tạm dừng'}
+            </span>
           </div>
         </div>
+      </div>
 
-        {!isMinimized && (
-          <div className="flex items-center gap-2 my-3 p-1 bg-slate-100 rounded-xl text-xs font-semibold">
-            <button
-              onClick={() => { setMode('countdown'); setIsRunning(false); }}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${mode === 'countdown' ? 'bg-white text-sky-700 shadow-xs font-bold' : 'text-slate-600'}`}
-            >
-              Đếm ngược
-            </button>
-            <button
-              onClick={() => { setMode('stopwatch'); setIsRunning(false); }}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${mode === 'stopwatch' ? 'bg-white text-sky-700 shadow-xs font-bold' : 'text-slate-600'}`}
-            >
-              Bấm giờ
-            </button>
-          </div>
-        )}
-
-        {/* TIME DISPLAY */}
-        <div className="py-4 text-center">
-          <div className={`font-mono font-black tracking-tight text-slate-900 ${isMinimized ? 'text-3xl' : 'text-5xl'}`}>
-            {formatTime(mode === 'countdown' ? secondsLeft : stopwatchSeconds)}
-          </div>
-          {mode === 'countdown' && !isMinimized && (
-            <div className="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
-              <div 
-                className="bg-sky-500 h-full transition-all duration-1000"
-                style={{ width: `${(secondsLeft / Math.max(initialSeconds, 1)) * 100}%` }}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* PRESET QUICK BUTTONS FOR COUNTDOWN */}
-        {mode === 'countdown' && !isMinimized && (
-          <div className="grid grid-cols-5 gap-1.5 mb-4">
-            {[30, 60, 120, 180, 300].map(s => (
+      {/* QUICK PRESETS & EXTRA TIME */}
+      {mode === 'countdown' && (
+        <div className="space-y-2 my-3">
+          <div className="grid grid-cols-5 gap-1 text-[11px] font-bold">
+            {[60, 180, 300, 600, 900].map(secs => (
               <button
-                key={s}
-                onClick={() => handleSetCountdown(s)}
-                className={`py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-                  initialSeconds === s ? 'bg-sky-50 border-sky-400 text-sky-700 font-black' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                key={secs}
+                onClick={() => handleSetCountdown(secs)}
+                className={`py-1.5 rounded-lg border transition-all cursor-pointer ${
+                  initialSeconds === secs && !isRunning
+                    ? 'bg-sky-50 border-sky-400 text-sky-700 font-black shadow-xs'
+                    : 'bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                {s < 60 ? `${s}s` : `${s / 60}m`}
+                {secs < 60 ? `${secs}s` : `${secs / 60}p`}
               </button>
             ))}
           </div>
+
+          <div className="flex items-center justify-center gap-1.5">
+            <button
+              onClick={() => handleAddExtraTime(30)}
+              className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+            >
+              +30s
+            </button>
+            <button
+              onClick={() => handleAddExtraTime(60)}
+              className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+            >
+              +1 phút
+            </button>
+            <button
+              onClick={() => handleAddExtraTime(300)}
+              className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+            >
+              +5 phút
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* STOPWATCH LAPS */}
+      {mode === 'stopwatch' && laps.length > 0 && (
+        <div className="my-3 max-h-24 overflow-y-auto space-y-1 pr-1 text-xs">
+          {laps.map((lapTime, i) => (
+            <div key={i} className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/60">
+              <span className="text-slate-500 font-medium">Vòng {laps.length - i}:</span>
+              <span className="font-mono font-bold text-slate-900">{formatTime(lapTime)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* CONTROLS */}
+      <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+        <button
+          onClick={() => {
+            setIsRunning(!isRunning);
+            playAlertChime('click');
+          }}
+          className={`flex-1 py-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md ${
+            isRunning
+              ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/25'
+              : 'bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white shadow-sky-600/25'
+          }`}
+        >
+          {isRunning ? <Pause className="w-4 h-4 fill-white" /> : <Play className="w-4 h-4 fill-white" />}
+          <span>{isRunning ? 'Tạm Dừng' : 'Bắt Đầu'}</span>
+        </button>
+
+        {mode === 'stopwatch' && isRunning && (
+          <button
+            onClick={handleRecordLap}
+            className="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs cursor-pointer border border-indigo-200"
+            title="Ghi mốc thời gian"
+          >
+            Lưu vòng
+          </button>
         )}
 
-        {/* CONTROLS */}
-        <div className="flex items-center justify-center gap-2">
-          <button
-            onClick={() => setIsRunning(!isRunning)}
-            className={`px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs ${
-              isRunning 
-                ? 'bg-amber-500 hover:bg-amber-600 text-white' 
-                : 'bg-sky-600 hover:bg-sky-700 text-white'
-            }`}
-          >
-            {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-            <span>{isRunning ? 'Tạm dừng' : 'Bắt đầu'}</span>
-          </button>
-
-          <button
-            onClick={handleReset}
-            className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 cursor-pointer"
-            title="Đặt lại"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-        </div>
-      </motion.div>
-    </div>
+        <button
+          onClick={handleReset}
+          className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer transition-colors"
+          title="Đặt lại từ đầu"
+        >
+          <RotateCcw className="w-4 h-4" />
+        </button>
+      </div>
+    </DraggableCard>
   );
 };
 
-// -------------------------------------------------------------
-// 2. RANDOM STUDENT PICKER & LUCKY WHEEL
-// -------------------------------------------------------------
+// =============================================================
+// 2. PRO FORTUNE WHEEL & RANDOM STUDENT PICKER
+// =============================================================
 interface StudentPickerModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -258,109 +526,188 @@ export const RandomStudentPickerModal: React.FC<StudentPickerModalProps> = ({ is
   const [namesText, setNamesText] = useState<string>('');
   const [isSpinning, setIsSpinning] = useState<boolean>(false);
   const [selectedWinner, setSelectedWinner] = useState<string | null>(null);
+  const [pickedHistory, setPickedHistory] = useState<string[]>([]);
+  const [excludePicked, setExcludePicked] = useState<boolean>(false);
+  const [wheelRotation, setWheelRotation] = useState<number>(0);
 
   useEffect(() => {
     if (students.length > 0) {
       setNamesText(students.map(s => s.name).join('\n'));
     } else {
-      setNamesText('Nguyễn Văn An\nTrần Thị Mai\nLê Hoàng Nam\nPhạm Quốc Huy\nĐỗ Hải Yến\nVũ Đức Minh');
+      setNamesText('Nguyễn Văn An\nTrần Thị Mai\nLê Hoàng Nam\nPhạm Quốc Huy\nĐỗ Hải Yến\nVũ Đức Minh\nBùi Gia Linh\nHoàng Trung Kiên');
     }
   }, [students]);
 
-  const candidateList = namesText.split('\n').map(n => n.trim()).filter(Boolean);
+  const allCandidates = namesText.split('\n').map(n => n.trim()).filter(Boolean);
+  const activeCandidates = excludePicked
+    ? allCandidates.filter(name => !pickedHistory.includes(name))
+    : allCandidates;
 
-  const handlePickRandom = () => {
-    if (candidateList.length === 0) {
-      toast.error('Vui lòng nhập danh sách học sinh!');
+  const handleSpinWheel = () => {
+    if (activeCandidates.length === 0) {
+      toast.error('Tất cả học sinh đều đã được gọi! Vui lòng đặt lại.');
       return;
     }
 
     setIsSpinning(true);
     setSelectedWinner(null);
+    playAlertChime('dice');
 
-    let count = 0;
-    const maxCycles = 20;
-    const interval = setInterval(() => {
-      const randomIdx = Math.floor(Math.random() * candidateList.length);
-      setSelectedWinner(candidateList[randomIdx]);
-      count++;
-      if (count >= maxCycles) {
-        clearInterval(interval);
-        const finalWinner = candidateList[Math.floor(Math.random() * candidateList.length)];
-        setSelectedWinner(finalWinner);
-        setIsSpinning(false);
-        playAlertChime('win');
-        toast.success(`🎉 Chúc mừng bạn: ${finalWinner}`);
-      }
-    }, 100);
+    const randomIdx = Math.floor(Math.random() * activeCandidates.length);
+    const chosenName = activeCandidates[randomIdx];
+
+    const sectorAngle = 360 / Math.max(activeCandidates.length, 1);
+    const targetSector = randomIdx * sectorAngle;
+    const fullSpins = (5 + Math.floor(Math.random() * 4)) * 360;
+    const finalAngle = wheelRotation + fullSpins + targetSector;
+
+    setWheelRotation(finalAngle);
+
+    const spinTicks = setInterval(() => {
+      playAlertChime('tick');
+    }, 150);
+
+    setTimeout(() => {
+      clearInterval(spinTicks);
+      setSelectedWinner(chosenName);
+      setPickedHistory(prev => [chosenName, ...prev]);
+      setIsSpinning(false);
+      playAlertChime('win');
+      toast.success(`🎉 Chúc mừng bạn: ${chosenName}`);
+    }, 3500);
+  };
+
+  const handleResetHistory = () => {
+    setPickedHistory([]);
+    setSelectedWinner(null);
+    playAlertChime('click');
   };
 
   if (!isOpen) return null;
 
+  const colors = [
+    '#f43f5e', '#8b5cf6', '#0ea5e9', '#10b981', 
+    '#f59e0b', '#ec4899', '#6366f1', '#14b8a6'
+  ];
+
   return (
-    <div className="fixed bottom-20 right-6 z-50 flex items-end justify-end p-4 pointer-events-none">
-      <motion.div 
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-[360px] space-y-4 pointer-events-auto"
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2 font-bold text-slate-800 text-sm">
-            <Sparkles className="w-4 h-4 text-purple-600" />
-            <span>Gọi Tên Học Sinh Ngẫu Nhiên</span>
-          </div>
-          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <DraggableCard
+      title="Vòng Quay Gọi Tên Ngẫu Nhiên"
+      icon={<Sparkles className="w-4 h-4 text-purple-600" />}
+      onClose={onClose}
+      badge={`${activeCandidates.length} bạn`}
+      widthClass="w-96"
+    >
+      {/* LUCKY WHEEL ANIMATION */}
+      <div className="relative flex flex-col items-center justify-center my-1">
+        {/* WHEEL POINTER ARROW */}
+        <div className="absolute top-0 z-20 w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-t-[18px] border-t-rose-600 drop-shadow-md" />
 
-        {/* WINNER SPOTLIGHT */}
-        <div className="p-6 rounded-2xl bg-gradient-to-br from-purple-50 via-indigo-50 to-sky-50 border border-purple-200 text-center relative overflow-hidden">
-          <div className="text-xs font-semibold text-purple-700 uppercase tracking-wider mb-2">
-            {isSpinning ? 'Đang quay ngẫu nhiên...' : 'Học sinh được chọn'}
+        {/* SVG ROTATING WHEEL */}
+        <div className="w-48 h-48 relative rounded-full overflow-hidden shadow-xl border-4 border-white bg-slate-900 mt-2">
+          <div
+            className="w-full h-full transition-transform duration-[3500ms] ease-out flex items-center justify-center"
+            style={{
+              transform: `rotate(${wheelRotation}deg)`,
+              transitionTimingFunction: 'cubic-bezier(0.15, 0.9, 0.25, 1)'
+            }}
+          >
+            <svg viewBox="0 0 100 100" className="w-full h-full">
+              {activeCandidates.map((cand, idx) => {
+                const angle = 360 / activeCandidates.length;
+                const startAngle = idx * angle;
+                const endAngle = (idx + 1) * angle;
+                const x1 = 50 + 50 * Math.cos((Math.PI * (startAngle - 90)) / 180);
+                const y1 = 50 + 50 * Math.sin((Math.PI * (startAngle - 90)) / 180);
+                const x2 = 50 + 50 * Math.cos((Math.PI * (endAngle - 90)) / 180);
+                const y2 = 50 + 50 * Math.sin((Math.PI * (endAngle - 90)) / 180);
+                const pathData = `M 50 50 L ${x1} ${y1} A 50 50 0 0 1 ${x2} ${y2} Z`;
+
+                return (
+                  <g key={idx}>
+                    <path d={pathData} fill={colors[idx % colors.length]} />
+                    <text
+                      x="50"
+                      y="20"
+                      transform={`rotate(${startAngle + angle / 2}, 50, 50)`}
+                      textAnchor="middle"
+                      fill="#ffffff"
+                      fontSize="5"
+                      fontWeight="bold"
+                    >
+                      {cand.split(' ').pop()}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 min-h-[44px] flex items-center justify-center">
-            {selectedWinner ? (
-              <span className={`transition-transform duration-150 ${isSpinning ? 'scale-105 opacity-80' : 'scale-110 text-purple-700 font-extrabold'}`}>
-                {selectedWinner}
-              </span>
-            ) : (
-              <span className="text-slate-400 text-base font-normal">Nhấn nút bên dưới để chọn</span>
-            )}
+
+          {/* WHEEL CENTER HUB */}
+          <div className="absolute inset-0 m-auto w-10 h-10 rounded-full bg-white shadow-lg border-2 border-purple-500 flex items-center justify-center text-xs font-black text-purple-700">
+            ⭐
           </div>
         </div>
+      </div>
 
-        {/* CANDIDATES LIST */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-xs text-slate-600 font-semibold">
-            <span>Danh sách ({candidateList.length} bạn):</span>
-            <span className="text-[11px] text-slate-400">1 học sinh mỗi dòng</span>
-          </div>
-          <textarea
-            rows={4}
-            value={namesText}
-            onChange={(e) => setNamesText(e.target.value)}
-            placeholder="Nhập tên học sinh..."
-            className="w-full text-xs p-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-purple-500 focus:ring-1 focus:ring-purple-400 outline-none resize-none text-slate-800"
+      {/* WINNER SPOTLIGHT */}
+      <div className="mt-3 p-3 rounded-2xl bg-gradient-to-r from-purple-50 via-indigo-50 to-purple-50 border border-purple-200/80 text-center">
+        <div className="text-[10px] font-bold text-purple-600 uppercase tracking-wider">
+          {isSpinning ? 'Đang quay...' : 'Học sinh may mắn'}
+        </div>
+        <div className="text-xl font-black text-slate-900 min-h-[32px] flex items-center justify-center">
+          {selectedWinner ? (
+            <motion.span
+              initial={{ scale: 0.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="text-purple-700 drop-shadow-xs"
+            >
+              {selectedWinner}
+            </motion.span>
+          ) : (
+            <span className="text-slate-400 text-xs font-normal">Nhấn nút bên dưới để quay</span>
+          )}
+        </div>
+      </div>
+
+      {/* TOGGLES & SETTINGS */}
+      <div className="flex items-center justify-between text-xs text-slate-600 my-2 px-1">
+        <label className="flex items-center gap-1.5 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={excludePicked}
+            onChange={(e) => setExcludePicked(e.target.checked)}
+            className="rounded accent-purple-600"
           />
-        </div>
+          <span className="text-[11px] font-semibold">Loại trừ bạn đã trả lời</span>
+        </label>
 
-        <button
-          onClick={handlePickRandom}
-          disabled={isSpinning || candidateList.length === 0}
-          className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-purple-600/20 disabled:opacity-50 cursor-pointer active:scale-98 transition-all"
-        >
-          <RefreshCw className={`w-4 h-4 ${isSpinning ? 'animate-spin' : ''}`} />
-          <span>{isSpinning ? 'Đang quay...' : '🎲 Quay Ngẫu Nhiên'}</span>
-        </button>
-      </motion.div>
-    </div>
+        {pickedHistory.length > 0 && (
+          <button
+            onClick={handleResetHistory}
+            className="text-[11px] text-purple-600 hover:text-purple-800 font-bold cursor-pointer"
+          >
+            Đặt lại ({pickedHistory.length})
+          </button>
+        )}
+      </div>
+
+      {/* SPIN BUTTON */}
+      <button
+        onClick={handleSpinWheel}
+        disabled={isSpinning || activeCandidates.length === 0}
+        className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-600 hover:from-purple-700 hover:to-indigo-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-purple-600/25 active:scale-98 transition-all cursor-pointer disabled:opacity-50"
+      >
+        <RefreshCw className={`w-4 h-4 ${isSpinning ? 'animate-spin' : ''}`} />
+        <span>{isSpinning ? 'Đang quay...' : '🎡 Quay Vòng Ngẫu Nhiên'}</span>
+      </button>
+    </DraggableCard>
   );
 };
 
-// -------------------------------------------------------------
-// 3. REWARD STARS & LIVE SCOREBOARD
-// -------------------------------------------------------------
+// =============================================================
+// 3. GAMIFIED STAR REWARD & LIVE LEADERBOARD
+// =============================================================
 interface RewardScoresModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -369,6 +716,7 @@ interface RewardScoresModalProps {
 
 export const RewardScoresModal: React.FC<RewardScoresModalProps> = ({ isOpen, onClose, students }) => {
   const [scores, setScores] = useState<{ [id: string]: number }>({});
+  const [searchTerm, setSearchTerm] = useState<string>('');
 
   const studentList = students.length > 0 ? students : [
     { id: '1', name: 'Nguyễn Văn An' },
@@ -376,107 +724,159 @@ export const RewardScoresModal: React.FC<RewardScoresModalProps> = ({ isOpen, on
     { id: '3', name: 'Lê Hoàng Nam' },
     { id: '4', name: 'Phạm Quốc Huy' },
     { id: '5', name: 'Đỗ Hải Yến' },
+    { id: '6', name: 'Vũ Đức Minh' },
   ];
 
-  const handleAddStar = (id: string) => {
-    setScores(prev => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
+  const handleAddStar = (id: string, count = 1) => {
+    setScores(prev => ({ ...prev, [id]: (prev[id] || 0) + count }));
     playAlertChime('star');
   };
 
   const handleMinusStar = (id: string) => {
     setScores(prev => ({ ...prev, [id]: Math.max(0, (prev[id] || 0) - 1) }));
+    playAlertChime('click');
+  };
+
+  const handleAwardClass = () => {
+    const updated = { ...scores };
+    studentList.forEach(st => {
+      updated[st.id] = (updated[st.id] || 0) + 1;
+    });
+    setScores(updated);
+    playAlertChime('win');
+    toast.success('🎉 Đã thưởng +1 ⭐ cho cả lớp!');
   };
 
   const handleResetStars = () => {
     if (window.confirm('Đặt lại tất cả điểm thưởng về 0?')) {
       setScores({});
+      playAlertChime('click');
     }
   };
+
+  const filteredStudents = studentList.filter(s =>
+    s.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const sortedStudents = [...filteredStudents].sort((a, b) => (scores[b.id] || 0) - (scores[a.id] || 0));
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed bottom-20 right-6 z-50 flex items-end justify-end p-4 pointer-events-none">
-      <motion.div 
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-[360px] space-y-4 max-h-[85vh] flex flex-col pointer-events-auto"
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
-          <div className="flex items-center gap-2 font-bold text-slate-800 text-sm">
-            <Award className="w-4 h-4 text-amber-500" />
-            <span>Bảng Sao Thưởng & Tích Điểm</span>
-          </div>
-          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
-            <X className="w-4 h-4" />
-          </button>
+    <DraggableCard
+      title="Bảng Sao Thưởng & Thi Đua"
+      icon={<Award className="w-4 h-4 text-amber-500" />}
+      onClose={onClose}
+      badge={`${studentList.length} học viên`}
+      widthClass="w-96"
+    >
+      {/* TOP PODIUM */}
+      <div className="p-3 bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border border-amber-200 rounded-2xl mb-3 flex items-center justify-around text-center">
+        {sortedStudents.slice(0, 3).map((st, rank) => {
+          const medals = ['🥇', '🥈', '🥉'];
+          const rankColors = ['text-amber-600', 'text-slate-500', 'text-amber-800'];
+          return (
+            <div key={st.id} className="flex flex-col items-center">
+              <span className="text-xl">{medals[rank]}</span>
+              <span className="text-xs font-black text-slate-800 line-clamp-1 max-w-[80px]">
+                {st.name.split(' ').pop()}
+              </span>
+              <span className={`text-[11px] font-black ${rankColors[rank]}`}>
+                {scores[st.id] || 0} ⭐
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* QUICK SEARCH & BATCH AWARD */}
+      <div className="flex items-center gap-2 mb-3">
+        <div className="relative flex-1">
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Tìm học sinh..."
+            className="w-full pl-8 pr-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 outline-none focus:border-amber-400 focus:bg-white transition-colors"
+          />
         </div>
+        <button
+          onClick={handleAwardClass}
+          className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-black flex items-center gap-1 cursor-pointer transition-all active:scale-95"
+          title="Tặng 1 sao cho tất cả học sinh"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>+1 Cả Lớp</span>
+        </button>
+      </div>
 
-        <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-          {studentList.map(st => {
-            const count = scores[st.id] || 0;
-            return (
-              <div 
-                key={st.id} 
-                className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200 hover:border-amber-300 transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-amber-100 text-amber-800 font-black text-xs flex items-center justify-center">
-                    {st.name.charAt(0)}
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-slate-900">{st.name}</div>
-                    <div className="flex items-center gap-1 text-[11px] text-amber-600 font-bold">
-                      <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
-                      <span>{count} sao</span>
-                    </div>
-                  </div>
+      {/* STUDENT LIST */}
+      <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
+        {sortedStudents.map(st => {
+          const count = scores[st.id] || 0;
+          return (
+            <div
+              key={st.id}
+              className="flex items-center justify-between p-2 rounded-xl bg-slate-50/80 border border-slate-200/70 hover:border-amber-300 hover:bg-amber-50/40 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-amber-100 text-amber-800 font-black text-xs flex items-center justify-center shrink-0">
+                  {st.name.charAt(0)}
                 </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => handleMinusStar(st.id)}
-                    className="w-7 h-7 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer"
-                    title="Trừ 1 sao"
-                  >
-                    -
-                  </button>
-                  <button
-                    onClick={() => handleAddStar(st.id)}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center gap-1 cursor-pointer shadow-xs active:scale-95"
-                    title="Cộng 1 sao"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>+1 ⭐</span>
-                  </button>
+                <div>
+                  <div className="text-xs font-bold text-slate-800 line-clamp-1">{st.name}</div>
+                  <div className="flex items-center gap-1 text-[10px] font-extrabold text-amber-600">
+                    <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                    <span>{count} sao</span>
+                  </div>
                 </div>
               </div>
-            );
-          })}
-        </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs shrink-0">
-          <button 
-            onClick={handleResetStars}
-            className="text-rose-500 hover:text-rose-700 font-medium cursor-pointer"
-          >
-            Đặt lại điểm
-          </button>
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold cursor-pointer"
-          >
-            Đóng
-          </button>
-        </div>
-      </motion.div>
-    </div>
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => handleMinusStar(st.id)}
+                  disabled={count <= 0}
+                  className="w-6 h-6 rounded-lg bg-slate-200/80 hover:bg-slate-300 text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer disabled:opacity-40"
+                  title="Trừ 1 sao"
+                >
+                  -
+                </button>
+                <button
+                  onClick={() => handleAddStar(st.id, 1)}
+                  className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-black text-xs flex items-center gap-1 cursor-pointer shadow-xs active:scale-95 transition-transform"
+                  title="Cộng 1 sao"
+                >
+                  +1 ⭐
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* FOOTER ACTIONS */}
+      <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
+        <button
+          onClick={handleResetStars}
+          className="text-rose-500 hover:text-rose-700 font-medium cursor-pointer text-[11px]"
+        >
+          Đặt lại điểm
+        </button>
+        <button
+          onClick={onClose}
+          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold cursor-pointer"
+        >
+          Xong
+        </button>
+      </div>
+    </DraggableCard>
   );
 };
 
-// -------------------------------------------------------------
-// 4. VIRTUAL READING FOCUS RULER (THƯỚC KẺ DẪN ĐỌC TẬP TRUNG)
-// -------------------------------------------------------------
+// =============================================================
+// 4. SPOTLIGHT & READING FOCUS RULER
+// =============================================================
 interface ReadingRulerProps {
   active: boolean;
   onClose: () => void;
@@ -485,11 +885,14 @@ interface ReadingRulerProps {
 export const ReadingRulerOverlay: React.FC<ReadingRulerProps> = ({ active, onClose }) => {
   const [topPos, setTopPos] = useState<number>(300);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [rulerHeight, setRulerHeight] = useState<number>(56);
+  const [mode, setMode] = useState<'ruler' | 'spotlight'>('ruler');
+  const [colorTheme, setColorTheme] = useState<'amber' | 'mint' | 'sky' | 'violet'>('amber');
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (isDragging) {
-        setTopPos(Math.max(60, Math.min(window.innerHeight - 80, e.clientY - 25)));
+        setTopPos(Math.max(60, Math.min(window.innerHeight - 80, e.clientY - rulerHeight / 2)));
       }
     };
     const handleMouseUp = () => setIsDragging(false);
@@ -502,52 +905,137 @@ export const ReadingRulerOverlay: React.FC<ReadingRulerProps> = ({ active, onClo
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isDragging]);
+  }, [isDragging, rulerHeight]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!active) return;
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setTopPos(prev => Math.max(60, prev - 24));
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setTopPos(prev => Math.min(window.innerHeight - 80, prev + 24));
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [active]);
 
   if (!active) return null;
 
-  return (
-    <div 
-      className="fixed inset-x-0 z-40 pointer-events-none select-none h-0"
-      style={{ top: `${topPos}px` }}
-    >
-      <div 
-        onMouseDown={() => setIsDragging(true)}
-        className="w-full h-14 bg-amber-400/25 border-y-2 border-amber-500/80 shadow-md backdrop-blur-[1px] flex items-center justify-between px-6 cursor-grab active:cursor-grabbing group transition-colors hover:bg-amber-400/35 pointer-events-auto"
-      >
-        <div className="flex items-center gap-2 bg-amber-500 text-slate-950 px-2.5 py-1 rounded-full text-[10px] font-black tracking-wide shadow-xs">
-          <Move className="w-3 h-3" />
-          <span>Thước kẻ tập trung (Kéo lên/xuống)</span>
-        </div>
+  const themes = {
+    amber: 'bg-amber-400/25 border-amber-500/80 text-amber-950',
+    mint: 'bg-emerald-400/25 border-emerald-500/80 text-emerald-950',
+    sky: 'bg-sky-400/25 border-sky-500/80 text-sky-950',
+    violet: 'bg-purple-400/25 border-purple-500/80 text-purple-950',
+  };
 
-        <button
-          onClick={onClose}
-          className="w-6 h-6 rounded-full bg-slate-900/60 hover:bg-slate-900 text-white flex items-center justify-center cursor-pointer pointer-events-auto"
-          title="Tắt thước kẻ"
+  return (
+    <>
+      {/* SPOTLIGHT DARKENING MASK IF IN SPOTLIGHT MODE */}
+      {mode === 'spotlight' && (
+        <div className="fixed inset-0 z-38 pointer-events-none select-none">
+          <div className="absolute inset-x-0 top-0 bg-slate-950/75 backdrop-blur-[1px] transition-all" style={{ height: `${topPos}px` }} />
+          <div 
+            className="absolute inset-x-0 bottom-0 bg-slate-950/75 backdrop-blur-[1px] transition-all" 
+            style={{ top: `${topPos + rulerHeight}px` }} 
+          />
+        </div>
+      )}
+
+      {/* RULER BAR */}
+      <div
+        className="fixed inset-x-0 z-40 pointer-events-none select-none"
+        style={{ top: `${topPos}px` }}
+      >
+        <div
+          onMouseDown={() => setIsDragging(true)}
+          style={{ height: `${rulerHeight}px` }}
+          className={`w-full border-y-2 shadow-lg backdrop-blur-[1px] flex items-center justify-between px-6 cursor-grab active:cursor-grabbing group transition-colors pointer-events-auto ${themes[colorTheme]}`}
         >
-          <X className="w-3.5 h-3.5" />
-        </button>
+          {/* LEFT BADGE */}
+          <div className="flex items-center gap-2 bg-slate-900/85 text-white px-3 py-1 rounded-full text-[10px] font-black tracking-wide shadow-md">
+            <Move className="w-3 h-3 text-sky-400" />
+            <span>Thước Kẻ Dẫn Đọc (Kéo chuột hoặc nhấn phím ↑ / ↓)</span>
+          </div>
+
+          {/* CONTROLS */}
+          <div className="flex items-center gap-2 pointer-events-auto">
+            {/* Mode Switch */}
+            <div className="bg-slate-900/80 text-white rounded-lg p-0.5 flex items-center text-[10px] font-bold">
+              <button
+                onClick={() => setMode('ruler')}
+                className={`px-2 py-1 rounded cursor-pointer ${mode === 'ruler' ? 'bg-sky-600 text-white' : 'text-slate-300'}`}
+              >
+                Thước kẻ
+              </button>
+              <button
+                onClick={() => setMode('spotlight')}
+                className={`px-2 py-1 rounded cursor-pointer ${mode === 'spotlight' ? 'bg-sky-600 text-white' : 'text-slate-300'}`}
+              >
+                Đèn rọi Focus
+              </button>
+            </div>
+
+            {/* Height presets */}
+            <div className="bg-slate-900/80 text-white rounded-lg p-0.5 flex items-center text-[10px] font-bold">
+              {[40, 56, 80].map(h => (
+                <button
+                  key={h}
+                  onClick={() => setRulerHeight(h)}
+                  className={`px-2 py-1 rounded cursor-pointer ${rulerHeight === h ? 'bg-white/20 text-white font-bold' : 'text-slate-400'}`}
+                >
+                  {h === 40 ? 'Hẹp' : h === 56 ? 'Vừa' : 'Rộng'}
+                </button>
+              ))}
+            </div>
+
+            {/* Color Switcher */}
+            <div className="flex items-center gap-1 bg-slate-900/80 p-1 rounded-lg">
+              {(['amber', 'mint', 'sky', 'violet'] as const).map(c => (
+                <button
+                  key={c}
+                  onClick={() => setColorTheme(c)}
+                  className={`w-3.5 h-3.5 rounded-full cursor-pointer transition-transform ${colorTheme === c ? 'scale-125 ring-2 ring-white' : 'opacity-70'}`}
+                  style={{
+                    backgroundColor: c === 'amber' ? '#f59e0b' : c === 'mint' ? '#10b981' : c === 'sky' ? '#0ea5e9' : '#8b5cf6'
+                  }}
+                />
+              ))}
+            </div>
+
+            <button
+              onClick={onClose}
+              className="w-7 h-7 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white flex items-center justify-center cursor-pointer shadow-md"
+              title="Đóng thước kẻ"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
+    </>
   );
 };
 
-// -------------------------------------------------------------
-// 5. CLASSROOM CURTAIN / ANSWER MASK (RÈM CHE BÀI HỌC)
-// -------------------------------------------------------------
+// =============================================================
+// 5. CLASSROOM CURTAIN / ANSWER REVEAL MASK
+// =============================================================
 interface ClassroomCurtainProps {
   active: boolean;
   onClose: () => void;
 }
 
 export const ClassroomCurtainOverlay: React.FC<ClassroomCurtainProps> = ({ active, onClose }) => {
-  const [curtainHeight, setCurtainHeight] = useState<number>(240);
+  const [curtainHeight, setCurtainHeight] = useState<number>(260);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [opacity, setOpacity] = useState<number>(95);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (isDragging) {
-        setCurtainHeight(Math.max(80, Math.min(window.innerHeight - 100, e.clientY)));
+        setCurtainHeight(Math.max(60, Math.min(window.innerHeight - 80, e.clientY)));
       }
     };
     const handleMouseUp = () => setIsDragging(false);
@@ -565,34 +1053,66 @@ export const ClassroomCurtainOverlay: React.FC<ClassroomCurtainProps> = ({ activ
   if (!active) return null;
 
   return (
-    <div 
-      className="fixed inset-x-0 top-12 z-35 bg-slate-900/90 text-white flex flex-col justify-between shadow-2xl backdrop-blur-md transition-all select-none pointer-events-auto"
-      style={{ height: `${curtainHeight}px` }}
+    <div
+      className="fixed inset-x-0 top-12 z-35 text-white flex flex-col justify-between shadow-2xl backdrop-blur-md transition-all select-none pointer-events-auto"
+      style={{
+        height: `${curtainHeight}px`,
+        backgroundColor: `rgba(15, 23, 42, ${opacity / 100})`
+      }}
     >
-      <div className="p-4 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
+      {/* CURTAIN TOP HEADER */}
+      <div className="p-4 flex items-center justify-between border-b border-slate-800/80">
+        <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
           <EyeOff className="w-4 h-4 text-sky-400" />
-          <span>Rèm che nội dung & đáp án bài học</span>
+          <span>Rèm Che Bài Giảng & Giấu Đáp Án</span>
         </div>
-        <button onClick={onClose} className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer pointer-events-auto">
-          <X className="w-4 h-4" />
-        </button>
+
+        <div className="flex items-center gap-2">
+          {/* Quick presets */}
+          <div className="flex items-center gap-1 bg-slate-800/80 px-2 py-1 rounded-lg text-[10px] font-bold">
+            <span className="text-slate-400 mr-1">Mở nhanh:</span>
+            {[25, 50, 75, 100].map(pct => (
+              <button
+                key={pct}
+                onClick={() => setCurtainHeight((window.innerHeight * pct) / 100)}
+                className="px-1.5 py-0.5 rounded hover:bg-slate-700 cursor-pointer"
+              >
+                {pct}%
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={onClose}
+            className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+            title="Tắt rèm"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
-      <div 
+      {/* CURTAIN CENTER MOTIF */}
+      <div className="flex-1 flex flex-col items-center justify-center opacity-40">
+        <Lightbulb className="w-8 h-8 text-sky-400 mb-1" />
+        <span className="text-xs font-semibold">Nội dung bài học đang được che tạm thời</span>
+      </div>
+
+      {/* DRAG HANDLE BAR */}
+      <div
         onMouseDown={() => setIsDragging(true)}
-        className="w-full h-8 bg-sky-600 hover:bg-sky-500 cursor-row-resize flex items-center justify-center gap-2 text-[11px] font-bold text-white shadow-lg pointer-events-auto"
+        className="w-full h-8 bg-sky-600 hover:bg-sky-500 cursor-row-resize flex items-center justify-center gap-2 text-[11px] font-black text-white shadow-lg tracking-wide transition-colors"
       >
         <Move className="w-3.5 h-3.5 rotate-90" />
-        <span>Kéo để che hoặc mở dần đáp án</span>
+        <span>KÉO LÊN / XUỐNG ĐỂ HÉ MỞ ĐÁP ÁN</span>
       </div>
     </div>
   );
 };
 
-// -------------------------------------------------------------
-// 6. QUICK FLOATING WHITEBOARD / SCRATCHPAD (BẢNG TRẮNG NHÁP)
-// -------------------------------------------------------------
+// =============================================================
+// 6. PRO PEDAGOGICAL WHITEBOARD & SCRATCHPAD
+// =============================================================
 interface WhiteboardModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -602,8 +1122,36 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ isOpen, onClos
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [color, setColor] = useState<string>('#0284c7');
   const [lineWidth, setLineWidth] = useState<number>(3);
+  const [tool, setTool] = useState<'pen' | 'highlighter' | 'eraser' | 'rect' | 'circle' | 'arrow'>('pen');
+  const [boardType, setBoardType] = useState<'white' | 'grid' | 'black' | 'transparent'>('white');
   const [isDrawing, setIsDrawing] = useState<boolean>(false);
-  const [boardType, setBoardType] = useState<'white' | 'grid' | 'black'>('white');
+  const [startPos, setStartPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [history, setHistory] = useState<ImageData[]>([]);
+  const [historyStep, setHistoryStep] = useState<number>(-1);
+
+  const saveState = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const newHist = history.slice(0, historyStep + 1);
+    newHist.push(imgData);
+    setHistory(newHist);
+    setHistoryStep(newHist.length - 1);
+  };
+
+  const handleUndo = () => {
+    if (historyStep > 0) {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.putImageData(history[historyStep - 1], 0, 0);
+      setHistoryStep(historyStep - 1);
+      playAlertChime('click');
+    }
+  };
 
   const startDraw = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -611,13 +1159,21 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ isOpen, onClos
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const rect = canvas.getBoundingClientRect();
-    ctx.beginPath();
-    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = lineWidth;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    setStartPos({ x, y });
     setIsDrawing(true);
+
+    if (tool === 'pen' || tool === 'highlighter' || tool === 'eraser') {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.strokeStyle = tool === 'eraser' ? (boardType === 'black' ? '#0f172a' : '#ffffff') : color;
+      ctx.lineWidth = tool === 'highlighter' ? lineWidth * 4 : tool === 'eraser' ? lineWidth * 5 : lineWidth;
+      ctx.globalAlpha = tool === 'highlighter' ? 0.35 : 1.0;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+    }
   };
 
   const draw = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -627,12 +1183,59 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ isOpen, onClos
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const rect = canvas.getBoundingClientRect();
-    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
-    ctx.stroke();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (tool === 'pen' || tool === 'highlighter' || tool === 'eraser') {
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    }
   };
 
-  const stopDraw = () => {
+  const stopDraw = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!isDrawing) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (tool === 'rect') {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.globalAlpha = 1.0;
+      ctx.strokeRect(startPos.x, startPos.y, x - startPos.x, y - startPos.y);
+    } else if (tool === 'circle') {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.globalAlpha = 1.0;
+      ctx.beginPath();
+      const radius = Math.sqrt(Math.pow(x - startPos.x, 2) + Math.pow(y - startPos.y, 2));
+      ctx.arc(startPos.x, startPos.y, radius, 0, 2 * Math.PI);
+      ctx.stroke();
+    } else if (tool === 'arrow') {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.globalAlpha = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(startPos.x, startPos.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      const angle = Math.atan2(y - startPos.y, x - startPos.x);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 15 * Math.cos(angle - Math.PI / 6), y - 15 * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(x - 15 * Math.cos(angle + Math.PI / 6), y - 15 * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
     setIsDrawing(false);
+    ctx.globalAlpha = 1.0;
+    saveState();
   };
 
   const clearCanvas = () => {
@@ -641,78 +1244,152 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ isOpen, onClos
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    saveState();
+    playAlertChime('click');
+  };
+
+  const handleExportImage = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `bang-nhap-tutorflow-${Date.now()}.png`;
+    a.click();
+    toast.success('Đã tải ảnh bảng trắng!');
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
-      <motion.div 
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none select-none">
+      <motion.div
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        className="bg-white border border-slate-200 rounded-3xl shadow-2xl w-full max-w-4xl h-[80vh] flex flex-col overflow-hidden pointer-events-auto"
+        exit={{ scale: 0.95, opacity: 0 }}
+        className={`border border-slate-200/90 rounded-3xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden pointer-events-auto ${
+          boardType === 'black' ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'
+        }`}
       >
         {/* HEADER TOOLBAR */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="font-bold text-slate-800 text-sm flex items-center gap-2">
-              <PenTool className="w-4 h-4 text-sky-600" />
-              <span>Bảng Trắng Giảng Giải Nhanh</span>
-            </div>
-
-            <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200">
-              {['#0f172a', '#0284c7', '#16a34a', '#dc2626', '#d97706', '#9333ea'].map(c => (
-                <button
-                  key={c}
-                  onClick={() => setColor(c)}
-                  className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${color === c ? 'scale-125 ring-2 ring-slate-400' : 'opacity-70'}`}
-                  style={{ backgroundColor: c }}
-                />
-              ))}
-            </div>
-
-            <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 text-xs">
-              <button 
-                onClick={() => setBoardType('white')}
-                className={`px-2 py-1 rounded-lg ${boardType === 'white' ? 'bg-slate-200 font-bold' : 'text-slate-600'}`}
-              >
-                Trắng
-              </button>
-              <button 
-                onClick={() => setBoardType('grid')}
-                className={`px-2 py-1 rounded-lg ${boardType === 'grid' ? 'bg-slate-200 font-bold' : 'text-slate-600'}`}
-              >
-                Ô ly
-              </button>
-            </div>
+        <div className="flex flex-wrap items-center justify-between px-5 py-3 border-b border-slate-200/80 bg-slate-50/90 shrink-0 gap-2">
+          {/* TOOLS */}
+          <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-xs">
+            <button
+              onClick={() => setTool('pen')}
+              className={`p-2 rounded-lg cursor-pointer ${tool === 'pen' ? 'bg-sky-100 text-sky-700 font-bold' : 'text-slate-600'}`}
+              title="Bút vẽ mượt"
+            >
+              <PenTool className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setTool('highlighter')}
+              className={`p-2 rounded-lg cursor-pointer ${tool === 'highlighter' ? 'bg-amber-100 text-amber-700 font-bold' : 'text-slate-600'}`}
+              title="Bút dạ quang trong suốt"
+            >
+              <Sparkles className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setTool('rect')}
+              className={`p-2 rounded-lg cursor-pointer ${tool === 'rect' ? 'bg-sky-100 text-sky-700 font-bold' : 'text-slate-600'}`}
+              title="Hình chữ nhật"
+            >
+              <Square className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setTool('circle')}
+              className={`p-2 rounded-lg cursor-pointer ${tool === 'circle' ? 'bg-sky-100 text-sky-700 font-bold' : 'text-slate-600'}`}
+              title="Hình tròn"
+            >
+              <Circle className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setTool('arrow')}
+              className={`p-2 rounded-lg cursor-pointer ${tool === 'arrow' ? 'bg-sky-100 text-sky-700 font-bold' : 'text-slate-600'}`}
+              title="Mũi tên chỉ dẫn"
+            >
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setTool('eraser')}
+              className={`p-2 rounded-lg cursor-pointer ${tool === 'eraser' ? 'bg-rose-100 text-rose-700 font-bold' : 'text-slate-600'}`}
+              title="Cục tẩy"
+            >
+              <Eraser className="w-4 h-4" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* PALETTE */}
+          <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-xs">
+            {['#0f172a', '#0284c7', '#16a34a', '#dc2626', '#d97706', '#9333ea'].map(c => (
+              <button
+                key={c}
+                onClick={() => setColor(c)}
+                className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${color === c ? 'scale-125 ring-2 ring-slate-400' : 'opacity-70'}`}
+                style={{ backgroundColor: c }}
+              />
+            ))}
+          </div>
+
+          {/* BACKGROUND STYLES */}
+          <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-xs text-xs font-bold text-slate-700">
+            {(['white', 'grid', 'black', 'transparent'] as const).map(b => (
+              <button
+                key={b}
+                onClick={() => setBoardType(b)}
+                className={`px-2.5 py-1 rounded-lg cursor-pointer ${boardType === b ? 'bg-slate-200 text-slate-900' : 'text-slate-500'}`}
+              >
+                {b === 'white' ? 'Trắng' : b === 'grid' ? 'Ô ly' : b === 'black' ? 'Bảng đen' : 'Trong suốt'}
+              </button>
+            ))}
+          </div>
+
+          {/* ACTIONS */}
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={handleUndo}
+              disabled={historyStep <= 0}
+              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-40"
+              title="Hoàn tác (Undo)"
+            >
+              <Undo2 className="w-4 h-4" />
+            </button>
             <button
               onClick={clearCanvas}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-              <span>Xóa bảng</span>
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Xóa hết</span>
             </button>
-            <button onClick={onClose} className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+            <button
+              onClick={handleExportImage}
+              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+              title="Lưu ảnh bảng trắng"
+            >
+              <Download className="w-4 h-4 text-emerald-600" />
+            </button>
+            <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* CANVAS DRAWING AREA */}
-        <div 
+        {/* DRAWING CANVAS */}
+        <div
           className={`flex-1 relative overflow-hidden ${
-            boardType === 'grid' 
-              ? 'bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:16px_16px] bg-white' 
+            boardType === 'grid'
+              ? 'bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:20px_20px] bg-white'
+              : boardType === 'black'
+              ? 'bg-slate-950'
+              : boardType === 'transparent'
+              ? 'bg-white/40 backdrop-blur-xs'
               : 'bg-white'
           }`}
         >
           <canvas
             ref={canvasRef}
-            width={1200}
-            height={800}
+            width={1600}
+            height={1000}
             onMouseDown={startDraw}
             onMouseMove={draw}
             onMouseUp={stopDraw}
@@ -725,28 +1402,28 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ isOpen, onClos
   );
 };
 
-// -------------------------------------------------------------
-// 7. TEXT-TO-SPEECH PRONUNCIATION (PHÁT ÂM TIẾNG ANH CHUẨN)
-// -------------------------------------------------------------
+// =============================================================
+// 7. TEXT-TO-SPEECH PRONUNCIATION STUDIO
+// =============================================================
 interface TtsModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
 export const TextToSpeechModal: React.FC<TtsModalProps> = ({ isOpen, onClose }) => {
-  const [text, setText] = useState<string>('Welcome to today\'s lesson! Please listen and repeat carefully.');
+  const [text, setText] = useState<string>("Hello class! Welcome to today's English lesson. Listen carefully and repeat after me.");
   const [rate, setRate] = useState<number>(1.0);
   const [lang, setLang] = useState<string>('en-US');
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
 
-  const handleSpeak = () => {
+  const handleSpeak = (customText?: string) => {
     if (!('speechSynthesis' in window)) {
-      toast.error('Trình duyệt không hỗ trợ phát âm giọng nói SpeechSynthesis');
+      toast.error('Trình duyệt không hỗ trợ phát âm giọng nói');
       return;
     }
 
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(customText || text);
     utterance.lang = lang;
     utterance.rate = rate;
 
@@ -766,93 +1443,108 @@ export const TextToSpeechModal: React.FC<TtsModalProps> = ({ isOpen, onClose }) 
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed bottom-20 right-6 z-50 flex items-end justify-end p-4 pointer-events-none">
-      <motion.div 
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-[360px] space-y-4 pointer-events-auto"
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2 font-bold text-slate-800 text-sm">
-            <Volume2 className="w-4 h-4 text-sky-600" />
-            <span>Phát Âm & Luyện Nghe Chuẩn Bản Xứ</span>
-          </div>
-          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  const words = text.split(/\s+/).filter(Boolean);
 
-        <div className="space-y-2">
-          <label className="text-xs font-bold text-slate-700">Đoạn văn bản cần phát âm mẫu:</label>
+  return (
+    <DraggableCard
+      title="Phát Âm & Luyện Nghe AI"
+      icon={<Volume2 className="w-4 h-4 text-sky-600" />}
+      onClose={onClose}
+      badge={lang.split('-')[0].toUpperCase()}
+      widthClass="w-96"
+    >
+      <div className="space-y-3">
+        {/* TEXT INPUT */}
+        <div>
+          <label className="text-[11px] font-bold text-slate-700 mb-1 block">Văn bản / Từ vựng cần luyện đọc:</label>
           <textarea
-            rows={4}
+            rows={3}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Nhập từ vựng hoặc đoạn văn..."
-            className="w-full text-xs sm:text-sm p-3 rounded-2xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-sky-500 focus:ring-1 focus:ring-sky-400 outline-none resize-none text-slate-800"
+            placeholder="Nhập câu tiếng Anh..."
+            className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-500 outline-none resize-none text-slate-800 leading-relaxed font-sans"
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3 text-xs">
+        {/* CLICKABLE WORD PILLS FOR QUICK DRILL */}
+        {words.length > 0 && words.length <= 20 && (
           <div>
-            <label className="text-[11px] font-semibold text-slate-600">Giọng đọc / Ngôn ngữ:</label>
+            <div className="text-[10px] font-bold text-slate-400 mb-1">Nhấp vào từ để nghe đọc riêng:</div>
+            <div className="flex flex-wrap gap-1">
+              {words.map((w, i) => (
+                <button
+                  key={i}
+                  onClick={() => handleSpeak(w)}
+                  className="px-2 py-0.5 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-bold border border-sky-200/60 cursor-pointer active:scale-95 transition-all"
+                >
+                  {w}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* VOICE & SPEED CONTROLS */}
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label className="text-[10px] font-bold text-slate-500">Giọng chuẩn:</label>
             <select
               value={lang}
               onChange={(e) => setLang(e.target.value)}
-              className="w-full mt-1 p-2 rounded-xl border border-slate-300 bg-slate-50 text-slate-800 font-medium outline-none"
+              className="w-full mt-1 p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 text-xs font-semibold outline-none"
             >
-              <option value="en-US">🇺🇸 Tiếng Anh (Mỹ - US)</option>
-              <option value="en-GB">🇬🇧 Tiếng Anh (Anh - UK)</option>
-              <option value="en-AU">🇦🇺 Tiếng Anh (Úc - AU)</option>
-              <option value="vi-VN">🇻🇳 Tiếng Việt (VN)</option>
+              <option value="en-US">🇺🇸 Mỹ (US)</option>
+              <option value="en-GB">🇬🇧 Anh (UK)</option>
+              <option value="en-AU">🇦🇺 Úc (AU)</option>
+              <option value="vi-VN">🇻🇳 Tiếng Việt</option>
             </select>
           </div>
 
           <div>
-            <label className="text-[11px] font-semibold text-slate-600">Tốc độ đọc: {rate}x</label>
-            <input 
+            <label className="text-[10px] font-bold text-slate-500">Tốc độ: {rate}x</label>
+            <input
               type="range"
               min={0.5}
               max={1.5}
               step={0.1}
               value={rate}
               onChange={(e) => setRate(parseFloat(e.target.value))}
-              className="w-full mt-2 accent-sky-600"
+              className="w-full mt-2 accent-sky-600 cursor-pointer"
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-2 pt-2">
+        {/* PLAY CONTROLS */}
+        <div className="flex items-center gap-2 pt-1">
           <button
-            onClick={handleSpeak}
-            className={`flex-1 py-3 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md ${
-              isSpeaking 
-                ? 'bg-amber-500 text-white animate-pulse' 
-                : 'bg-sky-600 hover:bg-sky-700 text-white'
+            onClick={() => handleSpeak()}
+            className={`flex-1 py-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md ${
+              isSpeaking
+                ? 'bg-amber-500 text-white animate-pulse'
+                : 'bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white'
             }`}
           >
             <Volume2 className="w-4 h-4" />
-            <span>{isSpeaking ? 'Đang phát âm...' : '🔊 Đọc To Đoạn Này'}</span>
+            <span>{isSpeaking ? 'Đang phát âm...' : '🔊 Đọc To Đoạn Văn'}</span>
           </button>
 
           {isSpeaking && (
             <button
               onClick={handleStop}
-              className="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer"
+              className="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer"
             >
               Dừng
             </button>
           )}
         </div>
-      </motion.div>
-    </div>
+      </div>
+    </DraggableCard>
   );
 };
 
-// -------------------------------------------------------------
-// 8. VIRTUAL 3D DICE & GROUP GENERATOR (XÚC XẮC & CHIA NHÓM)
-// -------------------------------------------------------------
+// =============================================================
+// 8. 3D DICE & TEAM BATTLE ARENA
+// =============================================================
 interface DiceAndTeamsModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -860,142 +1552,191 @@ interface DiceAndTeamsModalProps {
 }
 
 export const DiceAndTeamsModal: React.FC<DiceAndTeamsModalProps> = ({ isOpen, onClose, students }) => {
-  const [diceValue, setDiceValue] = useState<number>(6);
+  const [numDice, setNumDice] = useState<number>(1);
+  const [diceValues, setDiceValues] = useState<number[]>([6]);
   const [isRolling, setIsRolling] = useState<boolean>(false);
   const [numTeams, setNumTeams] = useState<number>(2);
   const [teams, setTeams] = useState<{ [teamName: string]: string[] }>({});
+  const [teamScores, setTeamScores] = useState<{ [teamName: string]: number }>({});
 
   const handleRollDice = () => {
     setIsRolling(true);
     let count = 0;
     playAlertChime('dice');
     const interval = setInterval(() => {
-      setDiceValue(Math.floor(Math.random() * 6) + 1);
+      setDiceValues(Array.from({ length: numDice }, () => Math.floor(Math.random() * 6) + 1));
       count++;
       if (count >= 12) {
         clearInterval(interval);
-        setDiceValue(Math.floor(Math.random() * 6) + 1);
+        setDiceValues(Array.from({ length: numDice }, () => Math.floor(Math.random() * 6) + 1));
         setIsRolling(false);
       }
-    }, 80);
+    }, 70);
   };
 
   const handleGenerateTeams = () => {
-    const studentNames = students.length > 0 
+    const studentNames = students.length > 0
       ? students.map(s => s.name)
-      : ['An', 'Bình', 'Chi', 'Dũng', 'Hương', 'Khánh', 'Linh', 'Minh'];
+      : ['An', 'Bình', 'Chi', 'Dũng', 'Hương', 'Khánh', 'Linh', 'Minh', 'Ngọc', 'Phúc'];
 
-    // Shuffle
     const shuffled = [...studentNames].sort(() => 0.5 - Math.random());
+    const teamMascots = ['Rồng Lửa 🔥', 'Phượng Hoàng 🦅', 'Sư Tử 🦁', 'Cá Mập 🦈'];
     const result: { [teamName: string]: string[] } = {};
-    for (let i = 1; i <= numTeams; i++) {
-      result[`Đội ${i}`] = [];
+
+    for (let i = 0; i < numTeams; i++) {
+      const name = teamMascots[i] || `Đội ${i + 1}`;
+      result[name] = [];
     }
 
     shuffled.forEach((name, idx) => {
-      const teamKey = `Đội ${(idx % numTeams) + 1}`;
-      result[teamKey].push(name);
+      const teamKeys = Object.keys(result);
+      const targetTeam = teamKeys[idx % numTeams];
+      result[targetTeam].push(name);
     });
 
     setTeams(result);
     playAlertChime('win');
-    toast.success(`Đã chia thành ${numTeams} nhóm ngẫu nhiên!`);
+    toast.success(`Đã chia ${numTeams} đội thi đấu!`);
+  };
+
+  const handleAddTeamScore = (teamName: string, delta: number) => {
+    setTeamScores(prev => ({
+      ...prev,
+      [teamName]: Math.max(0, (prev[teamName] || 0) + delta)
+    }));
+    playAlertChime('star');
   };
 
   if (!isOpen) return null;
 
+  const totalSum = diceValues.reduce((a, b) => a + b, 0);
+
   return (
-    <div className="fixed bottom-20 right-6 z-50 flex items-end justify-end p-4 pointer-events-none">
-      <motion.div 
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        className="bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 w-[360px] space-y-4 max-h-[85vh] flex flex-col pointer-events-auto"
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
-          <div className="flex items-center gap-2 font-bold text-slate-800 text-sm">
-            <Dices className="w-4 h-4 text-emerald-600" />
-            <span>Thảy Xúc Xắc & Chia Nhóm Trò Chơi</span>
+    <DraggableCard
+      title="Xúc Xắc & Đấu Trường Chia Đội"
+      icon={<Dices className="w-4 h-4 text-emerald-600" />}
+      onClose={onClose}
+      widthClass="w-96"
+    >
+      {/* 3D DICE ROLLING ARENA */}
+      <div className="p-3 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/80 rounded-2xl mb-3">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs font-black text-emerald-950">Xúc xắc ảo (Board Game)</span>
+          <div className="flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-emerald-200 text-[10px] font-bold text-emerald-800">
+            <span>Số hạt:</span>
+            {[1, 2, 3].map(n => (
+              <button
+                key={n}
+                onClick={() => {
+                  setNumDice(n);
+                  setDiceValues(Array.from({ length: n }, () => 6));
+                }}
+                className={`px-1 rounded cursor-pointer ${numDice === n ? 'bg-emerald-600 text-white font-black' : ''}`}
+              >
+                {n}
+              </button>
+            ))}
           </div>
-          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
-        {/* DICE SECTION */}
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-around">
-          <div 
-            onClick={handleRollDice}
-            className={`w-20 h-20 bg-white rounded-2xl border-2 border-emerald-400 shadow-md flex items-center justify-center text-4xl font-black text-emerald-700 cursor-pointer transition-transform ${isRolling ? 'rotate-180 scale-95' : 'hover:scale-105'}`}
-            title="Nhấp để thảy xúc xắc"
-          >
-            {diceValue}
-          </div>
-          <div>
-            <div className="text-xs font-bold text-emerald-950">Xúc xắc may mắn</div>
-            <div className="text-[11px] text-emerald-700 mb-2">Dùng cho game board trong sách</div>
-            <button
+        <div className="flex items-center justify-center gap-3 py-2">
+          {diceValues.map((v, i) => (
+            <div
+              key={i}
               onClick={handleRollDice}
-              disabled={isRolling}
-              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer shadow-xs"
+              className={`w-14 h-14 bg-white rounded-2xl border-2 border-emerald-400 shadow-md flex items-center justify-center text-3xl font-black text-emerald-700 cursor-pointer transition-transform ${
+                isRolling ? 'rotate-180 scale-90' : 'hover:scale-105 active:scale-95'
+              }`}
+              title="Nhấp để thảy"
             >
-              {isRolling ? 'Đang lăn...' : '🎲 Thảy xúc xắc'}
-            </button>
-          </div>
+              {v}
+            </div>
+          ))}
         </div>
 
-        {/* TEAM GENERATOR SECTION */}
-        <div className="flex-1 overflow-y-auto space-y-3 pt-2 border-t border-slate-100">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-700">Chia nhóm học tập:</span>
-            <div className="flex items-center gap-1">
-              {[2, 3, 4].map(n => (
-                <button
-                  key={n}
-                  onClick={() => setNumTeams(n)}
-                  className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${numTeams === n ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}`}
-                >
-                  {n} Nhóm
-                </button>
-              ))}
-            </div>
-          </div>
-
+        <div className="flex items-center justify-between pt-2 border-t border-emerald-200/60 text-xs">
+          <span className="font-extrabold text-emerald-900">Tổng điểm: {totalSum}</span>
           <button
-            onClick={handleGenerateTeams}
-            className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+            onClick={handleRollDice}
+            disabled={isRolling}
+            className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs cursor-pointer shadow-xs active:scale-95 transition-transform"
           >
-            <Users className="w-4 h-4" />
-            <span>Chia Nhóm Tự Động</span>
+            🎲 Thảy Ngay
           </button>
-
-          {Object.keys(teams).length > 0 && (
-            <div className="grid grid-cols-2 gap-2 pt-2">
-              {Object.entries(teams).map(([teamName, members]) => (
-                <div key={teamName} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                  <div className="font-black text-slate-900 mb-1 text-emerald-700">{teamName} ({members.length})</div>
-                  <div className="space-y-0.5 text-slate-600">
-                    {members.map((m, i) => (
-                      <div key={i} className="line-clamp-1">• {m}</div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
-      </motion.div>
-    </div>
+      </div>
+
+      {/* TEAM BATTLE ARENA */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-black text-slate-800">Chia nhóm thi đấu:</span>
+          <div className="flex items-center gap-1">
+            {[2, 3, 4].map(n => (
+              <button
+                key={n}
+                onClick={() => setNumTeams(n)}
+                className={`px-2 py-0.5 rounded-lg text-xs font-bold cursor-pointer ${
+                  numTeams === n ? 'bg-slate-900 text-white font-black' : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                {n} Đội
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button
+          onClick={handleGenerateTeams}
+          className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+        >
+          <Shuffle className="w-3.5 h-3.5" />
+          <span>Chia Đội Tự Động</span>
+        </button>
+
+        {Object.keys(teams).length > 0 && (
+          <div className="grid grid-cols-2 gap-2 pt-1 max-h-48 overflow-y-auto">
+            {Object.entries(teams).map(([teamName, members]) => (
+              <div key={teamName} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <div className="flex items-center justify-between font-black text-slate-900 mb-1 border-b border-slate-200/60 pb-1">
+                  <span className="line-clamp-1">{teamName}</span>
+                  <span className="text-amber-600">{teamScores[teamName] || 0}đ</span>
+                </div>
+                <div className="space-y-0.5 text-slate-600 text-[11px] mb-2">
+                  {members.map((m, i) => (
+                    <div key={i} className="line-clamp-1">• {m}</div>
+                  ))}
+                </div>
+                <div className="flex items-center justify-end gap-1">
+                  <button
+                    onClick={() => handleAddTeamScore(teamName, 1)}
+                    className="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-[10px] cursor-pointer"
+                  >
+                    +1đ
+                  </button>
+                  <button
+                    onClick={() => handleAddTeamScore(teamName, 5)}
+                    className="px-2 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-[10px] cursor-pointer"
+                  >
+                    +5đ ⭐
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </DraggableCard>
   );
 };
 
-// -------------------------------------------------------------
-// 9. INTERACTIVE STICKY NOTES ON PAGE (GHI CHÚ DÁN)
-// -------------------------------------------------------------
+// =============================================================
+// 9. PRO STICKY NOTES LAYER ON FLIPBOOK (DRAGGABLE & VOICE TTS)
+// =============================================================
 export interface PageStickyNote {
   id: string;
   pageNumber: number;
-  x: number; // percentage
-  y: number; // percentage
+  x: number;
+  y: number;
   color: 'yellow' | 'green' | 'blue' | 'pink';
   content: string;
 }
@@ -1003,59 +1744,122 @@ export interface PageStickyNote {
 interface StickyNotesProps {
   pageNumber: number;
   notes: PageStickyNote[];
-  onAddNote: (note: PageStickyNote) => void;
+  onAddNote?: (note: PageStickyNote) => void;
   onUpdateNote: (noteId: string, content: string) => void;
   onDeleteNote: (noteId: string) => void;
+  onUpdateColor?: (noteId: string, color: 'yellow' | 'green' | 'blue' | 'pink') => void;
+  onUpdatePosition?: (noteId: string, x: number, y: number) => void;
 }
 
 export const StickyNotesLayer: React.FC<StickyNotesProps> = ({
   pageNumber,
   notes,
   onUpdateNote,
-  onDeleteNote
+  onDeleteNote,
+  onUpdateColor,
+  onUpdatePosition
 }) => {
   const pageNotes = notes.filter(n => n.pageNumber === pageNumber);
+  const [collapsedNotes, setCollapsedNotes] = useState<{ [id: string]: boolean }>({});
+
+  const handleSpeakNote = (content: string) => {
+    if (!content.trim()) return;
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utt = new SpeechSynthesisUtterance(content);
+      window.speechSynthesis.speak(utt);
+    }
+  };
+
+  const toggleCollapse = (id: string) => {
+    setCollapsedNotes(prev => ({ ...prev, [id]: !prev[id] }));
+  };
 
   return (
     <>
       {pageNotes.map(note => {
         const bgColors = {
-          yellow: 'bg-amber-100 border-amber-300 text-amber-950',
-          green: 'bg-emerald-100 border-emerald-300 text-emerald-950',
-          blue: 'bg-sky-100 border-sky-300 text-sky-950',
-          pink: 'bg-rose-100 border-rose-300 text-rose-950',
+          yellow: 'bg-amber-100/95 border-amber-300 text-amber-950 shadow-amber-900/10 focus-within:border-amber-500',
+          green: 'bg-emerald-100/95 border-emerald-300 text-emerald-950 shadow-emerald-900/10 focus-within:border-emerald-500',
+          blue: 'bg-sky-100/95 border-sky-300 text-sky-950 shadow-sky-900/10 focus-within:border-sky-500',
+          pink: 'bg-rose-100/95 border-rose-300 text-rose-950 shadow-rose-900/10 focus-within:border-rose-500',
         };
+
+        const isCollapsed = collapsedNotes[note.id];
 
         return (
           <div
             key={note.id}
-            className={`sticky-note absolute z-25 p-2.5 rounded-xl border shadow-lg w-40 text-xs space-y-1.5 transition-transform duration-100 group ${bgColors[note.color] || bgColors.yellow}`}
-            style={{ left: `${note.x}%`, top: `${note.y}%` }}
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            className={`sticky-note absolute z-25 p-2.5 rounded-2xl border shadow-xl text-xs space-y-1.5 transition-all group backdrop-blur-[4px] pointer-events-auto ${
+              isCollapsed ? 'w-32' : 'w-48 sm:w-56'
+            } ${bgColors[note.color] || bgColors.yellow}`}
+            style={{ 
+              left: `${note.x}%`, 
+              top: `${note.y}%`,
+              transform: 'translate(0, 0)'
+            }}
           >
+            {/* STICKY HEADER */}
             <div className="flex items-center justify-between pb-1 border-b border-black/10">
-              <div className="flex items-center gap-1 font-bold text-[10px] opacity-70">
-                <StickyNote className="w-3 h-3" />
-                <span>Ghi chú</span>
-              </div>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDeleteNote(note.id);
-                }}
-                className="text-rose-600 hover:text-rose-800 opacity-0 group-hover:opacity-100 cursor-pointer font-bold text-xs"
-                title="Xóa ghi chú"
+              <div 
+                onClick={() => toggleCollapse(note.id)}
+                className="flex items-center gap-1 font-black text-[10px] opacity-80 cursor-pointer select-none"
+                title="Nhấp để thu gọn / mở rộng"
               >
-                ×
-              </button>
+                <StickyNote className="w-3 h-3" />
+                <span className="truncate max-w-[80px]">Ghi chú #{note.id.slice(-3)}</span>
+              </div>
+
+              <div className="flex items-center gap-1">
+                {/* TTS button */}
+                {note.content && (
+                  <button
+                    onClick={() => handleSpeakNote(note.content)}
+                    className="p-0.5 text-black/50 hover:text-black hover:bg-black/5 rounded cursor-pointer"
+                    title="Đọc nội dung ghi chú"
+                  >
+                    <Volume2 className="w-3 h-3" />
+                  </button>
+                )}
+
+                {/* Color dots */}
+                {(['yellow', 'green', 'blue', 'pink'] as const).map(c => (
+                  <button
+                    key={c}
+                    onClick={() => onUpdateColor && onUpdateColor(note.id, c)}
+                    className={`w-2.5 h-2.5 rounded-full cursor-pointer transition-transform ${
+                      note.color === c ? 'scale-125 ring-1 ring-black/40' : 'opacity-40 hover:opacity-100'
+                    }`}
+                    style={{
+                      backgroundColor: c === 'yellow' ? '#f59e0b' : c === 'green' ? '#10b981' : c === 'blue' ? '#0ea5e9' : '#f43f5e'
+                    }}
+                  />
+                ))}
+
+                {/* Delete button */}
+                <button
+                  onClick={() => onDeleteNote(note.id)}
+                  className="text-rose-600 hover:text-rose-800 opacity-60 group-hover:opacity-100 cursor-pointer font-black text-sm px-0.5 leading-none"
+                  title="Xóa ghi chú"
+                >
+                  ×
+                </button>
+              </div>
             </div>
 
-            <textarea
-              rows={3}
-              value={note.content}
-              onChange={(e) => onUpdateNote(note.id, e.target.value)}
-              placeholder="Gõ ghi chú từ vựng/bài giảng..."
-              className="w-full bg-transparent resize-none outline-none font-sans text-xs placeholder:text-black/40 leading-snug"
-            />
+            {/* STICKY BODY */}
+            {!isCollapsed && (
+              <textarea
+                rows={3}
+                value={note.content}
+                autoFocus={!note.content}
+                onChange={(e) => onUpdateNote(note.id, e.target.value)}
+                placeholder="Gõ ghi chú bài giảng, lưu ý ngữ pháp, từ vựng..."
+                className="w-full bg-transparent resize-none outline-none font-sans text-xs placeholder:text-black/40 leading-snug font-medium"
+              />
+            )}
           </div>
         );
       })}

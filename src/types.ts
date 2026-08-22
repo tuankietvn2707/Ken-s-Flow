@@ -160,6 +160,7 @@ export interface TeachingMaterial {
   toc: FlipbookTOCItem[];
   bookmarks?: FlipbookBookmark[];
   annotations?: FlipbookAnnotation[];
+  stickyNotes?: any[];
   fillableFields?: FlipbookFillableField[];
   assignedStudentIds?: string[];
   assignedClassIds?: string[];

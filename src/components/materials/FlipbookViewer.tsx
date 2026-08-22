@@ -9,7 +9,7 @@ import {
   MousePointer, Palette, Trash2, Sliders, ExternalLink, Edit3, 
   CheckCircle2, Plus, Sparkle, RefreshCw, CornerUpRight, AlertCircle, FileCheck,
   Timer, Award, Star, Dices, Users, Move, EyeOff, StickyNote, Camera, Copy,
-  Volume1, LayoutGrid
+  Volume1, LayoutGrid, Folder, FolderOpen, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { TeachingMaterial, FlipbookPage, FlipbookAnnotation, FlipbookBookmark, Student, ClassSession, FlipbookFillableField, FlipbookTOCItem } from '../../types';
 import { saveTeachingMaterial } from './materialsStorage';
@@ -24,33 +24,34 @@ import {
   TextToSpeechModal, 
   DiceAndTeamsModal, 
   StickyNotesLayer, 
-  PageStickyNote 
+  PageStickyNote,
+  playAlertChime
 } from './TeachingTools';
 import { toast } from 'sonner';
 
-// Smooth, Soft Fade In-Out & Swipe Left-Right Transitions (Anti-eye-strain)
+// Smooth, Soft Fade In-Out & Gentle Easing (Anti-eye-strain & Ultra-Comfortable)
 const pageFadeSwipeVariants: Variants = {
   initial: (dir: 'next' | 'prev') => ({
     opacity: 0,
-    x: dir === 'next' ? 35 : -35,
-    filter: 'blur(3px)',
+    x: dir === 'next' ? 24 : -24,
+    scale: 0.992,
   }),
   animate: {
     opacity: 1,
     x: 0,
-    filter: 'blur(0px)',
+    scale: 1,
     transition: { 
-      duration: 0.38, 
-      ease: [0.22, 1, 0.36, 1] 
+      duration: 0.44, 
+      ease: [0.25, 1, 0.5, 1] 
     }
   },
   exit: (dir: 'next' | 'prev') => ({
     opacity: 0,
-    x: dir === 'next' ? -35 : 35,
-    filter: 'blur(2px)',
+    x: dir === 'next' ? -24 : 24,
+    scale: 0.992,
     transition: { 
-      duration: 0.26, 
-      ease: [0.22, 1, 0.36, 1] 
+      duration: 0.32, 
+      ease: [0.25, 1, 0.5, 1] 
     }
   })
 };
@@ -145,13 +146,18 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   const [isCurtainActive, setIsCurtainActive] = useState<boolean>(false);
   const [isMagnifierActive, setIsMagnifierActive] = useState<boolean>(false);
   const [magnifierPos, setMagnifierPos] = useState<{ x: number; y: number; visible: boolean }>({ x: 0, y: 0, visible: false });
-  const [stickyNotes, setStickyNotes] = useState<PageStickyNote[]>([]);
+  const [stickyNotes, setStickyNotes] = useState<PageStickyNote[]>(
+    material.stickyNotes || 
+    (material as any).pageNotes || 
+    []
+  );
   
   // Table of Contents State
   const [currentToc, setCurrentToc] = useState<FlipbookTOCItem[]>(material.toc || []);
   const [isAddingTocItem, setIsAddingTocItem] = useState<boolean>(false);
   const [newTocTitle, setNewTocTitle] = useState<string>('');
   const [newTocPage, setNewTocPage] = useState<number>(currentPage);
+  const [newTocLevel, setNewTocLevel] = useState<number>(1);
 
   // Teaching Annotation Tools
   const [activeTool, setActiveTool] = useState<'cursor' | 'pen' | 'highlighter' | 'eraser' | 'laser' | 'sticky'>('cursor');
@@ -229,7 +235,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
     setFlipDirection(clamped > currentPage ? 'next' : 'prev');
     setCurrentPage(clamped);
     if (soundEnabled) {
-      playPageFlipSound();
+      playAlertChime('paper');
     }
     
     // Save last read page
@@ -238,6 +244,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
       lastReadPage: clamped, 
       annotations, 
       bookmarks, 
+      stickyNotes,
       fillableFields,
       toc: currentToc 
     };
@@ -377,14 +384,22 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   // -------------------------------------------------------------
   // STICKY NOTES & SCREENSHOT UTILITIES
   // -------------------------------------------------------------
-  const handleCreateStickyNoteOnPage = (pageNum: number, e: React.MouseEvent<HTMLDivElement>) => {
-    if (activeTool !== 'sticky') return;
-    const target = e.target as HTMLElement;
-    if (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON' || target.closest('button') || target.closest('.sticky-note')) return;
-    
-    const rect = e.currentTarget.getBoundingClientRect();
-    const xPct = Math.max(2, Math.min(75, ((e.clientX - rect.left) / rect.width) * 100));
-    const yPct = Math.max(2, Math.min(80, ((e.clientY - rect.top) / rect.height) * 100));
+  const handleCreateStickyNoteOnPage = (pageNum: number, e?: React.MouseEvent<HTMLDivElement>) => {
+    let xPct = 15;
+    let yPct = 20;
+
+    if (e) {
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON' || target.closest('button') || target.closest('.sticky-note')) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      xPct = Math.max(2, Math.min(75, ((e.clientX - rect.left) / rect.width) * 100));
+      yPct = Math.max(2, Math.min(80, ((e.clientY - rect.top) / rect.height) * 100));
+    } else {
+      // Offset if notes already exist on page
+      const count = stickyNotes.filter(n => n.pageNumber === pageNum).length;
+      xPct = 10 + (count % 3) * 20;
+      yPct = 15 + Math.floor(count / 3) * 22;
+    }
 
     const colors: Array<'yellow' | 'green' | 'blue' | 'pink'> = ['yellow', 'green', 'blue', 'pink'];
     const randomColor = colors[stickyNotes.length % colors.length];
@@ -398,17 +413,40 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
       content: ''
     };
 
-    setStickyNotes(prev => [...prev, newNote]);
+    const updated = [...stickyNotes, newNote];
+    setStickyNotes(updated);
+    const updatedMat = { ...material, stickyNotes: updated };
+    saveTeachingMaterial(updatedMat).catch(console.warn);
+    if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+
     setActiveTool('cursor');
-    toast.success('Đã dán thẻ ghi chú! Bạn có thể nhập lưu ý từ vựng cho học sinh.');
+    playAlertChime('click');
+    toast.success(`✨ Đã dán giấy ghi chú trên trang ${pageNum}! Nhập nội dung bài giảng trực tiếp vào giấy.`);
   };
 
   const handleUpdateStickyNote = (noteId: string, content: string) => {
-    setStickyNotes(prev => prev.map(n => n.id === noteId ? { ...n, content } : n));
+    const updated = stickyNotes.map(n => n.id === noteId ? { ...n, content } : n);
+    setStickyNotes(updated);
+    const updatedMat = { ...material, stickyNotes: updated };
+    saveTeachingMaterial(updatedMat).catch(console.warn);
+    if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+  };
+
+  const handleUpdateStickyNoteColor = (noteId: string, color: 'yellow' | 'green' | 'blue' | 'pink') => {
+    const updated = stickyNotes.map(n => n.id === noteId ? { ...n, color } : n);
+    setStickyNotes(updated);
+    const updatedMat = { ...material, stickyNotes: updated };
+    saveTeachingMaterial(updatedMat).catch(console.warn);
+    if (onUpdateMaterial) onUpdateMaterial(updatedMat);
   };
 
   const handleDeleteStickyNote = (noteId: string) => {
-    setStickyNotes(prev => prev.filter(n => n.id !== noteId));
+    const updated = stickyNotes.filter(n => n.id !== noteId);
+    setStickyNotes(updated);
+    const updatedMat = { ...material, stickyNotes: updated };
+    saveTeachingMaterial(updatedMat).catch(console.warn);
+    if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+    playAlertChime('tick');
     toast.info('Đã gỡ ghi chú');
   };
 
@@ -570,16 +608,18 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
       id: `toc-${Date.now()}`,
       title: newTocTitle.trim(),
       pageNumber: Math.max(1, Math.min(newTocPage, totalPages)),
-      level: 1
+      level: newTocLevel
     };
     const updated = [...currentToc, newItem].sort((a, b) => a.pageNumber - b.pageNumber);
     setCurrentToc(updated);
     setIsAddingTocItem(false);
     setNewTocTitle('');
+    setNewTocLevel(1);
     
     const updatedMat = { ...material, toc: updated };
     saveTeachingMaterial(updatedMat);
     if (onUpdateMaterial) onUpdateMaterial(updatedMat);
+    playAlertChime('tick');
     toast.success(`Đã thêm "${newItem.title}" vào mục lục!`);
   };
 
@@ -1452,6 +1492,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                   onAddNote={() => {}}
                   onUpdateNote={handleUpdateStickyNote}
                   onDeleteNote={handleDeleteStickyNote}
+                  onUpdateColor={handleUpdateStickyNoteColor}
                 />
 
                 {/* 🌟 3D CORNER CURL INDICATOR (GÓC LẬT TRANG BÊN TRÁI) */}
@@ -1581,6 +1622,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                       onAddNote={() => {}}
                       onUpdateNote={handleUpdateStickyNote}
                       onDeleteNote={handleDeleteStickyNote}
+                      onUpdateColor={handleUpdateStickyNoteColor}
                     />
                   )}
 
@@ -1606,8 +1648,8 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                 onMouseUp={handleMouseUp}
                 onMouseLeave={handleMouseUp}
                 className={`absolute inset-0 w-full h-full z-15 ${
-                  activeTool !== 'cursor' && activeTool !== 'laser' && !fillModeActive 
-                    ? 'cursor-crosshair' 
+                  activeTool === 'pen' || activeTool === 'highlighter' || activeTool === 'eraser'
+                    ? 'cursor-crosshair pointer-events-auto' 
                     : 'pointer-events-none'
                 }`}
               />
@@ -1816,30 +1858,49 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
 
                   {/* Add Manual Item Form */}
                   {isAddingTocItem && (
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                      <div className="font-bold text-sky-700">Thêm mục mới:</div>
+                    <div className="p-3.5 rounded-2xl bg-gradient-to-b from-sky-50 to-indigo-50/50 border border-sky-200/80 shadow-xs space-y-2.5 text-xs">
+                      <div className="flex items-center justify-between font-bold text-sky-900">
+                        <span>Thêm thư mục / mục lục mới:</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-200 text-sky-800 font-extrabold">
+                          {newTocLevel === 1 ? 'Chương / Unit' : newTocLevel === 2 ? 'Bài học con' : 'Tiểu mục'}
+                        </span>
+                      </div>
                       <input 
                         type="text"
-                        placeholder="Tên chương / Unit..."
+                        placeholder="Vd: Unit 3: Daily Routines hoặc Bài 1..."
                         value={newTocTitle}
                         onChange={(e) => setNewTocTitle(e.target.value)}
-                        className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 outline-none focus:border-sky-500"
+                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-800 outline-none focus:border-sky-500 shadow-xs font-medium"
                         autoFocus
                       />
-                      <div className="flex items-center gap-2">
-                        <span className="text-slate-500">Tại trang:</span>
-                        <input 
-                          type="number"
-                          min={1}
-                          max={totalPages}
-                          value={newTocPage}
-                          onChange={(e) => setNewTocPage(parseInt(e.target.value) || 1)}
-                          className="w-16 bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-800 text-center"
-                        />
-                        <div className="flex-1 flex justify-end gap-1.5">
-                          <button onClick={() => setIsAddingTocItem(false)} className="px-2 py-1 rounded bg-slate-200 text-slate-700 font-medium">Hủy</button>
-                          <button onClick={handleAddManualTocItem} className="px-3 py-1 rounded bg-sky-600 text-white font-bold">Lưu</button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] text-slate-500 font-bold block mb-1">Cấp bậc (Phân cấp):</label>
+                          <select
+                            value={newTocLevel}
+                            onChange={(e) => setNewTocLevel(Number(e.target.value))}
+                            className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800 outline-none focus:border-sky-500"
+                          >
+                            <option value={1}>📁 Cấp 1: Chương / Unit</option>
+                            <option value={2}>📄 Cấp 2: Bài học con (Lesson)</option>
+                            <option value={3}>🔹 Cấp 3: Tiểu mục / Phần phụ</option>
+                          </select>
                         </div>
+                        <div>
+                          <label className="text-[10px] text-slate-500 font-bold block mb-1">Tại trang số:</label>
+                          <input 
+                            type="number"
+                            min={1}
+                            max={totalPages}
+                            value={newTocPage}
+                            onChange={(e) => setNewTocPage(parseInt(e.target.value) || 1)}
+                            className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800 text-center font-bold"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-1.5 pt-1">
+                        <button onClick={() => setIsAddingTocItem(false)} className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 font-bold hover:bg-slate-300 cursor-pointer">Hủy</button>
+                        <button onClick={handleAddManualTocItem} className="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold cursor-pointer shadow-xs">Lưu mục lục</button>
                       </div>
                     </div>
                   )}
@@ -1859,49 +1920,74 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                   )}
 
                   {/* TOC Item List */}
-                  <div className="space-y-1 max-h-[55vh] overflow-y-auto pr-1">
+                  <div className="space-y-1.5 max-h-[55vh] overflow-y-auto pr-1">
                     {filteredToc.length > 0 ? (
                       <>
                         <div className="flex items-center justify-between pb-1 text-[11px] text-slate-500 font-semibold px-1">
                           <span>{filteredToc.length} mục bài học</span>
                           <button
                             onClick={handleClearAllToc}
-                            className="text-rose-500 hover:text-rose-700 text-[10px] cursor-pointer"
+                            className="text-rose-500 hover:text-rose-700 text-[10px] cursor-pointer font-bold"
                           >
                             Xóa tất cả
                           </button>
                         </div>
-                        {filteredToc.map((item, idx) => (
-                          <div
-                            key={item.id || idx}
-                            onClick={() => {
-                              turnToPage(item.pageNumber);
-                              setActiveSidebar(null);
-                            }}
-                            className={`w-full text-left p-2.5 rounded-xl transition-all cursor-pointer flex items-center justify-between group ${
-                              currentPage === item.pageNumber 
-                                ? 'bg-sky-50 text-sky-800 border border-sky-300 font-bold' 
-                                : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0 pr-2">
-                              <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0 opacity-70 group-hover:opacity-100" />
-                              <span className="text-xs line-clamp-1">{item.title}</span>
+                        {filteredToc.map((item, idx) => {
+                          const isLevel1 = (item.level || 1) === 1;
+                          const isLevel2 = item.level === 2;
+                          const isLevel3 = item.level === 3;
+                          const isCurrent = currentPage === item.pageNumber;
+
+                          return (
+                            <div
+                              key={item.id || idx}
+                              onClick={() => {
+                                turnToPage(item.pageNumber);
+                                setActiveSidebar(null);
+                              }}
+                              className={`w-full text-left transition-all cursor-pointer flex items-center justify-between group rounded-xl ${
+                                isLevel1
+                                  ? isCurrent
+                                    ? 'p-2.5 bg-sky-100/90 text-sky-900 border border-sky-300 font-black shadow-xs'
+                                    : 'p-2.5 bg-slate-50/80 hover:bg-sky-50/60 text-slate-900 border border-slate-200/80 font-bold'
+                                  : isLevel2
+                                  ? isCurrent
+                                    ? 'p-2 pl-6 bg-sky-50 text-sky-800 border-l-4 border-l-sky-500 font-semibold'
+                                    : 'p-2 pl-6 hover:bg-slate-50 text-slate-700 border-l-2 border-l-slate-200'
+                                  : isCurrent
+                                  ? 'p-1.5 pl-9 bg-sky-50 text-sky-800 font-medium text-[11px]'
+                                  : 'p-1.5 pl-9 hover:bg-slate-50 text-slate-600 text-[11px]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0 pr-2">
+                                {isLevel1 ? (
+                                  <Folder className="w-4 h-4 text-sky-600 shrink-0" />
+                                ) : isLevel2 ? (
+                                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                                ) : (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                                )}
+                                <span className={`line-clamp-1 ${isLevel1 ? 'text-xs font-bold text-slate-900' : 'text-xs'}`}>
+                                  {item.title}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                                  isCurrent ? 'bg-sky-600 text-white' : 'bg-slate-200/70 group-hover:bg-slate-300 text-slate-700'
+                                }`}>
+                                  Trang {item.pageNumber}
+                                </span>
+                                <button
+                                  onClick={(e) => handleDeleteTocItem(item.id, e)}
+                                  className="w-5 h-5 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-xs font-black"
+                                  title="Xóa mục này"
+                                >
+                                  ×
+                                </button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 group-hover:bg-slate-200 text-slate-600 group-hover:text-slate-900">
-                                Trang {item.pageNumber}
-                              </span>
-                              <button
-                                onClick={(e) => handleDeleteTocItem(item.id, e)}
-                                className="w-5 h-5 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-xs"
-                                title="Xóa mục này"
-                              >
-                                ×
-                              </button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </>
                     ) : (
                       <div className="text-center py-8 text-slate-500 text-xs space-y-2">
