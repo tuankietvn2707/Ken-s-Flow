@@ -44,6 +44,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   const [editingMaterial, setEditingMaterial] = useState<TeachingMaterial | null>(null);
   const [isProcessingPdf, setIsProcessingPdf] = useState<boolean>(false);
   const [isScanningAiToc, setIsScanningAiToc] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
   const [pdfProgress, setPdfProgress] = useState<{ current: number; total: number; percent: number; statusText?: string } | null>(null);
   const [pageAspectRatio, setPageAspectRatio] = useState<number | undefined>(undefined);
   const [extractedToc, setExtractedToc] = useState<FlipbookTOCItem[]>([]);
@@ -419,6 +420,9 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       toast.error('Vui lòng nhập tên giáo trình');
       return;
     }
+    
+    setIsSaving(true);
+    const savingToast = toast.loading('Đang đồng bộ sách lên đám mây, vui lòng đợi...');
 
     if (previewAudioRef.current) {
       previewAudioRef.current.pause();
@@ -467,10 +471,12 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       await saveTeachingMaterial(newMaterial);
       await loadMaterials();
       setIsUploadModalOpen(false);
-      toast.success(editingMaterial ? 'Đã cập nhật giáo trình' : 'Đã thêm giáo trình mới vào thư viện & đồng bộ Cloud!');
+      toast.success(editingMaterial ? 'Đã cập nhật giáo trình' : 'Đã thêm giáo trình mới vào thư viện & đồng bộ Cloud!', { id: savingToast });
     } catch (e) {
       console.error('Error saving material:', e);
-      toast.error('Lỗi khi lưu giáo trình');
+      toast.error('Lỗi khi lưu giáo trình', { id: savingToast });
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -1460,9 +1466,10 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                 <button
                   type="button"
                   onClick={handleSaveMaterial}
-                  className="px-6 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs shadow-lg shadow-sky-500/25 border-2 border-sky-600 border-b-[4px] border-b-sky-700 active:border-b-[2px] active:translate-y-[2px] cursor-pointer"
+                  disabled={isSaving}
+                  className="px-6 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs shadow-lg shadow-sky-500/25 border-2 border-sky-600 border-b-[4px] border-b-sky-700 active:border-b-[2px] active:translate-y-[2px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {editingMaterial ? 'Lưu Thay Đổi' : 'Hoàn Tất & Lưu Sách'}
+                  {isSaving ? 'Đang lưu...' : (editingMaterial ? 'Lưu Thay Đổi' : 'Hoàn Tất & Lưu Sách')}
                 </button>
               </div>
             </motion.div>

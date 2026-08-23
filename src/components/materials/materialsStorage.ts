@@ -175,8 +175,9 @@ async function uploadPdfToStorage(
   const pdfPath = `materials/${userId}/${materialId}/pdf/${cleanName}`;
   const fileRef = storageRef(storage, pdfPath);
 
-  if (pdfData instanceof Blob || pdfData instanceof File) {
-    await uploadBytes(fileRef, pdfData, { contentType: 'application/pdf' });
+  const isPdfBlob = pdfData && typeof pdfData === 'object' && 'size' in pdfData;
+  if (pdfData instanceof Blob || pdfData instanceof File || isPdfBlob) {
+    await uploadBytes(fileRef, pdfData as Blob, { contentType: 'application/pdf' });
     return await getDownloadURL(fileRef);
   }
 
@@ -465,7 +466,8 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
   }
 
   // 1c. Upload raw PDF Data to Firebase Storage if needed
-  if (currentUser && cleanMaterial.pdfData && (cleanMaterial.pdfData instanceof Blob || (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('data:application/pdf')))) {
+  const isPdfBlob = cleanMaterial.pdfData && typeof cleanMaterial.pdfData === 'object' && 'size' in cleanMaterial.pdfData;
+  if (currentUser && cleanMaterial.pdfData && (cleanMaterial.pdfData instanceof Blob || isPdfBlob || (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('data:application/pdf')))) {
     try {
       const pdfDownloadUrl = await uploadPdfToStorage(
         currentUser.uid, 
