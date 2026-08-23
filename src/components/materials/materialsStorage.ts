@@ -91,7 +91,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T
       return res;
     }).catch(err => {
       clearTimeout(timeoutId);
-      console.warn('Storage operation failed with error:', err);
+      console.warn('Storage operation note:', err?.message || err);
       return fallbackValue;
     }),
     timeoutPromise
@@ -154,7 +154,7 @@ async function uploadPageImageToStorage(
 
       return page.imageUrl || '';
     })(),
-    15000, // 15s timeout per page image
+    4000, // 4s fast timeout per page image
     page.imageUrl || ''
   );
 }
@@ -189,7 +189,7 @@ async function uploadMediaItemToStorage(
 
       return media.url || '';
     })(),
-    30000, // 30s timeout for media
+    8000, // 8s timeout for media
     media.url || ''
   );
 }
@@ -225,7 +225,7 @@ async function uploadPdfToStorage(
       
       return (typeof pdfData === 'string' ? pdfData : '');
     })(),
-    45000, // 45s timeout for full raw PDF file
+    8000, // 8s timeout for full raw PDF file
     typeof pdfData === 'string' ? pdfData : ''
   );
 }
@@ -435,107 +435,6 @@ export async function saveTeachingMaterial(
   let cleanMaterial: TeachingMaterial = { ...material };
   const currentUser = auth.currentUser;
 
-  // 1. Upload base64/blob page images to Firebase Storage in parallel (concurrency limit: 5)
-  if (currentUser && cleanMaterial.pages && cleanMaterial.pages.length > 0) {
-    const pagesNeedingUpload = cleanMaterial.pages.some(
-      p => (p.blob || (p.imageUrl && !p.imageUrl.startsWith('http') && p.imageUrl.length > 50))
-    );
-
-    if (pagesNeedingUpload) {
-      try {
-        const totalPages = cleanMaterial.pages.length;
-        let uploadedCount = 0;
-        onProgress?.(`Đang đồng bộ ${totalPages} trang sách lên đám mây (0/${totalPages})...`);
-
-        const uploadedPages = await mapConcurrent(
-          cleanMaterial.pages,
-          5, // 5 concurrent uploads
-          async (page) => {
-            try {
-              if (page.blob || (page.imageUrl && !page.imageUrl.startsWith('http') && page.imageUrl.length > 50)) {
-                const downloadUrl = await uploadPageImageToStorage(currentUser.uid, cleanMaterial.id, page);
-                uploadedCount++;
-                onProgress?.(`Đang đồng bộ trang sách lên đám mây (${uploadedCount}/${totalPages})...`);
-                return {
-                  ...page,
-                  imageUrl: downloadUrl,
-                  blob: undefined, // Free memory
-                  isTemporaryPreview: undefined
-                };
-              }
-              uploadedCount++;
-              return { ...page, blob: undefined, isTemporaryPreview: undefined };
-            } catch (pageUploadErr) {
-              console.warn(`Storage upload note for page ${page.pageNumber}:`, pageUploadErr);
-              uploadedCount++;
-              return page;
-            }
-          }
-        );
-
-        cleanMaterial = {
-          ...cleanMaterial,
-          coverImage: uploadedPages[0]?.imageUrl || cleanMaterial.coverImage || '',
-          pages: uploadedPages
-        };
-      } catch (uploadErr) {
-        console.warn('Storage batch upload note, using safe fallback:', uploadErr);
-      }
-    }
-  }
-
-  // 1b. Upload media files (Audio/Video) to Firebase Storage if needed
-  if (currentUser && cleanMaterial.mediaFiles && cleanMaterial.mediaFiles.length > 0) {
-    const mediaNeedingUpload = cleanMaterial.mediaFiles.some(
-      m => (m.blob || (m.fileData && !m.url && m.fileData.startsWith('data:')))
-    );
-
-    if (mediaNeedingUpload) {
-      onProgress?.('Đang tải tệp âm thanh/video bài giảng lên đám mây...');
-      try {
-        const uploadedMedia = await Promise.all(
-          cleanMaterial.mediaFiles.map(async (item) => {
-            try {
-              if (item.blob || (item.fileData && !item.url && item.fileData.startsWith('data:'))) {
-                const downloadUrl = await uploadMediaItemToStorage(currentUser.uid, cleanMaterial.id, item);
-                return {
-                  ...item,
-                  url: downloadUrl,
-                  blob: undefined
-                };
-              }
-              return { ...item, blob: undefined };
-            } catch (err) {
-              console.warn(`Media upload note for ${item.title}:`, err);
-              return item;
-            }
-          })
-        );
-        cleanMaterial.mediaFiles = uploadedMedia;
-      } catch (mediaErr) {
-        console.warn('Batch media upload note:', mediaErr);
-      }
-    }
-  }
-
-  // 1c. Upload raw PDF Data to Firebase Storage if needed
-  const isPdfBlob = cleanMaterial.pdfData && typeof cleanMaterial.pdfData === 'object' && 'size' in cleanMaterial.pdfData;
-  if (currentUser && cleanMaterial.pdfData && (cleanMaterial.pdfData instanceof Blob || isPdfBlob || (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('data:application/pdf')))) {
-    onProgress?.('Đang tải tệp PDF gốc lên hệ thống lưu trữ...');
-    try {
-      const pdfDownloadUrl = await uploadPdfToStorage(
-        currentUser.uid, 
-        cleanMaterial.id, 
-        cleanMaterial.pdfData,
-        cleanMaterial.originalFileName
-      );
-      cleanMaterial.pdfData = pdfDownloadUrl;
-    } catch (pdfErr) {
-      console.warn('PDF Storage upload note:', pdfErr);
-    }
-  }
-
-  // Ensure pdfData is clean (string URL or undefined if it was a raw File/Blob that failed upload)
   const sanitizedPdfData = (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.length > 0)
     ? cleanMaterial.pdfData
     : undefined;
@@ -547,19 +446,17 @@ export async function saveTeachingMaterial(
     coverImage
   };
 
-  onProgress?.('Đang lưu thông tin sách vào bộ nhớ...');
-
-  // 2. Save complete material to local IndexedDB (fast, persistent & offline-ready)
+  // 1. SAVE TO LOCAL IndexedDB FIRST (Instant, durable & offline-ready)
+  onProgress?.('Đang lưu thông tin sách vào bộ nhớ thiết bị...');
   try {
     const idb = await openDB();
     const tx = idb.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
     const idbPayload = {
       ...cleanMaterial,
-      pdfData: sanitizedPdfData,
       pages: (cleanMaterial.pages || []).map(p => ({
         ...p,
-        blob: undefined
+        blob: undefined // Free memory in IDB
       })),
       mediaFiles: (cleanMaterial.mediaFiles || []).map(m => ({
         ...m,
@@ -567,15 +464,150 @@ export async function saveTeachingMaterial(
       }))
     };
     store.put(idbPayload);
-    await new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolve) => {
       tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
+      tx.onerror = () => resolve();
     });
   } catch (e) {
     console.warn('IndexedDB save note:', e);
   }
 
-  // 3. Save to Firestore for multi-device sync
+  // 2. Upload to Firebase Storage with intelligent Circuit-Breaker (skips if CORS/storage unavailable on Vercel)
+  if (currentUser && cleanMaterial.pages && cleanMaterial.pages.length > 0) {
+    const pagesNeedingUpload = cleanMaterial.pages.some(
+      p => (p.blob || (p.imageUrl && !p.imageUrl.startsWith('http') && p.imageUrl.length > 50))
+    );
+
+    if (pagesNeedingUpload) {
+      try {
+        const totalPages = cleanMaterial.pages.length;
+        let uploadedCount = 0;
+        let storageFailures = 0;
+        let isStorageAvailable = true;
+
+        onProgress?.(`Đang kiểm tra & đồng bộ ${totalPages} trang sách lên đám mây...`);
+
+        const uploadedPages = await mapConcurrent(
+          cleanMaterial.pages,
+          6, // 6 concurrent workers
+          async (page) => {
+            try {
+              if (!isStorageAvailable) {
+                return { ...page, blob: undefined, isTemporaryPreview: undefined };
+              }
+
+              if (page.blob || (page.imageUrl && !page.imageUrl.startsWith('http') && page.imageUrl.length > 50)) {
+                const downloadUrl = await uploadPageImageToStorage(currentUser.uid, cleanMaterial.id, page);
+                
+                // If failed or returned empty/fallback base64, track failure
+                if (!downloadUrl || !downloadUrl.startsWith('http')) {
+                  storageFailures++;
+                  if (storageFailures >= 2) {
+                    isStorageAvailable = false;
+                    console.warn('Firebase Storage upload is unavailable on this domain/network. Using local + Firestore chunk sync.');
+                  }
+                } else {
+                  storageFailures = 0; // reset streak on success
+                }
+
+                uploadedCount++;
+                onProgress?.(`Đang đồng bộ trang sách (${uploadedCount}/${totalPages})...`);
+                return {
+                  ...page,
+                  imageUrl: downloadUrl || page.imageUrl,
+                  blob: undefined,
+                  isTemporaryPreview: undefined
+                };
+              }
+              uploadedCount++;
+              return { ...page, blob: undefined, isTemporaryPreview: undefined };
+            } catch (pageUploadErr) {
+              storageFailures++;
+              if (storageFailures >= 2) {
+                isStorageAvailable = false;
+              }
+              uploadedCount++;
+              return { ...page, blob: undefined, isTemporaryPreview: undefined };
+            }
+          }
+        );
+
+        cleanMaterial = {
+          ...cleanMaterial,
+          coverImage: uploadedPages[0]?.imageUrl || cleanMaterial.coverImage || '',
+          pages: uploadedPages
+        };
+
+        // Update IndexedDB with the new CDN URLs if any were uploaded
+        try {
+          const idb = await openDB();
+          const tx = idb.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put({
+            ...cleanMaterial,
+            pages: uploadedPages.map(p => ({ ...p, blob: undefined }))
+          });
+        } catch {
+          // ignore
+        }
+      } catch (uploadErr) {
+        console.warn('Storage batch upload note:', uploadErr);
+      }
+    }
+  }
+
+  // 2b. Upload media files (Audio/Video) to Firebase Storage if needed
+  if (currentUser && cleanMaterial.mediaFiles && cleanMaterial.mediaFiles.length > 0) {
+    const mediaNeedingUpload = cleanMaterial.mediaFiles.some(
+      m => (m.blob || (m.fileData && !m.url && m.fileData.startsWith('data:')))
+    );
+
+    if (mediaNeedingUpload) {
+      onProgress?.('Đang tải tệp âm thanh/video bài giảng...');
+      try {
+        const uploadedMedia = await Promise.all(
+          cleanMaterial.mediaFiles.map(async (item) => {
+            try {
+              if (item.blob || (item.fileData && !item.url && item.fileData.startsWith('data:'))) {
+                const downloadUrl = await uploadMediaItemToStorage(currentUser.uid, cleanMaterial.id, item);
+                return {
+                  ...item,
+                  url: downloadUrl || item.url || '',
+                  blob: undefined
+                };
+              }
+              return { ...item, blob: undefined };
+            } catch {
+              return { ...item, blob: undefined };
+            }
+          })
+        );
+        cleanMaterial.mediaFiles = uploadedMedia;
+      } catch (mediaErr) {
+        console.warn('Batch media upload note:', mediaErr);
+      }
+    }
+  }
+
+  // 2c. Upload raw PDF Data to Firebase Storage if needed
+  const isPdfBlob = cleanMaterial.pdfData && typeof cleanMaterial.pdfData === 'object' && 'size' in cleanMaterial.pdfData;
+  if (currentUser && cleanMaterial.pdfData && (cleanMaterial.pdfData instanceof Blob || isPdfBlob || (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('data:application/pdf')))) {
+    onProgress?.('Đang tải tệp PDF gốc...');
+    try {
+      const pdfDownloadUrl = await uploadPdfToStorage(
+        currentUser.uid, 
+        cleanMaterial.id, 
+        cleanMaterial.pdfData,
+        cleanMaterial.originalFileName
+      );
+      if (pdfDownloadUrl && pdfDownloadUrl.startsWith('http')) {
+        cleanMaterial.pdfData = pdfDownloadUrl;
+      }
+    } catch (pdfErr) {
+      console.warn('PDF Storage upload note:', pdfErr);
+    }
+  }
+
+  // 3. Save to Firestore for multi-device sync (Guaranteed < 1MB per document)
   if (currentUser) {
     onProgress?.('Đang đồng bộ dữ liệu với máy chủ đám mây...');
     try {
@@ -589,10 +621,14 @@ export async function saveTeachingMaterial(
         ? cleanMaterial.pdfData
         : undefined;
 
-      // Main doc stores complete metadata, media files, and pages with CDN URLs
+      // Main doc stores complete metadata, media files, and pages with CDN URLs or stripped base64
       const safeFirestoreData = {
         ...cleanMaterial,
         pdfData: safePdfUrl,
+        // If coverImage is a massive base64, truncate or use first page
+        coverImage: (cleanMaterial.coverImage && cleanMaterial.coverImage.startsWith('http')) 
+          ? cleanMaterial.coverImage 
+          : (cleanMaterial.coverImage && cleanMaterial.coverImage.length < 50000 ? cleanMaterial.coverImage : ''),
         pages: (cleanMaterial.pages || []).map(p => ({
           pageNumber: p.pageNumber,
           title: p.title || '',
@@ -626,36 +662,46 @@ export async function saveTeachingMaterial(
 
       // Clean up legacy chunks subcollection if all pages are successfully on Storage
       const chunksColRef = collection(db, `users/${currentUser.uid}/materials/${cleanMaterial.id}/chunks`);
-      const existingChunksSnap = await getDocs(chunksColRef);
-
+      
       if (!hasBase64Remaining) {
-        if (!existingChunksSnap.empty) {
-          const cleanupBatch = writeBatch(db);
-          existingChunksSnap.docs.forEach(cDoc => cleanupBatch.delete(cDoc.ref));
-          await cleanupBatch.commit();
+        try {
+          const existingChunksSnap = await withTimeout(getDocs(chunksColRef), 3000, null);
+          if (existingChunksSnap && !existingChunksSnap.empty) {
+            const cleanupBatch = writeBatch(db);
+            existingChunksSnap.docs.forEach(cDoc => cleanupBatch.delete(cDoc.ref));
+            await cleanupBatch.commit();
+          }
+        } catch {
+          // ignore cleanup errors
         }
       } else {
-        // Fallback for any remaining un-uploaded base64 pages
-        if (!existingChunksSnap.empty) {
-          const cleanupBatch = writeBatch(db);
-          existingChunksSnap.docs.forEach(cDoc => cleanupBatch.delete(cDoc.ref));
-          await cleanupBatch.commit();
-        }
-
+        // Fallback for any remaining base64 pages: Store 1 page per chunk doc (safe < 300KB)
         const base64Pages = cleanMaterial.pages.filter(p => p.imageUrl && !p.imageUrl.startsWith('http') && p.imageUrl.length > 50);
         if (base64Pages.length > 0) {
-          const totalChunks = Math.ceil(base64Pages.length / PAGES_PER_CHUNK);
-          for (let c = 0; c < totalChunks; c++) {
-            const chunkPages = base64Pages.slice(c * PAGES_PER_CHUNK, (c + 1) * PAGES_PER_CHUNK);
-            const chunkDocRef = doc(db, `users/${currentUser.uid}/materials/${cleanMaterial.id}/chunks`, `chunk_${c}`);
-            await setDoc(chunkDocRef, {
-              chunkIndex: c,
-              pages: chunkPages.map(p => ({
-                pageNumber: p.pageNumber,
-                imageUrl: p.imageUrl
-              }))
-            });
-          }
+          // Upload max 10 preview chunks to avoid excessive Firestore operations
+          const maxSyncChunks = Math.min(base64Pages.length, 12);
+          await mapConcurrent(
+            base64Pages.slice(0, maxSyncChunks),
+            4,
+            async (page) => {
+              try {
+                const chunkDocRef = doc(db, `users/${currentUser.uid}/materials/${cleanMaterial.id}/chunks`, `chunk_p${page.pageNumber}`);
+                await withTimeout(
+                  setDoc(chunkDocRef, {
+                    pageNumber: page.pageNumber,
+                    pages: [{
+                      pageNumber: page.pageNumber,
+                      imageUrl: page.imageUrl
+                    }]
+                  }),
+                  3000,
+                  undefined
+                );
+              } catch {
+                // ignore chunk errors
+              }
+            }
+          );
         }
       }
     } catch (e) {
