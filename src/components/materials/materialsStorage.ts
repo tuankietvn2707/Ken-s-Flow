@@ -160,6 +160,35 @@ async function uploadMediaItemToStorage(
 }
 
 /**
+ * Upload Raw PDF Data to Firebase Storage CDN
+ */
+async function uploadPdfToStorage(
+  userId: string,
+  materialId: string,
+  pdfData: string | Blob,
+  originalFileName: string = 'document.pdf'
+): Promise<string> {
+  if (typeof pdfData === 'string' && pdfData.startsWith('http')) {
+    return pdfData;
+  }
+  const cleanName = originalFileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const pdfPath = `materials/${userId}/${materialId}/pdf/${cleanName}`;
+  const fileRef = storageRef(storage, pdfPath);
+
+  if (pdfData instanceof Blob || pdfData instanceof File) {
+    await uploadBytes(fileRef, pdfData, { contentType: 'application/pdf' });
+    return await getDownloadURL(fileRef);
+  }
+
+  if (typeof pdfData === 'string' && pdfData.startsWith('data:application/pdf;base64,')) {
+    await uploadString(fileRef, pdfData, 'data_url', { contentType: 'application/pdf' });
+    return await getDownloadURL(fileRef);
+  }
+  
+  return (typeof pdfData === 'string' ? pdfData : '');
+}
+
+/**
  * Ensure full high-res page images are hydrated for a material across all devices / Vercel.
  * 1. If pages already have valid HTTP Storage CDN URLs, it returns immediately (zero latency).
  * 2. If local IndexedDB has hydrated images, uses them.
@@ -435,6 +464,21 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
     }
   }
 
+  // 1c. Upload raw PDF Data to Firebase Storage if needed
+  if (currentUser && cleanMaterial.pdfData && (cleanMaterial.pdfData instanceof Blob || (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('data:application/pdf')))) {
+    try {
+      const pdfDownloadUrl = await uploadPdfToStorage(
+        currentUser.uid, 
+        cleanMaterial.id, 
+        cleanMaterial.pdfData,
+        cleanMaterial.originalFileName
+      );
+      cleanMaterial.pdfData = pdfDownloadUrl;
+    } catch (pdfErr) {
+      console.warn('PDF Storage upload note:', pdfErr);
+    }
+  }
+
   const coverImage = cleanMaterial.coverImage || cleanMaterial.pages[0]?.imageUrl || '';
   cleanMaterial = {
     ...cleanMaterial,
@@ -505,7 +549,7 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
           subtitleRawText: m.subtitleRawText || undefined,
           subtitleCues: m.subtitleCues || []
         })),
-        pdfData: undefined
+        pdfData: cleanMaterial.pdfData && cleanMaterial.pdfData.startsWith('http') ? cleanMaterial.pdfData : undefined
       };
 
       await setDoc(docRef, safeFirestoreData, { merge: true });

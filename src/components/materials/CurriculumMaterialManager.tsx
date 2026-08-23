@@ -64,6 +64,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   const [formFillableFields, setFormFillableFields] = useState<FlipbookFillableField[]>([]);
   const [formMediaFiles, setFormMediaFiles] = useState<MaterialMediaItem[]>([]);
   const [uploadedFileName, setUploadedFileName] = useState<string>('');
+  const [uploadedPdfFile, setUploadedPdfFile] = useState<File | null>(null);
 
   // Audio preview in modal
   const [previewMediaId, setPreviewMediaId] = useState<string | null>(null);
@@ -169,6 +170,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
 
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
       setIsProcessingPdf(true);
+      setUploadedPdfFile(file);
       setPdfProgress({ current: 0, total: 100, percent: 0, statusText: 'Đang đọc và giải mã toàn bộ tệp PDF mới...' });
       
       try {
@@ -217,6 +219,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       } catch (err: any) {
         console.error('PDF parsing error:', err);
         setUploadedFileName('');
+        setUploadedPdfFile(null);
         toast.error(`Lỗi đọc file PDF: ${err.message || 'Vui lòng kiểm tra lại'}`);
       } finally {
         setIsProcessingPdf(false);
@@ -405,6 +408,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       setExtractedToc([]);
       setFormPages([]);
       setUploadedFileName('');
+      setUploadedPdfFile(null);
     }
     setIsUploadModalOpen(true);
   };
@@ -452,6 +456,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       assignedStudentIds: formAssignedStudents,
       tags: tagsArray,
       originalFileName: uploadedFileName || undefined,
+      pdfData: uploadedPdfFile || editingMaterial?.pdfData || undefined,
       lastReadPage: 1,
       createdAt: editingMaterial ? editingMaterial.createdAt : new Date().toISOString(),
       updatedAt: new Date().toISOString(),
