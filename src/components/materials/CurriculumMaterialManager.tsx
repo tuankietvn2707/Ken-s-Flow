@@ -468,13 +468,15 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
     };
 
     try {
-      await saveTeachingMaterial(newMaterial);
+      await saveTeachingMaterial(newMaterial, (statusText) => {
+        toast.loading(statusText, { id: savingToast });
+      });
       await loadMaterials();
       setIsUploadModalOpen(false);
       toast.success(editingMaterial ? 'Đã cập nhật giáo trình' : 'Đã thêm giáo trình mới vào thư viện & đồng bộ Cloud!', { id: savingToast });
-    } catch (e) {
+    } catch (e: any) {
       console.error('Error saving material:', e);
-      toast.error('Lỗi khi lưu giáo trình', { id: savingToast });
+      toast.error(`Lỗi khi lưu giáo trình: ${e?.message || 'Không thể hoàn tất'}`, { id: savingToast });
     } finally {
       setIsSaving(false);
     }

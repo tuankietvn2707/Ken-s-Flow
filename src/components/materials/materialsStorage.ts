@@ -74,6 +74,31 @@ function openDB(): Promise<IDBDatabase> {
 }
 
 /**
+ * Helper to prevent async storage operations from hanging indefinitely
+ */
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T): Promise<T> {
+  let timeoutId: any;
+  const timeoutPromise = new Promise<T>((resolve) => {
+    timeoutId = setTimeout(() => {
+      console.warn(`Storage upload operation timed out after ${timeoutMs}ms, using fallback.`);
+      resolve(fallbackValue);
+    }, timeoutMs);
+  });
+
+  return Promise.race([
+    promise.then(res => {
+      clearTimeout(timeoutId);
+      return res;
+    }).catch(err => {
+      clearTimeout(timeoutId);
+      console.warn('Storage operation failed with error:', err);
+      return fallbackValue;
+    }),
+    timeoutPromise
+  ]);
+}
+
+/**
  * Concurrency helper for running tasks in parallel with a bounded worker pool
  */
 async function mapConcurrent<T, R>(
@@ -113,21 +138,25 @@ async function uploadPageImageToStorage(
   const pagePath = `materials/${userId}/${materialId}/page_${page.pageNumber}.jpg`;
   const fileRef = storageRef(storage, pagePath);
 
-  // 1. If we have a direct Blob (fastest and lowest memory)
-  if (page.blob) {
-    await uploadBytes(fileRef, page.blob, { contentType: 'image/jpeg' });
-    const downloadUrl = await getDownloadURL(fileRef);
-    return downloadUrl;
-  }
+  return withTimeout(
+    (async () => {
+      // 1. If we have a direct Blob (fastest and lowest memory)
+      if (page.blob) {
+        await uploadBytes(fileRef, page.blob, { contentType: 'image/jpeg' });
+        return await getDownloadURL(fileRef);
+      }
 
-  // 2. If we have base64 Data URL (e.g. data:image/jpeg;base64,...)
-  if (page.imageUrl && page.imageUrl.startsWith('data:')) {
-    await uploadString(fileRef, page.imageUrl, 'data_url', { contentType: 'image/jpeg' });
-    const downloadUrl = await getDownloadURL(fileRef);
-    return downloadUrl;
-  }
+      // 2. If we have base64 Data URL (e.g. data:image/jpeg;base64,...)
+      if (page.imageUrl && page.imageUrl.startsWith('data:')) {
+        await uploadString(fileRef, page.imageUrl, 'data_url', { contentType: 'image/jpeg' });
+        return await getDownloadURL(fileRef);
+      }
 
-  return page.imageUrl || '';
+      return page.imageUrl || '';
+    })(),
+    15000, // 15s timeout per page image
+    page.imageUrl || ''
+  );
 }
 
 /**
@@ -145,18 +174,24 @@ async function uploadMediaItemToStorage(
   const mediaPath = `materials/${userId}/${materialId}/media/${media.id}_${cleanName}`;
   const fileRef = storageRef(storage, mediaPath);
 
-  if (media.blob) {
-    const contentType = media.type === 'video' ? 'video/mp4' : 'audio/mpeg';
-    await uploadBytes(fileRef, media.blob, { contentType });
-    return await getDownloadURL(fileRef);
-  }
+  return withTimeout(
+    (async () => {
+      if (media.blob) {
+        const contentType = media.type === 'video' ? 'video/mp4' : 'audio/mpeg';
+        await uploadBytes(fileRef, media.blob, { contentType });
+        return await getDownloadURL(fileRef);
+      }
 
-  if (media.fileData && media.fileData.startsWith('data:')) {
-    await uploadString(fileRef, media.fileData, 'data_url');
-    return await getDownloadURL(fileRef);
-  }
+      if (media.fileData && media.fileData.startsWith('data:')) {
+        await uploadString(fileRef, media.fileData, 'data_url');
+        return await getDownloadURL(fileRef);
+      }
 
-  return media.url || '';
+      return media.url || '';
+    })(),
+    30000, // 30s timeout for media
+    media.url || ''
+  );
 }
 
 /**
@@ -175,18 +210,24 @@ async function uploadPdfToStorage(
   const pdfPath = `materials/${userId}/${materialId}/pdf/${cleanName}`;
   const fileRef = storageRef(storage, pdfPath);
 
-  const isPdfBlob = pdfData && typeof pdfData === 'object' && 'size' in pdfData;
-  if (pdfData instanceof Blob || pdfData instanceof File || isPdfBlob) {
-    await uploadBytes(fileRef, pdfData as Blob, { contentType: 'application/pdf' });
-    return await getDownloadURL(fileRef);
-  }
+  return withTimeout(
+    (async () => {
+      const isPdfBlob = pdfData && typeof pdfData === 'object' && 'size' in pdfData;
+      if (pdfData instanceof Blob || pdfData instanceof File || isPdfBlob) {
+        await uploadBytes(fileRef, pdfData as Blob, { contentType: 'application/pdf' });
+        return await getDownloadURL(fileRef);
+      }
 
-  if (typeof pdfData === 'string' && pdfData.startsWith('data:application/pdf;base64,')) {
-    await uploadString(fileRef, pdfData, 'data_url', { contentType: 'application/pdf' });
-    return await getDownloadURL(fileRef);
-  }
-  
-  return (typeof pdfData === 'string' ? pdfData : '');
+      if (typeof pdfData === 'string' && pdfData.startsWith('data:application/pdf;base64,')) {
+        await uploadString(fileRef, pdfData, 'data_url', { contentType: 'application/pdf' });
+        return await getDownloadURL(fileRef);
+      }
+      
+      return (typeof pdfData === 'string' ? pdfData : '');
+    })(),
+    45000, // 45s timeout for full raw PDF file
+    typeof pdfData === 'string' ? pdfData : ''
+  );
 }
 
 /**
@@ -384,7 +425,10 @@ export async function getTeachingMaterialById(id: string): Promise<TeachingMater
 }
 
 // Save or Update material with Firebase Storage CDN + Firestore + Local IndexedDB
-export async function saveTeachingMaterial(material: TeachingMaterial): Promise<void> {
+export async function saveTeachingMaterial(
+  material: TeachingMaterial,
+  onProgress?: (statusText: string) => void
+): Promise<void> {
   // If previously deleted, unmark it so it's active again
   unmarkMaterialAsDeleted(material.id);
 
@@ -399,6 +443,10 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
 
     if (pagesNeedingUpload) {
       try {
+        const totalPages = cleanMaterial.pages.length;
+        let uploadedCount = 0;
+        onProgress?.(`Đang đồng bộ ${totalPages} trang sách lên đám mây (0/${totalPages})...`);
+
         const uploadedPages = await mapConcurrent(
           cleanMaterial.pages,
           5, // 5 concurrent uploads
@@ -406,6 +454,8 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
             try {
               if (page.blob || (page.imageUrl && !page.imageUrl.startsWith('http') && page.imageUrl.length > 50)) {
                 const downloadUrl = await uploadPageImageToStorage(currentUser.uid, cleanMaterial.id, page);
+                uploadedCount++;
+                onProgress?.(`Đang đồng bộ trang sách lên đám mây (${uploadedCount}/${totalPages})...`);
                 return {
                   ...page,
                   imageUrl: downloadUrl,
@@ -413,9 +463,11 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
                   isTemporaryPreview: undefined
                 };
               }
+              uploadedCount++;
               return { ...page, blob: undefined, isTemporaryPreview: undefined };
             } catch (pageUploadErr) {
               console.warn(`Storage upload note for page ${page.pageNumber}:`, pageUploadErr);
+              uploadedCount++;
               return page;
             }
           }
@@ -439,6 +491,7 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
     );
 
     if (mediaNeedingUpload) {
+      onProgress?.('Đang tải tệp âm thanh/video bài giảng lên đám mây...');
       try {
         const uploadedMedia = await Promise.all(
           cleanMaterial.mediaFiles.map(async (item) => {
@@ -468,6 +521,7 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
   // 1c. Upload raw PDF Data to Firebase Storage if needed
   const isPdfBlob = cleanMaterial.pdfData && typeof cleanMaterial.pdfData === 'object' && 'size' in cleanMaterial.pdfData;
   if (currentUser && cleanMaterial.pdfData && (cleanMaterial.pdfData instanceof Blob || isPdfBlob || (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('data:application/pdf')))) {
+    onProgress?.('Đang tải tệp PDF gốc lên hệ thống lưu trữ...');
     try {
       const pdfDownloadUrl = await uploadPdfToStorage(
         currentUser.uid, 
@@ -481,11 +535,19 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
     }
   }
 
+  // Ensure pdfData is clean (string URL or undefined if it was a raw File/Blob that failed upload)
+  const sanitizedPdfData = (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.length > 0)
+    ? cleanMaterial.pdfData
+    : undefined;
+
   const coverImage = cleanMaterial.coverImage || cleanMaterial.pages[0]?.imageUrl || '';
   cleanMaterial = {
     ...cleanMaterial,
+    pdfData: sanitizedPdfData,
     coverImage
   };
+
+  onProgress?.('Đang lưu thông tin sách vào bộ nhớ...');
 
   // 2. Save complete material to local IndexedDB (fast, persistent & offline-ready)
   try {
@@ -494,6 +556,7 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
     const store = tx.objectStore(STORE_NAME);
     const idbPayload = {
       ...cleanMaterial,
+      pdfData: sanitizedPdfData,
       pages: (cleanMaterial.pages || []).map(p => ({
         ...p,
         blob: undefined
@@ -514,6 +577,7 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
 
   // 3. Save to Firestore for multi-device sync
   if (currentUser) {
+    onProgress?.('Đang đồng bộ dữ liệu với máy chủ đám mây...');
     try {
       const docRef = doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id);
 
@@ -521,9 +585,14 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
         p => p.imageUrl && !p.imageUrl.startsWith('http') && p.imageUrl.length > 100
       );
 
+      const safePdfUrl = (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('http'))
+        ? cleanMaterial.pdfData
+        : undefined;
+
       // Main doc stores complete metadata, media files, and pages with CDN URLs
       const safeFirestoreData = {
         ...cleanMaterial,
+        pdfData: safePdfUrl,
         pages: (cleanMaterial.pages || []).map(p => ({
           pageNumber: p.pageNumber,
           title: p.title || '',
@@ -550,8 +619,7 @@ export async function saveTeachingMaterial(material: TeachingMaterial): Promise<
           subtitleFileName: m.subtitleFileName || undefined,
           subtitleRawText: m.subtitleRawText || undefined,
           subtitleCues: m.subtitleCues || []
-        })),
-        pdfData: cleanMaterial.pdfData && cleanMaterial.pdfData.startsWith('http') ? cleanMaterial.pdfData : undefined
+        }))
       };
 
       await setDoc(docRef, safeFirestoreData, { merge: true });
