@@ -71,6 +71,14 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    match /deleted_materials/{document=**} {
+      allow read, write: if true;
+    }
+
+    match /materials/{document=**} {
+      allow read, write: if true;
+    }
+
     match /email_materials/{emailKey} {
       allow read, write: if true;
     }

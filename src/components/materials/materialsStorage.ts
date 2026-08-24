@@ -1,7 +1,7 @@
 import { TeachingMaterial, FlipbookPage, MaterialMediaItem } from '../../types';
 import { PRESET_TEACHING_MATERIALS } from './MaterialPresets';
 import { db, auth, storage } from '../../firebase';
-import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, writeBatch, arrayUnion } from 'firebase/firestore';
+import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, writeBatch, arrayUnion, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, uploadString, getDownloadURL, deleteObject, listAll } from 'firebase/storage';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { FileProcessingProgress } from './pdfHelper';
@@ -10,6 +10,7 @@ const DB_NAME = 'tutorflow_materials_db';
 const STORE_NAME = 'teaching_materials';
 const DB_VERSION = 1;
 const DELETED_MATERIALS_KEY = 'tutorflow_deleted_material_ids';
+const LAST_WIPE_CHECKED_KEY = 'tutorflow_last_wipe_checked';
 
 // Pages grouped per Firestore chunk doc (to guarantee safe < 350KB per doc)
 const PAGES_PER_CHUNK = 3;
@@ -72,7 +73,7 @@ export async function getCurrentAuthUser(): Promise<User | null> {
   }
 }
 
-// Persistent tracking for deleted material IDs (including presets)
+// Persistent tracking for deleted material IDs
 export function getDeletedMaterialIds(): Set<string> {
   try {
     const raw = localStorage.getItem(DELETED_MATERIALS_KEY);
@@ -104,6 +105,58 @@ export function unmarkMaterialAsDeleted(id: string): void {
   } catch (e) {
     console.warn('Error unmarking deleted material id:', e);
   }
+}
+
+/**
+ * Syncs the deleted materials registry and system wipe timestamp from Cloud Firestore.
+ * This guarantees that when a book is deleted on one device (e.g. Macbook / Vercel),
+ * all other devices (e.g. iPhone / other browsers) immediately know about it and purge it from local cache.
+ */
+export async function syncCloudDeletionState(): Promise<Set<string>> {
+  const localDeleted = getDeletedMaterialIds();
+
+  // 1. Check Global Wipe Marker
+  try {
+    const syncDocRef = doc(db, 'system', 'materials_sync');
+    const syncSnap = await getDoc(syncDocRef);
+    if (syncSnap.exists()) {
+      const data = syncSnap.data();
+      const lastWipeAt = data?.lastWipeAt;
+      const lastChecked = typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_WIPE_CHECKED_KEY) : null;
+      if (lastWipeAt && (!lastChecked || new Date(lastWipeAt) > new Date(lastChecked))) {
+        // Global wipe triggered: clear local store
+        try {
+          const idb = await openDB();
+          const tx = idb.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).clear();
+        } catch {}
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(LAST_WIPE_CHECKED_KEY, lastWipeAt);
+        }
+      }
+    }
+  } catch (e) {
+    // Normal if offline
+  }
+
+  // 2. Fetch specific deleted material IDs from Cloud Firestore
+  try {
+    const deletedColRef = collection(db, 'deleted_materials');
+    const delSnapshot = await getDocs(deletedColRef);
+    delSnapshot.forEach(docSnap => {
+      if (docSnap.id) {
+        localDeleted.add(docSnap.id);
+      }
+    });
+
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(DELETED_MATERIALS_KEY, JSON.stringify(Array.from(localDeleted)));
+    }
+  } catch (e) {
+    // Normal if offline
+  }
+
+  return localDeleted;
 }
 
 // Open IndexedDB
@@ -182,7 +235,7 @@ async function mapConcurrent<T, R>(
 }
 
 /**
- * Upload single page image to Firebase Storage CDN
+ * Upload single page image to Firebase Storage CDN (Universal Path)
  */
 async function uploadPageImageToStorage(
   userId: string,
@@ -194,7 +247,8 @@ async function uploadPageImageToStorage(
     return page.imageUrl;
   }
 
-  const pagePath = `users/${userId}/materials/${materialId}/page_${page.pageNumber}.jpg`;
+  // Universal storage path accessible across all devices
+  const pagePath = `materials/${materialId}/pages/page_${page.pageNumber}.jpg`;
   const fileRef = storageRef(storage, pagePath);
 
   return withTimeout(
@@ -211,7 +265,7 @@ async function uploadPageImageToStorage(
 
       return page.imageUrl || '';
     })(),
-    15000, // 15s generous timeout per page
+    15000, // 15s timeout per page
     page.imageUrl || ''
   );
 }
@@ -228,7 +282,7 @@ async function uploadMediaItemToStorage(
     return media.url;
   }
   const cleanName = (media.fileName || `${media.id}.${media.type === 'video' ? 'mp4' : 'mp3'}`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const mediaPath = `users/${userId}/materials/${materialId}/media/${media.id}_${cleanName}`;
+  const mediaPath = `materials/${materialId}/media/${media.id}_${cleanName}`;
   const fileRef = storageRef(storage, mediaPath);
 
   return withTimeout(
@@ -264,7 +318,7 @@ async function uploadPdfToStorage(
     return pdfData;
   }
   const cleanName = originalFileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const pdfPath = `users/${userId}/materials/${materialId}/pdf/${cleanName}`;
+  const pdfPath = `materials/${materialId}/pdf/${cleanName}`;
   const fileRef = storageRef(storage, pdfPath);
 
   return withTimeout(
@@ -287,7 +341,7 @@ async function uploadPdfToStorage(
 }
 
 /**
- * Upload full Material JSON Manifest to Firebase Storage for universal cross-device disaster recovery
+ * Upload full Material JSON Manifest to Firebase Storage for universal cross-device access
  */
 async function uploadManifestToStorage(
   userId: string,
@@ -298,7 +352,7 @@ async function uploadManifestToStorage(
   try {
     const jsonStr = JSON.stringify(materialData);
     const blob = new Blob([jsonStr], { type: 'application/json' });
-    const manifestPath = `users/${userId}/materials/manifests/${materialId}/manifest.json`;
+    const manifestPath = `materials/${materialId}/manifest.json`;
     const fileRef = storageRef(storage, manifestPath);
 
     const primaryUrl = await withTimeout(
@@ -310,13 +364,6 @@ async function uploadManifestToStorage(
       ''
     );
 
-    if (emailKey) {
-      try {
-        const emailRef = storageRef(storage, `materials/by_email/${emailKey}/${materialId}/manifest.json`);
-        uploadBytes(emailRef, blob, { contentType: 'application/json' }).catch(() => {});
-      } catch {}
-    }
-
     return primaryUrl;
   } catch (err) {
     console.warn('Manifest storage upload note:', err);
@@ -325,11 +372,11 @@ async function uploadManifestToStorage(
 }
 
 /**
- * Ensure full high-res page images are hydrated for a material across all devices.
- * 1. If pages already have valid HTTP Storage CDN URLs or in-memory image data, returns immediately.
+ * Ensure full high-res page images are hydrated for a material across all devices (iPhone, Android, PC, Mac).
+ * 1. Checks if pages already have valid HTTP CDN URLs or full image data.
  * 2. Checks local IndexedDB.
- * 3. Fallback: Fetches chunks subcollection from Cloud Firestore (users/${userId}/materials/${materialId}/chunks).
- * 4. Fallback: Fetches manifest.json from Firebase Storage CDN if available.
+ * 3. Fetches manifest.json from Firebase Storage CDN if available (via direct HTTPS fetch).
+ * 4. Fallback: Fetches chunks subcollection from Cloud Firestore.
  * 5. Caches hydrated pages into local IndexedDB for future instant offline access.
  */
 export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targetUserId?: string): Promise<TeachingMaterial> {
@@ -365,7 +412,66 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
     console.warn('IDB lookup note in ensureMaterialPagesLoaded:', err);
   }
 
-  // 3. Cloud Firestore Chunks Hydration
+  // 3. Try fetching from Firebase Storage Manifest URL (Universal HTTPS access)
+  const manifestUrl = (material as any).manifestUrl;
+  if (manifestUrl && manifestUrl.startsWith('http')) {
+    try {
+      const resp = await fetch(manifestUrl);
+      if (resp.ok) {
+        const manifestData = await resp.json();
+        if (manifestData && Array.isArray(manifestData.pages) && manifestData.pages.length > 0) {
+          const updatedMaterial: TeachingMaterial = {
+            ...material,
+            ...manifestData,
+            coverImage: manifestData.coverImage || manifestData.pages[0]?.imageUrl || material.coverImage || '',
+            pages: manifestData.pages
+          };
+
+          try {
+            const idb = await openDB();
+            const tx = idb.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put(updatedMaterial);
+          } catch {}
+
+          return updatedMaterial;
+        }
+      }
+    } catch (e) {
+      console.warn('Error fetching manifestUrl:', e);
+    }
+  }
+
+  // 3b. Try direct Storage manifest path
+  try {
+    const manifestFileRef = storageRef(storage, `materials/${material.id}/manifest.json`);
+    const directUrl = await getDownloadURL(manifestFileRef);
+    if (directUrl) {
+      const resp = await fetch(directUrl);
+      if (resp.ok) {
+        const manifestData = await resp.json();
+        if (manifestData && Array.isArray(manifestData.pages) && manifestData.pages.length > 0) {
+          const updatedMaterial: TeachingMaterial = {
+            ...material,
+            ...manifestData,
+            coverImage: manifestData.coverImage || manifestData.pages[0]?.imageUrl || material.coverImage || '',
+            pages: manifestData.pages
+          };
+
+          try {
+            const idb = await openDB();
+            const tx = idb.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put(updatedMaterial);
+          } catch {}
+
+          return updatedMaterial;
+        }
+      }
+    }
+  } catch (manifestDirectErr) {
+    // Normal if not uploaded as manifest
+  }
+
+  // 4. Cloud Firestore Chunks Hydration (shared_materials and users)
   const user = await getCurrentAuthUser();
   const activeUserId = targetUserId || user?.uid || (typeof localStorage !== 'undefined' ? localStorage.getItem('tutorflow_last_tutor_uid') : null);
   
@@ -373,21 +479,6 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
   const matOwnerUid = (material as any).ownerUid || (material as any).ownerId;
   if (matOwnerUid) candidateUidsToCheck.add(matOwnerUid);
   if (activeUserId) candidateUidsToCheck.add(activeUserId);
-
-  // Fallback: check all UIDs linked to current email
-  const userEmail = user?.email || (typeof localStorage !== 'undefined' ? localStorage.getItem('tutorflow_user_email') : null);
-  const cleanEmailKey = getCleanEmailKey(userEmail);
-  if (cleanEmailKey) {
-    try {
-      const emailDocRef = doc(db, 'user_emails', cleanEmailKey);
-      const emailDocSnap = await getDoc(emailDocRef);
-      if (emailDocSnap.exists()) {
-        const eData = emailDocSnap.data();
-        if (Array.isArray(eData.uids)) eData.uids.forEach(u => u && candidateUidsToCheck.add(u));
-        if (eData.lastUid) candidateUidsToCheck.add(eData.lastUid);
-      }
-    } catch {}
-  }
 
   for (const checkUid of Array.from(candidateUidsToCheck)) {
     if (!checkUid) continue;
@@ -430,7 +521,6 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
             };
           });
 
-          // Only return if we actually hydrated images
           if (fullyHydratedPages.some(p => p.imageUrl && p.imageUrl.length > 50)) {
             const coverImage = fullyHydratedPages[0]?.imageUrl || material.coverImage || '';
 
@@ -440,14 +530,11 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
               pages: fullyHydratedPages
             };
 
-            // Cache into local IndexedDB for future instant loads
             try {
               const idb = await openDB();
               const tx = idb.transaction(STORE_NAME, 'readwrite');
               tx.objectStore(STORE_NAME).put(updatedMaterial);
-            } catch (err) {
-              console.warn('IDB cache note on hydrate:', err);
-            }
+            } catch (err) {}
 
             return updatedMaterial;
           }
@@ -458,63 +545,31 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
     }
   }
 
-  // 4. Try fetching from Firebase Storage Manifest
-  for (const checkUid of Array.from(candidateUidsToCheck)) {
-    if (!checkUid) continue;
-    try {
-      const manifestPath = `users/${checkUid}/materials/manifests/${material.id}/manifest.json`;
-      const fileRef = storageRef(storage, manifestPath);
-      const downloadUrl = await getDownloadURL(fileRef);
-      if (downloadUrl) {
-        const resp = await fetch(downloadUrl);
-        if (resp.ok) {
-          const manifestData = await resp.json();
-          if (manifestData && Array.isArray(manifestData.pages) && manifestData.pages.length > 0) {
-            const updatedMaterial: TeachingMaterial = {
-              ...material,
-              ...manifestData,
-              coverImage: manifestData.coverImage || manifestData.pages[0]?.imageUrl || material.coverImage || '',
-              pages: manifestData.pages
-            };
-
-            try {
-              const idb = await openDB();
-              const tx = idb.transaction(STORE_NAME, 'readwrite');
-              tx.objectStore(STORE_NAME).put(updatedMaterial);
-            } catch {}
-
-            return updatedMaterial;
-          }
-        }
-      }
-    } catch (manifestErr) {
-      // Normal if not present
-    }
-  }
-
   return material;
 }
 
 /**
  * Get all materials (combining Presets + Local IndexedDB + Cloud Firestore + Firebase Storage CDN)
- * Performs intelligent cross-device synchronization for both Email and Google Logins
+ * Performs intelligent cross-device synchronization with cloud-authoritative deletion sync.
  */
 export async function getAllTeachingMaterials(customUserId?: string): Promise<TeachingMaterial[]> {
   const map = new Map<string, TeachingMaterial>();
-  const deletedIds = getDeletedMaterialIds();
 
-  // 1. Load presets first (only if not explicitly deleted by user)
+  // 1. Sync Deleted IDs and Global Wipe State from Cloud FIRST
+  const deletedIds = await syncCloudDeletionState();
+
+  // 2. Load presets (if any exist and not deleted)
   PRESET_TEACHING_MATERIALS.forEach(m => {
     if (!deletedIds.has(m.id)) {
       map.set(m.id, { ...m });
     }
   });
 
-  // 2. Load from IndexedDB (local cache)
+  // 3. Load from IndexedDB (local cache) & purge deleted items
   const localItems: TeachingMaterial[] = [];
   try {
     const idb = await openDB();
-    const tx = idb.transaction(STORE_NAME, 'readonly');
+    const tx = idb.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
     const getAllReq = store.getAll();
 
@@ -522,18 +577,15 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
       getAllReq.onsuccess = () => {
         const localMaterials: TeachingMaterial[] = getAllReq.result || [];
         localMaterials.forEach(m => {
-          // Automatically purge old sample/preset books
-          if (m.isPreset || m.id.startsWith('preset-')) {
+          // Automatically purge old sample/preset books or deleted books
+          if (m.isPreset || m.id.startsWith('preset-') || deletedIds.has(m.id)) {
             try {
-              const writeTx = idb.transaction(STORE_NAME, 'readwrite');
-              writeTx.objectStore(STORE_NAME).delete(m.id);
+              store.delete(m.id);
             } catch {}
             return;
           }
-          if (!deletedIds.has(m.id)) {
-            map.set(m.id, m);
-            localItems.push(m);
-          }
+          map.set(m.id, m);
+          localItems.push(m);
         });
         resolve();
       };
@@ -543,7 +595,7 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
     console.warn('IndexedDB read note:', e);
   }
 
-  // 3. Sync from Cloud Firestore & Firebase Storage
+  // 4. Sync from Cloud Firestore & Firebase Storage
   const currentUser = await getCurrentAuthUser();
   if (currentUser?.uid && typeof localStorage !== 'undefined') {
     try {
@@ -564,7 +616,7 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
   const candidateUids = new Set<string>();
   if (targetUid) candidateUids.add(targetUid);
 
-  // If email is available, fetch all UIDs linked to this email (resolves Email Login vs Google Login UIDs)
+  // If email is available, fetch all UIDs linked to this email
   if (cleanEmailKey) {
     try {
       const emailDocRef = doc(db, 'user_emails', cleanEmailKey);
@@ -585,6 +637,7 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
 
   const firestoreMaterialIds = new Set<string>();
   const firestoreItems: TeachingMaterial[] = [];
+  let cloudQuerySucceeded = false;
 
   // Helper to merge fetched items into map
   const processFetchedMaterial = (data: any) => {
@@ -626,41 +679,43 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
     }
   };
 
-  // A. Query all candidate user subcollections
-  for (const uid of Array.from(candidateUids)) {
-    try {
-      const matColRef = collection(db, `users/${uid}/materials`);
-      const snapshot = await getDocs(matColRef);
-      snapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
-    } catch (uidFetchErr) {
-      console.warn(`Firestore uid ${uid} fetch note:`, uidFetchErr);
-    }
-  }
-
-  // B. Query email_materials collection if email exists
-  if (cleanEmailKey) {
-    try {
-      const emailMatColRef = collection(db, `email_materials/${cleanEmailKey}/materials`);
-      const emailSnapshot = await getDocs(emailMatColRef);
-      emailSnapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
-    } catch (eErr) {
-      console.warn('Email materials collection fetch note:', eErr);
-    }
-  }
-
-  // C. Query shared_materials universal cloud library
+  // A. Query universal shared_materials library
   try {
     const sharedColRef = collection(db, 'shared_materials');
     const sharedSnapshot = await getDocs(sharedColRef);
     sharedSnapshot.forEach(docSnap => {
       const data = docSnap.data();
-      // Universal access: Load all cloud materials so every device (Phone, PC, Email login, Google login) sees them instantly!
       if (data && data.id && !deletedIds.has(data.id)) {
         processFetchedMaterial(data);
       }
     });
+    cloudQuerySucceeded = true;
   } catch (sErr) {
     console.warn('Shared materials fetch note:', sErr);
+  }
+
+  // B. Query candidate user subcollections
+  for (const uid of Array.from(candidateUids)) {
+    try {
+      const matColRef = collection(db, `users/${uid}/materials`);
+      const snapshot = await getDocs(matColRef);
+      snapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
+      cloudQuerySucceeded = true;
+    } catch (uidFetchErr) {
+      console.warn(`Firestore uid ${uid} fetch note:`, uidFetchErr);
+    }
+  }
+
+  // C. Query email_materials collection
+  if (cleanEmailKey) {
+    try {
+      const emailMatColRef = collection(db, `email_materials/${cleanEmailKey}/materials`);
+      const emailSnapshot = await getDocs(emailMatColRef);
+      emailSnapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
+      cloudQuerySucceeded = true;
+    } catch (eErr) {
+      console.warn('Email materials collection fetch note:', eErr);
+    }
   }
 
   // Update local IndexedDB with all items fetched from Cloud
@@ -677,23 +732,82 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
     }
   }
 
-  // Background Auto-Sync: If user uploaded custom books while offline or in local IndexedDB
-  // that are NOT in Firestore/Storage yet, push them to Firebase automatically!
-  const unSyncedLocalItems = localItems.filter(
-    item => !item.isPreset && !firestoreMaterialIds.has(item.id) && !deletedIds.has(item.id)
-  );
+  // Anti-resurrection & smart offline sync:
+  // If cloud query succeeded, any local item in IndexedDB that does NOT exist in Firestore
+  // and is NOT a brand-new local upload created in the last 2 minutes was deleted on another device!
+  if (cloudQuerySucceeded) {
+    const now = Date.now();
+    const staleDeletedLocalItems: string[] = [];
 
-  if (unSyncedLocalItems.length > 0 && (currentUser || targetUid)) {
-    setTimeout(() => {
-      unSyncedLocalItems.forEach(item => {
-        saveTeachingMaterial(item).catch(syncErr => {
-          console.warn('Auto-sync un-synced material note:', syncErr);
-        });
-      });
-    }, 1000);
+    localItems.forEach(item => {
+      if (!firestoreMaterialIds.has(item.id)) {
+        const itemCreated = item.createdAt ? new Date(item.createdAt).getTime() : 0;
+        const isVeryRecentlyCreated = (now - itemCreated) < 120000; // < 2 mins
+        if (!isVeryRecentlyCreated || deletedIds.has(item.id)) {
+          staleDeletedLocalItems.push(item.id);
+          map.delete(item.id);
+        }
+      }
+    });
+
+    if (staleDeletedLocalItems.length > 0) {
+      try {
+        const idb = await openDB();
+        const tx = idb.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        staleDeletedLocalItems.forEach(id => store.delete(id));
+      } catch {}
+    }
   }
 
   return Array.from(map.values());
+}
+
+/**
+ * Real-time listener for materials on all devices (iPhone, Macbook, Vercel).
+ * When a book is added, updated, or deleted on any device, calls onUpdate callback instantly.
+ */
+export function subscribeToTeachingMaterials(
+  onUpdate: (materials: TeachingMaterial[]) => void,
+  customUserId?: string
+): () => void {
+  let isSubscribed = true;
+  const unsubs: Unsubscribe[] = [];
+
+  const triggerUpdate = async () => {
+    if (!isSubscribed) return;
+    try {
+      const mats = await getAllTeachingMaterials(customUserId);
+      if (isSubscribed) {
+        onUpdate(mats);
+      }
+    } catch (e) {
+      console.warn('Subscription load error:', e);
+    }
+  };
+
+  try {
+    const sharedCol = collection(db, 'shared_materials');
+    const u1 = onSnapshot(sharedCol, () => {
+      triggerUpdate();
+    }, () => {});
+    unsubs.push(u1);
+
+    const deletedCol = collection(db, 'deleted_materials');
+    const u2 = onSnapshot(deletedCol, () => {
+      triggerUpdate();
+    }, () => {});
+    unsubs.push(u2);
+  } catch (e) {
+    console.warn('Realtime subscription setup note:', e);
+  }
+
+  return () => {
+    isSubscribed = false;
+    unsubs.forEach(u => {
+      try { u(); } catch {}
+    });
+  };
 }
 
 // Get single material by ID with full page hydration
@@ -736,6 +850,9 @@ export async function saveTeachingMaterial(
 
   // If previously deleted, unmark it so it's active again
   unmarkMaterialAsDeleted(material.id);
+  try {
+    await deleteDoc(doc(db, 'deleted_materials', material.id));
+  } catch {}
 
   let cleanMaterial: TeachingMaterial = { ...material };
   const currentUser = await getCurrentAuthUser();
@@ -778,6 +895,35 @@ export async function saveTeachingMaterial(
     });
   } catch (e) {
     console.warn('IndexedDB save note:', e);
+  }
+
+  // 1b. Write Immediate Skeleton to Firestore so other devices see the book immediately
+  try {
+    const initialCloudData = {
+      ...cleanMaterial,
+      coverImage: cleanMaterial.coverImage || '',
+      ownerUid: currentUser?.uid || effectiveUserId,
+      ownerEmail: userEmail || undefined,
+      pages: (cleanMaterial.pages || []).map(p => ({
+        pageNumber: p.pageNumber,
+        title: p.title || '',
+        textContent: p.textContent || '',
+        summary: p.summary || '',
+        notes: p.notes || '',
+        width: p.width || 800,
+        height: p.height || 1130,
+        aspectRatio: p.aspectRatio || 0.707,
+        imageUrl: (p.imageUrl && p.imageUrl.startsWith('http')) ? p.imageUrl : '',
+        fillableFields: p.fillableFields || []
+      })),
+      updatedAt: new Date().toISOString()
+    };
+    await setDoc(doc(db, 'shared_materials', cleanMaterial.id), initialCloudData, { merge: true });
+    if (currentUser?.uid) {
+      await setDoc(doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id), initialCloudData, { merge: true });
+    }
+  } catch (initialWriteErr) {
+    console.warn('Initial skeleton write note:', initialWriteErr);
   }
 
   // 2. Upload images to Firebase Storage (with high-res CDN URL preservation)
@@ -828,7 +974,7 @@ export async function saveTeachingMaterial(
                   };
                 } else {
                   storageFailures++;
-                  if (storageFailures >= 3) {
+                  if (storageFailures >= 4) {
                     isStorageAvailable = false;
                   }
                 }
@@ -837,7 +983,7 @@ export async function saveTeachingMaterial(
               return { ...page, blob: undefined, isTemporaryPreview: undefined };
             } catch (pageUploadErr) {
               storageFailures++;
-              if (storageFailures >= 3) {
+              if (storageFailures >= 4) {
                 isStorageAvailable = false;
               }
               uploadedCount++;
@@ -913,11 +1059,11 @@ export async function saveTeachingMaterial(
     }
   }
 
-  // 2d. Upload Complete Book JSON Manifest to Firebase Storage for Universal Disaster Recovery
+  // 2d. Upload Complete Book JSON Manifest to Firebase Storage for Universal Cross-Device Access
   reportProgress('finalizing', 'Sao lưu Manifest', 90, 'Đang tạo bản sao lưu dữ liệu sách trên Firebase Storage...', 'Đang lưu bản sao lưu sách...');
   const manifestUrl = await uploadManifestToStorage(effectiveUserId, cleanMaterial.id, cleanMaterial, cleanEmailKey);
 
-  // 3. Save to Cloud Firestore for permanent multi-device synchronization
+  // 3. Save finalized state to Cloud Firestore
   reportProgress('finalizing', 'Lưu trữ Đám mây', 93, 'Đang đồng bộ toàn bộ sách vào Firestore...', 'Đang đồng bộ dữ liệu với máy chủ đám mây...');
   try {
     const safePdfUrl = (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('http'))
@@ -964,7 +1110,15 @@ export async function saveTeachingMaterial(
       updatedAt: new Date().toISOString()
     };
 
-    // A. Save to user's personal materials collection if logged in
+    // A. Save to universal shared_materials backup collection
+    try {
+      const sharedDocRef = doc(db, 'shared_materials', cleanMaterial.id);
+      await setDoc(sharedDocRef, safeFirestoreData, { merge: true });
+    } catch (sErr) {
+      console.warn('Error writing to shared_materials:', sErr);
+    }
+
+    // B. Save to user's personal materials collection if logged in
     if (currentUser?.uid) {
       const userDocRef = doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id);
       await setDoc(userDocRef, safeFirestoreData, { merge: true });
@@ -1003,14 +1157,6 @@ export async function saveTeachingMaterial(
           }
         });
       }
-    }
-
-    // B. Save to universal shared_materials backup collection
-    try {
-      const sharedDocRef = doc(db, 'shared_materials', cleanMaterial.id);
-      await setDoc(sharedDocRef, safeFirestoreData, { merge: true });
-    } catch (sErr) {
-      console.warn('Error writing to shared_materials:', sErr);
     }
 
     // C. Save to email_materials collection & link email-to-UID
@@ -1073,6 +1219,13 @@ export async function saveMaterialLastReadPage(materialId: string, lastReadPage:
   } catch (e) {}
 
   // 2. Quick merge update to Firestore
+  try {
+    await setDoc(doc(db, 'shared_materials', materialId), { 
+      lastReadPage, 
+      updatedAt: new Date().toISOString() 
+    }, { merge: true });
+  } catch (e) {}
+
   const currentUser = await getCurrentAuthUser();
   if (currentUser) {
     try {
@@ -1116,7 +1269,12 @@ export async function saveMaterialReadingState(materialId: string, updates: Part
     };
   } catch (e) {}
 
-  // 2. Update Firestore document (merge: true)
+  // 2. Update Firestore shared_materials
+  try {
+    await setDoc(doc(db, 'shared_materials', materialId), cleanUpdates, { merge: true });
+  } catch (e) {}
+
+  // 3. Update Firestore user doc
   const currentUser = await getCurrentAuthUser();
   if (currentUser) {
     try {
@@ -1138,7 +1296,17 @@ export async function deleteTeachingMaterial(id: string): Promise<void> {
     localStorage.removeItem(`flipbook_custom_blanks_${id}`);
   } catch (e) {}
 
-  // 1. Remove from IndexedDB
+  // 1. Mark in Cloud Firestore deleted_materials collection so other devices know instantly
+  try {
+    await setDoc(doc(db, 'deleted_materials', id), {
+      id,
+      deletedAt: new Date().toISOString()
+    });
+  } catch (e) {
+    console.warn('Error marking deleted in cloud:', e);
+  }
+
+  // 2. Remove from IndexedDB
   try {
     const idb = await openDB();
     const tx = idb.transaction(STORE_NAME, 'readwrite');
@@ -1152,7 +1320,11 @@ export async function deleteTeachingMaterial(id: string): Promise<void> {
     console.warn('IndexedDB delete note:', e);
   }
 
-  // 2. Remove from Firestore and Storage
+  // 3. Remove from Firestore shared_materials and user materials
+  try {
+    await deleteDoc(doc(db, 'shared_materials', id));
+  } catch {}
+
   const currentUser = await getCurrentAuthUser();
   const userEmail = currentUser?.email || getStoredUserEmail();
   const cleanEmailKey = getCleanEmailKey(userEmail);
@@ -1170,14 +1342,9 @@ export async function deleteTeachingMaterial(id: string): Promise<void> {
       });
       await batch.commit();
     } catch (e) {
-      console.warn('Firestore material delete note:', e);
+      console.warn('Firestore user material delete note:', e);
     }
   }
-
-  // Clean shared and email collections
-  try {
-    await deleteDoc(doc(db, 'shared_materials', id));
-  } catch {}
 
   if (cleanEmailKey) {
     try {
@@ -1185,7 +1352,7 @@ export async function deleteTeachingMaterial(id: string): Promise<void> {
     } catch {}
   }
 
-  // Clean up Firebase Storage files
+  // 4. Clean up Firebase Storage files
   try {
     const materialFolderRef = storageRef(storage, `materials/${id}`);
     const fileList = await listAll(materialFolderRef);
@@ -1202,8 +1369,20 @@ export async function deleteAllTeachingMaterials(): Promise<void> {
   const currentUser = await getCurrentAuthUser();
   const userEmail = currentUser?.email || getStoredUserEmail();
   const cleanEmailKey = getCleanEmailKey(userEmail);
+  const nowIso = new Date().toISOString();
 
-  // 1. Clear IndexedDB store
+  // 1. Set global wipe marker in Firestore system collection so all other devices purge on next sync
+  try {
+    await setDoc(doc(db, 'system', 'materials_sync'), {
+      lastWipeAt: nowIso,
+      wipedAll: true,
+      updatedAt: nowIso
+    }, { merge: true });
+  } catch (e) {
+    console.warn('System wipe marker write note:', e);
+  }
+
+  // 2. Clear IndexedDB store
   try {
     const idb = await openDB();
     const tx = idb.transaction(STORE_NAME, 'readwrite');
@@ -1217,7 +1396,7 @@ export async function deleteAllTeachingMaterials(): Promise<void> {
     console.warn('IndexedDB clear note:', e);
   }
 
-  // 2. Clear Firestore shared_materials
+  // 3. Clear Firestore shared_materials and record IDs in deleted_materials
   try {
     const sharedColRef = collection(db, 'shared_materials');
     const sharedSnapshot = await getDocs(sharedColRef);
@@ -1225,6 +1404,9 @@ export async function deleteAllTeachingMaterials(): Promise<void> {
     let count = 0;
     sharedSnapshot.forEach(docSnap => {
       batch.delete(docSnap.ref);
+      // Also register in deleted_materials
+      const delRef = doc(db, 'deleted_materials', docSnap.id);
+      batch.set(delRef, { id: docSnap.id, deletedAt: nowIso });
       count++;
     });
     if (count > 0) {
@@ -1234,7 +1416,7 @@ export async function deleteAllTeachingMaterials(): Promise<void> {
     console.warn('Firestore shared_materials clear note:', e);
   }
 
-  // 3. Clear user's personal materials
+  // 4. Clear user's personal materials
   if (currentUser?.uid) {
     try {
       const userColRef = collection(db, `users/${currentUser.uid}/materials`);
@@ -1254,7 +1436,7 @@ export async function deleteAllTeachingMaterials(): Promise<void> {
     }
   }
 
-  // 4. Clear email_materials
+  // 5. Clear email_materials
   if (cleanEmailKey) {
     try {
       const emailColRef = collection(db, `email_materials/${cleanEmailKey}/materials`);
@@ -1273,9 +1455,10 @@ export async function deleteAllTeachingMaterials(): Promise<void> {
     }
   }
 
-  // 5. Clean localStorage flipbook items & deleted ids
+  // 6. Clean localStorage flipbook items & deleted ids
   try {
     localStorage.removeItem(DELETED_MATERIALS_KEY);
+    localStorage.setItem(LAST_WIPE_CHECKED_KEY, nowIso);
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);

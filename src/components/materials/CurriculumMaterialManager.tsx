@@ -9,7 +9,11 @@ import {
   Subtitles, Languages
 } from 'lucide-react';
 import { TeachingMaterial, Student, ClassSession, FlipbookPage, FlipbookFillableField, FlipbookTOCItem, MaterialMediaItem } from '../../types';
-import { getAllTeachingMaterials, saveTeachingMaterial, deleteTeachingMaterial, deleteAllTeachingMaterials, ensureMaterialPagesLoaded, getCurrentAuthUser } from './materialsStorage';
+import { 
+  getAllTeachingMaterials, saveTeachingMaterial, deleteTeachingMaterial, 
+  deleteAllTeachingMaterials, ensureMaterialPagesLoaded, getCurrentAuthUser, 
+  subscribeToTeachingMaterials 
+} from './materialsStorage';
 import { convertPdfToPages, autoGenerateTableOfContents, generateAiTableOfContents, FileProcessingProgress } from './pdfHelper';
 import { FileProcessingIndicator } from './FileProcessingIndicator';
 import { FlipbookViewer } from './FlipbookViewer';
@@ -128,7 +132,15 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
 
   useEffect(() => {
     loadMaterials();
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+
+    // 1. Real-time Firestore subscription for instant multi-device syncing (Macbook <-> iPhone <-> Vercel)
+    const unsubSubscription = subscribeToTeachingMaterials((updatedList) => {
+      setMaterials(updatedList);
+      setLoading(false);
+    }, tutorId);
+
+    // 2. Listen to Auth state changes
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
       setAuthUser(user);
       if (user?.uid) {
         try {
@@ -140,7 +152,22 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       }
       loadMaterials();
     });
-    return () => unsubscribe();
+
+    // 3. Auto-sync on window focus & visibility change (Safari iOS tab resume)
+    const handleFocusSync = () => {
+      if (document.visibilityState === 'visible') {
+        loadMaterials();
+      }
+    };
+    window.addEventListener('focus', handleFocusSync);
+    document.addEventListener('visibilitychange', handleFocusSync);
+
+    return () => {
+      unsubSubscription();
+      unsubAuth();
+      window.removeEventListener('focus', handleFocusSync);
+      document.removeEventListener('visibilitychange', handleFocusSync);
+    };
   }, [initialMaterialId, tutorId]);
 
   // Manual cloud refresh & force two-way sync
