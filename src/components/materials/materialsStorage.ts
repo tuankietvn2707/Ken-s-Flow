@@ -194,7 +194,7 @@ async function uploadPageImageToStorage(
     return page.imageUrl;
   }
 
-  const pagePath = `materials/${materialId}/page_${page.pageNumber}.jpg`;
+  const pagePath = `users/${userId}/materials/${materialId}/page_${page.pageNumber}.jpg`;
   const fileRef = storageRef(storage, pagePath);
 
   return withTimeout(
@@ -228,7 +228,7 @@ async function uploadMediaItemToStorage(
     return media.url;
   }
   const cleanName = (media.fileName || `${media.id}.${media.type === 'video' ? 'mp4' : 'mp3'}`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const mediaPath = `materials/${materialId}/media/${media.id}_${cleanName}`;
+  const mediaPath = `users/${userId}/materials/${materialId}/media/${media.id}_${cleanName}`;
   const fileRef = storageRef(storage, mediaPath);
 
   return withTimeout(
@@ -264,7 +264,7 @@ async function uploadPdfToStorage(
     return pdfData;
   }
   const cleanName = originalFileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const pdfPath = `materials/${materialId}/pdf/${cleanName}`;
+  const pdfPath = `users/${userId}/materials/${materialId}/pdf/${cleanName}`;
   const fileRef = storageRef(storage, pdfPath);
 
   return withTimeout(
@@ -290,6 +290,7 @@ async function uploadPdfToStorage(
  * Upload full Material JSON Manifest to Firebase Storage for universal cross-device disaster recovery
  */
 async function uploadManifestToStorage(
+  userId: string,
   materialId: string,
   materialData: TeachingMaterial,
   emailKey?: string
@@ -297,7 +298,7 @@ async function uploadManifestToStorage(
   try {
     const jsonStr = JSON.stringify(materialData);
     const blob = new Blob([jsonStr], { type: 'application/json' });
-    const manifestPath = `materials/manifests/${materialId}/manifest.json`;
+    const manifestPath = `users/${userId}/materials/manifests/${materialId}/manifest.json`;
     const fileRef = storageRef(storage, manifestPath);
 
     const primaryUrl = await withTimeout(
@@ -368,9 +369,30 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
   const user = await getCurrentAuthUser();
   const activeUserId = targetUserId || user?.uid || (typeof localStorage !== 'undefined' ? localStorage.getItem('tutorflow_last_tutor_uid') : null);
   
-  if (activeUserId) {
+  const candidateUidsToCheck = new Set<string>();
+  const matOwnerUid = (material as any).ownerUid || (material as any).ownerId;
+  if (matOwnerUid) candidateUidsToCheck.add(matOwnerUid);
+  if (activeUserId) candidateUidsToCheck.add(activeUserId);
+
+  // Fallback: check all UIDs linked to current email
+  const userEmail = user?.email || (typeof localStorage !== 'undefined' ? localStorage.getItem('tutorflow_user_email') : null);
+  const cleanEmailKey = getCleanEmailKey(userEmail);
+  if (cleanEmailKey) {
     try {
-      const chunksColRef = collection(db, `users/${activeUserId}/materials/${material.id}/chunks`);
+      const emailDocRef = doc(db, 'user_emails', cleanEmailKey);
+      const emailDocSnap = await getDoc(emailDocRef);
+      if (emailDocSnap.exists()) {
+        const eData = emailDocSnap.data();
+        if (Array.isArray(eData.uids)) eData.uids.forEach(u => u && candidateUidsToCheck.add(u));
+        if (eData.lastUid) candidateUidsToCheck.add(eData.lastUid);
+      }
+    } catch {}
+  }
+
+  for (const checkUid of Array.from(candidateUidsToCheck)) {
+    if (!checkUid) continue;
+    try {
+      const chunksColRef = collection(db, `users/${checkUid}/materials/${material.id}/chunks`);
       const chunkSnapshots = await getDocs(chunksColRef);
 
       if (!chunkSnapshots.empty) {
@@ -408,60 +430,66 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
             };
           });
 
-          const coverImage = fullyHydratedPages[0]?.imageUrl || material.coverImage || '';
+          // Only return if we actually hydrated images
+          if (fullyHydratedPages.some(p => p.imageUrl && p.imageUrl.length > 50)) {
+            const coverImage = fullyHydratedPages[0]?.imageUrl || material.coverImage || '';
 
-          const updatedMaterial: TeachingMaterial = {
-            ...material,
-            coverImage,
-            pages: fullyHydratedPages
-          };
+            const updatedMaterial: TeachingMaterial = {
+              ...material,
+              coverImage,
+              pages: fullyHydratedPages
+            };
 
-          // Cache into local IndexedDB for future instant loads
-          try {
-            const idb = await openDB();
-            const tx = idb.transaction(STORE_NAME, 'readwrite');
-            tx.objectStore(STORE_NAME).put(updatedMaterial);
-          } catch (err) {
-            console.warn('IDB cache note on hydrate:', err);
+            // Cache into local IndexedDB for future instant loads
+            try {
+              const idb = await openDB();
+              const tx = idb.transaction(STORE_NAME, 'readwrite');
+              tx.objectStore(STORE_NAME).put(updatedMaterial);
+            } catch (err) {
+              console.warn('IDB cache note on hydrate:', err);
+            }
+
+            return updatedMaterial;
           }
-
-          return updatedMaterial;
         }
       }
     } catch (e) {
-      console.warn('Error hydrating material page chunks from Firestore:', e);
+      console.warn(`Error hydrating material page chunks for ${checkUid}:`, e);
     }
   }
 
   // 4. Try fetching from Firebase Storage Manifest
-  try {
-    const manifestPath = `materials/manifests/${material.id}/manifest.json`;
-    const fileRef = storageRef(storage, manifestPath);
-    const downloadUrl = await getDownloadURL(fileRef);
-    if (downloadUrl) {
-      const resp = await fetch(downloadUrl);
-      if (resp.ok) {
-        const manifestData = await resp.json();
-        if (manifestData && Array.isArray(manifestData.pages) && manifestData.pages.length > 0) {
-          const updatedMaterial: TeachingMaterial = {
-            ...material,
-            ...manifestData,
-            coverImage: manifestData.coverImage || manifestData.pages[0]?.imageUrl || material.coverImage || '',
-            pages: manifestData.pages
-          };
+  for (const checkUid of Array.from(candidateUidsToCheck)) {
+    if (!checkUid) continue;
+    try {
+      const manifestPath = `users/${checkUid}/materials/manifests/${material.id}/manifest.json`;
+      const fileRef = storageRef(storage, manifestPath);
+      const downloadUrl = await getDownloadURL(fileRef);
+      if (downloadUrl) {
+        const resp = await fetch(downloadUrl);
+        if (resp.ok) {
+          const manifestData = await resp.json();
+          if (manifestData && Array.isArray(manifestData.pages) && manifestData.pages.length > 0) {
+            const updatedMaterial: TeachingMaterial = {
+              ...material,
+              ...manifestData,
+              coverImage: manifestData.coverImage || manifestData.pages[0]?.imageUrl || material.coverImage || '',
+              pages: manifestData.pages
+            };
 
-          try {
-            const idb = await openDB();
-            const tx = idb.transaction(STORE_NAME, 'readwrite');
-            tx.objectStore(STORE_NAME).put(updatedMaterial);
-          } catch {}
+            try {
+              const idb = await openDB();
+              const tx = idb.transaction(STORE_NAME, 'readwrite');
+              tx.objectStore(STORE_NAME).put(updatedMaterial);
+            } catch {}
 
-          return updatedMaterial;
+            return updatedMaterial;
+          }
         }
       }
+    } catch (manifestErr) {
+      // Normal if not present
     }
-  } catch (manifestErr) {
-    // Normal if not present
   }
 
   return material;
@@ -883,7 +911,7 @@ export async function saveTeachingMaterial(
 
   // 2d. Upload Complete Book JSON Manifest to Firebase Storage for Universal Disaster Recovery
   reportProgress('finalizing', 'Sao lưu Manifest', 90, 'Đang tạo bản sao lưu dữ liệu sách trên Firebase Storage...', 'Đang lưu bản sao lưu sách...');
-  const manifestUrl = await uploadManifestToStorage(cleanMaterial.id, cleanMaterial, cleanEmailKey);
+  const manifestUrl = await uploadManifestToStorage(effectiveUserId, cleanMaterial.id, cleanMaterial, cleanEmailKey);
 
   // 3. Save to Cloud Firestore for permanent multi-device synchronization
   reportProgress('finalizing', 'Lưu trữ Đám mây', 93, 'Đang đồng bộ toàn bộ sách vào Firestore...', 'Đang đồng bộ dữ liệu với máy chủ đám mây...');
