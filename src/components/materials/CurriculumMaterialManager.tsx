@@ -9,7 +9,7 @@ import {
   Subtitles, Languages
 } from 'lucide-react';
 import { TeachingMaterial, Student, ClassSession, FlipbookPage, FlipbookFillableField, FlipbookTOCItem, MaterialMediaItem } from '../../types';
-import { getAllTeachingMaterials, saveTeachingMaterial, deleteTeachingMaterial, ensureMaterialPagesLoaded, getCurrentAuthUser } from './materialsStorage';
+import { getAllTeachingMaterials, saveTeachingMaterial, deleteTeachingMaterial, deleteAllTeachingMaterials, ensureMaterialPagesLoaded, getCurrentAuthUser } from './materialsStorage';
 import { convertPdfToPages, autoGenerateTableOfContents, generateAiTableOfContents, FileProcessingProgress } from './pdfHelper';
 import { FileProcessingIndicator } from './FileProcessingIndicator';
 import { FlipbookViewer } from './FlipbookViewer';
@@ -731,6 +731,21 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
     }
   };
 
+  // Delete All Materials across devices & cloud
+  const handleDeleteAllMaterials = async () => {
+    if (!window.confirm('⚠️ BẠN CÓ CHẮC CHẮN MUỐN XOÁ SẠCH TOÀN BỘ SÁCH?\n\nHành động này sẽ xoá tất cả dữ liệu sách đã tải lên khỏi thiết bị và đám mây Firebase để bạn bắt đầu kho sách mới.')) return;
+    const wipeToast = toast.loading('Đang xoá sạch toàn bộ dữ liệu sách...');
+    try {
+      await deleteAllTeachingMaterials();
+      await loadMaterials();
+      setSelectedMaterial(null);
+      toast.success('✨ Đã xoá sạch toàn bộ sách thành công! Kho sách đã trống.', { id: wipeToast });
+    } catch (err) {
+      console.error('Error wiping materials:', err);
+      toast.error('Lỗi khi xoá toàn bộ dữ liệu sách', { id: wipeToast });
+    }
+  };
+
   // Assign Student to Material
   const handleToggleAssignStudent = async (studentId: string) => {
     if (!assigningMaterial) return;
@@ -1012,6 +1027,18 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                 {sub === 'all' ? 'Tất cả' : sub}
               </button>
             ))}
+
+            {materials.length > 0 && (
+              <button
+                onClick={handleDeleteAllMaterials}
+                title="Xoá sạch toàn bộ sách và bắt đầu lại"
+                className="ml-auto px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 shrink-0 active:scale-95"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                <span className="hidden sm:inline">Xoá tất cả ({materials.length})</span>
+                <span className="sm:hidden">Xoá hết</span>
+              </button>
+            )}
           </div>
         </div>
 

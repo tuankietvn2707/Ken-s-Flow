@@ -522,6 +522,14 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
       getAllReq.onsuccess = () => {
         const localMaterials: TeachingMaterial[] = getAllReq.result || [];
         localMaterials.forEach(m => {
+          // Automatically purge old sample/preset books
+          if (m.isPreset || m.id.startsWith('preset-')) {
+            try {
+              const writeTx = idb.transaction(STORE_NAME, 'readwrite');
+              writeTx.objectStore(STORE_NAME).delete(m.id);
+            } catch {}
+            return;
+          }
           if (!deletedIds.has(m.id)) {
             map.set(m.id, m);
             localItems.push(m);
@@ -580,7 +588,7 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
 
   // Helper to merge fetched items into map
   const processFetchedMaterial = (data: any) => {
-    if (data && data.id && !deletedIds.has(data.id)) {
+    if (data && data.id && !deletedIds.has(data.id) && !data.isPreset && !data.id.startsWith('preset-')) {
       firestoreMaterialIds.add(data.id);
       const existing = map.get(data.id);
       
@@ -640,18 +648,14 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
     }
   }
 
-  // C. Query shared_materials backup collection
+  // C. Query shared_materials universal cloud library
   try {
     const sharedColRef = collection(db, 'shared_materials');
     const sharedSnapshot = await getDocs(sharedColRef);
     sharedSnapshot.forEach(docSnap => {
       const data = docSnap.data();
-      // Match by ownerUid or ownerEmail or if user is owner
-      if (
-        (targetUid && data.ownerUid === targetUid) ||
-        (userEmail && data.ownerEmail && data.ownerEmail.toLowerCase() === userEmail.toLowerCase()) ||
-        (candidateUids.size > 0 && candidateUids.has(data.ownerUid))
-      ) {
+      // Universal access: Load all cloud materials so every device (Phone, PC, Email login, Google login) sees them instantly!
+      if (data && data.id && !deletedIds.has(data.id)) {
         processFetchedMaterial(data);
       }
     });
@@ -1190,3 +1194,96 @@ export async function deleteTeachingMaterial(id: string): Promise<void> {
     console.warn('Storage cleanup note on delete:', storageErr);
   }
 }
+
+/**
+ * Completely wipes all teaching materials from Local IndexedDB, Cloud Firestore (shared_materials, users/{uid}/materials, email_materials), and LocalStorage cache.
+ */
+export async function deleteAllTeachingMaterials(): Promise<void> {
+  const currentUser = await getCurrentAuthUser();
+  const userEmail = currentUser?.email || getStoredUserEmail();
+  const cleanEmailKey = getCleanEmailKey(userEmail);
+
+  // 1. Clear IndexedDB store
+  try {
+    const idb = await openDB();
+    const tx = idb.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    store.clear();
+    await new Promise<void>((resolve) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch (e) {
+    console.warn('IndexedDB clear note:', e);
+  }
+
+  // 2. Clear Firestore shared_materials
+  try {
+    const sharedColRef = collection(db, 'shared_materials');
+    const sharedSnapshot = await getDocs(sharedColRef);
+    const batch = writeBatch(db);
+    let count = 0;
+    sharedSnapshot.forEach(docSnap => {
+      batch.delete(docSnap.ref);
+      count++;
+    });
+    if (count > 0) {
+      await batch.commit();
+    }
+  } catch (e) {
+    console.warn('Firestore shared_materials clear note:', e);
+  }
+
+  // 3. Clear user's personal materials
+  if (currentUser?.uid) {
+    try {
+      const userColRef = collection(db, `users/${currentUser.uid}/materials`);
+      const snapshot = await getDocs(userColRef);
+      for (const docSnap of snapshot.docs) {
+        try {
+          const chunksCol = collection(db, `users/${currentUser.uid}/materials/${docSnap.id}/chunks`);
+          const chunksSnap = await getDocs(chunksCol);
+          const chunkBatch = writeBatch(db);
+          chunksSnap.forEach(c => chunkBatch.delete(c.ref));
+          if (!chunksSnap.empty) await chunkBatch.commit();
+        } catch {}
+        await deleteDoc(docSnap.ref);
+      }
+    } catch (e) {
+      console.warn('Firestore user materials clear note:', e);
+    }
+  }
+
+  // 4. Clear email_materials
+  if (cleanEmailKey) {
+    try {
+      const emailColRef = collection(db, `email_materials/${cleanEmailKey}/materials`);
+      const snapshot = await getDocs(emailColRef);
+      const batch = writeBatch(db);
+      let count = 0;
+      snapshot.forEach(docSnap => {
+        batch.delete(docSnap.ref);
+        count++;
+      });
+      if (count > 0) {
+        await batch.commit();
+      }
+    } catch (e) {
+      console.warn('Firestore email_materials clear note:', e);
+    }
+  }
+
+  // 5. Clean localStorage flipbook items & deleted ids
+  try {
+    localStorage.removeItem(DELETED_MATERIALS_KEY);
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (key.startsWith('flipbook_') || key.startsWith('tutorflow_material_') || key.startsWith('material_'))) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach(k => localStorage.removeItem(k));
+  } catch {}
+}
+
