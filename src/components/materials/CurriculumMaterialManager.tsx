@@ -6,14 +6,16 @@ import {
   Bookmark, ChevronRight, ArrowLeft, ArrowUpRight, GraduationCap,
   Layers, Download, RefreshCw, Star, Tag, FolderOpen, List, Cloud,
   Volume2, Film, Play, Pause, Music, Video, Link2, Headphones, PlayCircle,
-  Subtitles, Languages
+  Subtitles, Languages, CloudUpload, CloudDownload, HardDrive, Smartphone, Laptop
 } from 'lucide-react';
 import { TeachingMaterial, Student, ClassSession, FlipbookPage, FlipbookFillableField, FlipbookTOCItem, MaterialMediaItem } from '../../types';
 import { 
   getAllTeachingMaterials, saveTeachingMaterial, deleteTeachingMaterial, 
   deleteAllTeachingMaterials, ensureMaterialPagesLoaded, getCurrentAuthUser, 
-  subscribeToTeachingMaterials 
+  subscribeToTeachingMaterials, forceTwoWayCloudSync,
+  subscribeToCloudBackupNotifications, CloudBackupMetadata
 } from './materialsStorage';
+import { BackupSyncModal } from './BackupSyncModal';
 import { convertPdfToPages, autoGenerateTableOfContents, generateAiTableOfContents, FileProcessingProgress } from './pdfHelper';
 import { FileProcessingIndicator } from './FileProcessingIndicator';
 import { FlipbookViewer } from './FlipbookViewer';
@@ -108,6 +110,11 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   const [authConfirmPassword, setAuthConfirmPassword] = useState<string>('');
   const [isAuthSubmitting, setIsAuthSubmitting] = useState<boolean>(false);
 
+  // Dedicated Backup & Sync Modal State
+  const [isBackupModalOpen, setIsBackupModalOpen] = useState<boolean>(false);
+  const [backupModalMode, setBackupModalMode] = useState<'overview' | 'backup' | 'restore'>('overview');
+  const [pendingRemoteBackup, setPendingRemoteBackup] = useState<CloudBackupMetadata | null>(null);
+
   // Load materials
   const loadMaterials = async () => {
     setLoading(true);
@@ -139,7 +146,24 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       setLoading(false);
     }, tutorId);
 
-    // 2. Listen to Auth state changes
+    // 2. Real-time Backup notification subscription (Device A backup -> Device B alert)
+    const unsubBackup = subscribeToCloudBackupNotifications((remoteBackup) => {
+      setPendingRemoteBackup(remoteBackup);
+      if (remoteBackup) {
+        toast('🔔 Có bản sao lưu mới từ thiết bị khác!', {
+          description: `${remoteBackup.deviceName || 'Thiết bị'} vừa sao lưu ${remoteBackup.bookCount} giáo trình.`,
+          action: {
+            label: 'Đồng bộ',
+            onClick: () => {
+              setBackupModalMode('restore');
+              setIsBackupModalOpen(true);
+            }
+          }
+        });
+      }
+    }, tutorId);
+
+    // 3. Listen to Auth state changes
     const unsubAuth = onAuthStateChanged(auth, (user) => {
       setAuthUser(user);
       if (user?.uid) {
@@ -153,7 +177,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       loadMaterials();
     });
 
-    // 3. Auto-sync on window focus & visibility change (Safari iOS tab resume)
+    // 4. Auto-sync on window focus & visibility change (Safari iOS tab resume)
     const handleFocusSync = () => {
       if (document.visibilityState === 'visible') {
         loadMaterials();
@@ -164,6 +188,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
 
     return () => {
       unsubSubscription();
+      unsubBackup();
       unsubAuth();
       window.removeEventListener('focus', handleFocusSync);
       document.removeEventListener('visibilitychange', handleFocusSync);
@@ -173,13 +198,16 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   // Manual cloud refresh & force two-way sync
   const handleManualSync = async () => {
     setIsSyncingCloud(true);
-    const syncToast = toast.loading('Đang đồng bộ dữ liệu giáo trình với đám mây & Storage...');
+    const syncToast = toast.loading('Đang đồng bộ hai chiều giữa thiết bị và đám mây...');
     try {
-      await loadMaterials();
-      toast.success('✨ Đã đồng bộ tất cả sách lên đám mây thành công!', { id: syncToast });
+      const synced = await forceTwoWayCloudSync(tutorId);
+      setMaterials(synced);
+      toast.success(`✨ Đã đồng bộ ${synced.length} giáo trình thành công trên toàn bộ thiết bị!`, { id: syncToast });
     } catch (err) {
       console.error('Manual sync error:', err);
-      toast.error('Không thể đồng bộ đám mây', { id: syncToast });
+      // Fallback to load
+      await loadMaterials();
+      toast.success('✨ Đã làm mới danh sách giáo trình', { id: syncToast });
     } finally {
       setIsSyncingCloud(false);
     }
@@ -889,12 +917,31 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
           </div>
 
           {/* Right Action Buttons */}
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Backup & Sync Button */}
+            <button
+              onClick={() => {
+                setBackupModalMode('overview');
+                setIsBackupModalOpen(true);
+              }}
+              className="relative flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-xs shadow-md shadow-sky-500/20 active:scale-95 transition-all cursor-pointer whitespace-nowrap border border-sky-400/40"
+              title="Sao lưu toàn bộ sách lên Firebase Storage & Đồng bộ giữa các thiết bị"
+            >
+              <CloudUpload className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span>Sao lưu & Đồng bộ</span>
+              {pendingRemoteBackup && (
+                <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-amber-500 text-[8px] font-black text-white items-center justify-center">!</span>
+                </span>
+              )}
+            </button>
+
             {authUser ? (
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <button
                   onClick={() => setIsAuthModalOpen(true)}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 cursor-pointer transition-all active:scale-95"
+                  className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 cursor-pointer transition-all active:scale-95"
                   title="Xem tài khoản đồng bộ"
                 >
                   <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -903,11 +950,11 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                 <button
                   onClick={handleManualSync}
                   disabled={isSyncingCloud}
-                  title="Đồng bộ lại dữ liệu đám mây"
+                  title="Đồng bộ nhanh hai chiều"
                   className="flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 shadow-xs active:scale-95 transition-all cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin text-sky-600' : 'text-slate-600'}`} />
-                  <span className="hidden sm:inline">Đồng bộ</span>
+                  <span className="hidden sm:inline">Làm mới</span>
                 </button>
               </div>
             ) : (
@@ -939,6 +986,49 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
 
       {/* MAIN CONTENT AREA */}
       <div className="max-w-7xl mx-auto px-3 sm:px-8 pt-4 sm:pt-6">
+        
+        {/* CROSS-DEVICE NEW BACKUP NOTIFICATION BANNER */}
+        {pendingRemoteBackup && (
+          <div className="mb-4 sm:mb-6 p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/5 border-2 border-amber-300 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 animate-in fade-in slide-in-from-top-2">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/25">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h4 className="text-xs sm:text-sm font-black text-amber-950">
+                    Phát hiện bản sao lưu mới từ {pendingRemoteBackup.deviceName || 'thiết bị khác'}!
+                  </h4>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-200 text-amber-900">
+                    Bản sao lưu mới
+                  </span>
+                </div>
+                <p className="text-xs text-amber-850 font-medium mt-0.5">
+                  Bao gồm <strong>{pendingRemoteBackup.bookCount} giáo trình</strong> ({pendingRemoteBackup.totalPages} trang sách) • Đã tạo lúc {pendingRemoteBackup.formattedTime || 'Vừa xong'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <button
+                onClick={() => {
+                  setBackupModalMode('restore');
+                  setIsBackupModalOpen(true);
+                }}
+                className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs shadow-md shadow-amber-500/25 active:scale-95 transition-all cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Đồng bộ ngay
+              </button>
+              <button
+                onClick={() => setPendingRemoteBackup(null)}
+                className="p-2.5 rounded-xl bg-amber-100/70 hover:bg-amber-200 text-amber-800 text-xs font-bold cursor-pointer transition-colors"
+                title="Bỏ qua"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
         {/* SYNC CALLOUT BANNER ON MOBILE / GUEST */}
         {!authUser && (
           <div className="mb-4 sm:mb-6 p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-amber-500/10 via-sky-500/10 to-indigo-500/10 border-2 border-amber-300/80 sm:border-sky-300/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
@@ -2197,6 +2287,19 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
           </div>
         )}
       </AnimatePresence>
+
+      {/* DEDICATED FULL CLOUD BACKUP & RESTORE MODAL */}
+      <BackupSyncModal
+        isOpen={isBackupModalOpen}
+        onClose={() => setIsBackupModalOpen(false)}
+        initialMode={backupModalMode}
+        tutorId={tutorId}
+        pendingRemoteBackup={pendingRemoteBackup}
+        onSyncComplete={(syncedList) => {
+          setMaterials(syncedList);
+          setPendingRemoteBackup(null);
+        }}
+      />
     </div>
   );
 };

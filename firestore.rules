@@ -92,6 +92,14 @@ service cloud.firestore {
     match /user_emails/{emailKey}/{document=**} {
       allow read, write: if true;
     }
+
+    match /materials_backups/{document=**} {
+      allow read, write: if true;
+    }
+
+    match /user_backups/{document=**} {
+      allow read, write: if true;
+    }
   }
 }
 

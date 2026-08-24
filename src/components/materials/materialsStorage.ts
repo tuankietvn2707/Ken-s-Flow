@@ -15,6 +15,38 @@ const LAST_WIPE_CHECKED_KEY = 'tutorflow_last_wipe_checked';
 // Pages grouped per Firestore chunk doc (to guarantee safe < 350KB per doc)
 const PAGES_PER_CHUNK = 3;
 
+// Sanitizer for Firestore to eliminate all undefined, Blobs, and un-serializable values
+export function cleanForFirestore<T = any>(obj: T): T {
+  if (obj === null || obj === undefined) {
+    return (null as unknown) as T;
+  }
+  if (typeof obj !== 'object') {
+    return obj;
+  }
+  if (obj instanceof Date) {
+    return (obj.toISOString() as unknown) as T;
+  }
+  if (Array.isArray(obj)) {
+    return (obj
+      .map(item => cleanForFirestore(item))
+      .filter(item => item !== undefined) as unknown) as T;
+  }
+  if (typeof Blob !== 'undefined' && obj instanceof Blob) {
+    return (null as unknown) as T;
+  }
+
+  const result: Record<string, any> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      const cleaned = cleanForFirestore(value);
+      if (cleaned !== undefined) {
+        result[key] = cleaned;
+      }
+    }
+  }
+  return result as T;
+}
+
 /**
  * Get sanitized email key for Firestore document IDs & Storage paths
  */
@@ -623,12 +655,12 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
       const emailDocSnap = await getDoc(emailDocRef);
       if (emailDocSnap.exists()) {
         const eData = emailDocSnap.data();
-        if (Array.isArray(eData.uids)) {
+        if (Array.isArray(eData?.uids)) {
           eData.uids.forEach((u: string) => {
             if (u) candidateUids.add(u);
           });
         }
-        if (eData.lastUid) candidateUids.add(eData.lastUid);
+        if (eData?.lastUid) candidateUids.add(eData.lastUid);
       }
     } catch (emailLookupErr) {
       console.warn('Email lookup note:', emailLookupErr);
@@ -637,7 +669,6 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
 
   const firestoreMaterialIds = new Set<string>();
   const firestoreItems: TeachingMaterial[] = [];
-  let cloudQuerySucceeded = false;
 
   // Helper to merge fetched items into map
   const processFetchedMaterial = (data: any) => {
@@ -689,7 +720,6 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
         processFetchedMaterial(data);
       }
     });
-    cloudQuerySucceeded = true;
   } catch (sErr) {
     console.warn('Shared materials fetch note:', sErr);
   }
@@ -700,7 +730,6 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
       const matColRef = collection(db, `users/${uid}/materials`);
       const snapshot = await getDocs(matColRef);
       snapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
-      cloudQuerySucceeded = true;
     } catch (uidFetchErr) {
       console.warn(`Firestore uid ${uid} fetch note:`, uidFetchErr);
     }
@@ -712,7 +741,6 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
       const emailMatColRef = collection(db, `email_materials/${cleanEmailKey}/materials`);
       const emailSnapshot = await getDocs(emailMatColRef);
       emailSnapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
-      cloudQuerySucceeded = true;
     } catch (eErr) {
       console.warn('Email materials collection fetch note:', eErr);
     }
@@ -732,35 +760,62 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
     }
   }
 
-  // Anti-resurrection & smart offline sync:
-  // If cloud query succeeded, any local item in IndexedDB that does NOT exist in Firestore
-  // and is NOT a brand-new local upload created in the last 2 minutes was deleted on another device!
-  if (cloudQuerySucceeded) {
-    const now = Date.now();
-    const staleDeletedLocalItems: string[] = [];
+  // Self-healing cloud sync:
+  // If we have local materials that are not in Firestore and NOT in deletedIds,
+  // push them up to Firestore so other devices (iPhone/Safari/Vercel) receive them!
+  localItems.forEach(localItem => {
+    if (!firestoreMaterialIds.has(localItem.id) && !deletedIds.has(localItem.id)) {
+      // Async upload in background
+      saveTeachingMaterial(localItem).catch(e => console.warn('Background cloud upload note:', e));
+    }
+  });
 
-    localItems.forEach(item => {
-      if (!firestoreMaterialIds.has(item.id)) {
-        const itemCreated = item.createdAt ? new Date(item.createdAt).getTime() : 0;
-        const isVeryRecentlyCreated = (now - itemCreated) < 120000; // < 2 mins
-        if (!isVeryRecentlyCreated || deletedIds.has(item.id)) {
-          staleDeletedLocalItems.push(item.id);
-          map.delete(item.id);
-        }
-      }
+  return Array.from(map.values());
+}
+
+/**
+ * Force two-way cloud synchronization:
+ * 1. Uploads all local non-deleted books from IndexedDB to Cloud Firestore & Storage
+ * 2. Fetches all remote books from Cloud Firestore
+ * 3. Updates local cache and returns full book list
+ */
+export async function forceTwoWayCloudSync(customUserId?: string): Promise<TeachingMaterial[]> {
+  const deletedIds = await syncCloudDeletionState();
+
+  // 1. Gather all local materials from IndexedDB
+  const localItems: TeachingMaterial[] = [];
+  try {
+    const idb = await openDB();
+    const tx = idb.transaction(STORE_NAME, 'readonly');
+    const store = tx.objectStore(STORE_NAME);
+    const getAllReq = store.getAll();
+    await new Promise<void>((resolve) => {
+      getAllReq.onsuccess = () => {
+        const res: TeachingMaterial[] = getAllReq.result || [];
+        res.forEach(m => {
+          if (m && m.id && !m.isPreset && !m.id.startsWith('preset-') && !deletedIds.has(m.id)) {
+            localItems.push(m);
+          }
+        });
+        resolve();
+      };
+      getAllReq.onerror = () => resolve();
     });
+  } catch (e) {
+    console.warn('IDB read in forceTwoWayCloudSync note:', e);
+  }
 
-    if (staleDeletedLocalItems.length > 0) {
-      try {
-        const idb = await openDB();
-        const tx = idb.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        staleDeletedLocalItems.forEach(id => store.delete(id));
-      } catch {}
+  // 2. Upload any local materials to Cloud Firestore
+  for (const localMat of localItems) {
+    try {
+      await saveTeachingMaterial(localMat);
+    } catch (err) {
+      console.warn(`Error uploading local material ${localMat.id}:`, err);
     }
   }
 
-  return Array.from(map.values());
+  // 3. Perform full fetch
+  return await getAllTeachingMaterials(customUserId);
 }
 
 /**
@@ -798,6 +853,16 @@ export function subscribeToTeachingMaterials(
       triggerUpdate();
     }, () => {});
     unsubs.push(u2);
+
+    const userEmail = getStoredUserEmail();
+    const cleanEmailKey = getCleanEmailKey(userEmail);
+    if (cleanEmailKey) {
+      const emailCol = collection(db, `email_materials/${cleanEmailKey}/materials`);
+      const u3 = onSnapshot(emailCol, () => {
+        triggerUpdate();
+      }, () => {});
+      unsubs.push(u3);
+    }
   } catch (e) {
     console.warn('Realtime subscription setup note:', e);
   }
@@ -899,11 +964,11 @@ export async function saveTeachingMaterial(
 
   // 1b. Write Immediate Skeleton to Firestore so other devices see the book immediately
   try {
-    const initialCloudData = {
+    const rawInitialCloudData = {
       ...cleanMaterial,
       coverImage: cleanMaterial.coverImage || '',
       ownerUid: currentUser?.uid || effectiveUserId,
-      ownerEmail: userEmail || undefined,
+      ownerEmail: userEmail || '',
       pages: (cleanMaterial.pages || []).map(p => ({
         pageNumber: p.pageNumber,
         title: p.title || '',
@@ -918,9 +983,14 @@ export async function saveTeachingMaterial(
       })),
       updatedAt: new Date().toISOString()
     };
+    const initialCloudData = cleanForFirestore(rawInitialCloudData);
+
     await setDoc(doc(db, 'shared_materials', cleanMaterial.id), initialCloudData, { merge: true });
     if (currentUser?.uid) {
       await setDoc(doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id), initialCloudData, { merge: true });
+    }
+    if (cleanEmailKey) {
+      await setDoc(doc(db, `email_materials/${cleanEmailKey}/materials`, cleanMaterial.id), initialCloudData, { merge: true });
     }
   } catch (initialWriteErr) {
     console.warn('Initial skeleton write note:', initialWriteErr);
@@ -1068,18 +1138,18 @@ export async function saveTeachingMaterial(
   try {
     const safePdfUrl = (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('http'))
       ? cleanMaterial.pdfData
-      : undefined;
+      : '';
 
     const firstPageImg = finalPages[0]?.imageUrl || '';
     const finalCoverImage = cleanMaterial.coverImage || firstPageImg || '';
 
-    const safeFirestoreData = {
+    const rawFirestoreData = {
       ...cleanMaterial,
       pdfData: safePdfUrl,
       coverImage: finalCoverImage,
-      manifestUrl: manifestUrl || undefined,
+      manifestUrl: manifestUrl || '',
       ownerUid: currentUser?.uid || effectiveUserId,
-      ownerEmail: userEmail || undefined,
+      ownerEmail: userEmail || '',
       pages: (finalPages || []).map(p => ({
         pageNumber: p.pageNumber,
         title: p.title || '',
@@ -1100,15 +1170,17 @@ export async function saveTeachingMaterial(
         fileName: m.fileName || '',
         fileSize: m.fileSize || 0,
         duration: m.duration || 0,
-        linkedPage: m.linkedPage || undefined,
+        linkedPage: m.linkedPage || 0,
         description: m.description || '',
         createdAt: m.createdAt || new Date().toISOString(),
-        subtitleFileName: m.subtitleFileName || undefined,
-        subtitleRawText: m.subtitleRawText || undefined,
+        subtitleFileName: m.subtitleFileName || '',
+        subtitleRawText: m.subtitleRawText || '',
         subtitleCues: m.subtitleCues || []
       })),
       updatedAt: new Date().toISOString()
     };
+
+    const safeFirestoreData = cleanForFirestore(rawFirestoreData);
 
     // A. Save to universal shared_materials backup collection
     try {
@@ -1120,8 +1192,12 @@ export async function saveTeachingMaterial(
 
     // B. Save to user's personal materials collection if logged in
     if (currentUser?.uid) {
-      const userDocRef = doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id);
-      await setDoc(userDocRef, safeFirestoreData, { merge: true });
+      try {
+        const userDocRef = doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id);
+        await setDoc(userDocRef, safeFirestoreData, { merge: true });
+      } catch (uErr) {
+        console.warn('Error writing to user materials:', uErr);
+      }
 
       // Save base64 chunk bundles if any
       const pagesNeedingChunkSync = finalPages.filter(
@@ -1147,11 +1223,11 @@ export async function saveTeachingMaterial(
         await mapConcurrent(chunkBundles, 4, async (bundle) => {
           try {
             const chunkDocRef = doc(db, `users/${currentUser.uid}/materials/${cleanMaterial.id}/chunks`, bundle.chunkId);
-            await setDoc(chunkDocRef, {
+            await setDoc(chunkDocRef, cleanForFirestore({
               chunkId: bundle.chunkId,
               pages: bundle.pages,
               updatedAt: new Date().toISOString()
-            });
+            }));
           } catch (chunkErr) {
             console.warn(`Error saving chunk ${bundle.chunkId}:`, chunkErr);
           }
@@ -1166,12 +1242,12 @@ export async function saveTeachingMaterial(
         await setDoc(emailDocRef, safeFirestoreData, { merge: true });
 
         const emailRegistryRef = doc(db, 'user_emails', cleanEmailKey);
-        await setDoc(emailRegistryRef, {
+        await setDoc(emailRegistryRef, cleanForFirestore({
           email: userEmail,
           uids: currentUser?.uid ? arrayUnion(currentUser.uid) : [],
           lastUid: currentUser?.uid || effectiveUserId,
           updatedAt: new Date().toISOString()
-        }, { merge: true });
+        }), { merge: true });
       } catch (eErr) {
         console.warn('Error writing to email_materials/registry:', eErr);
       }
@@ -1469,4 +1545,477 @@ export async function deleteAllTeachingMaterials(): Promise<void> {
     keysToRemove.forEach(k => localStorage.removeItem(k));
   } catch {}
 }
+
+/**
+ * Unique Device ID for detecting backups from other devices (A <-> B)
+ */
+export function getDeviceId(): string {
+  try {
+    let id = localStorage.getItem('TF_DEVICE_ID');
+    if (!id) {
+      const platform = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'iPhone' :
+                       /Macintosh|Mac OS/i.test(navigator.userAgent) ? 'Mac' :
+                       /Android/i.test(navigator.userAgent) ? 'Android' :
+                       /Windows/i.test(navigator.userAgent) ? 'Windows' : 'Web';
+      id = `${platform}_${Math.random().toString(36).substring(2, 8)}`;
+      localStorage.setItem('TF_DEVICE_ID', id);
+    }
+    return id;
+  } catch {
+    return 'Device_' + Math.random().toString(36).substring(2, 8);
+  }
+}
+
+/**
+ * Human readable device model & name
+ */
+export function getDeviceName(): string {
+  try {
+    const ua = navigator.userAgent;
+    if (/iPhone/i.test(ua)) return 'iPhone (Safari)';
+    if (/iPad/i.test(ua)) return 'iPad (Safari)';
+    if (/Macintosh|Mac OS/i.test(ua)) return 'MacBook / macOS';
+    if (/Android/i.test(ua)) return 'Android Thiết bị';
+    if (/Windows/i.test(ua)) return 'Windows PC';
+    return 'Trình duyệt Web';
+  } catch {
+    return 'Thiết bị của bạn';
+  }
+}
+
+export interface CloudBackupMetadata {
+  backupId: string;
+  timestamp: string;
+  formattedTime?: string;
+  deviceId: string;
+  deviceName: string;
+  bookCount: number;
+  totalPages: number;
+  books: Array<{
+    id: string;
+    title: string;
+    subject: string;
+    pageCount: number;
+    coverImage?: string;
+  }>;
+  authorUid?: string;
+  authorEmail?: string;
+}
+
+export interface CloudBackupProgress {
+  status: 'idle' | 'scanning' | 'uploading_pages' | 'uploading_media' | 'saving_manifest' | 'completed' | 'error';
+  percent: number;
+  message: string;
+  currentBookIndex: number;
+  totalBooks: number;
+  currentBookTitle: string;
+  processedPages: number;
+  totalAllPages: number;
+  uploadedBytes?: number;
+  error?: string;
+}
+
+export interface CloudRestoreProgress {
+  status: 'idle' | 'fetching' | 'caching_books' | 'caching_pages' | 'completed' | 'error';
+  percent: number;
+  message: string;
+  currentBookIndex: number;
+  totalBooks: number;
+  currentBookTitle: string;
+  processedPages: number;
+  totalAllPages: number;
+  error?: string;
+}
+
+/**
+ * Perform a full, robust Cloud Backup of all materials to Firebase Storage & Firestore.
+ * Provides real-time percentage progress callback for UI.
+ */
+export async function performFullCloudBackup(
+  onProgress: (progress: CloudBackupProgress) => void,
+  customUserId?: string
+): Promise<CloudBackupMetadata> {
+  const deviceId = getDeviceId();
+  const deviceName = getDeviceName();
+  const deletedIds = await syncCloudDeletionState();
+  const currentUser = auth.currentUser;
+  const effectiveUserId = customUserId || currentUser?.uid || (typeof localStorage !== 'undefined' ? localStorage.getItem('tutorflow_last_tutor_uid') : null) || 'local_tutor';
+  const userEmail = currentUser?.email || getStoredUserEmail() || '';
+  const cleanEmailKey = getCleanEmailKey(userEmail);
+
+  // 1. Read all local materials from IndexedDB
+  onProgress({
+    status: 'scanning',
+    percent: 5,
+    message: 'Đang quét toàn bộ sách và tài liệu trong bộ nhớ thiết bị...',
+    currentBookIndex: 0,
+    totalBooks: 0,
+    currentBookTitle: '',
+    processedPages: 0,
+    totalAllPages: 0
+  });
+
+  const localMaterials: TeachingMaterial[] = [];
+  try {
+    const idb = await openDB();
+    const tx = idb.transaction(STORE_NAME, 'readonly');
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.getAll();
+    await new Promise<void>((resolve) => {
+      req.onsuccess = () => {
+        const res: TeachingMaterial[] = req.result || [];
+        res.forEach(m => {
+          if (m && m.id && !m.isPreset && !m.id.startsWith('preset-') && !deletedIds.has(m.id)) {
+            localMaterials.push(m);
+          }
+        });
+        resolve();
+      };
+      req.onerror = () => resolve();
+    });
+  } catch (e) {
+    console.warn('IDB scan in full backup note:', e);
+  }
+
+  if (localMaterials.length === 0) {
+    // If no local materials, check if any exist in cloud
+    const cloudMaterials = await getAllTeachingMaterials(customUserId);
+    if (cloudMaterials.length === 0) {
+      throw new Error('Hiện không có quyển sách nào để sao lưu. Hãy tải lên ít nhất một tài liệu hoặc sách PDF!');
+    }
+    localMaterials.push(...cloudMaterials);
+  }
+
+  // Calculate total pages across all books
+  let totalAllPages = 0;
+  for (const mat of localMaterials) {
+    totalAllPages += (mat.totalPages || mat.pages?.length || 0);
+  }
+  if (totalAllPages === 0) totalAllPages = 1;
+
+  let totalProcessedPages = 0;
+  const backedUpBooks: Array<{ id: string; title: string; subject: string; pageCount: number; coverImage?: string }> = [];
+
+  // 2. Process and upload each book with granular progress
+  for (let i = 0; i < localMaterials.length; i++) {
+    const material = localMaterials[i];
+    const bookTitle = material.title || `Giáo trình #${i + 1}`;
+    const bookIndex = i + 1;
+
+    // Load full pages if not present in skeleton
+    const fullMat = await ensureMaterialPagesLoaded(material);
+    const pages = fullMat.pages || [];
+    const bookPageCount = pages.length || fullMat.totalPages || 1;
+
+    onProgress({
+      status: 'uploading_pages',
+      percent: Math.min(90, Math.round(10 + (totalProcessedPages / totalAllPages) * 75)),
+      message: `Đang tải lên và sao lưu sách "${bookTitle}" (${bookIndex}/${localMaterials.length})...`,
+      currentBookIndex: bookIndex,
+      totalBooks: localMaterials.length,
+      currentBookTitle: bookTitle,
+      processedPages: totalProcessedPages,
+      totalAllPages: totalAllPages
+    });
+
+    // Save material with Storage uploads and Firestore chunks
+    await saveTeachingMaterial(fullMat, (step: any, progressPercent?: number) => {
+      const pPercent = typeof progressPercent === 'number' ? progressPercent : (step?.percent || 50);
+      const stepMsg = step?.statusText || step?.message || (typeof step === 'string' ? step : 'Đang xử lý');
+      const globalPercent = Math.min(92, Math.round(
+        10 + ((totalProcessedPages + (bookPageCount * (pPercent / 100))) / totalAllPages) * 75
+      ));
+      onProgress({
+        status: 'uploading_pages',
+        percent: globalPercent,
+        message: `Đang tải ảnh sách "${bookTitle}" lên Firebase Storage (${stepMsg})...`,
+        currentBookIndex: bookIndex,
+        totalBooks: localMaterials.length,
+        currentBookTitle: bookTitle,
+        processedPages: totalProcessedPages,
+        totalAllPages: totalAllPages
+      });
+    });
+
+    totalProcessedPages += bookPageCount;
+    backedUpBooks.push({
+      id: fullMat.id,
+      title: fullMat.title || bookTitle,
+      subject: fullMat.subject || 'Chung',
+      pageCount: bookPageCount,
+      coverImage: fullMat.coverImage || fullMat.pages?.[0]?.imageUrl || ''
+    });
+  }
+
+  // 3. Create and save Backup Metadata Manifest
+  onProgress({
+    status: 'saving_manifest',
+    percent: 95,
+    message: 'Đang tạo bản ghi sao lưu và phát thông báo đồng bộ đám mây...',
+    currentBookIndex: localMaterials.length,
+    totalBooks: localMaterials.length,
+    currentBookTitle: '',
+    processedPages: totalAllPages,
+    totalAllPages: totalAllPages
+  });
+
+  const backupId = 'bk_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+  const nowIso = new Date().toISOString();
+  const nowFormatted = new Intl.DateTimeFormat('vi-VN', {
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    day: '2-digit', month: '2-digit', year: 'numeric'
+  }).format(new Date());
+
+  const backupMetadata: CloudBackupMetadata = {
+    backupId,
+    timestamp: nowIso,
+    formattedTime: nowFormatted,
+    deviceId,
+    deviceName,
+    bookCount: localMaterials.length,
+    totalPages: totalAllPages,
+    books: backedUpBooks,
+    authorUid: currentUser?.uid || effectiveUserId,
+    authorEmail: userEmail || ''
+  };
+
+  const cleanMeta = cleanForFirestore(backupMetadata);
+
+  // Write backup records to Firestore:
+  // A. Global system marker (for all connected devices)
+  try {
+    await setDoc(doc(db, 'system', 'materials_backup_metadata'), cleanMeta, { merge: true });
+    await setDoc(doc(db, 'materials_backups', 'latest'), cleanMeta, { merge: true });
+    await setDoc(doc(db, 'materials_backups', backupId), cleanMeta, { merge: true });
+  } catch (mErr) {
+    console.warn('System backup write note:', mErr);
+  }
+
+  // B. Email-scoped backup marker
+  if (cleanEmailKey) {
+    try {
+      await setDoc(doc(db, 'user_backups', cleanEmailKey), cleanMeta, { merge: true });
+    } catch (eErr) {
+      console.warn('User email backup write note:', eErr);
+    }
+  }
+
+  // C. User UID backup marker
+  if (currentUser?.uid) {
+    try {
+      await setDoc(doc(db, 'user_backups', currentUser.uid), cleanMeta, { merge: true });
+    } catch (uErr) {
+      console.warn('User UID backup write note:', uErr);
+    }
+  }
+
+  // Store locally that this device created this backup
+  try {
+    localStorage.setItem('TF_LAST_BACKUP_TIMESTAMP', nowIso);
+    localStorage.setItem('TF_LAST_SYNCED_BACKUP_ID', backupId);
+  } catch {}
+
+  onProgress({
+    status: 'completed',
+    percent: 100,
+    message: `Sao lưu thành công ${localMaterials.length} giáo trình (${totalAllPages} trang) lên Đám mây!`,
+    currentBookIndex: localMaterials.length,
+    totalBooks: localMaterials.length,
+    currentBookTitle: '',
+    processedPages: totalAllPages,
+    totalAllPages: totalAllPages
+  });
+
+  return backupMetadata;
+}
+
+/**
+ * Perform a full Cloud Restore / Sync into the current device (e.g. Device B receiving Device A's backup)
+ */
+export async function performFullCloudRestore(
+  onProgress: (progress: CloudRestoreProgress) => void,
+  customUserId?: string
+): Promise<TeachingMaterial[]> {
+  onProgress({
+    status: 'fetching',
+    percent: 10,
+    message: 'Đang kết nối đám mây và tải danh mục giáo trình mới nhất...',
+    currentBookIndex: 0,
+    totalBooks: 0,
+    currentBookTitle: '',
+    processedPages: 0,
+    totalAllPages: 0
+  });
+
+  const materials = await getAllTeachingMaterials(customUserId);
+
+  if (materials.length === 0) {
+    onProgress({
+      status: 'completed',
+      percent: 100,
+      message: 'Không tìm thấy giáo trình nào trên đám mây.',
+      currentBookIndex: 0,
+      totalBooks: 0,
+      currentBookTitle: '',
+      processedPages: 0,
+      totalAllPages: 0
+    });
+    return [];
+  }
+
+  let totalAllPages = 0;
+  for (const m of materials) {
+    totalAllPages += (m.totalPages || m.pages?.length || 0);
+  }
+  if (totalAllPages === 0) totalAllPages = 1;
+
+  let totalProcessed = 0;
+
+  for (let i = 0; i < materials.length; i++) {
+    const mat = materials[i];
+    const bookTitle = mat.title || `Giáo trình #${i + 1}`;
+    const bookIndex = i + 1;
+
+    onProgress({
+      status: 'caching_books',
+      percent: Math.min(95, Math.round(15 + (totalProcessed / totalAllPages) * 80)),
+      message: `Đang tải & lưu vào bộ nhớ: "${bookTitle}" (${bookIndex}/${materials.length})...`,
+      currentBookIndex: bookIndex,
+      totalBooks: materials.length,
+      currentBookTitle: bookTitle,
+      processedPages: totalProcessed,
+      totalAllPages: totalAllPages
+    });
+
+    // Ensure full high-res pages are loaded from chunks/storage and cached in local IndexedDB
+    try {
+      const full = await ensureMaterialPagesLoaded(mat);
+      totalProcessed += (full.pages?.length || full.totalPages || 1);
+    } catch (e) {
+      console.warn(`Error loading pages for ${mat.id}:`, e);
+      totalProcessed += (mat.totalPages || 1);
+    }
+  }
+
+  // Update last synced backup ID
+  try {
+    const latestMeta = await getLatestBackupMetadata(customUserId);
+    if (latestMeta?.backupId) {
+      localStorage.setItem('TF_LAST_SYNCED_BACKUP_ID', latestMeta.backupId);
+    }
+  } catch {}
+
+  onProgress({
+    status: 'completed',
+    percent: 100,
+    message: `Đã đồng bộ thành công ${materials.length} giáo trình vào thiết bị!`,
+    currentBookIndex: materials.length,
+    totalBooks: materials.length,
+    currentBookTitle: '',
+    processedPages: totalAllPages,
+    totalAllPages: totalAllPages
+  });
+
+  return materials;
+}
+
+/**
+ * Fetch the latest backup metadata from Cloud Firestore
+ */
+export async function getLatestBackupMetadata(customUserId?: string): Promise<CloudBackupMetadata | null> {
+  const currentUser = auth.currentUser;
+  const userEmail = currentUser?.email || getStoredUserEmail() || '';
+  const cleanEmailKey = getCleanEmailKey(userEmail);
+
+  // 1. Try email-scoped backup
+  if (cleanEmailKey) {
+    try {
+      const eSnap = await getDoc(doc(db, 'user_backups', cleanEmailKey));
+      if (eSnap.exists()) {
+        return eSnap.data() as CloudBackupMetadata;
+      }
+    } catch {}
+  }
+
+  // 2. Try user UID backup
+  if (currentUser?.uid) {
+    try {
+      const uSnap = await getDoc(doc(db, 'user_backups', currentUser.uid));
+      if (uSnap.exists()) {
+        return uSnap.data() as CloudBackupMetadata;
+      }
+    } catch {}
+  }
+
+  // 3. Fallback to latest global backup
+  try {
+    const sSnap = await getDoc(doc(db, 'system', 'materials_backup_metadata'));
+    if (sSnap.exists()) {
+      return sSnap.data() as CloudBackupMetadata;
+    }
+    const bSnap = await getDoc(doc(db, 'materials_backups', 'latest'));
+    if (bSnap.exists()) {
+      return bSnap.data() as CloudBackupMetadata;
+    }
+  } catch {}
+
+  return null;
+}
+
+/**
+ * Real-time listener for Backup updates across all devices (Device A -> Device B)
+ */
+export function subscribeToCloudBackupNotifications(
+  onNewBackup: (meta: CloudBackupMetadata | null) => void,
+  customUserId?: string
+): () => void {
+  const unsubs: Array<() => void> = [];
+  const currentDeviceId = getDeviceId();
+
+  const handleDocSnap = (snap: any) => {
+    if (!snap || !snap.exists()) return;
+    const data = snap.data() as CloudBackupMetadata;
+    if (!data || !data.backupId) return;
+
+    // Check if this backup was created by ANOTHER device
+    const isOtherDevice = data.deviceId && data.deviceId !== currentDeviceId;
+    const lastSyncedId = localStorage.getItem('TF_LAST_SYNCED_BACKUP_ID');
+    const isNew = data.backupId !== lastSyncedId;
+
+    if (isOtherDevice && isNew) {
+      onNewBackup(data);
+    } else {
+      onNewBackup(null);
+    }
+  };
+
+  try {
+    // 1. Global system backup listener
+    const u1 = onSnapshot(doc(db, 'system', 'materials_backup_metadata'), handleDocSnap, () => {});
+    unsubs.push(u1);
+
+    // 2. User email backup listener
+    const userEmail = getStoredUserEmail();
+    const cleanEmailKey = getCleanEmailKey(userEmail);
+    if (cleanEmailKey) {
+      const u2 = onSnapshot(doc(db, 'user_backups', cleanEmailKey), handleDocSnap, () => {});
+      unsubs.push(u2);
+    }
+
+    // 3. Auth user backup listener
+    if (auth.currentUser?.uid) {
+      const u3 = onSnapshot(doc(db, 'user_backups', auth.currentUser.uid), handleDocSnap, () => {});
+      unsubs.push(u3);
+    }
+  } catch (e) {
+    console.warn('Backup notification subscription note:', e);
+  }
+
+  return () => {
+    unsubs.forEach(u => {
+      try { u(); } catch {}
+    });
+  };
+}
+
 
