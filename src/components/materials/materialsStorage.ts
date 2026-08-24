@@ -267,6 +267,26 @@ async function mapConcurrent<T, R>(
 }
 
 /**
+ * Convert base64 data URL to Blob for ultrafast binary uploads without UI freezing
+ */
+function dataUrlToBlob(dataUrl: string): Blob | null {
+  try {
+    const parts = dataUrl.split(',');
+    if (parts.length < 2) return null;
+    const mimeMatch = parts[0].match(/:(.*?);/);
+    const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+    const binary = atob(parts[1]);
+    const array = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      array[i] = binary.charCodeAt(i);
+    }
+    return new Blob([array], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Upload single page image to Firebase Storage CDN (Universal Path)
  */
 async function uploadPageImageToStorage(
@@ -291,13 +311,16 @@ async function uploadPageImageToStorage(
       }
 
       if (page.imageUrl && page.imageUrl.startsWith('data:')) {
-        await uploadString(fileRef, page.imageUrl, 'data_url', { contentType: 'image/jpeg' });
-        return await getDownloadURL(fileRef);
+        const blob = dataUrlToBlob(page.imageUrl);
+        if (blob) {
+          await uploadBytes(fileRef, blob, { contentType: 'image/jpeg' });
+          return await getDownloadURL(fileRef);
+        }
       }
 
       return page.imageUrl || '';
     })(),
-    15000, // 15s timeout per page
+    8000, // 8s timeout per page max
     page.imageUrl || ''
   );
 }
@@ -326,13 +349,17 @@ async function uploadMediaItemToStorage(
       }
 
       if (media.fileData && media.fileData.startsWith('data:')) {
-        await uploadString(fileRef, media.fileData, 'data_url');
-        return await getDownloadURL(fileRef);
+        const blob = dataUrlToBlob(media.fileData);
+        if (blob) {
+          const contentType = media.type === 'video' ? 'video/mp4' : 'audio/mpeg';
+          await uploadBytes(fileRef, blob, { contentType });
+          return await getDownloadURL(fileRef);
+        }
       }
 
       return media.url || '';
     })(),
-    20000, // 20s timeout for media
+    12000, // 12s timeout for media
     media.url || ''
   );
 }
@@ -360,14 +387,17 @@ async function uploadPdfToStorage(
         return await getDownloadURL(fileRef);
       }
 
-      if (typeof pdfData === 'string' && pdfData.startsWith('data:application/pdf;base64,')) {
-        await uploadString(fileRef, pdfData, 'data_url', { contentType: 'application/pdf' });
-        return await getDownloadURL(fileRef);
+      if (typeof pdfData === 'string' && pdfData.startsWith('data:application/pdf')) {
+        const blob = dataUrlToBlob(pdfData);
+        if (blob) {
+          await uploadBytes(fileRef, blob, { contentType: 'application/pdf' });
+          return await getDownloadURL(fileRef);
+        }
       }
       
       return (typeof pdfData === 'string' ? pdfData : '');
     })(),
-    20000,
+    12000,
     typeof pdfData === 'string' ? pdfData : ''
   );
 }
@@ -382,7 +412,19 @@ async function uploadManifestToStorage(
   emailKey?: string
 ): Promise<string> {
   try {
-    const jsonStr = JSON.stringify(materialData);
+    // Keep manifest clean and lightweight (CDN URLs only, no giant base64 payloads)
+    const sanitizedMaterial = {
+      ...materialData,
+      pdfData: (typeof materialData.pdfData === 'string' && materialData.pdfData.startsWith('http')) ? materialData.pdfData : undefined,
+      coverImage: (materialData.coverImage && materialData.coverImage.startsWith('http')) ? materialData.coverImage : '',
+      pages: (materialData.pages || []).map(p => ({
+        ...p,
+        imageUrl: (p.imageUrl && p.imageUrl.startsWith('http')) ? p.imageUrl : '',
+        blob: undefined
+      }))
+    };
+
+    const jsonStr = JSON.stringify(sanitizedMaterial);
     const blob = new Blob([jsonStr], { type: 'application/json' });
     const manifestPath = `materials/${materialId}/manifest.json`;
     const fileRef = storageRef(storage, manifestPath);
@@ -392,7 +434,7 @@ async function uploadManifestToStorage(
         await uploadBytes(fileRef, blob, { contentType: 'application/json' });
         return await getDownloadURL(fileRef);
       })(),
-      15000,
+      5000,
       ''
     );
 
@@ -1141,12 +1183,13 @@ export async function saveTeachingMaterial(
       : '';
 
     const firstPageImg = finalPages[0]?.imageUrl || '';
-    const finalCoverImage = cleanMaterial.coverImage || firstPageImg || '';
+    const rawCoverImage = cleanMaterial.coverImage || firstPageImg || '';
+    const safeCoverImage = (rawCoverImage && rawCoverImage.startsWith('http')) ? rawCoverImage : '';
 
     const rawFirestoreData = {
       ...cleanMaterial,
       pdfData: safePdfUrl,
-      coverImage: finalCoverImage,
+      coverImage: safeCoverImage,
       manifestUrl: manifestUrl || '',
       ownerUid: currentUser?.uid || effectiveUserId,
       ownerEmail: userEmail || '',
@@ -1182,24 +1225,34 @@ export async function saveTeachingMaterial(
 
     const safeFirestoreData = cleanForFirestore(rawFirestoreData);
 
-    // A. Save to universal shared_materials backup collection
-    try {
-      const sharedDocRef = doc(db, 'shared_materials', cleanMaterial.id);
-      await setDoc(sharedDocRef, safeFirestoreData, { merge: true });
-    } catch (sErr) {
-      console.warn('Error writing to shared_materials:', sErr);
+    const docWriteTasks: Promise<any>[] = [
+      withTimeout(setDoc(doc(db, 'shared_materials', cleanMaterial.id), safeFirestoreData, { merge: true }), 4000, null)
+    ];
+
+    if (currentUser?.uid) {
+      docWriteTasks.push(
+        withTimeout(setDoc(doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id), safeFirestoreData, { merge: true }), 4000, null)
+      );
     }
 
-    // B. Save to user's personal materials collection if logged in
-    if (currentUser?.uid) {
-      try {
-        const userDocRef = doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id);
-        await setDoc(userDocRef, safeFirestoreData, { merge: true });
-      } catch (uErr) {
-        console.warn('Error writing to user materials:', uErr);
-      }
+    if (cleanEmailKey) {
+      docWriteTasks.push(
+        withTimeout(setDoc(doc(db, `email_materials/${cleanEmailKey}/materials`, cleanMaterial.id), safeFirestoreData, { merge: true }), 4000, null)
+      );
+      docWriteTasks.push(
+        withTimeout(setDoc(doc(db, 'user_emails', cleanEmailKey), cleanForFirestore({
+          email: userEmail,
+          uids: currentUser?.uid ? arrayUnion(currentUser.uid) : [],
+          lastUid: currentUser?.uid || effectiveUserId,
+          updatedAt: new Date().toISOString()
+        }), { merge: true }), 4000, null)
+      );
+    }
 
-      // Save base64 chunk bundles if any
+    await Promise.allSettled(docWriteTasks);
+
+    // Save base64 chunk bundles if any
+    if (currentUser?.uid) {
       const pagesNeedingChunkSync = finalPages.filter(
         p => p.imageUrl && !p.imageUrl.startsWith('http') && p.imageUrl.length > 50
       );
@@ -1223,33 +1276,19 @@ export async function saveTeachingMaterial(
         await mapConcurrent(chunkBundles, 4, async (bundle) => {
           try {
             const chunkDocRef = doc(db, `users/${currentUser.uid}/materials/${cleanMaterial.id}/chunks`, bundle.chunkId);
-            await setDoc(chunkDocRef, cleanForFirestore({
-              chunkId: bundle.chunkId,
-              pages: bundle.pages,
-              updatedAt: new Date().toISOString()
-            }));
+            await withTimeout(
+              setDoc(chunkDocRef, cleanForFirestore({
+                chunkId: bundle.chunkId,
+                pages: bundle.pages,
+                updatedAt: new Date().toISOString()
+              })),
+              4000,
+              null
+            );
           } catch (chunkErr) {
             console.warn(`Error saving chunk ${bundle.chunkId}:`, chunkErr);
           }
         });
-      }
-    }
-
-    // C. Save to email_materials collection & link email-to-UID
-    if (cleanEmailKey) {
-      try {
-        const emailDocRef = doc(db, `email_materials/${cleanEmailKey}/materials`, cleanMaterial.id);
-        await setDoc(emailDocRef, safeFirestoreData, { merge: true });
-
-        const emailRegistryRef = doc(db, 'user_emails', cleanEmailKey);
-        await setDoc(emailRegistryRef, cleanForFirestore({
-          email: userEmail,
-          uids: currentUser?.uid ? arrayUnion(currentUser.uid) : [],
-          lastUid: currentUser?.uid || effectiveUserId,
-          updatedAt: new Date().toISOString()
-        }), { merge: true });
-      } catch (eErr) {
-        console.warn('Error writing to email_materials/registry:', eErr);
       }
     }
 
@@ -1259,7 +1298,7 @@ export async function saveTeachingMaterial(
       const tx = idb.transaction(STORE_NAME, 'readwrite');
       tx.objectStore(STORE_NAME).put({
         ...cleanMaterial,
-        coverImage: finalCoverImage,
+        coverImage: safeCoverImage || rawCoverImage,
         pages: finalPages.map(p => ({ ...p, blob: undefined }))
       });
     } catch {}
@@ -1738,12 +1777,15 @@ export async function performFullCloudBackup(
     });
 
     totalProcessedPages += bookPageCount;
+    const rawCover = fullMat.coverImage || fullMat.pages?.[0]?.imageUrl || '';
+    const safeCover = (rawCover && rawCover.startsWith('http')) ? rawCover : '';
+
     backedUpBooks.push({
       id: fullMat.id,
       title: fullMat.title || bookTitle,
       subject: fullMat.subject || 'Chung',
       pageCount: bookPageCount,
-      coverImage: fullMat.coverImage || fullMat.pages?.[0]?.imageUrl || ''
+      coverImage: safeCover
     });
   }
 
@@ -1781,33 +1823,26 @@ export async function performFullCloudBackup(
 
   const cleanMeta = cleanForFirestore(backupMetadata);
 
-  // Write backup records to Firestore:
-  // A. Global system marker (for all connected devices)
-  try {
-    await setDoc(doc(db, 'system', 'materials_backup_metadata'), cleanMeta, { merge: true });
-    await setDoc(doc(db, 'materials_backups', 'latest'), cleanMeta, { merge: true });
-    await setDoc(doc(db, 'materials_backups', backupId), cleanMeta, { merge: true });
-  } catch (mErr) {
-    console.warn('System backup write note:', mErr);
-  }
+  // Write backup records to Firestore with parallel execution & hard 4s timeout (never hangs)
+  const backupWriteTasks: Promise<any>[] = [
+    withTimeout(setDoc(doc(db, 'system', 'materials_backup_metadata'), cleanMeta, { merge: true }), 4000, null),
+    withTimeout(setDoc(doc(db, 'materials_backups', 'latest'), cleanMeta, { merge: true }), 4000, null),
+    withTimeout(setDoc(doc(db, 'materials_backups', backupId), cleanMeta, { merge: true }), 4000, null)
+  ];
 
-  // B. Email-scoped backup marker
   if (cleanEmailKey) {
-    try {
-      await setDoc(doc(db, 'user_backups', cleanEmailKey), cleanMeta, { merge: true });
-    } catch (eErr) {
-      console.warn('User email backup write note:', eErr);
-    }
+    backupWriteTasks.push(
+      withTimeout(setDoc(doc(db, 'user_backups', cleanEmailKey), cleanMeta, { merge: true }), 4000, null)
+    );
   }
 
-  // C. User UID backup marker
   if (currentUser?.uid) {
-    try {
-      await setDoc(doc(db, 'user_backups', currentUser.uid), cleanMeta, { merge: true });
-    } catch (uErr) {
-      console.warn('User UID backup write note:', uErr);
-    }
+    backupWriteTasks.push(
+      withTimeout(setDoc(doc(db, 'user_backups', currentUser.uid), cleanMeta, { merge: true }), 4000, null)
+    );
   }
+
+  await Promise.allSettled(backupWriteTasks);
 
   // Store locally that this device created this backup
   try {
