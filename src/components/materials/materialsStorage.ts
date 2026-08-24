@@ -1,7 +1,7 @@
 import { TeachingMaterial, FlipbookPage, MaterialMediaItem } from '../../types';
 import { PRESET_TEACHING_MATERIALS } from './MaterialPresets';
 import { db, auth, storage } from '../../firebase';
-import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, writeBatch, arrayUnion } from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, uploadString, getDownloadURL, deleteObject, listAll } from 'firebase/storage';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { FileProcessingProgress } from './pdfHelper';
@@ -15,14 +15,42 @@ const DELETED_MATERIALS_KEY = 'tutorflow_deleted_material_ids';
 const PAGES_PER_CHUNK = 3;
 
 /**
+ * Get sanitized email key for Firestore document IDs & Storage paths
+ */
+export function getCleanEmailKey(email?: string | null): string {
+  if (!email) return '';
+  return email.trim().toLowerCase().replace(/[^a-zA-Z0-9]/g, '_');
+}
+
+/**
+ * Get stored email from localStorage
+ */
+export function getStoredUserEmail(): string {
+  if (typeof localStorage === 'undefined') return '';
+  return localStorage.getItem('tutorflow_user_email') || '';
+}
+
+/**
  * Get current authenticated user with auto-wait for Firebase Auth initialization
  */
 export async function getCurrentAuthUser(): Promise<User | null> {
-  if (auth.currentUser) return auth.currentUser;
+  if (auth.currentUser) {
+    if (auth.currentUser.email && typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('tutorflow_user_email', auth.currentUser.email);
+      } catch {}
+    }
+    return auth.currentUser;
+  }
   try {
     return await new Promise<User | null>((resolve) => {
       const unsub = onAuthStateChanged(auth, (user) => {
         unsub();
+        if (user?.email && typeof localStorage !== 'undefined') {
+          try {
+            localStorage.setItem('tutorflow_user_email', user.email);
+          } catch {}
+        }
         resolve(user);
       }, () => {
         unsub();
@@ -31,6 +59,11 @@ export async function getCurrentAuthUser(): Promise<User | null> {
       // Safety timeout: don't block longer than 1.5s
       setTimeout(() => {
         unsub();
+        if (auth.currentUser?.email && typeof localStorage !== 'undefined') {
+          try {
+            localStorage.setItem('tutorflow_user_email', auth.currentUser.email);
+          } catch {}
+        }
         resolve(auth.currentUser);
       }, 1500);
     });
@@ -161,7 +194,7 @@ async function uploadPageImageToStorage(
     return page.imageUrl;
   }
 
-  const pagePath = `materials/${userId}/${materialId}/page_${page.pageNumber}.jpg`;
+  const pagePath = `materials/${materialId}/page_${page.pageNumber}.jpg`;
   const fileRef = storageRef(storage, pagePath);
 
   return withTimeout(
@@ -178,7 +211,7 @@ async function uploadPageImageToStorage(
 
       return page.imageUrl || '';
     })(),
-    12000, // 12s generous timeout per page
+    15000, // 15s generous timeout per page
     page.imageUrl || ''
   );
 }
@@ -195,7 +228,7 @@ async function uploadMediaItemToStorage(
     return media.url;
   }
   const cleanName = (media.fileName || `${media.id}.${media.type === 'video' ? 'mp4' : 'mp3'}`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const mediaPath = `materials/${userId}/${materialId}/media/${media.id}_${cleanName}`;
+  const mediaPath = `materials/${materialId}/media/${media.id}_${cleanName}`;
   const fileRef = storageRef(storage, mediaPath);
 
   return withTimeout(
@@ -213,7 +246,7 @@ async function uploadMediaItemToStorage(
 
       return media.url || '';
     })(),
-    15000, // 15s timeout for media
+    20000, // 20s timeout for media
     media.url || ''
   );
 }
@@ -231,7 +264,7 @@ async function uploadPdfToStorage(
     return pdfData;
   }
   const cleanName = originalFileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const pdfPath = `materials/${userId}/${materialId}/pdf/${cleanName}`;
+  const pdfPath = `materials/${materialId}/pdf/${cleanName}`;
   const fileRef = storageRef(storage, pdfPath);
 
   return withTimeout(
@@ -248,9 +281,46 @@ async function uploadPdfToStorage(
       
       return (typeof pdfData === 'string' ? pdfData : '');
     })(),
-    15000,
+    20000,
     typeof pdfData === 'string' ? pdfData : ''
   );
+}
+
+/**
+ * Upload full Material JSON Manifest to Firebase Storage for universal cross-device disaster recovery
+ */
+async function uploadManifestToStorage(
+  materialId: string,
+  materialData: TeachingMaterial,
+  emailKey?: string
+): Promise<string> {
+  try {
+    const jsonStr = JSON.stringify(materialData);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const manifestPath = `materials/manifests/${materialId}/manifest.json`;
+    const fileRef = storageRef(storage, manifestPath);
+
+    const primaryUrl = await withTimeout(
+      (async () => {
+        await uploadBytes(fileRef, blob, { contentType: 'application/json' });
+        return await getDownloadURL(fileRef);
+      })(),
+      15000,
+      ''
+    );
+
+    if (emailKey) {
+      try {
+        const emailRef = storageRef(storage, `materials/by_email/${emailKey}/${materialId}/manifest.json`);
+        uploadBytes(emailRef, blob, { contentType: 'application/json' }).catch(() => {});
+      } catch {}
+    }
+
+    return primaryUrl;
+  } catch (err) {
+    console.warn('Manifest storage upload note:', err);
+    return '';
+  }
 }
 
 /**
@@ -258,7 +328,8 @@ async function uploadPdfToStorage(
  * 1. If pages already have valid HTTP Storage CDN URLs or in-memory image data, returns immediately.
  * 2. Checks local IndexedDB.
  * 3. Fallback: Fetches chunks subcollection from Cloud Firestore (users/${userId}/materials/${materialId}/chunks).
- * 4. Caches hydrated pages into local IndexedDB for future instant offline access.
+ * 4. Fallback: Fetches manifest.json from Firebase Storage CDN if available.
+ * 5. Caches hydrated pages into local IndexedDB for future instant offline access.
  */
 export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targetUserId?: string): Promise<TeachingMaterial> {
   if (!material || !material.pages || material.pages.length === 0) return material;
@@ -282,7 +353,7 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
       getReq.onerror = () => res(null);
     });
 
-    if (localFound && localFound.pages && localFound.pages.some(p => p.imageUrl && p.imageUrl.length > 50)) {
+    if (localFound && localFound.pages && localFound.pages.some(p => p.imageUrl && (p.imageUrl.startsWith('http') || p.imageUrl.length > 50))) {
       return {
         ...material,
         coverImage: localFound.coverImage || material.coverImage || localFound.pages[0]?.imageUrl || '',
@@ -295,80 +366,110 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
 
   // 3. Cloud Firestore Chunks Hydration
   const user = await getCurrentAuthUser();
-  const activeUserId = targetUserId || user?.uid;
-  if (!activeUserId) return material;
+  const activeUserId = targetUserId || user?.uid || (typeof localStorage !== 'undefined' ? localStorage.getItem('tutorflow_last_tutor_uid') : null);
+  
+  if (activeUserId) {
+    try {
+      const chunksColRef = collection(db, `users/${activeUserId}/materials/${material.id}/chunks`);
+      const chunkSnapshots = await getDocs(chunksColRef);
 
-  try {
-    const chunksColRef = collection(db, `users/${activeUserId}/materials/${material.id}/chunks`);
-    const chunkSnapshots = await getDocs(chunksColRef);
-
-    if (!chunkSnapshots.empty) {
-      const pageImageMap = new Map<number, { imageUrl: string; textContent?: string }>();
-      
-      chunkSnapshots.forEach(cDoc => {
-        const cData = cDoc.data();
-        if (cData) {
-          // Format 1: Multi-page array chunk { pages: [{ pageNumber, imageUrl, ... }] }
-          if (Array.isArray(cData.pages)) {
-            cData.pages.forEach((item: any) => {
-              if (item.pageNumber && item.imageUrl) {
-                pageImageMap.set(item.pageNumber, {
-                  imageUrl: item.imageUrl,
-                  textContent: item.textContent
-                });
-              }
-            });
+      if (!chunkSnapshots.empty) {
+        const pageImageMap = new Map<number, { imageUrl: string; textContent?: string }>();
+        
+        chunkSnapshots.forEach(cDoc => {
+          const cData = cDoc.data();
+          if (cData) {
+            if (Array.isArray(cData.pages)) {
+              cData.pages.forEach((item: any) => {
+                if (item.pageNumber && item.imageUrl) {
+                  pageImageMap.set(item.pageNumber, {
+                    imageUrl: item.imageUrl,
+                    textContent: item.textContent
+                  });
+                }
+              });
+            }
+            if (cData.pageNumber && cData.imageUrl) {
+              pageImageMap.set(cData.pageNumber, {
+                imageUrl: cData.imageUrl,
+                textContent: cData.textContent
+              });
+            }
           }
-          // Format 2: Single page chunk { pageNumber, imageUrl }
-          if (cData.pageNumber && cData.imageUrl) {
-            pageImageMap.set(cData.pageNumber, {
-              imageUrl: cData.imageUrl,
-              textContent: cData.textContent
-            });
-          }
-        }
-      });
-
-      if (pageImageMap.size > 0) {
-        const fullyHydratedPages = material.pages.map(p => {
-          const chunkData = pageImageMap.get(p.pageNumber);
-          return {
-            ...p,
-            imageUrl: chunkData?.imageUrl || p.imageUrl || '',
-            textContent: chunkData?.textContent || p.textContent || ''
-          };
         });
 
-        const coverImage = fullyHydratedPages[0]?.imageUrl || material.coverImage || '';
+        if (pageImageMap.size > 0) {
+          const fullyHydratedPages = material.pages.map(p => {
+            const chunkData = pageImageMap.get(p.pageNumber);
+            return {
+              ...p,
+              imageUrl: chunkData?.imageUrl || p.imageUrl || '',
+              textContent: chunkData?.textContent || p.textContent || ''
+            };
+          });
 
-        const updatedMaterial: TeachingMaterial = {
-          ...material,
-          coverImage,
-          pages: fullyHydratedPages
-        };
+          const coverImage = fullyHydratedPages[0]?.imageUrl || material.coverImage || '';
 
-        // Cache into local IndexedDB for future instant loads
-        try {
-          const idb = await openDB();
-          const tx = idb.transaction(STORE_NAME, 'readwrite');
-          tx.objectStore(STORE_NAME).put(updatedMaterial);
-        } catch (err) {
-          console.warn('IDB cache note on hydrate:', err);
+          const updatedMaterial: TeachingMaterial = {
+            ...material,
+            coverImage,
+            pages: fullyHydratedPages
+          };
+
+          // Cache into local IndexedDB for future instant loads
+          try {
+            const idb = await openDB();
+            const tx = idb.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put(updatedMaterial);
+          } catch (err) {
+            console.warn('IDB cache note on hydrate:', err);
+          }
+
+          return updatedMaterial;
         }
+      }
+    } catch (e) {
+      console.warn('Error hydrating material page chunks from Firestore:', e);
+    }
+  }
 
-        return updatedMaterial;
+  // 4. Try fetching from Firebase Storage Manifest
+  try {
+    const manifestPath = `materials/manifests/${material.id}/manifest.json`;
+    const fileRef = storageRef(storage, manifestPath);
+    const downloadUrl = await getDownloadURL(fileRef);
+    if (downloadUrl) {
+      const resp = await fetch(downloadUrl);
+      if (resp.ok) {
+        const manifestData = await resp.json();
+        if (manifestData && Array.isArray(manifestData.pages) && manifestData.pages.length > 0) {
+          const updatedMaterial: TeachingMaterial = {
+            ...material,
+            ...manifestData,
+            coverImage: manifestData.coverImage || manifestData.pages[0]?.imageUrl || material.coverImage || '',
+            pages: manifestData.pages
+          };
+
+          try {
+            const idb = await openDB();
+            const tx = idb.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put(updatedMaterial);
+          } catch {}
+
+          return updatedMaterial;
+        }
       }
     }
-  } catch (e) {
-    console.warn('Error hydrating material page chunks from Firestore:', e);
+  } catch (manifestErr) {
+    // Normal if not present
   }
 
   return material;
 }
 
 /**
- * Get all materials (combining Presets + Local IndexedDB + Cloud Firestore, filtering deleted)
- * Performs intelligent two-way synchronization between Cloud Firestore & IndexedDB
+ * Get all materials (combining Presets + Local IndexedDB + Cloud Firestore + Firebase Storage CDN)
+ * Performs intelligent cross-device synchronization for both Email and Google Logins
  */
 export async function getAllTeachingMaterials(customUserId?: string): Promise<TeachingMaterial[]> {
   const map = new Map<string, TeachingMaterial>();
@@ -406,99 +507,158 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
     console.warn('IndexedDB read note:', e);
   }
 
-  // 3. Sync from Cloud Firestore if authenticated (cross-device synchronization)
+  // 3. Sync from Cloud Firestore & Firebase Storage
   const currentUser = await getCurrentAuthUser();
   if (currentUser?.uid && typeof localStorage !== 'undefined') {
     try {
       localStorage.setItem('tutorflow_last_tutor_uid', currentUser.uid);
+      if (currentUser.email) {
+        localStorage.setItem('tutorflow_user_email', currentUser.email);
+      }
     } catch {}
   }
+
   const storedUid = typeof localStorage !== 'undefined' 
     ? (localStorage.getItem('tutorflow_last_tutor_uid') || localStorage.getItem('tutorflow_tutor_uid') || localStorage.getItem('tutorflow_tutor_id'))
     : null;
+  const userEmail = currentUser?.email || getStoredUserEmail();
+  const cleanEmailKey = getCleanEmailKey(userEmail);
   const targetUid = customUserId || currentUser?.uid || storedUid;
 
-  if (targetUid) {
+  const candidateUids = new Set<string>();
+  if (targetUid) candidateUids.add(targetUid);
+
+  // If email is available, fetch all UIDs linked to this email (resolves Email Login vs Google Login UIDs)
+  if (cleanEmailKey) {
     try {
-      const matColRef = collection(db, `users/${targetUid}/materials`);
-      const snapshot = await getDocs(matColRef);
-      const firestoreMaterialIds = new Set<string>();
-
-      const firestoreItems: TeachingMaterial[] = [];
-
-      snapshot.forEach(docSnap => {
-        const data = docSnap.data() as TeachingMaterial;
-        if (data && data.id && !deletedIds.has(data.id)) {
-          firestoreMaterialIds.add(data.id);
-          const existing = map.get(data.id);
-          
-          let finalPages = data.pages || [];
-          if (existing && existing.pages && existing.pages.length > 0) {
-            finalPages = (data.pages || []).map((dp, idx) => {
-              const existingPage = existing.pages[idx] || existing.pages.find(p => p.pageNumber === dp.pageNumber);
-              const firestoreUrl = dp.imageUrl && dp.imageUrl.startsWith('http') ? dp.imageUrl : '';
-              const localUrl = (existingPage?.imageUrl && existingPage.imageUrl.length > 50) ? existingPage.imageUrl : '';
-              return {
-                ...dp,
-                imageUrl: firestoreUrl || localUrl || dp.imageUrl || ''
-              };
-            });
-          }
-
-          const coverImage = (data.coverImage && data.coverImage.length > 30)
-            ? data.coverImage
-            : (existing?.coverImage || finalPages[0]?.imageUrl || '');
-
-          const mediaFiles = (data.mediaFiles && data.mediaFiles.length > 0)
-            ? data.mediaFiles
-            : (existing?.mediaFiles || []);
-
-          const merged: TeachingMaterial = {
-            ...(existing || {}),
-            ...data,
-            coverImage,
-            pages: finalPages,
-            mediaFiles
-          };
-
-          map.set(data.id, merged);
-          firestoreItems.push(merged);
-        }
-      });
-
-      // Update local IndexedDB with all items fetched from Firestore
-      if (firestoreItems.length > 0) {
-        try {
-          const idb = await openDB();
-          const tx = idb.transaction(STORE_NAME, 'readwrite');
-          const store = tx.objectStore(STORE_NAME);
-          firestoreItems.forEach(item => {
-            store.put(item);
+      const emailDocRef = doc(db, 'user_emails', cleanEmailKey);
+      const emailDocSnap = await getDoc(emailDocRef);
+      if (emailDocSnap.exists()) {
+        const eData = emailDocSnap.data();
+        if (Array.isArray(eData.uids)) {
+          eData.uids.forEach((u: string) => {
+            if (u) candidateUids.add(u);
           });
-        } catch (idbErr) {
-          console.warn('IDB sync-write note:', idbErr);
         }
+        if (eData.lastUid) candidateUids.add(eData.lastUid);
       }
-
-      // Background Auto-Sync: If user uploaded custom books while offline or in local IndexedDB
-      // that are NOT in Firestore yet, push them to Firestore automatically!
-      const unSyncedLocalItems = localItems.filter(
-        item => !item.isPreset && !firestoreMaterialIds.has(item.id) && !deletedIds.has(item.id)
-      );
-
-      if (unSyncedLocalItems.length > 0) {
-        setTimeout(() => {
-          unSyncedLocalItems.forEach(item => {
-            saveTeachingMaterial(item).catch(syncErr => {
-              console.warn('Auto-sync un-synced material note:', syncErr);
-            });
-          });
-        }, 1000);
-      }
-
-    } catch (e) {
-      console.warn('Firestore materials fetch note:', e);
+    } catch (emailLookupErr) {
+      console.warn('Email lookup note:', emailLookupErr);
     }
+  }
+
+  const firestoreMaterialIds = new Set<string>();
+  const firestoreItems: TeachingMaterial[] = [];
+
+  // Helper to merge fetched items into map
+  const processFetchedMaterial = (data: any) => {
+    if (data && data.id && !deletedIds.has(data.id)) {
+      firestoreMaterialIds.add(data.id);
+      const existing = map.get(data.id);
+      
+      let finalPages = data.pages || [];
+      if (existing && existing.pages && existing.pages.length > 0) {
+        finalPages = (data.pages || []).map((dp: any, idx: number) => {
+          const existingPage = existing.pages[idx] || existing.pages.find(p => p.pageNumber === dp.pageNumber);
+          const firestoreUrl = dp.imageUrl && dp.imageUrl.startsWith('http') ? dp.imageUrl : '';
+          const localUrl = (existingPage?.imageUrl && (existingPage.imageUrl.startsWith('http') || existingPage.imageUrl.length > 50)) ? existingPage.imageUrl : '';
+          return {
+            ...dp,
+            imageUrl: firestoreUrl || localUrl || dp.imageUrl || ''
+          };
+        });
+      }
+
+      const coverImage = (data.coverImage && data.coverImage.length > 30)
+        ? data.coverImage
+        : (existing?.coverImage || finalPages[0]?.imageUrl || '');
+
+      const mediaFiles = (data.mediaFiles && data.mediaFiles.length > 0)
+        ? data.mediaFiles
+        : (existing?.mediaFiles || []);
+
+      const merged: TeachingMaterial = {
+        ...(existing || {}),
+        ...data,
+        coverImage,
+        pages: finalPages,
+        mediaFiles
+      };
+
+      map.set(data.id, merged);
+      firestoreItems.push(merged);
+    }
+  };
+
+  // A. Query all candidate user subcollections
+  for (const uid of Array.from(candidateUids)) {
+    try {
+      const matColRef = collection(db, `users/${uid}/materials`);
+      const snapshot = await getDocs(matColRef);
+      snapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
+    } catch (uidFetchErr) {
+      console.warn(`Firestore uid ${uid} fetch note:`, uidFetchErr);
+    }
+  }
+
+  // B. Query email_materials collection if email exists
+  if (cleanEmailKey) {
+    try {
+      const emailMatColRef = collection(db, `email_materials/${cleanEmailKey}/materials`);
+      const emailSnapshot = await getDocs(emailMatColRef);
+      emailSnapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
+    } catch (eErr) {
+      console.warn('Email materials collection fetch note:', eErr);
+    }
+  }
+
+  // C. Query shared_materials backup collection
+  try {
+    const sharedColRef = collection(db, 'shared_materials');
+    const sharedSnapshot = await getDocs(sharedColRef);
+    sharedSnapshot.forEach(docSnap => {
+      const data = docSnap.data();
+      // Match by ownerUid or ownerEmail or if user is owner
+      if (
+        (targetUid && data.ownerUid === targetUid) ||
+        (userEmail && data.ownerEmail && data.ownerEmail.toLowerCase() === userEmail.toLowerCase()) ||
+        (candidateUids.size > 0 && candidateUids.has(data.ownerUid))
+      ) {
+        processFetchedMaterial(data);
+      }
+    });
+  } catch (sErr) {
+    console.warn('Shared materials fetch note:', sErr);
+  }
+
+  // Update local IndexedDB with all items fetched from Cloud
+  if (firestoreItems.length > 0) {
+    try {
+      const idb = await openDB();
+      const tx = idb.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      firestoreItems.forEach(item => {
+        store.put(item);
+      });
+    } catch (idbErr) {
+      console.warn('IDB sync-write note:', idbErr);
+    }
+  }
+
+  // Background Auto-Sync: If user uploaded custom books while offline or in local IndexedDB
+  // that are NOT in Firestore/Storage yet, push them to Firebase automatically!
+  const unSyncedLocalItems = localItems.filter(
+    item => !item.isPreset && !firestoreMaterialIds.has(item.id) && !deletedIds.has(item.id)
+  );
+
+  if (unSyncedLocalItems.length > 0 && (currentUser || targetUid)) {
+    setTimeout(() => {
+      unSyncedLocalItems.forEach(item => {
+        saveTeachingMaterial(item).catch(syncErr => {
+          console.warn('Auto-sync un-synced material note:', syncErr);
+        });
+      });
+    }, 1000);
   }
 
   return Array.from(map.values());
@@ -519,7 +679,6 @@ export async function saveTeachingMaterial(
   material: TeachingMaterial,
   onProgress?: ((progress: FileProcessingProgress) => void) | ((statusText: string) => void)
 ): Promise<void> {
-  // Helper to safely report progress whether caller expects string or FileProcessingProgress
   const reportProgress = (
     stage: 'reading' | 'rendering' | 'compressing' | 'analyzing' | 'uploading' | 'finalizing',
     stageLabel: string,
@@ -548,6 +707,9 @@ export async function saveTeachingMaterial(
 
   let cleanMaterial: TeachingMaterial = { ...material };
   const currentUser = await getCurrentAuthUser();
+  const userEmail = currentUser?.email || getStoredUserEmail();
+  const cleanEmailKey = getCleanEmailKey(userEmail);
+  const effectiveUserId = currentUser?.uid || (typeof localStorage !== 'undefined' ? localStorage.getItem('tutorflow_last_tutor_uid') : null) || 'anonymous';
 
   const sanitizedPdfData = (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.length > 0)
     ? cleanMaterial.pdfData
@@ -589,7 +751,7 @@ export async function saveTeachingMaterial(
   // 2. Upload images to Firebase Storage (with high-res CDN URL preservation)
   let finalPages = cleanMaterial.pages ? [...cleanMaterial.pages] : [];
 
-  if (currentUser && cleanMaterial.pages && cleanMaterial.pages.length > 0) {
+  if (cleanMaterial.pages && cleanMaterial.pages.length > 0) {
     const pagesNeedingUpload = cleanMaterial.pages.some(
       p => (p.blob || (p.imageUrl && !p.imageUrl.startsWith('http') && p.imageUrl.length > 50))
     );
@@ -601,7 +763,7 @@ export async function saveTeachingMaterial(
         let storageFailures = 0;
         let isStorageAvailable = true;
 
-        reportProgress('uploading', 'Đồng bộ Đám mây', 30, `Đang đồng bộ ${totalPages} trang sách lên máy chủ...`, `Đang kiểm tra & đồng bộ ${totalPages} trang sách lên đám mây...`);
+        reportProgress('uploading', 'Đồng bộ Storage', 30, `Đang đồng bộ ${totalPages} trang sách lên Firebase Storage...`, `Đang kiểm tra & đồng bộ ${totalPages} trang sách lên đám mây...`);
 
         const uploadedPages = await mapConcurrent(
           cleanMaterial.pages,
@@ -613,16 +775,15 @@ export async function saveTeachingMaterial(
               }
 
               if (page.blob || (page.imageUrl && !page.imageUrl.startsWith('http') && page.imageUrl.length > 50)) {
-                const downloadUrl = await uploadPageImageToStorage(currentUser.uid, cleanMaterial.id, page);
+                const downloadUrl = await uploadPageImageToStorage(effectiveUserId, cleanMaterial.id, page);
                 
-                // If returned valid HTTP URL
                 if (downloadUrl && downloadUrl.startsWith('http')) {
                   storageFailures = 0;
                   uploadedCount++;
                   const syncPercent = Math.min(80, Math.round(30 + (uploadedCount / totalPages) * 50));
                   reportProgress(
                     'uploading', 
-                    'Đồng bộ Đám mây', 
+                    'Đồng bộ Storage', 
                     syncPercent, 
                     `Đang đồng bộ trang sách (${uploadedCount}/${totalPages})...`, 
                     `Đang đồng bộ trang sách (${uploadedCount}/${totalPages})...`
@@ -665,20 +826,20 @@ export async function saveTeachingMaterial(
     }
   }
 
-  // 2b. Upload media files (Audio/Video) to Firebase Storage if needed
-  if (currentUser && cleanMaterial.mediaFiles && cleanMaterial.mediaFiles.length > 0) {
+  // 2b. Upload media files (Audio/Video) to Firebase Storage
+  if (cleanMaterial.mediaFiles && cleanMaterial.mediaFiles.length > 0) {
     const mediaNeedingUpload = cleanMaterial.mediaFiles.some(
       m => (m.blob || (m.fileData && !m.url && m.fileData.startsWith('data:')))
     );
 
     if (mediaNeedingUpload) {
-      reportProgress('uploading', 'Tải tệp Media', 82, 'Đang tải tệp âm thanh / video bài giảng...', 'Đang tải tệp âm thanh/video bài giảng...');
+      reportProgress('uploading', 'Tải tệp Media', 82, 'Đang tải tệp âm thanh / video bài giảng lên Storage...', 'Đang tải tệp âm thanh/video bài giảng...');
       try {
         const uploadedMedia = await Promise.all(
           cleanMaterial.mediaFiles.map(async (item) => {
             try {
               if (item.blob || (item.fileData && !item.url && item.fileData.startsWith('data:'))) {
-                const downloadUrl = await uploadMediaItemToStorage(currentUser.uid, cleanMaterial.id, item);
+                const downloadUrl = await uploadMediaItemToStorage(effectiveUserId, cleanMaterial.id, item);
                 return {
                   ...item,
                   url: downloadUrl || item.url || '',
@@ -698,16 +859,16 @@ export async function saveTeachingMaterial(
     }
   }
 
-  // 2c. Upload raw PDF Data to Firebase Storage if needed
+  // 2c. Upload raw PDF Data to Firebase Storage
   const hasRawPdf = cleanMaterial.pdfData && (
     (typeof cleanMaterial.pdfData === 'object' && 'size' in cleanMaterial.pdfData) ||
     (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('data:application/pdf'))
   );
-  if (currentUser && cleanMaterial.pdfData && hasRawPdf) {
-    reportProgress('uploading', 'Tải tệp PDF', 88, 'Đang đồng bộ tệp PDF gốc...', 'Đang tải tệp PDF gốc...');
+  if (cleanMaterial.pdfData && hasRawPdf) {
+    reportProgress('uploading', 'Tải tệp PDF', 88, 'Đang đồng bộ tệp PDF gốc lên Firebase Storage...', 'Đang tải tệp PDF gốc...');
     try {
       const pdfDownloadUrl = await uploadPdfToStorage(
-        currentUser.uid, 
+        effectiveUserId, 
         cleanMaterial.id, 
         cleanMaterial.pdfData,
         cleanMaterial.originalFileName
@@ -720,67 +881,68 @@ export async function saveTeachingMaterial(
     }
   }
 
-  // 3. Save to Cloud Firestore for permanent cross-device synchronization
-  if (currentUser) {
-    reportProgress('finalizing', 'Lưu trữ Đám mây', 92, 'Đang đồng bộ toàn bộ sách và các trang vào Firestore...', 'Đang đồng bộ dữ liệu với máy chủ đám mây...');
-    try {
-      const docRef = doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id);
+  // 2d. Upload Complete Book JSON Manifest to Firebase Storage for Universal Disaster Recovery
+  reportProgress('finalizing', 'Sao lưu Manifest', 90, 'Đang tạo bản sao lưu dữ liệu sách trên Firebase Storage...', 'Đang lưu bản sao lưu sách...');
+  const manifestUrl = await uploadManifestToStorage(cleanMaterial.id, cleanMaterial, cleanEmailKey);
 
-      const safePdfUrl = (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('http'))
-        ? cleanMaterial.pdfData
-        : undefined;
+  // 3. Save to Cloud Firestore for permanent multi-device synchronization
+  reportProgress('finalizing', 'Lưu trữ Đám mây', 93, 'Đang đồng bộ toàn bộ sách vào Firestore...', 'Đang đồng bộ dữ liệu với máy chủ đám mây...');
+  try {
+    const safePdfUrl = (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('http'))
+      ? cleanMaterial.pdfData
+      : undefined;
 
-      // Ensure coverImage is preserved (either HTTP CDN url or clean thumbnail)
-      const firstPageImg = finalPages[0]?.imageUrl || '';
-      const finalCoverImage = cleanMaterial.coverImage || firstPageImg || '';
+    const firstPageImg = finalPages[0]?.imageUrl || '';
+    const finalCoverImage = cleanMaterial.coverImage || firstPageImg || '';
 
-      // Main doc stores complete metadata, media files, and page metadata
-      const safeFirestoreData = {
-        ...cleanMaterial,
-        pdfData: safePdfUrl,
-        coverImage: finalCoverImage,
-        pages: (finalPages || []).map(p => ({
-          pageNumber: p.pageNumber,
-          title: p.title || '',
-          textContent: p.textContent || '',
-          summary: p.summary || '',
-          notes: p.notes || '',
-          width: p.width || 800,
-          height: p.height || 1130,
-          aspectRatio: p.aspectRatio || 0.707,
-          imageUrl: p.imageUrl && p.imageUrl.startsWith('http') ? p.imageUrl : '', // Direct CDN URL if available
-          fillableFields: p.fillableFields || []
-        })),
-        mediaFiles: (cleanMaterial.mediaFiles || []).map(m => ({
-          id: m.id,
-          title: m.title || '',
-          type: m.type || 'audio',
-          url: m.url || '',
-          fileName: m.fileName || '',
-          fileSize: m.fileSize || 0,
-          duration: m.duration || 0,
-          linkedPage: m.linkedPage || undefined,
-          description: m.description || '',
-          createdAt: m.createdAt || new Date().toISOString(),
-          subtitleFileName: m.subtitleFileName || undefined,
-          subtitleRawText: m.subtitleRawText || undefined,
-          subtitleCues: m.subtitleCues || []
-        })),
-        updatedAt: new Date().toISOString()
-      };
+    const safeFirestoreData = {
+      ...cleanMaterial,
+      pdfData: safePdfUrl,
+      coverImage: finalCoverImage,
+      manifestUrl: manifestUrl || undefined,
+      ownerUid: currentUser?.uid || effectiveUserId,
+      ownerEmail: userEmail || undefined,
+      pages: (finalPages || []).map(p => ({
+        pageNumber: p.pageNumber,
+        title: p.title || '',
+        textContent: p.textContent || '',
+        summary: p.summary || '',
+        notes: p.notes || '',
+        width: p.width || 800,
+        height: p.height || 1130,
+        aspectRatio: p.aspectRatio || 0.707,
+        imageUrl: p.imageUrl && p.imageUrl.startsWith('http') ? p.imageUrl : '',
+        fillableFields: p.fillableFields || []
+      })),
+      mediaFiles: (cleanMaterial.mediaFiles || []).map(m => ({
+        id: m.id,
+        title: m.title || '',
+        type: m.type || 'audio',
+        url: m.url || '',
+        fileName: m.fileName || '',
+        fileSize: m.fileSize || 0,
+        duration: m.duration || 0,
+        linkedPage: m.linkedPage || undefined,
+        description: m.description || '',
+        createdAt: m.createdAt || new Date().toISOString(),
+        subtitleFileName: m.subtitleFileName || undefined,
+        subtitleRawText: m.subtitleRawText || undefined,
+        subtitleCues: m.subtitleCues || []
+      })),
+      updatedAt: new Date().toISOString()
+    };
 
-      await setDoc(docRef, safeFirestoreData, { merge: true });
+    // A. Save to user's personal materials collection if logged in
+    if (currentUser?.uid) {
+      const userDocRef = doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id);
+      await setDoc(userDocRef, safeFirestoreData, { merge: true });
 
-      // 3b. Store ALL pages with base64 / offline images into Firestore chunks
-      // Chunks are grouped into bundles of PAGES_PER_CHUNK (3 pages) to stay well under 300KB
+      // Save base64 chunk bundles if any
       const pagesNeedingChunkSync = finalPages.filter(
         p => p.imageUrl && !p.imageUrl.startsWith('http') && p.imageUrl.length > 50
       );
 
       if (pagesNeedingChunkSync.length > 0) {
-        reportProgress('finalizing', 'Lưu mảnh trang', 95, `Đang đồng bộ ${pagesNeedingChunkSync.length} trang sách vào bộ nhớ đám mây dự phòng...`, 'Đang lưu các trang sách vào cơ sở dữ liệu đám mây...');
-        
-        // Group pages into bundles
         const chunkBundles: { chunkId: string; pages: any[] }[] = [];
         for (let i = 0; i < pagesNeedingChunkSync.length; i += PAGES_PER_CHUNK) {
           const slice = pagesNeedingChunkSync.slice(i, i + PAGES_PER_CHUNK);
@@ -796,7 +958,6 @@ export async function saveTeachingMaterial(
           });
         }
 
-        // Save ALL chunks in parallel with concurrency 4
         await mapConcurrent(chunkBundles, 4, async (bundle) => {
           try {
             const chunkDocRef = doc(db, `users/${currentUser.uid}/materials/${cleanMaterial.id}/chunks`, bundle.chunkId);
@@ -810,26 +971,50 @@ export async function saveTeachingMaterial(
           }
         });
       }
-
-      // Update local IndexedDB with final hydrated data
-      try {
-        const idb = await openDB();
-        const tx = idb.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).put({
-          ...cleanMaterial,
-          coverImage: finalCoverImage,
-          pages: finalPages.map(p => ({ ...p, blob: undefined }))
-        });
-      } catch {
-        // ignore IDB post-save warning
-      }
-
-    } catch (e) {
-      console.warn('Firestore material cloud save note:', e);
     }
+
+    // B. Save to universal shared_materials backup collection
+    try {
+      const sharedDocRef = doc(db, 'shared_materials', cleanMaterial.id);
+      await setDoc(sharedDocRef, safeFirestoreData, { merge: true });
+    } catch (sErr) {
+      console.warn('Error writing to shared_materials:', sErr);
+    }
+
+    // C. Save to email_materials collection & link email-to-UID
+    if (cleanEmailKey) {
+      try {
+        const emailDocRef = doc(db, `email_materials/${cleanEmailKey}/materials`, cleanMaterial.id);
+        await setDoc(emailDocRef, safeFirestoreData, { merge: true });
+
+        const emailRegistryRef = doc(db, 'user_emails', cleanEmailKey);
+        await setDoc(emailRegistryRef, {
+          email: userEmail,
+          uids: currentUser?.uid ? arrayUnion(currentUser.uid) : [],
+          lastUid: currentUser?.uid || effectiveUserId,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (eErr) {
+        console.warn('Error writing to email_materials/registry:', eErr);
+      }
+    }
+
+    // Update local IndexedDB with final hydrated data
+    try {
+      const idb = await openDB();
+      const tx = idb.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put({
+        ...cleanMaterial,
+        coverImage: finalCoverImage,
+        pages: finalPages.map(p => ({ ...p, blob: undefined }))
+      });
+    } catch {}
+
+  } catch (e) {
+    console.warn('Firestore material cloud save note:', e);
   }
 
-  reportProgress('finalizing', 'Hoàn tất', 100, 'Đã hoàn tất đồng bộ sách!', 'Đã lưu giáo trình thành công!');
+  reportProgress('finalizing', 'Hoàn tất', 100, 'Đã hoàn tất đồng bộ sách trên toàn bộ thiết bị!', 'Đã lưu và đồng bộ giáo trình thành công!');
 }
 
 /**
@@ -853,9 +1038,7 @@ export async function saveMaterialLastReadPage(materialId: string, lastReadPage:
         store.put(item);
       }
     };
-  } catch (e) {
-    // Ignore offline/idb warnings
-  }
+  } catch (e) {}
 
   // 2. Quick merge update to Firestore
   const currentUser = await getCurrentAuthUser();
@@ -866,9 +1049,7 @@ export async function saveMaterialLastReadPage(materialId: string, lastReadPage:
         lastReadPage, 
         updatedAt: new Date().toISOString() 
       }, { merge: true });
-    } catch (e) {
-      // Ignore background sync error
-    }
+    } catch (e) {}
   }
 }
 
@@ -901,9 +1082,7 @@ export async function saveMaterialReadingState(materialId: string, updates: Part
         store.put(item);
       }
     };
-  } catch (e) {
-    // Ignore offline/idb warnings
-  }
+  } catch (e) {}
 
   // 2. Update Firestore document (merge: true)
   const currentUser = await getCurrentAuthUser();
@@ -911,27 +1090,21 @@ export async function saveMaterialReadingState(materialId: string, updates: Part
     try {
       const docRef = doc(db, `users/${currentUser.uid}/materials`, materialId);
       await setDoc(docRef, cleanUpdates, { merge: true });
-    } catch (e) {
-      // Ignore background sync error
-    }
+    } catch (e) {}
   }
 }
 
 // Delete material across local IndexedDB, Cloud Firestore, and Firebase Storage
 export async function deleteTeachingMaterial(id: string): Promise<void> {
-  // Mark as deleted in persistent blacklist
   markMaterialAsDeleted(id);
 
-  // Clear all localStorage state related to this material ID
   try {
     localStorage.removeItem(`flipbook_annotations_${id}`);
     localStorage.removeItem(`flipbook_bookmarks_${id}`);
     localStorage.removeItem(`flipbook_answers_${id}`);
     localStorage.removeItem(`flipbook_progress_${id}`);
     localStorage.removeItem(`flipbook_custom_blanks_${id}`);
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
 
   // 1. Remove from IndexedDB
   try {
@@ -947,8 +1120,11 @@ export async function deleteTeachingMaterial(id: string): Promise<void> {
     console.warn('IndexedDB delete note:', e);
   }
 
-  // 2. Remove from Firestore (main doc + chunks subcollection) and Firebase Storage
+  // 2. Remove from Firestore and Storage
   const currentUser = await getCurrentAuthUser();
+  const userEmail = currentUser?.email || getStoredUserEmail();
+  const cleanEmailKey = getCleanEmailKey(userEmail);
+
   if (currentUser) {
     try {
       const docRef = doc(db, `users/${currentUser.uid}/materials`, id);
@@ -964,14 +1140,25 @@ export async function deleteTeachingMaterial(id: string): Promise<void> {
     } catch (e) {
       console.warn('Firestore material delete note:', e);
     }
+  }
 
-    // 3. Clean up Firebase Storage files for this material
+  // Clean shared and email collections
+  try {
+    await deleteDoc(doc(db, 'shared_materials', id));
+  } catch {}
+
+  if (cleanEmailKey) {
     try {
-      const materialFolderRef = storageRef(storage, `materials/${currentUser.uid}/${id}`);
-      const fileList = await listAll(materialFolderRef);
-      await Promise.all(fileList.items.map(itemRef => deleteObject(itemRef).catch(() => {})));
-    } catch (storageErr) {
-      console.warn('Storage cleanup note on delete:', storageErr);
-    }
+      await deleteDoc(doc(db, `email_materials/${cleanEmailKey}/materials`, id));
+    } catch {}
+  }
+
+  // Clean up Firebase Storage files
+  try {
+    const materialFolderRef = storageRef(storage, `materials/${id}`);
+    const fileList = await listAll(materialFolderRef);
+    await Promise.all(fileList.items.map(itemRef => deleteObject(itemRef).catch(() => {})));
+  } catch (storageErr) {
+    console.warn('Storage cleanup note on delete:', storageErr);
   }
 }

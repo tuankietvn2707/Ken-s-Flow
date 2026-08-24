@@ -16,7 +16,10 @@ import { FlipbookViewer } from './FlipbookViewer';
 import { VideoSubtitleModal } from './VideoSubtitleModal';
 import { updateBookDocumentMeta } from './dynamicBookFavicon';
 import { auth, googleProvider } from '../../firebase';
-import { onAuthStateChanged, signInWithPopup, User } from 'firebase/auth';
+import { 
+  onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword, 
+  createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, User 
+} from 'firebase/auth';
 import { toast } from 'sonner';
 
 interface CurriculumMaterialManagerProps {
@@ -93,6 +96,14 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   // Assign Student Modal
   const [assigningMaterial, setAssigningMaterial] = useState<TeachingMaterial | null>(null);
 
+  // Cloud Sync & Auth Modal State (Supports Email/Password & Google)
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
+  const [authEmail, setAuthEmail] = useState<string>('');
+  const [authPassword, setAuthPassword] = useState<string>('');
+  const [authConfirmPassword, setAuthConfirmPassword] = useState<string>('');
+  const [isAuthSubmitting, setIsAuthSubmitting] = useState<boolean>(false);
+
   // Load materials
   const loadMaterials = async () => {
     setLoading(true);
@@ -122,6 +133,9 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       if (user?.uid) {
         try {
           localStorage.setItem('tutorflow_last_tutor_uid', user.uid);
+          if (user.email) {
+            localStorage.setItem('tutorflow_user_email', user.email);
+          }
         } catch {}
       }
       loadMaterials();
@@ -132,7 +146,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   // Manual cloud refresh & force two-way sync
   const handleManualSync = async () => {
     setIsSyncingCloud(true);
-    const syncToast = toast.loading('Đang đồng bộ dữ liệu giáo trình với đám mây...');
+    const syncToast = toast.loading('Đang đồng bộ dữ liệu giáo trình với đám mây & Storage...');
     try {
       await loadMaterials();
       toast.success('✨ Đã đồng bộ tất cả sách lên đám mây thành công!', { id: syncToast });
@@ -144,20 +158,134 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
     }
   };
 
-  // Quick Google Sign-In for Cross-Device Sync
+  // Google Sign-In
   const handleGoogleSignIn = async () => {
+    setIsAuthSubmitting(true);
     try {
       const res = await signInWithPopup(auth, googleProvider);
       if (res.user?.uid) {
         try {
           localStorage.setItem('tutorflow_last_tutor_uid', res.user.uid);
+          if (res.user.email) {
+            localStorage.setItem('tutorflow_user_email', res.user.email);
+          }
         } catch {}
       }
-      toast.success('Đăng nhập thành công! Đang đồng bộ sách từ đám mây...');
+      setIsAuthModalOpen(false);
+      toast.success('✨ Đăng nhập Google thành công! Đang đồng bộ sách từ đám mây...');
       await loadMaterials();
     } catch (err: any) {
       console.error('Google Sign In error:', err);
       toast.error('Đăng nhập không thành công. Hãy thử lại!');
+    } finally {
+      setIsAuthSubmitting(false);
+    }
+  };
+
+  // Email & Password Sign-In
+  const handleEmailSignIn = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!authEmail.trim() || !authPassword.trim()) {
+      toast.error('Vui lòng nhập đầy đủ Email và Mật khẩu');
+      return;
+    }
+    setIsAuthSubmitting(true);
+    try {
+      const res = await signInWithEmailAndPassword(auth, authEmail.trim(), authPassword);
+      if (res.user?.uid) {
+        try {
+          localStorage.setItem('tutorflow_last_tutor_uid', res.user.uid);
+          if (res.user.email) {
+            localStorage.setItem('tutorflow_user_email', res.user.email);
+          }
+        } catch {}
+      }
+      setIsAuthModalOpen(false);
+      toast.success('✨ Đăng nhập thành công! Đang đồng bộ sách từ đám mây...');
+      await loadMaterials();
+    } catch (err: any) {
+      console.error('Email sign in error:', err);
+      if (err?.code === 'auth/user-not-found' || err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential') {
+        toast.error('Email hoặc mật khẩu không chính xác');
+      } else {
+        toast.error('Đăng nhập thất bại: ' + (err?.message || 'Vui lòng kiểm tra lại'));
+      }
+    } finally {
+      setIsAuthSubmitting(false);
+    }
+  };
+
+  // Email & Password Sign-Up
+  const handleEmailSignUp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!authEmail.trim() || !authPassword.trim()) {
+      toast.error('Vui lòng nhập Email và Mật khẩu');
+      return;
+    }
+    if (authPassword.length < 6) {
+      toast.error('Mật khẩu cần tối thiểu 6 ký tự');
+      return;
+    }
+    if (authPassword !== authConfirmPassword) {
+      toast.error('Mật khẩu xác nhận không khớp');
+      return;
+    }
+    setIsAuthSubmitting(true);
+    try {
+      const res = await createUserWithEmailAndPassword(auth, authEmail.trim(), authPassword);
+      if (res.user?.uid) {
+        try {
+          localStorage.setItem('tutorflow_last_tutor_uid', res.user.uid);
+          if (res.user.email) {
+            localStorage.setItem('tutorflow_user_email', res.user.email);
+          }
+        } catch {}
+      }
+      setIsAuthModalOpen(false);
+      toast.success('🎉 Tạo tài khoản thành công! Toàn bộ sách đã được liên kết.');
+      await loadMaterials();
+    } catch (err: any) {
+      console.error('Email sign up error:', err);
+      if (err?.code === 'auth/email-already-in-use') {
+        toast.error('Email này đã được đăng ký. Vui lòng chọn Đăng nhập!');
+        setAuthMode('signin');
+      } else {
+        toast.error('Đăng ký thất bại: ' + (err?.message || 'Vui lòng kiểm tra lại'));
+      }
+    } finally {
+      setIsAuthSubmitting(false);
+    }
+  };
+
+  // Forgot Password
+  const handlePasswordReset = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!authEmail.trim()) {
+      toast.error('Vui lòng nhập địa chỉ Email của bạn');
+      return;
+    }
+    setIsAuthSubmitting(true);
+    try {
+      await sendPasswordResetEmail(auth, authEmail.trim());
+      toast.success('Đã gửi email đặt lại mật khẩu! Vui lòng kiểm tra hộp thư.');
+      setAuthMode('signin');
+    } catch (err: any) {
+      console.error('Password reset error:', err);
+      toast.error('Không thể gửi email đặt lại mật khẩu: ' + (err?.message || 'Thử lại sau'));
+    } finally {
+      setIsAuthSubmitting(false);
+    }
+  };
+
+  // Sign Out
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      toast.success('Đã đăng xuất tài khoản.');
+      setIsAuthModalOpen(false);
+      await loadMaterials();
+    } catch (err) {
+      console.error('Sign out error:', err);
     }
   };
 
@@ -722,10 +850,14 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {authUser ? (
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
-                  <Cloud className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="truncate max-w-[140px]">{authUser.email}</span>
-                </div>
+                <button
+                  onClick={() => setIsAuthModalOpen(true)}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 cursor-pointer transition-all active:scale-95"
+                  title="Xem tài khoản đồng bộ"
+                >
+                  <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="truncate max-w-[100px] sm:max-w-[150px]">{authUser.email || 'Đã kết nối'}</span>
+                </button>
                 <button
                   onClick={handleManualSync}
                   disabled={isSyncingCloud}
@@ -738,9 +870,12 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
               </div>
             ) : (
               <button
-                onClick={handleGoogleSignIn}
+                onClick={() => {
+                  setAuthMode('signin');
+                  setIsAuthModalOpen(true);
+                }}
                 className="flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs border border-amber-200 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-                title="Đăng nhập Google để đồng bộ sách qua mọi thiết bị"
+                title="Đăng nhập (Email hoặc Google) để đồng bộ sách qua mọi thiết bị"
               >
                 <Cloud className="w-3.5 h-3.5 text-amber-600" />
                 <span className="hidden sm:inline">Đăng nhập đồng bộ</span>
@@ -775,17 +910,22 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                   <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Chưa kết nối</span>
                 </h4>
                 <p className="text-[11px] sm:text-xs text-slate-600 font-medium mt-0.5 leading-relaxed">
-                  Đăng nhập cùng tài khoản Google bạn dùng trên máy tính để tự động tải về đầy đủ các sách đã thêm.
+                  Đăng nhập bằng <strong>Email hoặc Google</strong> cùng tài khoản trên máy tính để tự động tải về đầy đủ các sách đã thêm.
                 </p>
               </div>
             </div>
-            <button
-              onClick={handleGoogleSignIn}
-              className="w-full sm:w-auto px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs sm:text-sm border-2 border-sky-600 border-b-[3px] border-b-sky-700 active:border-b-[2px] active:translate-y-[1px] shadow-md shadow-sky-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Cloud className="w-4 h-4" />
-              <span>Đăng nhập Google để đồng bộ</span>
-            </button>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <button
+                onClick={() => {
+                  setAuthMode('signin');
+                  setIsAuthModalOpen(true);
+                }}
+                className="flex-1 sm:flex-initial px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs sm:text-sm border-2 border-sky-600 border-b-[3px] border-b-sky-700 active:border-b-[2px] active:translate-y-[1px] shadow-md shadow-sky-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
+              >
+                <Cloud className="w-4 h-4" />
+                <span>Đăng nhập để đồng bộ</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -1798,6 +1938,211 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
           }}
         />
       )}
+
+      {/* CLOUD SYNC & AUTH MODAL */}
+      <AnimatePresence>
+        {isAuthModalOpen && (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-md">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              className="bg-white rounded-3xl p-5 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden relative"
+            >
+              <button
+                onClick={() => setIsAuthModalOpen(false)}
+                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer transition-all"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              {authUser ? (
+                <div>
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0">
+                      <Cloud className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-black text-slate-900">Đã kết nối đám mây</h3>
+                      <p className="text-xs text-slate-500 font-medium">Kho tài liệu đang được đồng bộ tự động</p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 mb-5 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500 font-medium">Tài khoản:</span>
+                      <span className="font-bold text-slate-800 truncate max-w-[200px]">{authUser.email || 'Ẩn danh'}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500 font-medium">Mã định danh (UID):</span>
+                      <span className="font-mono text-[11px] text-slate-600 truncate max-w-[180px]">{authUser.uid}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200/80">
+                      <span className="text-slate-500 font-medium">Trạng thái Storage:</span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black flex items-center gap-1">
+                        <Check className="w-3 h-3 stroke-[3]" /> Sẵn sàng
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <button
+                      onClick={handleManualSync}
+                      disabled={isSyncingCloud}
+                      className="w-full py-3 px-4 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs sm:text-sm border-2 border-sky-600 border-b-[3px] border-b-sky-700 active:border-b-[2px] active:translate-y-[1px] shadow-md shadow-sky-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    >
+                      <RefreshCw className={`w-4 h-4 ${isSyncingCloud ? 'animate-spin' : ''}`} />
+                      <span>Đồng bộ ngay bây giờ</span>
+                    </button>
+                    <button
+                      onClick={handleSignOut}
+                      className="w-full py-2.5 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200 transition-all cursor-pointer"
+                    >
+                      Đăng xuất tài khoản
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 border border-sky-200 flex items-center justify-center shrink-0">
+                      <Cloud className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-black text-slate-900">
+                        {authMode === 'signin' && 'Đăng nhập Đồng bộ'}
+                        {authMode === 'signup' && 'Tạo tài khoản Đồng bộ'}
+                        {authMode === 'forgot' && 'Khôi phục Mật khẩu'}
+                      </h3>
+                      <p className="text-xs text-slate-500 font-medium">Đồng bộ sách giữa máy tính & điện thoại</p>
+                    </div>
+                  </div>
+
+                  {/* Mode switcher tabs */}
+                  <div className="flex rounded-xl bg-slate-100 p-1 mb-4">
+                    <button
+                      onClick={() => setAuthMode('signin')}
+                      className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                        authMode === 'signin' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Đăng nhập
+                    </button>
+                    <button
+                      onClick={() => setAuthMode('signup')}
+                      className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                        authMode === 'signup' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Tạo tài khoản
+                    </button>
+                  </div>
+
+                  {/* Google Quick Button */}
+                  <button
+                    onClick={handleGoogleSignIn}
+                    disabled={isAuthSubmitting}
+                    className="w-full mb-4 py-2.5 px-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm border border-slate-200 shadow-xs flex items-center justify-center gap-2.5 cursor-pointer transition-all active:scale-[0.98]"
+                  >
+                    <svg className="w-4 h-4" viewBox="0 0 24 24">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+                    </svg>
+                    <span>Tiếp tục với Google</span>
+                  </button>
+
+                  <div className="relative flex items-center justify-center mb-4">
+                    <div className="border-t border-slate-200 w-full"></div>
+                    <span className="bg-white px-2 text-[10px] uppercase tracking-wider font-bold text-slate-400">hoặc dùng Email</span>
+                  </div>
+
+                  <form onSubmit={authMode === 'signin' ? handleEmailSignIn : authMode === 'signup' ? handleEmailSignUp : handlePasswordReset} className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Địa chỉ Email</label>
+                      <input
+                        type="email"
+                        required
+                        value={authEmail}
+                        onChange={(e) => setAuthEmail(e.target.value)}
+                        placeholder="tuankietvn2707@gmail.com"
+                        className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 bg-slate-50/50"
+                      />
+                    </div>
+
+                    {authMode !== 'forgot' && (
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-bold text-slate-700">Mật khẩu</label>
+                          {authMode === 'signin' && (
+                            <button
+                              type="button"
+                              onClick={() => setAuthMode('forgot')}
+                              className="text-[11px] text-sky-600 font-semibold hover:underline cursor-pointer"
+                            >
+                              Quên mật khẩu?
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          type="password"
+                          required
+                          value={authPassword}
+                          onChange={(e) => setAuthPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 bg-slate-50/50"
+                        />
+                      </div>
+                    )}
+
+                    {authMode === 'signup' && (
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">Xác nhận Mật khẩu</label>
+                        <input
+                          type="password"
+                          required
+                          value={authConfirmPassword}
+                          onChange={(e) => setAuthConfirmPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 bg-slate-50/50"
+                        />
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={isAuthSubmitting}
+                      className="w-full mt-2 py-3 px-4 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs sm:text-sm border-2 border-sky-600 border-b-[3px] border-b-sky-700 active:border-b-[2px] active:translate-y-[1px] shadow-md shadow-sky-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    >
+                      {isAuthSubmitting ? (
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Cloud className="w-4 h-4" />
+                      )}
+                      <span>
+                        {authMode === 'signin' && 'Đăng nhập & Đồng bộ'}
+                        {authMode === 'signup' && 'Tạo tài khoản & Đồng bộ'}
+                        {authMode === 'forgot' && 'Gửi liên kết khôi phục'}
+                      </span>
+                    </button>
+
+                    {authMode === 'forgot' && (
+                      <button
+                        type="button"
+                        onClick={() => setAuthMode('signin')}
+                        className="w-full py-2 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+                      >
+                        Quay lại Đăng nhập
+                      </button>
+                    )}
+                  </form>
+                </div>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
