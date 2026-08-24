@@ -979,7 +979,7 @@ export async function saveTeachingMaterial(
   };
 
   // 1. SAVE TO LOCAL IndexedDB FIRST (Instant, durable & offline-ready)
-  reportProgress('reading', 'Lưu bộ nhớ', 20, 'Đang lưu nhanh dữ liệu sách vào bộ nhớ cục bộ...', 'Đang lưu thông tin sách vào bộ nhớ thiết bị...');
+  reportProgress('reading', 'Khởi tạo dữ liệu', 20, 'Đang thiết lập dữ liệu nền tảng...', 'Đang chuẩn bị dữ liệu...');
   try {
     const idb = await openDB();
     const tx = idb.transaction(STORE_NAME, 'readwrite');

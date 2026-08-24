@@ -743,9 +743,9 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       total: 100,
       percent: 15,
       stage: 'reading',
-      stageLabel: 'Lưu bộ nhớ',
-      detail: 'Đang lưu nhanh dữ liệu sách vào bộ nhớ cục bộ...',
-      statusText: 'Đang lưu thông tin sách vào bộ nhớ thiết bị...'
+      stageLabel: 'Khởi tạo dữ liệu',
+      detail: 'Đang chuẩn bị cấu trúc giáo trình...',
+      statusText: 'Đang chuẩn bị dữ liệu...'
     });
 
     try {
