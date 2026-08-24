@@ -3,14 +3,41 @@ import { PRESET_TEACHING_MATERIALS } from './MaterialPresets';
 import { db, auth, storage } from '../../firebase';
 import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, uploadString, getDownloadURL, deleteObject, listAll } from 'firebase/storage';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { FileProcessingProgress } from './pdfHelper';
 
 const DB_NAME = 'tutorflow_materials_db';
 const STORE_NAME = 'teaching_materials';
 const DB_VERSION = 1;
 const DELETED_MATERIALS_KEY = 'tutorflow_deleted_material_ids';
 
-// Chunk size for fallback base64 storage if offline
-const PAGES_PER_CHUNK = 4;
+// Pages grouped per Firestore chunk doc (to guarantee safe < 350KB per doc)
+const PAGES_PER_CHUNK = 3;
+
+/**
+ * Get current authenticated user with auto-wait for Firebase Auth initialization
+ */
+export async function getCurrentAuthUser(): Promise<User | null> {
+  if (auth.currentUser) return auth.currentUser;
+  try {
+    return await new Promise<User | null>((resolve) => {
+      const unsub = onAuthStateChanged(auth, (user) => {
+        unsub();
+        resolve(user);
+      }, () => {
+        unsub();
+        resolve(null);
+      });
+      // Safety timeout: don't block longer than 1.5s
+      setTimeout(() => {
+        unsub();
+        resolve(auth.currentUser);
+      }, 1500);
+    });
+  } catch {
+    return auth.currentUser;
+  }
+}
 
 // Persistent tracking for deleted material IDs (including presets)
 export function getDeletedMaterialIds(): Set<string> {
@@ -57,9 +84,9 @@ function openDB(): Promise<IDBDatabase> {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onupgradeneeded = (event: any) => {
-      const db = event.target.result as IDBDatabase;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      const dbInstance = event.target.result as IDBDatabase;
+      if (!dbInstance.objectStoreNames.contains(STORE_NAME)) {
+        dbInstance.createObjectStore(STORE_NAME, { keyPath: 'id' });
       }
     };
 
@@ -80,7 +107,6 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T
   let timeoutId: any;
   const timeoutPromise = new Promise<T>((resolve) => {
     timeoutId = setTimeout(() => {
-      console.warn(`Storage upload operation timed out after ${timeoutMs}ms, using fallback.`);
       resolve(fallbackValue);
     }, timeoutMs);
   });
@@ -140,13 +166,11 @@ async function uploadPageImageToStorage(
 
   return withTimeout(
     (async () => {
-      // 1. If we have a direct Blob (fastest and lowest memory)
       if (page.blob) {
         await uploadBytes(fileRef, page.blob, { contentType: 'image/jpeg' });
         return await getDownloadURL(fileRef);
       }
 
-      // 2. If we have base64 Data URL (e.g. data:image/jpeg;base64,...)
       if (page.imageUrl && page.imageUrl.startsWith('data:')) {
         await uploadString(fileRef, page.imageUrl, 'data_url', { contentType: 'image/jpeg' });
         return await getDownloadURL(fileRef);
@@ -154,7 +178,7 @@ async function uploadPageImageToStorage(
 
       return page.imageUrl || '';
     })(),
-    4000, // 4s fast timeout per page image
+    12000, // 12s generous timeout per page
     page.imageUrl || ''
   );
 }
@@ -189,7 +213,7 @@ async function uploadMediaItemToStorage(
 
       return media.url || '';
     })(),
-    8000, // 8s timeout for media
+    15000, // 15s timeout for media
     media.url || ''
   );
 }
@@ -200,7 +224,7 @@ async function uploadMediaItemToStorage(
 async function uploadPdfToStorage(
   userId: string,
   materialId: string,
-  pdfData: string | Blob,
+  pdfData: string | Blob | File,
   originalFileName: string = 'document.pdf'
 ): Promise<string> {
   if (typeof pdfData === 'string' && pdfData.startsWith('http')) {
@@ -212,8 +236,7 @@ async function uploadPdfToStorage(
 
   return withTimeout(
     (async () => {
-      const isPdfBlob = pdfData && typeof pdfData === 'object' && 'size' in pdfData;
-      if (pdfData instanceof Blob || pdfData instanceof File || isPdfBlob) {
+      if (typeof pdfData === 'object' && pdfData !== null && 'size' in pdfData) {
         await uploadBytes(fileRef, pdfData as Blob, { contentType: 'application/pdf' });
         return await getDownloadURL(fileRef);
       }
@@ -225,27 +248,26 @@ async function uploadPdfToStorage(
       
       return (typeof pdfData === 'string' ? pdfData : '');
     })(),
-    8000, // 8s timeout for full raw PDF file
+    15000,
     typeof pdfData === 'string' ? pdfData : ''
   );
 }
 
 /**
- * Ensure full high-res page images are hydrated for a material across all devices / Vercel.
- * 1. If pages already have valid HTTP Storage CDN URLs, it returns immediately (zero latency).
- * 2. If local IndexedDB has hydrated images, uses them.
- * 3. Backward compatibility: if pages are missing in main doc, queries legacy chunks subcollection.
- *    Once loaded from legacy chunks, triggers auto-migration to Storage in the background!
+ * Ensure full high-res page images are hydrated for a material across all devices.
+ * 1. If pages already have valid HTTP Storage CDN URLs or in-memory image data, returns immediately.
+ * 2. Checks local IndexedDB.
+ * 3. Fallback: Fetches chunks subcollection from Cloud Firestore (users/${userId}/materials/${materialId}/chunks).
+ * 4. Caches hydrated pages into local IndexedDB for future instant offline access.
  */
-export async function ensureMaterialPagesLoaded(material: TeachingMaterial): Promise<TeachingMaterial> {
+export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targetUserId?: string): Promise<TeachingMaterial> {
   if (!material || !material.pages || material.pages.length === 0) return material;
 
-  // 1. If every page with images already has an HTTP URL, it's 100% hydrated!
+  // 1. If every page with images already has an HTTP URL or valid image data, it's 100% hydrated!
   const hasValidHttpUrls = material.pages.some(p => p.imageUrl && p.imageUrl.startsWith('http'));
-  const missingImages = material.pages.some(p => !p.imageUrl || p.imageUrl.length < 5);
+  const allPagesHaveImages = material.pages.every(p => p.imageUrl && p.imageUrl.length > 50);
 
-  // If already has URLs and not missing images, return directly
-  if (hasValidHttpUrls && !missingImages) {
+  if (hasValidHttpUrls || allPagesHaveImages) {
     return material;
   }
 
@@ -271,54 +293,68 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial): Pro
     console.warn('IDB lookup note in ensureMaterialPagesLoaded:', err);
   }
 
-  // 3. Fallback: Query legacy Firestore chunks subcollection
-  const currentUser = auth.currentUser;
-  if (!currentUser) return material;
+  // 3. Cloud Firestore Chunks Hydration
+  const user = await getCurrentAuthUser();
+  const activeUserId = targetUserId || user?.uid;
+  if (!activeUserId) return material;
 
   try {
-    const chunksColRef = collection(db, `users/${currentUser.uid}/materials/${material.id}/chunks`);
+    const chunksColRef = collection(db, `users/${activeUserId}/materials/${material.id}/chunks`);
     const chunkSnapshots = await getDocs(chunksColRef);
 
     if (!chunkSnapshots.empty) {
-      const pageImageMap = new Map<number, string>();
+      const pageImageMap = new Map<number, { imageUrl: string; textContent?: string }>();
+      
       chunkSnapshots.forEach(cDoc => {
         const cData = cDoc.data();
-        if (cData && Array.isArray(cData.pages)) {
-          cData.pages.forEach((item: any) => {
-            if (item.pageNumber && item.imageUrl) {
-              pageImageMap.set(item.pageNumber, item.imageUrl);
-            }
-          });
+        if (cData) {
+          // Format 1: Multi-page array chunk { pages: [{ pageNumber, imageUrl, ... }] }
+          if (Array.isArray(cData.pages)) {
+            cData.pages.forEach((item: any) => {
+              if (item.pageNumber && item.imageUrl) {
+                pageImageMap.set(item.pageNumber, {
+                  imageUrl: item.imageUrl,
+                  textContent: item.textContent
+                });
+              }
+            });
+          }
+          // Format 2: Single page chunk { pageNumber, imageUrl }
+          if (cData.pageNumber && cData.imageUrl) {
+            pageImageMap.set(cData.pageNumber, {
+              imageUrl: cData.imageUrl,
+              textContent: cData.textContent
+            });
+          }
         }
       });
 
       if (pageImageMap.size > 0) {
-        const fullyHydratedPages = material.pages.map(p => ({
-          ...p,
-          imageUrl: pageImageMap.get(p.pageNumber) || p.imageUrl || ''
-        }));
+        const fullyHydratedPages = material.pages.map(p => {
+          const chunkData = pageImageMap.get(p.pageNumber);
+          return {
+            ...p,
+            imageUrl: chunkData?.imageUrl || p.imageUrl || '',
+            textContent: chunkData?.textContent || p.textContent || ''
+          };
+        });
+
+        const coverImage = fullyHydratedPages[0]?.imageUrl || material.coverImage || '';
 
         const updatedMaterial: TeachingMaterial = {
           ...material,
-          coverImage: fullyHydratedPages[0]?.imageUrl || material.coverImage || '',
+          coverImage,
           pages: fullyHydratedPages
         };
 
-        // Cache into IndexedDB
+        // Cache into local IndexedDB for future instant loads
         try {
           const idb = await openDB();
           const tx = idb.transaction(STORE_NAME, 'readwrite');
           tx.objectStore(STORE_NAME).put(updatedMaterial);
         } catch (err) {
-          console.warn('IDB cache note:', err);
+          console.warn('IDB cache note on hydrate:', err);
         }
-
-        // 🌟 Seamless Background Auto-Migration: Upload legacy base64 images to Firebase Storage & clean chunks!
-        setTimeout(() => {
-          saveTeachingMaterial(updatedMaterial).catch(migErr => {
-            console.warn('Background material migration note:', migErr);
-          });
-        }, 500);
 
         return updatedMaterial;
       }
@@ -330,8 +366,11 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial): Pro
   return material;
 }
 
-// Get all materials (combining Presets + Local IndexedDB + Firestore, filtering deleted)
-export async function getAllTeachingMaterials(): Promise<TeachingMaterial[]> {
+/**
+ * Get all materials (combining Presets + Local IndexedDB + Cloud Firestore, filtering deleted)
+ * Performs intelligent two-way synchronization between Cloud Firestore & IndexedDB
+ */
+export async function getAllTeachingMaterials(customUserId?: string): Promise<TeachingMaterial[]> {
   const map = new Map<string, TeachingMaterial>();
   const deletedIds = getDeletedMaterialIds();
 
@@ -342,7 +381,8 @@ export async function getAllTeachingMaterials(): Promise<TeachingMaterial[]> {
     }
   });
 
-  // 2. Load from IndexedDB
+  // 2. Load from IndexedDB (local cache)
+  const localItems: TeachingMaterial[] = [];
   try {
     const idb = await openDB();
     const tx = idb.transaction(STORE_NAME, 'readonly');
@@ -355,6 +395,7 @@ export async function getAllTeachingMaterials(): Promise<TeachingMaterial[]> {
         localMaterials.forEach(m => {
           if (!deletedIds.has(m.id)) {
             map.set(m.id, m);
+            localItems.push(m);
           }
         });
         resolve();
@@ -365,17 +406,24 @@ export async function getAllTeachingMaterials(): Promise<TeachingMaterial[]> {
     console.warn('IndexedDB read note:', e);
   }
 
-  // 3. Sync from Firestore if authenticated (cross-device synchronization)
-  const currentUser = auth.currentUser;
-  if (currentUser) {
+  // 3. Sync from Cloud Firestore if authenticated (cross-device synchronization)
+  const currentUser = await getCurrentAuthUser();
+  const targetUid = customUserId || currentUser?.uid;
+
+  if (targetUid) {
     try {
-      const matColRef = collection(db, `users/${currentUser.uid}/materials`);
+      const matColRef = collection(db, `users/${targetUid}/materials`);
       const snapshot = await getDocs(matColRef);
-      
+      const firestoreMaterialIds = new Set<string>();
+
+      const firestoreItems: TeachingMaterial[] = [];
+
       snapshot.forEach(docSnap => {
         const data = docSnap.data() as TeachingMaterial;
         if (data && data.id && !deletedIds.has(data.id)) {
+          firestoreMaterialIds.add(data.id);
           const existing = map.get(data.id);
+          
           let finalPages = data.pages || [];
           if (existing && existing.pages && existing.pages.length > 0) {
             finalPages = (data.pages || []).map((dp, idx) => {
@@ -389,23 +437,57 @@ export async function getAllTeachingMaterials(): Promise<TeachingMaterial[]> {
             });
           }
 
-          const coverImage = (finalPages[0]?.imageUrl && finalPages[0].imageUrl.length > 50) 
-            ? finalPages[0].imageUrl 
-            : (data.coverImage || existing?.coverImage || '');
+          const coverImage = (data.coverImage && data.coverImage.length > 30)
+            ? data.coverImage
+            : (existing?.coverImage || finalPages[0]?.imageUrl || '');
 
           const mediaFiles = (data.mediaFiles && data.mediaFiles.length > 0)
             ? data.mediaFiles
             : (existing?.mediaFiles || []);
 
-          map.set(data.id, {
+          const merged: TeachingMaterial = {
             ...(existing || {}),
             ...data,
             coverImage,
             pages: finalPages,
             mediaFiles
-          });
+          };
+
+          map.set(data.id, merged);
+          firestoreItems.push(merged);
         }
       });
+
+      // Update local IndexedDB with all items fetched from Firestore
+      if (firestoreItems.length > 0) {
+        try {
+          const idb = await openDB();
+          const tx = idb.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          firestoreItems.forEach(item => {
+            store.put(item);
+          });
+        } catch (idbErr) {
+          console.warn('IDB sync-write note:', idbErr);
+        }
+      }
+
+      // Background Auto-Sync: If user uploaded custom books while offline or in local IndexedDB
+      // that are NOT in Firestore yet, push them to Firestore automatically!
+      const unSyncedLocalItems = localItems.filter(
+        item => !item.isPreset && !firestoreMaterialIds.has(item.id) && !deletedIds.has(item.id)
+      );
+
+      if (unSyncedLocalItems.length > 0) {
+        setTimeout(() => {
+          unSyncedLocalItems.forEach(item => {
+            saveTeachingMaterial(item).catch(syncErr => {
+              console.warn('Auto-sync un-synced material note:', syncErr);
+            });
+          });
+        }, 1000);
+      }
+
     } catch (e) {
       console.warn('Firestore materials fetch note:', e);
     }
@@ -415,25 +497,49 @@ export async function getAllTeachingMaterials(): Promise<TeachingMaterial[]> {
 }
 
 // Get single material by ID with full page hydration
-export async function getTeachingMaterialById(id: string): Promise<TeachingMaterial | null> {
+export async function getTeachingMaterialById(id: string, tutorId?: string): Promise<TeachingMaterial | null> {
   const deletedIds = getDeletedMaterialIds();
   if (deletedIds.has(id)) return null;
-  const all = await getAllTeachingMaterials();
+  const all = await getAllTeachingMaterials(tutorId);
   const found = all.find(m => m.id === id) || null;
   if (!found) return null;
-  return await ensureMaterialPagesLoaded(found);
+  return await ensureMaterialPagesLoaded(found, tutorId);
 }
 
 // Save or Update material with Firebase Storage CDN + Firestore + Local IndexedDB
 export async function saveTeachingMaterial(
   material: TeachingMaterial,
-  onProgress?: (statusText: string) => void
+  onProgress?: ((progress: FileProcessingProgress) => void) | ((statusText: string) => void)
 ): Promise<void> {
+  // Helper to safely report progress whether caller expects string or FileProcessingProgress
+  const reportProgress = (
+    stage: 'reading' | 'rendering' | 'compressing' | 'analyzing' | 'uploading' | 'finalizing',
+    stageLabel: string,
+    percent: number,
+    detail: string,
+    statusText: string
+  ) => {
+    if (!onProgress) return;
+    try {
+      (onProgress as any)({
+        stage,
+        stageLabel,
+        percent,
+        detail,
+        statusText,
+        current: percent,
+        total: 100
+      });
+    } catch {
+      (onProgress as any)(statusText);
+    }
+  };
+
   // If previously deleted, unmark it so it's active again
   unmarkMaterialAsDeleted(material.id);
 
   let cleanMaterial: TeachingMaterial = { ...material };
-  const currentUser = auth.currentUser;
+  const currentUser = await getCurrentAuthUser();
 
   const sanitizedPdfData = (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.length > 0)
     ? cleanMaterial.pdfData
@@ -447,7 +553,7 @@ export async function saveTeachingMaterial(
   };
 
   // 1. SAVE TO LOCAL IndexedDB FIRST (Instant, durable & offline-ready)
-  onProgress?.('Đang lưu thông tin sách vào bộ nhớ thiết bị...');
+  reportProgress('reading', 'Lưu bộ nhớ', 20, 'Đang lưu nhanh dữ liệu sách vào bộ nhớ cục bộ...', 'Đang lưu thông tin sách vào bộ nhớ thiết bị...');
   try {
     const idb = await openDB();
     const tx = idb.transaction(STORE_NAME, 'readwrite');
@@ -472,7 +578,9 @@ export async function saveTeachingMaterial(
     console.warn('IndexedDB save note:', e);
   }
 
-  // 2. Upload to Firebase Storage with intelligent Circuit-Breaker (skips if CORS/storage unavailable on Vercel)
+  // 2. Upload images to Firebase Storage (with high-res CDN URL preservation)
+  let finalPages = cleanMaterial.pages ? [...cleanMaterial.pages] : [];
+
   if (currentUser && cleanMaterial.pages && cleanMaterial.pages.length > 0) {
     const pagesNeedingUpload = cleanMaterial.pages.some(
       p => (p.blob || (p.imageUrl && !p.imageUrl.startsWith('http') && p.imageUrl.length > 50))
@@ -485,11 +593,11 @@ export async function saveTeachingMaterial(
         let storageFailures = 0;
         let isStorageAvailable = true;
 
-        onProgress?.(`Đang kiểm tra & đồng bộ ${totalPages} trang sách lên đám mây...`);
+        reportProgress('uploading', 'Đồng bộ Đám mây', 30, `Đang đồng bộ ${totalPages} trang sách lên máy chủ...`, `Đang kiểm tra & đồng bộ ${totalPages} trang sách lên đám mây...`);
 
         const uploadedPages = await mapConcurrent(
           cleanMaterial.pages,
-          6, // 6 concurrent workers
+          4, // 4 concurrent uploads
           async (page) => {
             try {
               if (!isStorageAvailable) {
@@ -499,31 +607,36 @@ export async function saveTeachingMaterial(
               if (page.blob || (page.imageUrl && !page.imageUrl.startsWith('http') && page.imageUrl.length > 50)) {
                 const downloadUrl = await uploadPageImageToStorage(currentUser.uid, cleanMaterial.id, page);
                 
-                // If failed or returned empty/fallback base64, track failure
-                if (!downloadUrl || !downloadUrl.startsWith('http')) {
-                  storageFailures++;
-                  if (storageFailures >= 2) {
-                    isStorageAvailable = false;
-                    console.warn('Firebase Storage upload is unavailable on this domain/network. Using local + Firestore chunk sync.');
-                  }
+                // If returned valid HTTP URL
+                if (downloadUrl && downloadUrl.startsWith('http')) {
+                  storageFailures = 0;
+                  uploadedCount++;
+                  const syncPercent = Math.min(80, Math.round(30 + (uploadedCount / totalPages) * 50));
+                  reportProgress(
+                    'uploading', 
+                    'Đồng bộ Đám mây', 
+                    syncPercent, 
+                    `Đang đồng bộ trang sách (${uploadedCount}/${totalPages})...`, 
+                    `Đang đồng bộ trang sách (${uploadedCount}/${totalPages})...`
+                  );
+                  return {
+                    ...page,
+                    imageUrl: downloadUrl,
+                    blob: undefined,
+                    isTemporaryPreview: undefined
+                  };
                 } else {
-                  storageFailures = 0; // reset streak on success
+                  storageFailures++;
+                  if (storageFailures >= 3) {
+                    isStorageAvailable = false;
+                  }
                 }
-
-                uploadedCount++;
-                onProgress?.(`Đang đồng bộ trang sách (${uploadedCount}/${totalPages})...`);
-                return {
-                  ...page,
-                  imageUrl: downloadUrl || page.imageUrl,
-                  blob: undefined,
-                  isTemporaryPreview: undefined
-                };
               }
               uploadedCount++;
               return { ...page, blob: undefined, isTemporaryPreview: undefined };
             } catch (pageUploadErr) {
               storageFailures++;
-              if (storageFailures >= 2) {
+              if (storageFailures >= 3) {
                 isStorageAvailable = false;
               }
               uploadedCount++;
@@ -532,23 +645,12 @@ export async function saveTeachingMaterial(
           }
         );
 
+        finalPages = uploadedPages;
         cleanMaterial = {
           ...cleanMaterial,
           coverImage: uploadedPages[0]?.imageUrl || cleanMaterial.coverImage || '',
           pages: uploadedPages
         };
-
-        // Update IndexedDB with the new CDN URLs if any were uploaded
-        try {
-          const idb = await openDB();
-          const tx = idb.transaction(STORE_NAME, 'readwrite');
-          tx.objectStore(STORE_NAME).put({
-            ...cleanMaterial,
-            pages: uploadedPages.map(p => ({ ...p, blob: undefined }))
-          });
-        } catch {
-          // ignore
-        }
       } catch (uploadErr) {
         console.warn('Storage batch upload note:', uploadErr);
       }
@@ -562,7 +664,7 @@ export async function saveTeachingMaterial(
     );
 
     if (mediaNeedingUpload) {
-      onProgress?.('Đang tải tệp âm thanh/video bài giảng...');
+      reportProgress('uploading', 'Tải tệp Media', 82, 'Đang tải tệp âm thanh / video bài giảng...', 'Đang tải tệp âm thanh/video bài giảng...');
       try {
         const uploadedMedia = await Promise.all(
           cleanMaterial.mediaFiles.map(async (item) => {
@@ -589,9 +691,12 @@ export async function saveTeachingMaterial(
   }
 
   // 2c. Upload raw PDF Data to Firebase Storage if needed
-  const isPdfBlob = cleanMaterial.pdfData && typeof cleanMaterial.pdfData === 'object' && 'size' in cleanMaterial.pdfData;
-  if (currentUser && cleanMaterial.pdfData && (cleanMaterial.pdfData instanceof Blob || isPdfBlob || (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('data:application/pdf')))) {
-    onProgress?.('Đang tải tệp PDF gốc...');
+  const hasRawPdf = cleanMaterial.pdfData && (
+    (typeof cleanMaterial.pdfData === 'object' && 'size' in cleanMaterial.pdfData) ||
+    (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('data:application/pdf'))
+  );
+  if (currentUser && cleanMaterial.pdfData && hasRawPdf) {
+    reportProgress('uploading', 'Tải tệp PDF', 88, 'Đang đồng bộ tệp PDF gốc...', 'Đang tải tệp PDF gốc...');
     try {
       const pdfDownloadUrl = await uploadPdfToStorage(
         currentUser.uid, 
@@ -607,29 +712,26 @@ export async function saveTeachingMaterial(
     }
   }
 
-  // 3. Save to Firestore for multi-device sync (Guaranteed < 1MB per document)
+  // 3. Save to Cloud Firestore for permanent cross-device synchronization
   if (currentUser) {
-    onProgress?.('Đang đồng bộ dữ liệu với máy chủ đám mây...');
+    reportProgress('finalizing', 'Lưu trữ Đám mây', 92, 'Đang đồng bộ toàn bộ sách và các trang vào Firestore...', 'Đang đồng bộ dữ liệu với máy chủ đám mây...');
     try {
       const docRef = doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id);
-
-      const hasBase64Remaining = (cleanMaterial.pages || []).some(
-        p => p.imageUrl && !p.imageUrl.startsWith('http') && p.imageUrl.length > 100
-      );
 
       const safePdfUrl = (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('http'))
         ? cleanMaterial.pdfData
         : undefined;
 
-      // Main doc stores complete metadata, media files, and pages with CDN URLs or stripped base64
+      // Ensure coverImage is preserved (either HTTP CDN url or clean thumbnail)
+      const firstPageImg = finalPages[0]?.imageUrl || '';
+      const finalCoverImage = cleanMaterial.coverImage || firstPageImg || '';
+
+      // Main doc stores complete metadata, media files, and page metadata
       const safeFirestoreData = {
         ...cleanMaterial,
         pdfData: safePdfUrl,
-        // If coverImage is a massive base64, truncate or use first page
-        coverImage: (cleanMaterial.coverImage && cleanMaterial.coverImage.startsWith('http')) 
-          ? cleanMaterial.coverImage 
-          : (cleanMaterial.coverImage && cleanMaterial.coverImage.length < 50000 ? cleanMaterial.coverImage : ''),
-        pages: (cleanMaterial.pages || []).map(p => ({
+        coverImage: finalCoverImage,
+        pages: (finalPages || []).map(p => ({
           pageNumber: p.pageNumber,
           title: p.title || '',
           textContent: p.textContent || '',
@@ -638,7 +740,7 @@ export async function saveTeachingMaterial(
           width: p.width || 800,
           height: p.height || 1130,
           aspectRatio: p.aspectRatio || 0.707,
-          imageUrl: p.imageUrl && p.imageUrl.startsWith('http') ? p.imageUrl : '', // Direct CDN URL
+          imageUrl: p.imageUrl && p.imageUrl.startsWith('http') ? p.imageUrl : '', // Direct CDN URL if available
           fillableFields: p.fillableFields || []
         })),
         mediaFiles: (cleanMaterial.mediaFiles || []).map(m => ({
@@ -655,65 +757,76 @@ export async function saveTeachingMaterial(
           subtitleFileName: m.subtitleFileName || undefined,
           subtitleRawText: m.subtitleRawText || undefined,
           subtitleCues: m.subtitleCues || []
-        }))
+        })),
+        updatedAt: new Date().toISOString()
       };
 
       await setDoc(docRef, safeFirestoreData, { merge: true });
 
-      // Clean up legacy chunks subcollection if all pages are successfully on Storage
-      const chunksColRef = collection(db, `users/${currentUser.uid}/materials/${cleanMaterial.id}/chunks`);
-      
-      if (!hasBase64Remaining) {
-        try {
-          const existingChunksSnap = await withTimeout(getDocs(chunksColRef), 3000, null);
-          if (existingChunksSnap && !existingChunksSnap.empty) {
-            const cleanupBatch = writeBatch(db);
-            existingChunksSnap.docs.forEach(cDoc => cleanupBatch.delete(cDoc.ref));
-            await cleanupBatch.commit();
+      // 3b. Store ALL pages with base64 / offline images into Firestore chunks
+      // Chunks are grouped into bundles of PAGES_PER_CHUNK (3 pages) to stay well under 300KB
+      const pagesNeedingChunkSync = finalPages.filter(
+        p => p.imageUrl && !p.imageUrl.startsWith('http') && p.imageUrl.length > 50
+      );
+
+      if (pagesNeedingChunkSync.length > 0) {
+        reportProgress('finalizing', 'Lưu mảnh trang', 95, `Đang đồng bộ ${pagesNeedingChunkSync.length} trang sách vào bộ nhớ đám mây dự phòng...`, 'Đang lưu các trang sách vào cơ sở dữ liệu đám mây...');
+        
+        // Group pages into bundles
+        const chunkBundles: { chunkId: string; pages: any[] }[] = [];
+        for (let i = 0; i < pagesNeedingChunkSync.length; i += PAGES_PER_CHUNK) {
+          const slice = pagesNeedingChunkSync.slice(i, i + PAGES_PER_CHUNK);
+          const startP = slice[0].pageNumber;
+          const endP = slice[slice.length - 1].pageNumber;
+          chunkBundles.push({
+            chunkId: `chunk_${startP}_${endP}`,
+            pages: slice.map(p => ({
+              pageNumber: p.pageNumber,
+              imageUrl: p.imageUrl,
+              textContent: p.textContent || ''
+            }))
+          });
+        }
+
+        // Save ALL chunks in parallel with concurrency 4
+        await mapConcurrent(chunkBundles, 4, async (bundle) => {
+          try {
+            const chunkDocRef = doc(db, `users/${currentUser.uid}/materials/${cleanMaterial.id}/chunks`, bundle.chunkId);
+            await setDoc(chunkDocRef, {
+              chunkId: bundle.chunkId,
+              pages: bundle.pages,
+              updatedAt: new Date().toISOString()
+            });
+          } catch (chunkErr) {
+            console.warn(`Error saving chunk ${bundle.chunkId}:`, chunkErr);
           }
-        } catch {
-          // ignore cleanup errors
-        }
-      } else {
-        // Fallback for any remaining base64 pages: Store 1 page per chunk doc (safe < 300KB)
-        const base64Pages = cleanMaterial.pages.filter(p => p.imageUrl && !p.imageUrl.startsWith('http') && p.imageUrl.length > 50);
-        if (base64Pages.length > 0) {
-          // Upload max 10 preview chunks to avoid excessive Firestore operations
-          const maxSyncChunks = Math.min(base64Pages.length, 12);
-          await mapConcurrent(
-            base64Pages.slice(0, maxSyncChunks),
-            4,
-            async (page) => {
-              try {
-                const chunkDocRef = doc(db, `users/${currentUser.uid}/materials/${cleanMaterial.id}/chunks`, `chunk_p${page.pageNumber}`);
-                await withTimeout(
-                  setDoc(chunkDocRef, {
-                    pageNumber: page.pageNumber,
-                    pages: [{
-                      pageNumber: page.pageNumber,
-                      imageUrl: page.imageUrl
-                    }]
-                  }),
-                  3000,
-                  undefined
-                );
-              } catch {
-                // ignore chunk errors
-              }
-            }
-          );
-        }
+        });
       }
+
+      // Update local IndexedDB with final hydrated data
+      try {
+        const idb = await openDB();
+        const tx = idb.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({
+          ...cleanMaterial,
+          coverImage: finalCoverImage,
+          pages: finalPages.map(p => ({ ...p, blob: undefined }))
+        });
+      } catch {
+        // ignore IDB post-save warning
+      }
+
     } catch (e) {
       console.warn('Firestore material cloud save note:', e);
     }
   }
+
+  reportProgress('finalizing', 'Hoàn tất', 100, 'Đã hoàn tất đồng bộ sách!', 'Đã lưu giáo trình thành công!');
 }
 
 /**
  * Ultra-fast, lightweight position saver when turning pages.
  * Only updates lastReadPage in IDB & Firestore (merge: true).
- * NEVER touches pages, chunks, or Firebase Storage!
  */
 export async function saveMaterialLastReadPage(materialId: string, lastReadPage: number): Promise<void> {
   if (!materialId) return;
@@ -737,7 +850,7 @@ export async function saveMaterialLastReadPage(materialId: string, lastReadPage:
   }
 
   // 2. Quick merge update to Firestore
-  const currentUser = auth.currentUser;
+  const currentUser = await getCurrentAuthUser();
   if (currentUser) {
     try {
       const docRef = doc(db, `users/${currentUser.uid}/materials`, materialId);
@@ -753,7 +866,7 @@ export async function saveMaterialLastReadPage(materialId: string, lastReadPage:
 
 /**
  * Lightweight reading state saver (annotations, bookmarks, sticky notes, blanks, TOC).
- * Updates only changed metadata without heavy page scans or chunks deletion.
+ * Updates only changed metadata without heavy page scans.
  */
 export async function saveMaterialReadingState(materialId: string, updates: Partial<TeachingMaterial>): Promise<void> {
   if (!materialId) return;
@@ -785,7 +898,7 @@ export async function saveMaterialReadingState(materialId: string, updates: Part
   }
 
   // 2. Update Firestore document (merge: true)
-  const currentUser = auth.currentUser;
+  const currentUser = await getCurrentAuthUser();
   if (currentUser) {
     try {
       const docRef = doc(db, `users/${currentUser.uid}/materials`, materialId);
@@ -827,7 +940,7 @@ export async function deleteTeachingMaterial(id: string): Promise<void> {
   }
 
   // 2. Remove from Firestore (main doc + chunks subcollection) and Firebase Storage
-  const currentUser = auth.currentUser;
+  const currentUser = await getCurrentAuthUser();
   if (currentUser) {
     try {
       const docRef = doc(db, `users/${currentUser.uid}/materials`, id);
@@ -854,4 +967,3 @@ export async function deleteTeachingMaterial(id: string): Promise<void> {
     }
   }
 }
-

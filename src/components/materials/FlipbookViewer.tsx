@@ -32,6 +32,7 @@ import {
   KeyboardShortcutsModal,
   playAlertChime
 } from './TeachingTools';
+import { updateBookDocumentMeta } from './dynamicBookFavicon';
 import { toast } from 'sonner';
 
 // Smooth, Soft, Relaxing Fade In-Out & Gentle Easing (Anti-eye-strain & Comfortable)
@@ -99,6 +100,38 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   const [isMediaPlayerOpen, setIsMediaPlayerOpen] = useState<boolean>(
     Boolean(material.mediaFiles && material.mediaFiles.length > 0)
   );
+
+  // 🌟 DYNAMIC BROWSER TAB TITLE, BOOK FAVICON, AND URL PARAM SYNC
+  useEffect(() => {
+    updateBookDocumentMeta(material.title, material.subject, material.coverColor);
+
+    // Read initial page parameter from URL if provided
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const urlPage = parseInt(searchParams.get('page') || '');
+      const maxPages = material.totalPages || material.pages?.length || 1;
+      if (!isNaN(urlPage) && urlPage >= 1 && urlPage <= maxPages) {
+        setCurrentPage(urlPage);
+      }
+    } catch (e) {}
+
+    // Ensure URL has current bookId without triggering full page reload
+    try {
+      const currentUrl = new URL(window.location.href);
+      currentUrl.searchParams.set('bookId', material.id);
+      window.history.replaceState({ bookId: material.id }, '', currentUrl.toString());
+    } catch (e) {}
+  }, [material.id, material.title, material.subject, material.coverColor]);
+
+  // Sync page changes to URL search params in real-time
+  useEffect(() => {
+    try {
+      const currentUrl = new URL(window.location.href);
+      currentUrl.searchParams.set('bookId', material.id);
+      currentUrl.searchParams.set('page', currentPage.toString());
+      window.history.replaceState({ bookId: material.id, page: currentPage }, '', currentUrl.toString());
+    } catch (e) {}
+  }, [currentPage, material.id]);
 
   useEffect(() => {
     if (material.mediaFiles) {
@@ -684,7 +717,14 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
     try {
       const res = await convertPdfToPages(file, {
         maxPages: Math.max(material.totalPages || 200, material.pages?.length || 200),
-        quality: 0.82
+        quality: 0.82,
+        onProgress: (progress) => {
+          if (progress.stageLabel) {
+            toast.loading(`[${progress.stageLabel}] ${progress.detail || progress.statusText || ''} (${progress.percent}%)`, { id: toastId });
+          } else if (progress.statusText) {
+            toast.loading(progress.statusText, { id: toastId });
+          }
+        }
       });
       if (res.pages && res.pages.length > 0) {
         const mergedPages = material.pages.map((p, idx) => {
@@ -1159,20 +1199,53 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
               </button>
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
+              {/* Dynamic Book Icon & Luxury Cover Badge */}
               <div 
-                className="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-white shadow-sm text-xs shrink-0"
-                style={{ backgroundColor: material.coverColor || '#0284c7' }}
+                className="w-9 h-9 rounded-2xl flex items-center justify-center font-black text-white shadow-md text-sm shrink-0 border border-white/20 relative overflow-hidden group cursor-pointer"
+                style={{ 
+                  background: `linear-gradient(135deg, ${material.coverColor || '#0284c7'} 0%, #0f172a 100%)` 
+                }}
+                onClick={() => {
+                  navigator.clipboard.writeText(material.id);
+                  toast.success(`Đã sao chép mã sách: #${material.id.slice(0, 8).toUpperCase()}`);
+                }}
+                title={`Mã sách: #${material.id.slice(0, 8).toUpperCase()} (Nhấp để sao chép)`}
               >
                 <BookOpen className="w-4 h-4" />
+                <div className="absolute inset-0 bg-gradient-to-tr from-white/25 to-transparent pointer-events-none" />
               </div>
+
               <div className="flex flex-col">
-                <h2 className="text-xs sm:text-sm font-black text-slate-900 line-clamp-1 max-w-[160px] sm:max-w-xs md:max-w-md">
-                  {material.title}
-                </h2>
-                <span className="text-[10px] sm:text-[11px] text-slate-500 font-medium">
-                  {material.subject} {material.gradeLevel ? `• ${material.gradeLevel}` : ''} • {totalPages} trang
-                </span>
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <h2 className="text-xs sm:text-sm font-black text-slate-900 line-clamp-1 max-w-[130px] sm:max-w-xs md:max-w-md">
+                    {material.title}
+                  </h2>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(material.id);
+                      toast.success(`Đã sao chép mã sách: #${material.id.slice(0, 8).toUpperCase()}`);
+                    }}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-500 font-mono text-[9px] font-bold border border-slate-200/80 transition-colors cursor-pointer"
+                    title="Nhấp để sao chép mã số sách"
+                  >
+                    <span>#{material.id.slice(0, 8).toUpperCase()}</span>
+                  </button>
+                </div>
+                
+                <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-500 font-medium">
+                  <span className="px-1.5 py-0.2 rounded bg-sky-50 text-sky-700 font-bold text-[10px]">
+                    {material.subject}
+                  </span>
+                  {material.gradeLevel && <span>• {material.gradeLevel}</span>}
+                  <span>• Trang {currentPage}/{totalPages}</span>
+                  {mediaFiles.length > 0 && (
+                    <span className="hidden md:inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 text-[10px] font-bold">
+                      <Headphones className="w-2.5 h-2.5" />
+                      {mediaFiles.length} bài nghe
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -1665,20 +1738,50 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
               </div>
             )}
 
-            {/* MAIN BOOK SPREAD WRAPPER (SEAMLESS SPINE - NO MIDDLE LINE) */}
+            {/* 3D HARDCOVER BOOK CASING WITH REALISTIC LAYERED PAPER EDGES */}
             <div 
-              className="relative flex bg-[#fdfbf7] rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.06)] overflow-hidden"
+              className="relative flex items-center justify-center p-1 sm:p-2 rounded-2xl transition-all"
               style={{
-                aspectRatio: `${(material.pageAspectRatio || leftPageData?.aspectRatio || 0.707) * (viewMode === 'double' ? 2 : 1)}`,
-                maxHeight: isPresenterMode ? '94vh' : '84vh',
-                maxWidth: viewMode === 'double' ? '94vw' : isPresenterMode ? '88vw' : '65vw',
-                width: '100%',
-                height: 'auto',
+                background: `linear-gradient(135deg, ${material.coverColor ? `${material.coverColor}22` : 'rgba(15, 23, 42, 0.08)'} 0%, rgba(15, 23, 42, 0.15) 100%)`,
                 boxShadow: isPresenterMode 
-                  ? '0 25px 50px -12px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.1)' 
-                  : '0 20px 40px -10px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.08), inset 0 0 20px rgba(0,0,0,0.02)'
+                  ? '0 30px 60px -12px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.1)' 
+                  : '0 25px 50px -12px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.08), inset 0 1px 2px rgba(255,255,255,0.6)'
               }}
             >
+              {/* LEFT PHYSICAL PAPER THICKNESS (TẬP GIẤY ĐÃ ĐỌC BÊN TRÁI) */}
+              <div 
+                className="hidden sm:block absolute left-0 top-3 bottom-3 rounded-l-md border-y border-l border-slate-300 -translate-x-full transition-all duration-300 pointer-events-none opacity-80"
+                style={{
+                  width: `${Math.max(3, Math.min(16, Math.round((currentPage / totalPages) * 16)))}px`,
+                  background: 'repeating-linear-gradient(to right, #cbd5e1 0px, #cbd5e1 1px, #f8fafc 1px, #f8fafc 3px)',
+                  boxShadow: 'inset -2px 0 4px rgba(0,0,0,0.15), -2px 4px 6px rgba(0,0,0,0.08)'
+                }}
+              />
+
+              {/* RIGHT PHYSICAL PAPER THICKNESS (TẬP GIẤY CHƯA ĐỌC BÊN PHẢI) */}
+              <div 
+                className="hidden sm:block absolute right-0 top-3 bottom-3 rounded-r-md border-y border-r border-slate-300 translate-x-full transition-all duration-300 pointer-events-none opacity-80"
+                style={{
+                  width: `${Math.max(3, Math.min(16, Math.round(((totalPages - currentPage) / totalPages) * 16)))}px`,
+                  background: 'repeating-linear-gradient(to left, #cbd5e1 0px, #cbd5e1 1px, #f8fafc 1px, #f8fafc 3px)',
+                  boxShadow: 'inset 2px 0 4px rgba(0,0,0,0.15), 2px 4px 6px rgba(0,0,0,0.08)'
+                }}
+              />
+
+              {/* MAIN BOOK SPREAD WRAPPER (SEAMLESS SPINE - NO MIDDLE LINE) */}
+              <div 
+                className="relative flex bg-[#fdfbf7] rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.06)] overflow-hidden"
+                style={{
+                  aspectRatio: `${(material.pageAspectRatio || leftPageData?.aspectRatio || 0.707) * (viewMode === 'double' ? 2 : 1)}`,
+                  maxHeight: isPresenterMode ? '94vh' : '84vh',
+                  maxWidth: viewMode === 'double' ? '94vw' : isPresenterMode ? '88vw' : '65vw',
+                  width: '100%',
+                  height: 'auto',
+                  boxShadow: isPresenterMode 
+                    ? '0 25px 50px -12px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.1)' 
+                    : '0 20px 40px -10px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.08), inset 0 0 20px rgba(0,0,0,0.02)'
+                }}
+              >
               <AnimatePresence mode="popLayout" custom={flipDirection}>
                 {/* LEFT PAGE CONTAINER */}
                 <motion.div
@@ -1989,6 +2092,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
             </div>
           </div>
         </div>
+      </div>
 
         {/* NEXT PAGE FLOATING FLIP BUTTON (HIDDEN IN PRESENTER MODE) */}
         {!isPresenterMode && (
@@ -2211,16 +2315,29 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
             </button>
           </div>
 
-          {/* CENTER DOCK: FAST PAGE JUMP & SLIDER */}
-          <div className="flex items-center gap-2 sm:gap-3 bg-slate-100 px-3 py-1.5 rounded-2xl border border-slate-200">
+          {/* CENTER DOCK: FAST PAGE JUMP, SCRUBBER & SLIDESHOW */}
+          <div className="flex items-center gap-2 sm:gap-3 bg-slate-100/90 px-3 py-1.5 rounded-2xl border border-slate-200 shadow-xs">
             <button
               onClick={() => turnToPage(1)}
               disabled={currentPage <= 1}
-              className="p-1 rounded text-slate-500 hover:text-slate-900 disabled:opacity-20 cursor-pointer"
+              className="p-1 rounded-lg text-slate-500 hover:text-slate-900 disabled:opacity-20 cursor-pointer transition-colors"
               title="Về trang đầu"
             >
               <ChevronsLeft className="w-4 h-4" />
             </button>
+
+            {/* Interactive Page Scrubber Slider */}
+            <div className="hidden lg:flex items-center gap-2">
+              <input
+                type="range"
+                min={1}
+                max={totalPages}
+                value={currentPage}
+                onChange={(e) => turnToPage(parseInt(e.target.value))}
+                className="w-24 xl:w-32 h-1.5 bg-slate-300 rounded-lg appearance-none cursor-pointer accent-sky-600"
+                title={`Kéo thanh trượt: Trang ${currentPage} / ${totalPages} (${Math.round((currentPage / totalPages) * 100)}%)`}
+              />
+            </div>
 
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-bold text-slate-500 hidden sm:inline">Trang</span>
@@ -2241,7 +2358,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
             <button
               onClick={() => turnToPage(totalPages)}
               disabled={currentPage >= totalPages}
-              className="p-1 rounded text-slate-500 hover:text-slate-900 disabled:opacity-20 cursor-pointer"
+              className="p-1 rounded-lg text-slate-500 hover:text-slate-900 disabled:opacity-20 cursor-pointer transition-colors"
               title="Đến trang cuối"
             >
               <ChevronsRight className="w-4 h-4" />
@@ -2250,7 +2367,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
             {/* Auto Slideshow Play/Pause */}
             <button
               onClick={() => setIsAutoPlaying(!isAutoPlaying)}
-              className={`p-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${isAutoPlaying ? 'bg-emerald-600 text-white animate-pulse' : 'text-slate-500 hover:text-slate-900'}`}
+              className={`p-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${isAutoPlaying ? 'bg-emerald-600 text-white animate-pulse shadow-xs' : 'text-slate-500 hover:text-slate-900'}`}
               title={isAutoPlaying ? 'Dừng tự động lật trang' : 'Tự động trình chiếu giáo trình'}
             >
               {isAutoPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}

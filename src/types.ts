@@ -213,7 +213,7 @@ export interface TeachingMaterial {
   fileType?: 'pdf' | 'docx' | 'images' | 'custom';
   originalFileName?: string;
   originalFileSize?: number;
-  pdfData?: string; // Base64 Data URL or remote blob
+  pdfData?: string | Blob | File; // Base64 Data URL, remote CDN url, or raw file/blob
   createdAt: string;
   updatedAt?: string;
   lastReadPage?: number;

@@ -25,13 +25,25 @@ export interface RenderedPdfPage {
   fillableFields?: FlipbookFillableField[];
 }
 
+export type ProcessingStage = 'reading' | 'rendering' | 'compressing' | 'analyzing' | 'uploading' | 'finalizing';
+
+export interface FileProcessingProgress {
+  current: number;
+  total: number;
+  percent: number;
+  stage?: ProcessingStage;
+  stageLabel?: string;
+  detail?: string;
+  statusText?: string;
+}
+
 export interface ConvertPdfOptions {
   maxPages?: number;
   startPage?: number;
   endPage?: number;
   scale?: number;
   quality?: number;
-  onProgress?: (progress: { current: number; total: number; percent: number; statusText?: string }) => void;
+  onProgress?: (progress: FileProcessingProgress) => void;
 }
 
 export interface ConvertPdfResult {
@@ -409,6 +421,18 @@ export async function convertPdfToPages(
       throw new Error('Định dạng tệp không hợp lệ');
     }
 
+    if (options.onProgress) {
+      options.onProgress({
+        current: 0,
+        total: 100,
+        percent: 5,
+        stage: 'reading',
+        stageLabel: 'Đọc & Giải mã tệp',
+        detail: 'Đang mở tệp PDF và phân tích cấu trúc tài liệu...',
+        statusText: 'Đang đọc và giải mã cấu trúc tệp PDF...'
+      });
+    }
+
     // Load PDF document with comprehensive WASM, CMaps, and ICC profile support
     const loadingTask = pdfjsLib.getDocument({ 
       data: arrayBuffer,
@@ -434,6 +458,18 @@ export async function convertPdfToPages(
     }
 
     const totalToRender = Math.max(1, endPage - startPage + 1);
+
+    if (options.onProgress) {
+      options.onProgress({
+        current: 0,
+        total: totalToRender,
+        percent: 10,
+        stage: 'analyzing',
+        stageLabel: 'Phân tích Mục lục',
+        detail: `Đã tìm thấy ${numPages} trang • Đang quét cấu trúc bài học & Unit...`,
+        statusText: 'Đang quét phân cấp Unit & cấu trúc mục lục...'
+      });
+    }
 
     // Extract PDF TOC / Outline if present
     const extractedToc: FlipbookTOCItem[] = [];
@@ -488,13 +524,17 @@ export async function convertPdfToPages(
 
     for (let pageNum = startPage; pageNum <= endPage; pageNum++) {
       const pageIndexInBatch = pageNum - startPage + 1;
+      const progressPercent = Math.min(96, Math.round(10 + ((pageIndexInBatch - 1) / totalToRender) * 86));
       
       if (options.onProgress) {
         options.onProgress({
           current: pageIndexInBatch,
           total: totalToRender,
-          percent: Math.round(((pageIndexInBatch - 1) / totalToRender) * 100),
-          statusText: `Đang chuyển đổi trang ${pageNum}/${numPages} (${Math.round(((pageIndexInBatch - 1) / totalToRender) * 100)}%)...`
+          percent: progressPercent,
+          stage: 'compressing',
+          stageLabel: 'Nén & Tối ưu hóa',
+          detail: `Trang ${pageNum}/${numPages} • Nén ảnh WebP/JPEG & xử lý OCR`,
+          statusText: `Đang render & nén tối ưu trang ${pageNum}/${numPages} (${progressPercent}%)...`
         });
       }
 
@@ -609,6 +649,9 @@ export async function convertPdfToPages(
         current: totalToRender,
         total: totalToRender,
         percent: 100,
+        stage: 'finalizing',
+        stageLabel: 'Hoàn tất',
+        detail: `Đã nạp toàn bộ ${renderedPages.length} trang sách sẵn sàng`,
         statusText: `Hoàn tất chuyển đổi ${renderedPages.length} trang sách!`
       });
     }

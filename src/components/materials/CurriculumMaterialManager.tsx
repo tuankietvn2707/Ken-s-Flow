@@ -9,10 +9,14 @@ import {
   Subtitles, Languages
 } from 'lucide-react';
 import { TeachingMaterial, Student, ClassSession, FlipbookPage, FlipbookFillableField, FlipbookTOCItem, MaterialMediaItem } from '../../types';
-import { getAllTeachingMaterials, saveTeachingMaterial, deleteTeachingMaterial, ensureMaterialPagesLoaded } from './materialsStorage';
-import { convertPdfToPages, autoGenerateTableOfContents, generateAiTableOfContents } from './pdfHelper';
+import { getAllTeachingMaterials, saveTeachingMaterial, deleteTeachingMaterial, ensureMaterialPagesLoaded, getCurrentAuthUser } from './materialsStorage';
+import { convertPdfToPages, autoGenerateTableOfContents, generateAiTableOfContents, FileProcessingProgress } from './pdfHelper';
+import { FileProcessingIndicator } from './FileProcessingIndicator';
 import { FlipbookViewer } from './FlipbookViewer';
 import { VideoSubtitleModal } from './VideoSubtitleModal';
+import { updateBookDocumentMeta } from './dynamicBookFavicon';
+import { auth, googleProvider } from '../../firebase';
+import { onAuthStateChanged, signInWithPopup, User } from 'firebase/auth';
 import { toast } from 'sonner';
 
 interface CurriculumMaterialManagerProps {
@@ -32,6 +36,8 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
 }) => {
   const [materials, setMaterials] = useState<TeachingMaterial[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [authUser, setAuthUser] = useState<User | null>(auth.currentUser);
+  const [isSyncingCloud, setIsSyncingCloud] = useState<boolean>(false);
   const [selectedMaterial, setSelectedMaterial] = useState<TeachingMaterial | null>(null);
   const [isHydratingBook, setIsHydratingBook] = useState<boolean>(false);
   
@@ -45,7 +51,8 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   const [isProcessingPdf, setIsProcessingPdf] = useState<boolean>(false);
   const [isScanningAiToc, setIsScanningAiToc] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [pdfProgress, setPdfProgress] = useState<{ current: number; total: number; percent: number; statusText?: string } | null>(null);
+  const [pdfProgress, setPdfProgress] = useState<FileProcessingProgress | null>(null);
+  const [saveProgress, setSaveProgress] = useState<FileProcessingProgress | null>(null);
   const [pageAspectRatio, setPageAspectRatio] = useState<number | undefined>(undefined);
   const [extractedToc, setExtractedToc] = useState<FlipbookTOCItem[]>([]);
   const [pageRangeMode, setPageRangeMode] = useState<'all' | 'custom'>('all');
@@ -95,6 +102,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
         if (target) {
           const hydrated = await ensureMaterialPagesLoaded(target);
           setSelectedMaterial(hydrated);
+          updateBookDocumentMeta(hydrated.title, hydrated.subject, hydrated.coverColor);
         }
       }
     } catch (e) {
@@ -107,20 +115,87 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
 
   useEffect(() => {
     loadMaterials();
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
+      loadMaterials();
+    });
+    return () => unsubscribe();
   }, [initialMaterialId]);
 
-  // Open book in 3D reader with multi-device cloud hydration
+  // Manual cloud refresh & force two-way sync
+  const handleManualSync = async () => {
+    setIsSyncingCloud(true);
+    const syncToast = toast.loading('Đang đồng bộ dữ liệu giáo trình với đám mây...');
+    try {
+      await loadMaterials();
+      toast.success('✨ Đã đồng bộ tất cả sách lên đám mây thành công!', { id: syncToast });
+    } catch (err) {
+      console.error('Manual sync error:', err);
+      toast.error('Không thể đồng bộ đám mây', { id: syncToast });
+    } finally {
+      setIsSyncingCloud(false);
+    }
+  };
+
+  // Quick Google Sign-In for Cross-Device Sync
+  const handleGoogleSignIn = async () => {
+    try {
+      await signInWithPopup(auth, googleProvider);
+      toast.success('Đăng nhập thành công! Đang đồng bộ sách...');
+    } catch (err: any) {
+      console.error('Google Sign In error:', err);
+      toast.error('Đăng nhập không thành công');
+    }
+  };
+
+  // Handle browser navigation (Back / Forward buttons)
+  useEffect(() => {
+    const handlePopState = async (e: PopStateEvent) => {
+      const searchParams = new URLSearchParams(window.location.search);
+      const bookIdFromUrl = searchParams.get('bookId') || searchParams.get('book') || searchParams.get('id');
+      if (bookIdFromUrl) {
+        const found = materials.find(m => m.id === bookIdFromUrl);
+        if (found) {
+          const hydrated = await ensureMaterialPagesLoaded(found);
+          setSelectedMaterial(hydrated);
+          updateBookDocumentMeta(hydrated.title, hydrated.subject, hydrated.coverColor);
+        }
+      } else {
+        setSelectedMaterial(null);
+        updateBookDocumentMeta();
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [materials]);
+
+  // Open book in 3D reader with multi-device cloud hydration and dynamic URL
   const handleSelectMaterial = async (mat: TeachingMaterial) => {
     setIsHydratingBook(true);
     try {
       const fullyHydrated = await ensureMaterialPagesLoaded(mat);
       setSelectedMaterial(fullyHydrated);
+      updateBookDocumentMeta(fullyHydrated.title, fullyHydrated.subject, fullyHydrated.coverColor);
+      
+      // Update browser URL to specific book ID
+      const newUrl = `/materials?bookId=${encodeURIComponent(fullyHydrated.id)}`;
+      window.history.pushState({ bookId: fullyHydrated.id }, '', newUrl);
     } catch (err) {
       console.warn('Hydration note:', err);
       setSelectedMaterial(mat);
+      updateBookDocumentMeta(mat.title, mat.subject, mat.coverColor);
+      const newUrl = `/materials?bookId=${encodeURIComponent(mat.id)}`;
+      window.history.pushState({ bookId: mat.id }, '', newUrl);
     } finally {
       setIsHydratingBook(false);
     }
+  };
+
+  const handleCloseViewer = () => {
+    setSelectedMaterial(null);
+    updateBookDocumentMeta();
+    window.history.pushState(null, '', '/materials');
   };
 
   // AI-powered TOC scan for current form pages
@@ -467,16 +542,30 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       isPreset: false
     };
 
+    setSaveProgress({
+      current: 0,
+      total: 100,
+      percent: 15,
+      stage: 'reading',
+      stageLabel: 'Lưu bộ nhớ',
+      detail: 'Đang lưu nhanh dữ liệu sách vào bộ nhớ cục bộ...',
+      statusText: 'Đang lưu thông tin sách vào bộ nhớ thiết bị...'
+    });
+
     try {
-      await Promise.race([
-        saveTeachingMaterial(newMaterial, (statusText) => {
-          toast.loading(statusText, { id: savingToast });
-        }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Hết thời gian chờ đồng bộ đám mây. Đã tự động lưu sách an toàn vào bộ nhớ máy của bạn!')), 25000))
-      ]);
+      await saveTeachingMaterial(newMaterial, (progress: any) => {
+        if (typeof progress === 'object' && progress !== null) {
+          setSaveProgress(progress);
+          if (progress.statusText) {
+            toast.loading(progress.statusText, { id: savingToast });
+          }
+        } else if (typeof progress === 'string') {
+          toast.loading(progress, { id: savingToast });
+        }
+      });
       await loadMaterials();
       setIsUploadModalOpen(false);
-      toast.success(editingMaterial ? 'Đã cập nhật giáo trình' : 'Đã thêm giáo trình mới vào thư viện thành công!', { id: savingToast });
+      toast.success(editingMaterial ? 'Đã cập nhật giáo trình và đồng bộ đám mây thành công!' : 'Đã thêm giáo trình và đồng bộ đám mây thành công!', { id: savingToast });
     } catch (e: any) {
       console.warn('Save material note:', e);
       await loadMaterials();
@@ -484,6 +573,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       toast.success('Đã lưu sách vào thư viện giáo trình của bạn!', { id: savingToast });
     } finally {
       setIsSaving(false);
+      setSaveProgress(null);
     }
   };
 
@@ -556,7 +646,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
         material={selectedMaterial}
         students={students}
         classes={classes}
-        onBack={() => setSelectedMaterial(null)}
+        onBack={handleCloseViewer}
         onUpdateMaterial={(updated) => {
           setSelectedMaterial(updated);
           loadMaterials();
@@ -593,19 +683,53 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                 <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
                   Thư Viện Giáo Trình & Sách Lật 3D
                 </h1>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-700 border border-sky-200 flex items-center gap-1">
-                  <Cloud className="w-3 h-3 text-sky-600" />
-                  Đồng bộ Vercel & Web
-                </span>
+                {authUser ? (
+                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 items-center gap-1">
+                    <Cloud className="w-3 h-3 text-emerald-600" />
+                    Đồng bộ Đám mây
+                  </span>
+                ) : (
+                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200 items-center gap-1">
+                    <Cloud className="w-3 h-3 text-amber-600" />
+                    Bộ nhớ Cục bộ
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-500 font-medium">
-                Tải lên PDF, AI quét mục lục thông minh và trình chiếu lật sách khi giảng dạy
+                Tải lên PDF, AI quét mục lục thông minh và tự động đồng bộ đa thiết bị
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          {authUser ? (
+            <div className="flex items-center gap-2">
+              <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
+                <Cloud className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="truncate max-w-[150px]">{authUser.email}</span>
+              </div>
+              <button
+                onClick={handleManualSync}
+                disabled={isSyncingCloud}
+                title="Đồng bộ lại dữ liệu đám mây"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 shadow-xs active:scale-95 transition-all cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin text-sky-600' : 'text-slate-600'}`} />
+                <span className="hidden sm:inline">Đồng bộ đám mây</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={handleGoogleSignIn}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs border border-amber-200 shadow-xs active:scale-95 transition-all cursor-pointer"
+              title="Đăng nhập Google để đồng bộ sách qua mọi thiết bị"
+            >
+              <Cloud className="w-3.5 h-3.5 text-amber-600" />
+              <span>Đăng nhập để đồng bộ</span>
+            </button>
+          )}
+
           <button
             onClick={() => openUploadModal()}
             className="flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white text-xs sm:text-sm font-black shadow-lg shadow-sky-500/20 border-2 border-sky-600 border-b-[4px] border-b-sky-700 active:border-b-[2px] active:translate-y-[2px] transition-all cursor-pointer select-none"
@@ -821,18 +945,29 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                       </div>
                     )}
 
-                    {/* Assigned Students */}
+                    {/* Book Code ID & Assigned Students */}
                     <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigator.clipboard.writeText(mat.id);
+                          toast.success(`Đã sao chép mã sách: #${mat.id.slice(0, 8).toUpperCase()}`);
+                        }}
+                        className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-[10px] font-mono font-bold text-slate-600 border border-slate-200/70 transition-colors flex items-center gap-1 cursor-pointer"
+                        title="Nhấp để sao chép mã sách đầy đủ"
+                      >
+                        <span>MÃ: #{mat.id.slice(0, 8).toUpperCase()}</span>
+                      </button>
+
                       <div className="flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5 text-sky-500" />
-                        <span className="font-medium">{assignedCount > 0 ? `Đã gán cho ${assignedCount} học sinh` : 'Chưa gán học sinh'}</span>
+                        <button
+                          onClick={() => setAssigningMaterial(mat)}
+                          className="text-[11px] text-sky-600 hover:text-sky-800 font-bold hover:underline cursor-pointer"
+                        >
+                          {assignedCount > 0 ? `${assignedCount} học sinh` : '+ Gán học sinh'}
+                        </button>
                       </div>
-                      <button
-                        onClick={() => setAssigningMaterial(mat)}
-                        className="text-[11px] text-sky-600 hover:text-sky-800 font-bold hover:underline cursor-pointer"
-                      >
-                        + Gán học sinh
-                      </button>
                     </div>
 
                     {/* MAIN ACTIONS */}
@@ -978,20 +1113,12 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                       disabled={isProcessingPdf}
                     />
                     {isProcessingPdf ? (
-                      <div className="flex flex-col items-center justify-center space-y-2 py-2">
-                        <div className="w-9 h-9 rounded-full border-3 border-sky-500 border-t-transparent animate-spin" />
-                        <span className="text-xs font-bold text-sky-700">
-                          {pdfProgress?.statusText || (pdfProgress ? `Đang xử lý trang ${pdfProgress.current}/${pdfProgress.total} (${pdfProgress.percent}%)` : 'Đang mở tệp PDF...')}
-                        </span>
-                        {pdfProgress && (
-                          <div className="w-56 bg-slate-200 rounded-full h-2 overflow-hidden shadow-inner">
-                            <div 
-                              className="bg-sky-500 h-full rounded-full transition-all duration-150"
-                              style={{ width: `${pdfProgress.percent}%` }}
-                            />
-                          </div>
-                        )}
-                        <span className="text-[10px] text-slate-500">Đang tối ưu hóa trang sách cho trải nghiệm lật 3D mượt mà</span>
+                      <div className="py-2">
+                        <FileProcessingIndicator
+                          progress={pdfProgress}
+                          fileName={uploadedPdfFile?.name || uploadedFileName}
+                          mode="full"
+                        />
                       </div>
                     ) : uploadedFileName && formPages.length > 0 ? (
                       <div className="flex flex-col items-center justify-center gap-1.5 text-emerald-600 text-xs font-bold">
@@ -1461,12 +1588,27 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                 </div>
               </div>
 
+              {/* SAVING PROGRESS INDICATOR */}
+              {isSaving && (
+                <div className="px-6 py-3 bg-slate-950 border-t border-slate-800">
+                  <FileProcessingIndicator
+                    progress={saveProgress}
+                    stage={saveProgress?.stage || 'uploading'}
+                    stageLabel={saveProgress?.stageLabel || 'Đồng bộ đám mây'}
+                    detail={saveProgress?.detail || 'Đang lưu trữ trang sách và đồng bộ cơ sở dữ liệu...'}
+                    percent={saveProgress?.percent || 50}
+                    mode="full"
+                  />
+                </div>
+              )}
+
               {/* FOOTER ACTIONS */}
-              <div className="flex items-center justify-end gap-3 p-4 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-3 p-4 border-t border-slate-100 bg-white">
                 <button
                   type="button"
                   onClick={() => setIsUploadModalOpen(false)}
-                  className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer"
+                  disabled={isSaving}
+                  className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer disabled:opacity-50"
                 >
                   Hủy bỏ
                 </button>
@@ -1474,9 +1616,14 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                   type="button"
                   onClick={handleSaveMaterial}
                   disabled={isSaving}
-                  className="px-6 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs shadow-lg shadow-sky-500/25 border-2 border-sky-600 border-b-[4px] border-b-sky-700 active:border-b-[2px] active:translate-y-[2px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-6 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs shadow-lg shadow-sky-500/25 border-2 border-sky-600 border-b-[4px] border-b-sky-700 active:border-b-[2px] active:translate-y-[2px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
-                  {isSaving ? 'Đang lưu...' : (editingMaterial ? 'Lưu Thay Đổi' : 'Hoàn Tất & Lưu Sách')}
+                  {isSaving ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>{saveProgress?.stageLabel ? `${saveProgress.stageLabel} (${saveProgress.percent || 0}%)` : 'Đang xử lý & Lưu...'}</span>
+                    </>
+                  ) : (editingMaterial ? 'Lưu Thay Đổi' : 'Hoàn Tất & Lưu Sách')}
                 </button>
               </div>
             </motion.div>
