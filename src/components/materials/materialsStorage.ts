@@ -408,7 +408,15 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
 
   // 3. Sync from Cloud Firestore if authenticated (cross-device synchronization)
   const currentUser = await getCurrentAuthUser();
-  const targetUid = customUserId || currentUser?.uid;
+  if (currentUser?.uid && typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem('tutorflow_last_tutor_uid', currentUser.uid);
+    } catch {}
+  }
+  const storedUid = typeof localStorage !== 'undefined' 
+    ? (localStorage.getItem('tutorflow_last_tutor_uid') || localStorage.getItem('tutorflow_tutor_uid') || localStorage.getItem('tutorflow_tutor_id'))
+    : null;
+  const targetUid = customUserId || currentUser?.uid || storedUid;
 
   if (targetUid) {
     try {

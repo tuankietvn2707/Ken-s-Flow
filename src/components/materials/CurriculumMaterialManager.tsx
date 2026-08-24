@@ -25,6 +25,7 @@ interface CurriculumMaterialManagerProps {
   onBackToApp?: () => void;
   initialMaterialId?: string | null;
   standalone?: boolean;
+  tutorId?: string;
 }
 
 export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps> = ({
@@ -32,7 +33,8 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   classes = [],
   onBackToApp,
   initialMaterialId = null,
-  standalone = false
+  standalone = false,
+  tutorId
 }) => {
   const [materials, setMaterials] = useState<TeachingMaterial[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -95,12 +97,12 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   const loadMaterials = async () => {
     setLoading(true);
     try {
-      const data = await getAllTeachingMaterials();
+      const data = await getAllTeachingMaterials(tutorId);
       setMaterials(data);
       if (initialMaterialId) {
         const target = data.find(m => m.id === initialMaterialId);
         if (target) {
-          const hydrated = await ensureMaterialPagesLoaded(target);
+          const hydrated = await ensureMaterialPagesLoaded(target, tutorId);
           setSelectedMaterial(hydrated);
           updateBookDocumentMeta(hydrated.title, hydrated.subject, hydrated.coverColor);
         }
@@ -117,10 +119,15 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
     loadMaterials();
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setAuthUser(user);
+      if (user?.uid) {
+        try {
+          localStorage.setItem('tutorflow_last_tutor_uid', user.uid);
+        } catch {}
+      }
       loadMaterials();
     });
     return () => unsubscribe();
-  }, [initialMaterialId]);
+  }, [initialMaterialId, tutorId]);
 
   // Manual cloud refresh & force two-way sync
   const handleManualSync = async () => {
@@ -140,11 +147,17 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   // Quick Google Sign-In for Cross-Device Sync
   const handleGoogleSignIn = async () => {
     try {
-      await signInWithPopup(auth, googleProvider);
-      toast.success('Đăng nhập thành công! Đang đồng bộ sách...');
+      const res = await signInWithPopup(auth, googleProvider);
+      if (res.user?.uid) {
+        try {
+          localStorage.setItem('tutorflow_last_tutor_uid', res.user.uid);
+        } catch {}
+      }
+      toast.success('Đăng nhập thành công! Đang đồng bộ sách từ đám mây...');
+      await loadMaterials();
     } catch (err: any) {
       console.error('Google Sign In error:', err);
-      toast.error('Đăng nhập không thành công');
+      toast.error('Đăng nhập không thành công. Hãy thử lại!');
     }
   };
 
@@ -662,160 +675,195 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] bg-gradient-to-b from-sky-400/15 via-indigo-400/10 to-transparent rounded-full pointer-events-none -z-10 blur-3xl" />
 
       {/* TOP NAVBAR */}
-      <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-slate-200/80 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-3">
-          {onBackToApp && (
-            <button
-              onClick={onBackToApp}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 font-black text-xs sm:text-sm border-2 border-slate-200 border-b-[4px] border-b-slate-300 active:border-b-[2px] active:translate-y-[2px] shadow-xs transition-all cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Về TutorFlow</span>
-            </button>
-          )}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 px-3 sm:px-8 py-2.5 sm:py-3.5 shadow-xs">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+          {/* Left Section */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {onBackToApp && (
+              <button
+                onClick={onBackToApp}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl sm:rounded-2xl bg-white hover:bg-slate-50 text-slate-700 font-black text-xs sm:text-sm border-2 border-slate-200 border-b-[3px] sm:border-b-[4px] border-b-slate-300 active:border-b-[2px] active:translate-y-[1px] shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span className="hidden sm:inline">Về TutorFlow</span>
+                <span className="sm:hidden">Về App</span>
+              </button>
+            )}
 
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-sky-500/25">
-              <BookOpen className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
-                  Thư Viện Giáo Trình & Sách Lật 3D
-                </h1>
-                {authUser ? (
-                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 items-center gap-1">
-                    <Cloud className="w-3 h-3 text-emerald-600" />
-                    Đồng bộ Đám mây
-                  </span>
-                ) : (
-                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200 items-center gap-1">
-                    <Cloud className="w-3 h-3 text-amber-600" />
-                    Bộ nhớ Cục bộ
-                  </span>
-                )}
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-md sm:shadow-lg shadow-sky-500/25 shrink-0">
+                <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <p className="text-xs text-slate-500 font-medium">
-                Tải lên PDF, AI quét mục lục thông minh và tự động đồng bộ đa thiết bị
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <h1 className="text-sm sm:text-lg lg:text-xl font-black text-slate-900 tracking-tight truncate whitespace-nowrap">
+                    Kho Sách & Giáo Trình 3D
+                  </h1>
+                  {authUser ? (
+                    <span className="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 items-center gap-1 shrink-0">
+                      <Cloud className="w-3 h-3 text-emerald-600" />
+                      Đồng bộ Đám mây
+                    </span>
+                  ) : (
+                    <span className="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200 items-center gap-1 shrink-0">
+                      <Cloud className="w-3 h-3 text-amber-600" />
+                      Bộ nhớ Cục bộ
+                    </span>
+                  )}
+                </div>
+                <p className="hidden sm:block text-xs text-slate-500 font-medium truncate">
+                  Tải lên PDF, AI quét mục lục thông minh và tự động đồng bộ đa thiết bị
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          {authUser ? (
-            <div className="flex items-center gap-2">
-              <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
-                <Cloud className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="truncate max-w-[150px]">{authUser.email}</span>
+          {/* Right Action Buttons */}
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            {authUser ? (
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
+                  <Cloud className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="truncate max-w-[140px]">{authUser.email}</span>
+                </div>
+                <button
+                  onClick={handleManualSync}
+                  disabled={isSyncingCloud}
+                  title="Đồng bộ lại dữ liệu đám mây"
+                  className="flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 shadow-xs active:scale-95 transition-all cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin text-sky-600' : 'text-slate-600'}`} />
+                  <span className="hidden sm:inline">Đồng bộ</span>
+                </button>
               </div>
+            ) : (
               <button
-                onClick={handleManualSync}
-                disabled={isSyncingCloud}
-                title="Đồng bộ lại dữ liệu đám mây"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 shadow-xs active:scale-95 transition-all cursor-pointer"
+                onClick={handleGoogleSignIn}
+                className="flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs border border-amber-200 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                title="Đăng nhập Google để đồng bộ sách qua mọi thiết bị"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin text-sky-600' : 'text-slate-600'}`} />
-                <span className="hidden sm:inline">Đồng bộ đám mây</span>
+                <Cloud className="w-3.5 h-3.5 text-amber-600" />
+                <span className="hidden sm:inline">Đăng nhập đồng bộ</span>
+                <span className="sm:hidden font-black">Đăng nhập</span>
               </button>
-            </div>
-          ) : (
-            <button
-              onClick={handleGoogleSignIn}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs border border-amber-200 shadow-xs active:scale-95 transition-all cursor-pointer"
-              title="Đăng nhập Google để đồng bộ sách qua mọi thiết bị"
-            >
-              <Cloud className="w-3.5 h-3.5 text-amber-600" />
-              <span>Đăng nhập để đồng bộ</span>
-            </button>
-          )}
+            )}
 
-          <button
-            onClick={() => openUploadModal()}
-            className="flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white text-xs sm:text-sm font-black shadow-lg shadow-sky-500/20 border-2 border-sky-600 border-b-[4px] border-b-sky-700 active:border-b-[2px] active:translate-y-[2px] transition-all cursor-pointer select-none"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Tải lên Giáo Trình</span>
-          </button>
+            <button
+              onClick={() => openUploadModal()}
+              className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-sky-500 hover:bg-sky-400 text-white text-xs sm:text-sm font-black shadow-md shadow-sky-500/20 border-2 border-sky-600 border-b-[3px] sm:border-b-[4px] border-b-sky-700 active:border-b-[2px] active:translate-y-[1px] transition-all cursor-pointer select-none whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span className="hidden sm:inline">Tải lên Giáo Trình</span>
+              <span className="sm:hidden">Tải lên</span>
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* HERO STATS OVERVIEW */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-6">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-          <div className="p-5 rounded-2xl sm:rounded-3xl bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
-              <span>Tổng Giáo Trình</span>
-              <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
-                <BookOpen className="w-4 h-4" />
+      {/* MAIN CONTENT AREA */}
+      <div className="max-w-7xl mx-auto px-3 sm:px-8 pt-4 sm:pt-6">
+        {/* SYNC CALLOUT BANNER ON MOBILE / GUEST */}
+        {!authUser && (
+          <div className="mb-4 sm:mb-6 p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-amber-500/10 via-sky-500/10 to-indigo-500/10 border-2 border-amber-300/80 sm:border-sky-300/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20">
+                <Cloud className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <div>
+                <h4 className="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-2">
+                  Đồng bộ sách từ máy tính sang điện thoại
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Chưa kết nối</span>
+                </h4>
+                <p className="text-[11px] sm:text-xs text-slate-600 font-medium mt-0.5 leading-relaxed">
+                  Đăng nhập cùng tài khoản Google bạn dùng trên máy tính để tự động tải về đầy đủ các sách đã thêm.
+                </p>
               </div>
             </div>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900">{materials.length}</div>
-            <span className="text-[11px] text-sky-600 font-semibold mt-1">Sách & Tài liệu sẵn sàng</span>
+            <button
+              onClick={handleGoogleSignIn}
+              className="w-full sm:w-auto px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs sm:text-sm border-2 border-sky-600 border-b-[3px] border-b-sky-700 active:border-b-[2px] active:translate-y-[1px] shadow-md shadow-sky-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Cloud className="w-4 h-4" />
+              <span>Đăng nhập Google để đồng bộ</span>
+            </button>
+          </div>
+        )}
+
+        {/* HERO STATS OVERVIEW */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 mb-4 sm:mb-6">
+          <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+            <div className="flex items-center justify-between text-slate-500 text-[11px] sm:text-xs font-semibold mb-1 sm:mb-2">
+              <span className="truncate">Tổng Giáo Trình</span>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              </div>
+            </div>
+            <div className="text-xl sm:text-3xl font-black text-slate-900">{materials.length}</div>
+            <span className="text-[10px] sm:text-[11px] text-sky-600 font-semibold mt-0.5 sm:mt-1 truncate">Sách & Tài liệu sẵn sàng</span>
           </div>
 
-          <div className="p-5 rounded-2xl sm:rounded-3xl bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
-              <span>Tổng Trang Sách</span>
-              <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                <Layers className="w-4 h-4" />
+          <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+            <div className="flex items-center justify-between text-slate-500 text-[11px] sm:text-xs font-semibold mb-1 sm:mb-2">
+              <span className="truncate">Tổng Trang Sách</span>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900">
+            <div className="text-xl sm:text-3xl font-black text-slate-900">
               {materials.reduce((sum, m) => sum + (m.totalPages || m.pages?.length || 0), 0)}
             </div>
-            <span className="text-[11px] text-indigo-600 font-semibold mt-1">Trang bài giảng điện tử</span>
+            <span className="text-[10px] sm:text-[11px] text-indigo-600 font-semibold mt-0.5 sm:mt-1 truncate">Trang bài giảng điện tử</span>
           </div>
 
-          <div className="p-5 rounded-2xl sm:rounded-3xl bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
-              <span>Môn Học Đã Soạn</span>
-              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <GraduationCap className="w-4 h-4" />
+          <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+            <div className="flex items-center justify-between text-slate-500 text-[11px] sm:text-xs font-semibold mb-1 sm:mb-2">
+              <span className="truncate">Môn Học</span>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900">
+            <div className="text-xl sm:text-3xl font-black text-slate-900">
               {new Set(materials.map(m => m.subject)).size}
             </div>
-            <span className="text-[11px] text-emerald-600 font-semibold mt-1">Toán, Anh, KHTN...</span>
+            <span className="text-[10px] sm:text-[11px] text-emerald-600 font-semibold mt-0.5 sm:mt-1 truncate">Toán, Anh, KHTN...</span>
           </div>
 
-          <div className="p-5 rounded-2xl sm:rounded-3xl bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
-              <span>Học Sinh Gán Sách</span>
-              <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                <Users className="w-4 h-4" />
+          <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+            <div className="flex items-center justify-between text-slate-500 text-[11px] sm:text-xs font-semibold mb-1 sm:mb-2">
+              <span className="truncate">Học Sinh Gán Sách</span>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
-            <div className="text-2xl sm:text-3xl font-black text-slate-900">
+            <div className="text-xl sm:text-3xl font-black text-slate-900">
               {new Set(materials.flatMap(m => m.assignedStudentIds || [])).size}
             </div>
-            <span className="text-[11px] text-purple-600 font-semibold mt-1">Học sinh theo dõi giáo trình</span>
+            <span className="text-[10px] sm:text-[11px] text-purple-600 font-semibold mt-0.5 sm:mt-1 truncate">Học sinh theo dõi</span>
           </div>
         </div>
 
         {/* SEARCH & FILTERS BAR */}
-        <div className="bg-white/80 backdrop-blur-md border border-slate-200/80 rounded-2xl p-3 sm:p-4 mb-6 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl p-2.5 sm:p-4 mb-4 sm:mb-6 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm kiếm theo tên sách, môn học, từ khóa, tác giả..."
-              className="w-full pl-10 pr-4 py-2 bg-slate-50/80 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
             />
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-            <span className="text-xs font-bold text-slate-500 whitespace-nowrap flex items-center gap-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+            <span className="text-xs font-bold text-slate-500 whitespace-nowrap flex items-center gap-1 shrink-0">
               <Filter className="w-3.5 h-3.5" /> Môn:
             </span>
             {allSubjects.map(sub => (
               <button
                 key={sub}
                 onClick={() => setSelectedSubject(sub)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                   selectedSubject === sub
                     ? 'bg-sky-500 text-white shadow-xs'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -829,28 +877,63 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
 
         {/* MATERIAL CARDS GRID */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-20">
-            <div className="w-10 h-10 rounded-full border-3 border-sky-500 border-t-transparent animate-spin mb-3" />
-            <p className="text-xs font-bold text-slate-500">Đang đồng bộ và nạp kho giáo trình điện tử...</p>
+          <div className="flex flex-col items-center justify-center py-16 sm:py-20">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-3 border-sky-500 border-t-transparent animate-spin mb-3" />
+            <p className="text-xs font-bold text-slate-500">Đang nạp kho giáo trình điện tử...</p>
           </div>
         ) : filteredMaterials.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-12 text-center flex flex-col items-center justify-center max-w-lg mx-auto">
-            <div className="w-16 h-16 rounded-2xl bg-sky-50 text-sky-500 flex items-center justify-center mb-4 shadow-inner">
-              <BookOpen className="w-8 h-8" />
+          <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-6 sm:p-12 text-center flex flex-col items-center justify-center max-w-lg mx-auto shadow-xs">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-50 text-sky-500 flex items-center justify-center mb-3 sm:mb-4 shadow-inner">
+              <BookOpen className="w-7 h-7 sm:w-8 sm:h-8" />
             </div>
-            <h3 className="text-base font-extrabold text-slate-800 mb-1">Chưa tìm thấy giáo trình phù hợp</h3>
-            <p className="text-xs text-slate-500 max-w-sm mb-6">
-              Bạn có thể tải lên tệp PDF mới để chuyển đổi thành sách lật 3D hoặc thay đổi từ khóa tìm kiếm.
-            </p>
-            <button
-              onClick={() => openUploadModal()}
-              className="px-5 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-black shadow-lg shadow-sky-500/25 cursor-pointer"
-            >
-              + Tải lên giáo trình đầu tiên
-            </button>
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-800 mb-1">Chưa tìm thấy giáo trình phù hợp</h3>
+            
+            {!authUser ? (
+              <div className="space-y-3 my-2 w-full">
+                <p className="text-xs text-slate-500 leading-relaxed max-w-sm mx-auto">
+                  Bạn đã tải sách lên từ máy tính? Hãy đăng nhập Google để đồng bộ toàn bộ giáo trình sang thiết bị điện thoại này!
+                </p>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
+                  <button
+                    onClick={handleGoogleSignIn}
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-black shadow-lg shadow-sky-500/25 border-2 border-sky-600 border-b-[3px] border-b-sky-700 active:border-b-[2px] active:translate-y-[1px] transition-all cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <Cloud className="w-4 h-4" />
+                    <span>Đăng nhập Google để đồng bộ sách</span>
+                  </button>
+                  <button
+                    onClick={() => openUploadModal()}
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                  >
+                    + Tải lên sách mới
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 my-2 w-full">
+                <p className="text-xs text-slate-500 leading-relaxed max-w-sm mx-auto">
+                  Bạn có thể tải lên tệp PDF mới để chuyển đổi thành sách lật 3D hoặc bấm làm mới để đồng bộ lại dữ liệu.
+                </p>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
+                  <button
+                    onClick={handleManualSync}
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-slate-600" />
+                    <span>Làm mới & Đồng bộ</span>
+                  </button>
+                  <button
+                    onClick={() => openUploadModal()}
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-black shadow-lg shadow-sky-500/25 cursor-pointer"
+                  >
+                    + Tải lên giáo trình
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             {filteredMaterials.map(mat => {
               const assignedCount = (mat.assignedStudentIds || []).length;
               return (

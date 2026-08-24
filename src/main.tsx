@@ -35,7 +35,7 @@ const isMaterialsPath = path === '/materials' || path.startsWith('/materials') |
   urlParams.get('view') === 'materials' ||
   Boolean(initialBookId);
 
-let tutorId = '';
+let tutorId = urlParams.get('tutorId') || urlParams.get('tutor') || urlParams.get('uid') || '';
 let studentId = '';
 
 if (isSharedPath) {
@@ -93,6 +93,7 @@ createRoot(document.getElementById('root')!).render(
       ) : isMaterialsPath ? (
         <CurriculumMaterialManager 
           initialMaterialId={initialBookId}
+          tutorId={tutorId || undefined}
           onBackToApp={() => {
             window.location.href = '/';
           }}
