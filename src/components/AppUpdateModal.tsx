@@ -13,7 +13,7 @@ interface Props {
   tutorId?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v1.24.0';
+export const CURRENT_APP_VERSION = 'v1.24.1';
 
 const getNextAppVersion = (ver: string) => {
   const clean = ver.replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);

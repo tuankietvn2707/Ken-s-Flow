@@ -187,7 +187,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   const [fillModeActive, setFillModeActive] = useState<boolean>(false);
   const [fillableFields, setFillableFields] = useState<FlipbookFillableField[]>(
     material.fillableFields || 
-    material.pages.flatMap(p => p.fillableFields || []) || 
+    (material.pages || []).flatMap(p => p.fillableFields || []) || 
     []
   );
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
@@ -252,7 +252,8 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const lastReadDebounceRef = useRef<any>(null);
 
-  const totalPages = Math.max(material.totalPages || material.pages?.length || 1, 1);
+  const safePages = Array.isArray(material.pages) ? material.pages : [];
+  const totalPages = Math.max(material.totalPages || safePages.length || 1, 1);
 
   // Responsive default view mode
   useEffect(() => {
@@ -272,8 +273,8 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
     : currentPage;
   const rightPageNum = viewMode === 'double' ? leftPageNum + 1 : null;
 
-  const leftPageData = material.pages.find(p => p.pageNumber === leftPageNum);
-  const rightPageData = rightPageNum ? material.pages.find(p => p.pageNumber === rightPageNum) : null;
+  const leftPageData = safePages.find(p => p.pageNumber === leftPageNum);
+  const rightPageData = rightPageNum ? safePages.find(p => p.pageNumber === rightPageNum) : null;
 
   // Active fillable fields for currently visible spread
   const activeSpreadPageNumbers = viewMode === 'double' ? [leftPageNum, rightPageNum].filter(Boolean) : [leftPageNum];
@@ -719,7 +720,8 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
         }
       });
       if (res.pages && res.pages.length > 0) {
-        const mergedPages = material.pages.map((p, idx) => {
+        const basePages = Array.isArray(material.pages) ? material.pages : [];
+        const mergedPages = basePages.map((p, idx) => {
           const newP = res.pages[idx] || res.pages.find(np => np.pageNumber === p.pageNumber);
           return newP ? { 
             ...p, 
@@ -765,22 +767,23 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   const handleAiGenerateTOC = async () => {
     setIsScanningAiToc(true);
     const toastId = toast.loading('AI đang phân tích cấu trúc Unit, bài học con & mục lục...');
+    const currentPages = Array.isArray(material.pages) ? material.pages : [];
     try {
-      const aiToc = await generateAiTableOfContents(material.pages, material.title);
+      const aiToc = await generateAiTableOfContents(currentPages, material.title);
       if (aiToc && aiToc.length > 0) {
         setCurrentToc(aiToc);
         await saveMaterialReadingState(material.id, { toc: aiToc });
         if (onUpdateMaterial) onUpdateMaterial({ ...material, toc: aiToc });
         toast.success(`✨ AI đã nhận diện thành công ${aiToc.length} mục giáo trình (Unit / Chapter)!`, { id: toastId });
       } else {
-        const generated = autoGenerateTableOfContents(material.pages);
+        const generated = autoGenerateTableOfContents(currentPages);
         setCurrentToc(generated);
         await saveMaterialReadingState(material.id, { toc: generated });
         if (onUpdateMaterial) onUpdateMaterial({ ...material, toc: generated });
         toast.success(`Đã tự động tạo ${generated.length} mục lục bài giảng!`, { id: toastId });
       }
     } catch (e) {
-      const generated = autoGenerateTableOfContents(material.pages);
+      const generated = autoGenerateTableOfContents(currentPages);
       setCurrentToc(generated);
       await saveMaterialReadingState(material.id, { toc: generated });
       if (onUpdateMaterial) onUpdateMaterial({ ...material, toc: generated });
@@ -791,7 +794,8 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   };
 
   const handleAutoGenerateTOC = () => {
-    const generated = autoGenerateTableOfContents(material.pages);
+    const currentPages = Array.isArray(material.pages) ? material.pages : [];
+    const generated = autoGenerateTableOfContents(currentPages);
     if (generated && generated.length > 0) {
       setCurrentToc(generated);
       saveMaterialReadingState(material.id, { toc: generated }).catch(console.warn);
@@ -2668,7 +2672,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
               {/* 3. THUMBNAILS FILMSTRIP */}
               {activeSidebar === 'thumbnails' && (
                 <div className="grid grid-cols-2 gap-3">
-                  {material.pages.map(page => (
+                  {safePages.map(page => (
                     <button
                       key={page.pageNumber}
                       onClick={() => {

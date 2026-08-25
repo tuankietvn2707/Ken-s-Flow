@@ -456,14 +456,19 @@ async function uploadManifestToStorage(
  * 5. Caches hydrated pages into local IndexedDB for future instant offline access.
  */
 export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targetUserId?: string): Promise<TeachingMaterial> {
-  if (!material || !material.pages || material.pages.length === 0) return material;
+  if (!material) return material;
+
+  const currentPages = Array.isArray(material.pages) ? material.pages : [];
 
   // 1. If every page with images already has an HTTP URL or valid image data, it's 100% hydrated!
-  const hasValidHttpUrls = material.pages.some(p => p.imageUrl && p.imageUrl.startsWith('http'));
-  const allPagesHaveImages = material.pages.every(p => p.imageUrl && p.imageUrl.length > 50);
+  const hasValidHttpUrls = currentPages.length > 0 && currentPages.some(p => p.imageUrl && p.imageUrl.startsWith('http'));
+  const allPagesHaveImages = currentPages.length > 0 && currentPages.every(p => p.imageUrl && p.imageUrl.length > 50);
 
   if (hasValidHttpUrls || allPagesHaveImages) {
-    return material;
+    return {
+      ...material,
+      pages: currentPages
+    };
   }
 
   // 2. Check local IndexedDB first
@@ -477,9 +482,10 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
       getReq.onerror = () => res(null);
     });
 
-    if (localFound && localFound.pages && localFound.pages.some(p => p.imageUrl && (p.imageUrl.startsWith('http') || p.imageUrl.length > 50))) {
+    if (localFound && Array.isArray(localFound.pages) && localFound.pages.length > 0 && localFound.pages.some(p => p.imageUrl && (p.imageUrl.startsWith('http') || p.imageUrl.length > 50))) {
       return {
         ...material,
+        ...localFound,
         coverImage: localFound.coverImage || material.coverImage || localFound.pages[0]?.imageUrl || '',
         pages: localFound.pages
       };
@@ -488,12 +494,12 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
     console.warn('IDB lookup note in ensureMaterialPagesLoaded:', err);
   }
 
-  // 3. Try fetching from Firebase Storage Manifest URL (Universal HTTPS access)
+  // 3. Try fetching from Firebase Storage Manifest URL (Universal HTTPS access with 3s timeout)
   const manifestUrl = (material as any).manifestUrl;
   if (manifestUrl && manifestUrl.startsWith('http')) {
     try {
-      const resp = await fetch(manifestUrl);
-      if (resp.ok) {
+      const resp = await withTimeout(fetch(manifestUrl), 3000, null as any);
+      if (resp && resp.ok) {
         const manifestData = await resp.json();
         if (manifestData && Array.isArray(manifestData.pages) && manifestData.pages.length > 0) {
           const updatedMaterial: TeachingMaterial = {
@@ -517,13 +523,13 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
     }
   }
 
-  // 3b. Try direct Storage manifest path
+  // 3b. Try direct Storage manifest path (with 2.5s timeout)
   try {
     const manifestFileRef = storageRef(storage, `materials/${material.id}/manifest.json`);
-    const directUrl = await getDownloadURL(manifestFileRef);
+    const directUrl = await withTimeout(getDownloadURL(manifestFileRef), 2500, null as any);
     if (directUrl) {
-      const resp = await fetch(directUrl);
-      if (resp.ok) {
+      const resp = await withTimeout(fetch(directUrl), 3000, null as any);
+      if (resp && resp.ok) {
         const manifestData = await resp.json();
         if (manifestData && Array.isArray(manifestData.pages) && manifestData.pages.length > 0) {
           const updatedMaterial: TeachingMaterial = {
@@ -547,7 +553,7 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
     // Normal if not uploaded as manifest
   }
 
-  // 4. Cloud Firestore Chunks Hydration (shared_materials and users)
+  // 4. Cloud Firestore Chunks Hydration (shared_materials and users with 2.5s timeout)
   const user = await getCurrentAuthUser();
   const activeUserId = targetUserId || user?.uid || (typeof localStorage !== 'undefined' ? localStorage.getItem('tutorflow_last_tutor_uid') : null);
   
@@ -560,9 +566,9 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
     if (!checkUid) continue;
     try {
       const chunksColRef = collection(db, `users/${checkUid}/materials/${material.id}/chunks`);
-      const chunkSnapshots = await getDocs(chunksColRef);
+      const chunkSnapshots = await withTimeout(getDocs(chunksColRef), 2500, null as any);
 
-      if (!chunkSnapshots.empty) {
+      if (chunkSnapshots && !chunkSnapshots.empty) {
         const pageImageMap = new Map<number, { imageUrl: string; textContent?: string }>();
         
         chunkSnapshots.forEach(cDoc => {
@@ -588,14 +594,19 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
         });
 
         if (pageImageMap.size > 0) {
-          const fullyHydratedPages = material.pages.map(p => {
-            const chunkData = pageImageMap.get(p.pageNumber);
-            return {
-              ...p,
-              imageUrl: chunkData?.imageUrl || p.imageUrl || '',
-              textContent: chunkData?.textContent || p.textContent || ''
-            };
-          });
+          const total = Math.max(material.totalPages || 0, pageImageMap.size, currentPages.length);
+          const fullyHydratedPages: FlipbookPage[] = [];
+          
+          for (let pNum = 1; pNum <= total; pNum++) {
+            const chunkData = pageImageMap.get(pNum);
+            const existing = currentPages.find(p => p.pageNumber === pNum);
+            fullyHydratedPages.push({
+              pageNumber: pNum,
+              title: existing?.title || `Trang ${pNum}`,
+              imageUrl: chunkData?.imageUrl || existing?.imageUrl || '',
+              textContent: chunkData?.textContent || existing?.textContent || ''
+            });
+          }
 
           if (fullyHydratedPages.some(p => p.imageUrl && p.imageUrl.length > 50)) {
             const coverImage = fullyHydratedPages[0]?.imageUrl || material.coverImage || '';
@@ -621,7 +632,24 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
     }
   }
 
-  return material;
+  // Fallback: If pages is empty, generate skeleton page placeholders so viewer always opens safely
+  if (currentPages.length === 0) {
+    const total = Math.max(material.totalPages || 1, 1);
+    const skeletonPages: FlipbookPage[] = Array.from({ length: total }, (_, i) => ({
+      pageNumber: i + 1,
+      title: `Trang ${i + 1}`,
+      imageUrl: i === 0 && material.coverImage ? material.coverImage : ''
+    }));
+    return {
+      ...material,
+      pages: skeletonPages
+    };
+  }
+
+  return {
+    ...material,
+    pages: currentPages
+  };
 }
 
 /**

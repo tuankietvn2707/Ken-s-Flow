@@ -353,21 +353,33 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
 
   // Open book in 3D reader with multi-device cloud hydration and dynamic URL
   const handleSelectMaterial = async (mat: TeachingMaterial) => {
+    // 1. Immediately ensure safe pages exist on mat so viewer opens instantly without any blocking/latency
+    const safeMat: TeachingMaterial = {
+      ...mat,
+      pages: Array.isArray(mat.pages) && mat.pages.length > 0 ? mat.pages : (
+        Array.from({ length: Math.max(mat.totalPages || 1, 1) }, (_, i) => ({
+          pageNumber: i + 1,
+          title: `Trang ${i + 1}`,
+          imageUrl: i === 0 && mat.coverImage ? mat.coverImage : ''
+        }))
+      )
+    };
+    setSelectedMaterial(safeMat);
+    updateBookDocumentMeta(safeMat.title, safeMat.subject, safeMat.coverColor);
+    
+    // Update browser URL to specific book ID
+    const newUrl = `/materials?bookId=${encodeURIComponent(safeMat.id)}`;
+    window.history.pushState({ bookId: safeMat.id }, '', newUrl);
+
+    // 2. Hydrate full high-res pages from local cache/Storage CDN in background and update viewer seamlessly
     setIsHydratingBook(true);
     try {
-      const fullyHydrated = await ensureMaterialPagesLoaded(mat);
-      setSelectedMaterial(fullyHydrated);
-      updateBookDocumentMeta(fullyHydrated.title, fullyHydrated.subject, fullyHydrated.coverColor);
-      
-      // Update browser URL to specific book ID
-      const newUrl = `/materials?bookId=${encodeURIComponent(fullyHydrated.id)}`;
-      window.history.pushState({ bookId: fullyHydrated.id }, '', newUrl);
+      const fullyHydrated = await ensureMaterialPagesLoaded(safeMat, tutorId);
+      if (fullyHydrated && Array.isArray(fullyHydrated.pages) && fullyHydrated.pages.length > 0) {
+        setSelectedMaterial(fullyHydrated);
+      }
     } catch (err) {
       console.warn('Hydration note:', err);
-      setSelectedMaterial(mat);
-      updateBookDocumentMeta(mat.title, mat.subject, mat.coverColor);
-      const newUrl = `/materials?bookId=${encodeURIComponent(mat.id)}`;
-      window.history.pushState({ bookId: mat.id }, '', newUrl);
     } finally {
       setIsHydratingBook(false);
     }
@@ -1141,10 +1153,12 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                 >
                   {/* TOP COVER CARD WITH 3D EFFECT */}
                   <div 
-                    className="p-6 relative overflow-hidden flex flex-col justify-between min-h-[190px]"
+                    onClick={() => handleSelectMaterial(mat)}
+                    className="p-6 relative overflow-hidden flex flex-col justify-between min-h-[190px] cursor-pointer"
                     style={{
                       background: `linear-gradient(135deg, ${mat.coverColor || '#0284c7'} 0%, #0f172a 100%)`
                     }}
+                    title="Nhấp để mở giáo trình"
                   >
                     {/* Spine Shadow Effect */}
                     <div className="absolute left-0 inset-y-0 w-3 bg-black/40 blur-[1px] z-10" />
@@ -1254,7 +1268,6 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <button
                         onClick={() => handleSelectMaterial(mat)}
-                        disabled={isHydratingBook}
                         className="col-span-2 py-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 border-2 border-b-[4px] border-b-indigo-700 active:border-b-[2px] active:translate-y-[2px] shadow-sm transition-all cursor-pointer select-none"
                       >
                         <BookOpen className="w-4 h-4" />
