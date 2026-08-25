@@ -741,11 +741,11 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
     setSaveProgress({
       current: 0,
       total: 100,
-      percent: 15,
-      stage: 'reading',
-      stageLabel: 'Khởi tạo dữ liệu',
-      detail: 'Đang chuẩn bị cấu trúc giáo trình...',
-      statusText: 'Đang chuẩn bị dữ liệu...'
+      percent: 10,
+      stage: 'uploading',
+      stageLabel: 'Đồng bộ Đám mây',
+      detail: 'Đang tải dữ liệu sách lên Live Cloud...',
+      statusText: 'Đang kết nối đám mây...'
     });
 
     try {

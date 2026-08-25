@@ -978,67 +978,10 @@ export async function saveTeachingMaterial(
     coverImage
   };
 
-  // 1. SAVE TO LOCAL IndexedDB FIRST (Instant, durable & offline-ready)
-  reportProgress('reading', 'Khởi tạo dữ liệu', 20, 'Đang thiết lập dữ liệu nền tảng...', 'Đang chuẩn bị dữ liệu...');
-  try {
-    const idb = await openDB();
-    const tx = idb.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const idbPayload = {
-      ...cleanMaterial,
-      pages: (cleanMaterial.pages || []).map(p => ({
-        ...p,
-        blob: undefined // Free memory in IDB
-      })),
-      mediaFiles: (cleanMaterial.mediaFiles || []).map(m => ({
-        ...m,
-        blob: undefined
-      }))
-    };
-    store.put(idbPayload);
-    await new Promise<void>((resolve) => {
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
-  } catch (e) {
-    console.warn('IndexedDB save note:', e);
-  }
+  // DIRECT LIVE CLOUD UPLOAD & STORAGE CDN SYNC
+  reportProgress('uploading', 'Đồng bộ Đám mây', 10, 'Đang chuẩn bị tải dữ liệu lên Live Cloud...', 'Đang kết nối đám mây...');
 
-  // 1b. Write Immediate Skeleton to Firestore so other devices see the book immediately
-  try {
-    const rawInitialCloudData = {
-      ...cleanMaterial,
-      coverImage: cleanMaterial.coverImage || '',
-      ownerUid: currentUser?.uid || effectiveUserId,
-      ownerEmail: userEmail || '',
-      pages: (cleanMaterial.pages || []).map(p => ({
-        pageNumber: p.pageNumber,
-        title: p.title || '',
-        textContent: p.textContent || '',
-        summary: p.summary || '',
-        notes: p.notes || '',
-        width: p.width || 800,
-        height: p.height || 1130,
-        aspectRatio: p.aspectRatio || 0.707,
-        imageUrl: (p.imageUrl && p.imageUrl.startsWith('http')) ? p.imageUrl : '',
-        fillableFields: p.fillableFields || []
-      })),
-      updatedAt: new Date().toISOString()
-    };
-    const initialCloudData = cleanForFirestore(rawInitialCloudData);
-
-    await setDoc(doc(db, 'shared_materials', cleanMaterial.id), initialCloudData, { merge: true });
-    if (currentUser?.uid) {
-      await setDoc(doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id), initialCloudData, { merge: true });
-    }
-    if (cleanEmailKey) {
-      await setDoc(doc(db, `email_materials/${cleanEmailKey}/materials`, cleanMaterial.id), initialCloudData, { merge: true });
-    }
-  } catch (initialWriteErr) {
-    console.warn('Initial skeleton write note:', initialWriteErr);
-  }
-
-  // 2. Upload images to Firebase Storage (with high-res CDN URL preservation)
+  // 1. Upload images to Firebase Storage (with high-res CDN URL preservation)
   let finalPages = cleanMaterial.pages ? [...cleanMaterial.pages] : [];
 
   if (cleanMaterial.pages && cleanMaterial.pages.length > 0) {
@@ -1053,11 +996,11 @@ export async function saveTeachingMaterial(
         let storageFailures = 0;
         let isStorageAvailable = true;
 
-        reportProgress('uploading', 'Đồng bộ Storage', 30, `Đang đồng bộ ${totalPages} trang sách lên Firebase Storage...`, `Đang kiểm tra & đồng bộ ${totalPages} trang sách lên đám mây...`);
+        reportProgress('uploading', 'Đồng bộ Storage', 15, `Đang đồng bộ ${totalPages} trang sách lên Firebase Storage...`, `Đang đồng bộ ${totalPages} trang sách lên đám mây...`);
 
         const uploadedPages = await mapConcurrent(
           cleanMaterial.pages,
-          4, // 4 concurrent uploads
+          6, // 6 concurrent uploads for maximum speed
           async (page) => {
             try {
               if (!isStorageAvailable) {
@@ -1070,7 +1013,7 @@ export async function saveTeachingMaterial(
                 if (downloadUrl && downloadUrl.startsWith('http')) {
                   storageFailures = 0;
                   uploadedCount++;
-                  const syncPercent = Math.min(80, Math.round(30 + (uploadedCount / totalPages) * 50));
+                  const syncPercent = Math.min(80, Math.round(15 + (uploadedCount / totalPages) * 65));
                   reportProgress(
                     'uploading', 
                     'Đồng bộ Storage', 
@@ -1086,7 +1029,7 @@ export async function saveTeachingMaterial(
                   };
                 } else {
                   storageFailures++;
-                  if (storageFailures >= 4) {
+                  if (storageFailures >= 6) {
                     isStorageAvailable = false;
                   }
                 }
@@ -1095,7 +1038,7 @@ export async function saveTeachingMaterial(
               return { ...page, blob: undefined, isTemporaryPreview: undefined };
             } catch (pageUploadErr) {
               storageFailures++;
-              if (storageFailures >= 4) {
+              if (storageFailures >= 6) {
                 isStorageAvailable = false;
               }
               uploadedCount++;
