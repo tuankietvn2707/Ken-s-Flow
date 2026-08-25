@@ -1068,15 +1068,6 @@ export default function StudentDetail({
                       >
                         <ExternalLink className="w-3.5 h-3.5" /> Mở thử giao diện học viên
                       </a>
-                      <span className="text-slate-300">|</span>
-                      <a
-                        href={`${window.location.origin}/materials`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 underline"
-                      >
-                        <BookOpen className="w-3.5 h-3.5" /> Mở Thư viện Giáo trình (Flipbook)
-                      </a>
                     </div>
                   </div>
 

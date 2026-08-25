@@ -4,7 +4,6 @@ import App from './App.tsx';
 import StudentPortal from './components/StudentPortal';
 import PrivacyPolicy from './components/PrivacyPolicy';
 import TermsOfService from './components/TermsOfService';
-import { CurriculumMaterialManager } from './components/materials/CurriculumMaterialManager';
 import './index.css';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -12,28 +11,9 @@ const path = window.location.pathname;
 const search = window.location.search;
 const urlParams = new URLSearchParams(search);
 
-// Support bookId from query parameters (?bookId=..., ?book=..., ?id=..., ?materialId=...)
-let initialBookId = urlParams.get('bookId') || urlParams.get('book') || urlParams.get('id') || urlParams.get('materialId') || undefined;
-
-// Support bookId from RESTful path: /materials/:bookId, /book/:bookId, /curriculum/:bookId
-if (!initialBookId) {
-  if (path.startsWith('/materials/') && path.split('/')[2]) {
-    initialBookId = path.split('/')[2];
-  } else if (path.startsWith('/book/') && path.split('/')[2]) {
-    initialBookId = path.split('/')[2];
-  } else if (path.startsWith('/curriculum/') && path.split('/')[2]) {
-    initialBookId = path.split('/')[2];
-  }
-}
-
 const isSharedPath = path.startsWith('/shared/');
 const isPrivacyPath = path === '/privacy';
 const isTermsPath = path === '/terms';
-const isMaterialsPath = path === '/materials' || path.startsWith('/materials') || 
-  path === '/curriculum' || path.startsWith('/curriculum') || 
-  path === '/book' || path.startsWith('/book') || 
-  urlParams.get('view') === 'materials' ||
-  Boolean(initialBookId);
 
 let tutorId = urlParams.get('tutorId') || urlParams.get('tutor') || urlParams.get('uid') || '';
 let studentId = '';
@@ -90,15 +70,6 @@ createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       {isSharedPath && tutorId && studentId ? (
         <StudentPortal tutorId={tutorId} studentId={studentId} />
-      ) : isMaterialsPath ? (
-        <CurriculumMaterialManager 
-          initialMaterialId={initialBookId}
-          tutorId={tutorId || undefined}
-          onBackToApp={() => {
-            window.location.href = '/';
-          }}
-          standalone={true}
-        />
       ) : isPrivacyPath ? (
         <PrivacyPolicy />
       ) : isTermsPath ? (

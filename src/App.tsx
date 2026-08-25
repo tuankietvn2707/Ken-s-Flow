@@ -25,7 +25,6 @@ const HomeworkManagement = React.lazy(() => import('./components/HomeworkManagem
 const FinancialTracking = React.lazy(() => import('./components/FinancialTracking'));
 const SalaryTracker = React.lazy(() => import('./components/SalaryTracker'));
 const PersonalFinance = React.lazy(() => import('./components/PersonalFinance'));
-const CurriculumMaterialManager = React.lazy(() => import('./components/materials/CurriculumMaterialManager').then(m => ({ default: m.CurriculumMaterialManager })));
 
 import Login from './components/Login';
 import LandingPage from './components/LandingPage';
@@ -235,7 +234,6 @@ export default function App() {
   const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
   const [isAppUpdateModalOpen, setIsAppUpdateModalOpen] = useState(false);
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
-  const [isMaterialsOpen, setIsMaterialsOpen] = useState(false);
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(() => {
     try {
       const saved = localStorage.getItem('tutorflow_theme_settings');
@@ -1787,7 +1785,6 @@ export default function App() {
                       themeSettings={themeSettings}
                       setThemeSettings={setThemeSettings}
                       onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
-                      onOpenMaterials={() => window.open('/materials', '_blank', 'noopener,noreferrer')}
                     />
                   </React.Suspense>
                 </motion.div>
@@ -1958,7 +1955,7 @@ export default function App() {
           <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.24.1</span>
+            <span>Version v1.24.7</span>
           </div>
         </footer>
       </main>
