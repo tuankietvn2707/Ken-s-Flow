@@ -214,6 +214,7 @@ export interface TeachingMaterial {
   originalFileName?: string;
   originalFileSize?: number;
   pdfData?: string | Blob | File; // Base64 Data URL, remote CDN url, or raw file/blob
+  manifestUrl?: string; // High-speed JSON manifest for device syncing
   createdAt: string;
   updatedAt?: string;
   lastReadPage?: number;

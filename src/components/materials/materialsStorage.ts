@@ -821,44 +821,6 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
  * 2. Fetches all remote books from Cloud Firestore
  * 3. Updates local cache and returns full book list
  */
-export async function forceTwoWayCloudSync(customUserId?: string): Promise<TeachingMaterial[]> {
-  const deletedIds = await syncCloudDeletionState();
-
-  // 1. Gather all local materials from IndexedDB
-  const localItems: TeachingMaterial[] = [];
-  try {
-    const idb = await openDB();
-    const tx = idb.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const getAllReq = store.getAll();
-    await new Promise<void>((resolve) => {
-      getAllReq.onsuccess = () => {
-        const res: TeachingMaterial[] = getAllReq.result || [];
-        res.forEach(m => {
-          if (m && m.id && !m.isPreset && !m.id.startsWith('preset-') && !deletedIds.has(m.id)) {
-            localItems.push(m);
-          }
-        });
-        resolve();
-      };
-      getAllReq.onerror = () => resolve();
-    });
-  } catch (e) {
-    console.warn('IDB read in forceTwoWayCloudSync note:', e);
-  }
-
-  // 2. Upload any local materials to Cloud Firestore
-  for (const localMat of localItems) {
-    try {
-      await saveTeachingMaterial(localMat);
-    } catch (err) {
-      console.warn(`Error uploading local material ${localMat.id}:`, err);
-    }
-  }
-
-  // 3. Perform full fetch
-  return await getAllTeachingMaterials(customUserId);
-}
 
 /**
  * Real-time listener for materials on all devices (iPhone, Macbook, Vercel).
@@ -1115,11 +1077,21 @@ export async function saveTeachingMaterial(
   }
 
   // 2d. Upload Complete Book JSON Manifest to Firebase Storage for Universal Cross-Device Access
-  reportProgress('finalizing', 'Sao lưu Manifest', 90, 'Đang tạo bản sao lưu dữ liệu sách trên Firebase Storage...', 'Đang lưu bản sao lưu sách...');
-  const manifestUrl = await uploadManifestToStorage(effectiveUserId, cleanMaterial.id, cleanMaterial, cleanEmailKey);
+  // Fire and forget to prevent blocking the UI during simple metadata edits
+  reportProgress('finalizing', 'Lưu trữ Đám mây', 93, 'Đang đồng bộ toàn bộ sách vào Firestore...', 'Đang đồng bộ dữ liệu với máy chủ đám mây...');
+  
+  const existingManifestUrl = cleanMaterial.manifestUrl || '';
+  uploadManifestToStorage(effectiveUserId, cleanMaterial.id, cleanMaterial, cleanEmailKey).then(newManifestUrl => {
+    if (newManifestUrl && newManifestUrl !== existingManifestUrl) {
+      // Update manifestUrl silently in the background
+      setDoc(doc(db, 'shared_materials', cleanMaterial.id), { manifestUrl: newManifestUrl }, { merge: true }).catch(() => {});
+      if (currentUser?.uid) {
+        setDoc(doc(db, `users/${currentUser.uid}/materials`, cleanMaterial.id), { manifestUrl: newManifestUrl }, { merge: true }).catch(() => {});
+      }
+    }
+  }).catch(() => {});
 
   // 3. Save finalized state to Cloud Firestore
-  reportProgress('finalizing', 'Lưu trữ Đám mây', 93, 'Đang đồng bộ toàn bộ sách vào Firestore...', 'Đang đồng bộ dữ liệu với máy chủ đám mây...');
   try {
     const safePdfUrl = (typeof cleanMaterial.pdfData === 'string' && cleanMaterial.pdfData.startsWith('http'))
       ? cleanMaterial.pdfData
@@ -1133,7 +1105,7 @@ export async function saveTeachingMaterial(
       ...cleanMaterial,
       pdfData: safePdfUrl,
       coverImage: safeCoverImage,
-      manifestUrl: manifestUrl || '',
+      manifestUrl: existingManifestUrl,
       ownerUid: currentUser?.uid || effectiveUserId,
       ownerEmail: userEmail || '',
       pages: (finalPages || []).map(p => ({
@@ -1216,7 +1188,8 @@ export async function saveTeachingMaterial(
           });
         }
 
-        await mapConcurrent(chunkBundles, 4, async (bundle) => {
+        // Fire and forget chunk uploads to prevent blocking the UI
+        mapConcurrent(chunkBundles, 4, async (bundle) => {
           try {
             const chunkDocRef = doc(db, `users/${currentUser.uid}/materials/${cleanMaterial.id}/chunks`, bundle.chunkId);
             await withTimeout(
@@ -1231,7 +1204,7 @@ export async function saveTeachingMaterial(
           } catch (chunkErr) {
             console.warn(`Error saving chunk ${bundle.chunkId}:`, chunkErr);
           }
-        });
+        }).catch(() => {});
       }
     }
 
@@ -1564,436 +1537,4 @@ export function getDeviceName(): string {
     return 'Thiết bị của bạn';
   }
 }
-
-export interface CloudBackupMetadata {
-  backupId: string;
-  timestamp: string;
-  formattedTime?: string;
-  deviceId: string;
-  deviceName: string;
-  bookCount: number;
-  totalPages: number;
-  books: Array<{
-    id: string;
-    title: string;
-    subject: string;
-    pageCount: number;
-    coverImage?: string;
-  }>;
-  authorUid?: string;
-  authorEmail?: string;
-}
-
-export interface CloudBackupProgress {
-  status: 'idle' | 'scanning' | 'uploading_pages' | 'uploading_media' | 'saving_manifest' | 'completed' | 'error';
-  percent: number;
-  message: string;
-  currentBookIndex: number;
-  totalBooks: number;
-  currentBookTitle: string;
-  processedPages: number;
-  totalAllPages: number;
-  uploadedBytes?: number;
-  error?: string;
-}
-
-export interface CloudRestoreProgress {
-  status: 'idle' | 'fetching' | 'caching_books' | 'caching_pages' | 'completed' | 'error';
-  percent: number;
-  message: string;
-  currentBookIndex: number;
-  totalBooks: number;
-  currentBookTitle: string;
-  processedPages: number;
-  totalAllPages: number;
-  error?: string;
-}
-
-/**
- * Perform a full, robust Cloud Backup of all materials to Firebase Storage & Firestore.
- * Provides real-time percentage progress callback for UI.
- */
-export async function performFullCloudBackup(
-  onProgress: (progress: CloudBackupProgress) => void,
-  customUserId?: string
-): Promise<CloudBackupMetadata> {
-  const deviceId = getDeviceId();
-  const deviceName = getDeviceName();
-  const deletedIds = await syncCloudDeletionState();
-  const currentUser = auth.currentUser;
-  const effectiveUserId = customUserId || currentUser?.uid || (typeof localStorage !== 'undefined' ? localStorage.getItem('tutorflow_last_tutor_uid') : null) || 'local_tutor';
-  const userEmail = currentUser?.email || getStoredUserEmail() || '';
-  const cleanEmailKey = getCleanEmailKey(userEmail);
-
-  // 1. Read all local materials from IndexedDB
-  onProgress({
-    status: 'scanning',
-    percent: 5,
-    message: 'Đang quét toàn bộ sách và tài liệu trong bộ nhớ thiết bị...',
-    currentBookIndex: 0,
-    totalBooks: 0,
-    currentBookTitle: '',
-    processedPages: 0,
-    totalAllPages: 0
-  });
-
-  const localMaterials: TeachingMaterial[] = [];
-  try {
-    const idb = await openDB();
-    const tx = idb.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.getAll();
-    await new Promise<void>((resolve) => {
-      req.onsuccess = () => {
-        const res: TeachingMaterial[] = req.result || [];
-        res.forEach(m => {
-          if (m && m.id && !m.isPreset && !m.id.startsWith('preset-') && !deletedIds.has(m.id)) {
-            localMaterials.push(m);
-          }
-        });
-        resolve();
-      };
-      req.onerror = () => resolve();
-    });
-  } catch (e) {
-    console.warn('IDB scan in full backup note:', e);
-  }
-
-  if (localMaterials.length === 0) {
-    // If no local materials, check if any exist in cloud
-    const cloudMaterials = await getAllTeachingMaterials(customUserId);
-    if (cloudMaterials.length === 0) {
-      throw new Error('Hiện không có quyển sách nào để sao lưu. Hãy tải lên ít nhất một tài liệu hoặc sách PDF!');
-    }
-    localMaterials.push(...cloudMaterials);
-  }
-
-  // Calculate total pages across all books
-  let totalAllPages = 0;
-  for (const mat of localMaterials) {
-    totalAllPages += (mat.totalPages || mat.pages?.length || 0);
-  }
-  if (totalAllPages === 0) totalAllPages = 1;
-
-  let totalProcessedPages = 0;
-  const backedUpBooks: Array<{ id: string; title: string; subject: string; pageCount: number; coverImage?: string }> = [];
-
-  // 2. Process and upload each book with granular progress
-  for (let i = 0; i < localMaterials.length; i++) {
-    const material = localMaterials[i];
-    const bookTitle = material.title || `Giáo trình #${i + 1}`;
-    const bookIndex = i + 1;
-
-    // Load full pages if not present in skeleton
-    const fullMat = await ensureMaterialPagesLoaded(material);
-    const pages = fullMat.pages || [];
-    const bookPageCount = pages.length || fullMat.totalPages || 1;
-
-    onProgress({
-      status: 'uploading_pages',
-      percent: Math.min(90, Math.round(10 + (totalProcessedPages / totalAllPages) * 75)),
-      message: `Đang tải lên và sao lưu sách "${bookTitle}" (${bookIndex}/${localMaterials.length})...`,
-      currentBookIndex: bookIndex,
-      totalBooks: localMaterials.length,
-      currentBookTitle: bookTitle,
-      processedPages: totalProcessedPages,
-      totalAllPages: totalAllPages
-    });
-
-    // Save material with Storage uploads and Firestore chunks
-    await saveTeachingMaterial(fullMat, (step: any, progressPercent?: number) => {
-      const pPercent = typeof progressPercent === 'number' ? progressPercent : (step?.percent || 50);
-      const stepMsg = step?.statusText || step?.message || (typeof step === 'string' ? step : 'Đang xử lý');
-      const globalPercent = Math.min(92, Math.round(
-        10 + ((totalProcessedPages + (bookPageCount * (pPercent / 100))) / totalAllPages) * 75
-      ));
-      onProgress({
-        status: 'uploading_pages',
-        percent: globalPercent,
-        message: `Đang tải ảnh sách "${bookTitle}" lên Firebase Storage (${stepMsg})...`,
-        currentBookIndex: bookIndex,
-        totalBooks: localMaterials.length,
-        currentBookTitle: bookTitle,
-        processedPages: totalProcessedPages,
-        totalAllPages: totalAllPages
-      });
-    });
-
-    totalProcessedPages += bookPageCount;
-    const rawCover = fullMat.coverImage || fullMat.pages?.[0]?.imageUrl || '';
-    const safeCover = (rawCover && rawCover.startsWith('http')) ? rawCover : '';
-
-    backedUpBooks.push({
-      id: fullMat.id,
-      title: fullMat.title || bookTitle,
-      subject: fullMat.subject || 'Chung',
-      pageCount: bookPageCount,
-      coverImage: safeCover
-    });
-  }
-
-  // 3. Create and save Backup Metadata Manifest
-  onProgress({
-    status: 'saving_manifest',
-    percent: 95,
-    message: 'Đang tạo bản ghi sao lưu và phát thông báo đồng bộ đám mây...',
-    currentBookIndex: localMaterials.length,
-    totalBooks: localMaterials.length,
-    currentBookTitle: '',
-    processedPages: totalAllPages,
-    totalAllPages: totalAllPages
-  });
-
-  const backupId = 'bk_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-  const nowIso = new Date().toISOString();
-  const nowFormatted = new Intl.DateTimeFormat('vi-VN', {
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-    day: '2-digit', month: '2-digit', year: 'numeric'
-  }).format(new Date());
-
-  const backupMetadata: CloudBackupMetadata = {
-    backupId,
-    timestamp: nowIso,
-    formattedTime: nowFormatted,
-    deviceId,
-    deviceName,
-    bookCount: localMaterials.length,
-    totalPages: totalAllPages,
-    books: backedUpBooks,
-    authorUid: currentUser?.uid || effectiveUserId,
-    authorEmail: userEmail || ''
-  };
-
-  const cleanMeta = cleanForFirestore(backupMetadata);
-
-  // Write backup records to Firestore with parallel execution & hard 4s timeout (never hangs)
-  const backupWriteTasks: Promise<any>[] = [
-    withTimeout(setDoc(doc(db, 'system', 'materials_backup_metadata'), cleanMeta, { merge: true }), 4000, null),
-    withTimeout(setDoc(doc(db, 'materials_backups', 'latest'), cleanMeta, { merge: true }), 4000, null),
-    withTimeout(setDoc(doc(db, 'materials_backups', backupId), cleanMeta, { merge: true }), 4000, null)
-  ];
-
-  if (cleanEmailKey) {
-    backupWriteTasks.push(
-      withTimeout(setDoc(doc(db, 'user_backups', cleanEmailKey), cleanMeta, { merge: true }), 4000, null)
-    );
-  }
-
-  if (currentUser?.uid) {
-    backupWriteTasks.push(
-      withTimeout(setDoc(doc(db, 'user_backups', currentUser.uid), cleanMeta, { merge: true }), 4000, null)
-    );
-  }
-
-  await Promise.allSettled(backupWriteTasks);
-
-  // Store locally that this device created this backup
-  try {
-    localStorage.setItem('TF_LAST_BACKUP_TIMESTAMP', nowIso);
-    localStorage.setItem('TF_LAST_SYNCED_BACKUP_ID', backupId);
-  } catch {}
-
-  onProgress({
-    status: 'completed',
-    percent: 100,
-    message: `Sao lưu thành công ${localMaterials.length} giáo trình (${totalAllPages} trang) lên Đám mây!`,
-    currentBookIndex: localMaterials.length,
-    totalBooks: localMaterials.length,
-    currentBookTitle: '',
-    processedPages: totalAllPages,
-    totalAllPages: totalAllPages
-  });
-
-  return backupMetadata;
-}
-
-/**
- * Perform a full Cloud Restore / Sync into the current device (e.g. Device B receiving Device A's backup)
- */
-export async function performFullCloudRestore(
-  onProgress: (progress: CloudRestoreProgress) => void,
-  customUserId?: string
-): Promise<TeachingMaterial[]> {
-  onProgress({
-    status: 'fetching',
-    percent: 10,
-    message: 'Đang kết nối đám mây và tải danh mục giáo trình mới nhất...',
-    currentBookIndex: 0,
-    totalBooks: 0,
-    currentBookTitle: '',
-    processedPages: 0,
-    totalAllPages: 0
-  });
-
-  const materials = await getAllTeachingMaterials(customUserId);
-
-  if (materials.length === 0) {
-    onProgress({
-      status: 'completed',
-      percent: 100,
-      message: 'Không tìm thấy giáo trình nào trên đám mây.',
-      currentBookIndex: 0,
-      totalBooks: 0,
-      currentBookTitle: '',
-      processedPages: 0,
-      totalAllPages: 0
-    });
-    return [];
-  }
-
-  let totalAllPages = 0;
-  for (const m of materials) {
-    totalAllPages += (m.totalPages || m.pages?.length || 0);
-  }
-  if (totalAllPages === 0) totalAllPages = 1;
-
-  let totalProcessed = 0;
-
-  for (let i = 0; i < materials.length; i++) {
-    const mat = materials[i];
-    const bookTitle = mat.title || `Giáo trình #${i + 1}`;
-    const bookIndex = i + 1;
-
-    onProgress({
-      status: 'caching_books',
-      percent: Math.min(95, Math.round(15 + (totalProcessed / totalAllPages) * 80)),
-      message: `Đang tải & lưu vào bộ nhớ: "${bookTitle}" (${bookIndex}/${materials.length})...`,
-      currentBookIndex: bookIndex,
-      totalBooks: materials.length,
-      currentBookTitle: bookTitle,
-      processedPages: totalProcessed,
-      totalAllPages: totalAllPages
-    });
-
-    // Ensure full high-res pages are loaded from chunks/storage and cached in local IndexedDB
-    try {
-      const full = await ensureMaterialPagesLoaded(mat);
-      totalProcessed += (full.pages?.length || full.totalPages || 1);
-    } catch (e) {
-      console.warn(`Error loading pages for ${mat.id}:`, e);
-      totalProcessed += (mat.totalPages || 1);
-    }
-  }
-
-  // Update last synced backup ID
-  try {
-    const latestMeta = await getLatestBackupMetadata(customUserId);
-    if (latestMeta?.backupId) {
-      localStorage.setItem('TF_LAST_SYNCED_BACKUP_ID', latestMeta.backupId);
-    }
-  } catch {}
-
-  onProgress({
-    status: 'completed',
-    percent: 100,
-    message: `Đã đồng bộ thành công ${materials.length} giáo trình vào thiết bị!`,
-    currentBookIndex: materials.length,
-    totalBooks: materials.length,
-    currentBookTitle: '',
-    processedPages: totalAllPages,
-    totalAllPages: totalAllPages
-  });
-
-  return materials;
-}
-
-/**
- * Fetch the latest backup metadata from Cloud Firestore
- */
-export async function getLatestBackupMetadata(customUserId?: string): Promise<CloudBackupMetadata | null> {
-  const currentUser = auth.currentUser;
-  const userEmail = currentUser?.email || getStoredUserEmail() || '';
-  const cleanEmailKey = getCleanEmailKey(userEmail);
-
-  // 1. Try email-scoped backup
-  if (cleanEmailKey) {
-    try {
-      const eSnap = await getDoc(doc(db, 'user_backups', cleanEmailKey));
-      if (eSnap.exists()) {
-        return eSnap.data() as CloudBackupMetadata;
-      }
-    } catch {}
-  }
-
-  // 2. Try user UID backup
-  if (currentUser?.uid) {
-    try {
-      const uSnap = await getDoc(doc(db, 'user_backups', currentUser.uid));
-      if (uSnap.exists()) {
-        return uSnap.data() as CloudBackupMetadata;
-      }
-    } catch {}
-  }
-
-  // 3. Fallback to latest global backup
-  try {
-    const sSnap = await getDoc(doc(db, 'system', 'materials_backup_metadata'));
-    if (sSnap.exists()) {
-      return sSnap.data() as CloudBackupMetadata;
-    }
-    const bSnap = await getDoc(doc(db, 'materials_backups', 'latest'));
-    if (bSnap.exists()) {
-      return bSnap.data() as CloudBackupMetadata;
-    }
-  } catch {}
-
-  return null;
-}
-
-/**
- * Real-time listener for Backup updates across all devices (Device A -> Device B)
- */
-export function subscribeToCloudBackupNotifications(
-  onNewBackup: (meta: CloudBackupMetadata | null) => void,
-  customUserId?: string
-): () => void {
-  const unsubs: Array<() => void> = [];
-  const currentDeviceId = getDeviceId();
-
-  const handleDocSnap = (snap: any) => {
-    if (!snap || !snap.exists()) return;
-    const data = snap.data() as CloudBackupMetadata;
-    if (!data || !data.backupId) return;
-
-    // Check if this backup was created by ANOTHER device
-    const isOtherDevice = data.deviceId && data.deviceId !== currentDeviceId;
-    const lastSyncedId = localStorage.getItem('TF_LAST_SYNCED_BACKUP_ID');
-    const isNew = data.backupId !== lastSyncedId;
-
-    if (isOtherDevice && isNew) {
-      onNewBackup(data);
-    } else {
-      onNewBackup(null);
-    }
-  };
-
-  try {
-    // 1. Global system backup listener
-    const u1 = onSnapshot(doc(db, 'system', 'materials_backup_metadata'), handleDocSnap, () => {});
-    unsubs.push(u1);
-
-    // 2. User email backup listener
-    const userEmail = getStoredUserEmail();
-    const cleanEmailKey = getCleanEmailKey(userEmail);
-    if (cleanEmailKey) {
-      const u2 = onSnapshot(doc(db, 'user_backups', cleanEmailKey), handleDocSnap, () => {});
-      unsubs.push(u2);
-    }
-
-    // 3. Auth user backup listener
-    if (auth.currentUser?.uid) {
-      const u3 = onSnapshot(doc(db, 'user_backups', auth.currentUser.uid), handleDocSnap, () => {});
-      unsubs.push(u3);
-    }
-  } catch (e) {
-    console.warn('Backup notification subscription note:', e);
-  }
-
-  return () => {
-    unsubs.forEach(u => {
-      try { u(); } catch {}
-    });
-  };
-}
-
 
