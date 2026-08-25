@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { TeachingMaterial, Student, ClassSession, FlipbookPage, FlipbookFillableField, FlipbookTOCItem, MaterialMediaItem } from '../../types';
 import { 
-  getAllTeachingMaterials, saveTeachingMaterial, deleteTeachingMaterial, 
+  getAllTeachingMaterials, getLocalTeachingMaterials, saveTeachingMaterial, deleteTeachingMaterial, 
   deleteAllTeachingMaterials, ensureMaterialPagesLoaded, getCurrentAuthUser, 
   subscribeToTeachingMaterials
 } from './materialsStorage';
@@ -108,14 +108,24 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
   const [authConfirmPassword, setAuthConfirmPassword] = useState<string>('');
   const [isAuthSubmitting, setIsAuthSubmitting] = useState<boolean>(false);
 
-  // Load materials
+  // Load materials (Instant local-first + seamless background cloud sync)
   const loadMaterials = async () => {
-    setLoading(true);
+    // 1. Instant local cache load so user sees materials immediately with 0ms wait
+    try {
+      const local = await getLocalTeachingMaterials();
+      if (local && local.length > 0) {
+        setMaterials(local);
+        setLoading(false);
+      }
+    } catch {}
+
     try {
       const data = await getAllTeachingMaterials(tutorId);
-      setMaterials(data);
+      if (data && data.length > 0) {
+        setMaterials(data);
+      }
       if (initialMaterialId) {
-        const target = data.find(m => m.id === initialMaterialId);
+        const target = (data || []).find(m => m.id === initialMaterialId);
         if (target) {
           const hydrated = await ensureMaterialPagesLoaded(target, tutorId);
           setSelectedMaterial(hydrated);
@@ -124,7 +134,6 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
       }
     } catch (e) {
       console.error('Error loading materials:', e);
-      toast.error('Không thể tải danh sách giáo trình');
     } finally {
       setLoading(false);
     }
@@ -132,6 +141,11 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
 
   useEffect(() => {
     loadMaterials();
+
+    // Safety fallback: Never keep loading spinner stuck for more than 1.8s
+    const safetyTimer = setTimeout(() => {
+      setLoading(false);
+    }, 1800);
 
     // 1. Real-time Firestore subscription for instant multi-device syncing (Macbook <-> iPhone <-> Vercel)
     const unsubSubscription = subscribeToTeachingMaterials((updatedList) => {
@@ -163,6 +177,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
     document.addEventListener('visibilitychange', handleFocusSync);
 
     return () => {
+      clearTimeout(safetyTimer);
       unsubSubscription();
       unsubAuth();
       window.removeEventListener('focus', handleFocusSync);
@@ -830,7 +845,7 @@ export const CurriculumMaterialManager: React.FC<CurriculumMaterialManagerProps>
         onBack={handleCloseViewer}
         onUpdateMaterial={(updated) => {
           setSelectedMaterial(updated);
-          loadMaterials();
+          setMaterials(prev => prev.map(m => m.id === updated.id ? updated : m));
         }}
         standalone={standalone}
       />

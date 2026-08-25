@@ -35,29 +35,26 @@ import {
 import { updateBookDocumentMeta } from './dynamicBookFavicon';
 import { toast } from 'sonner';
 
-// Smooth, Soft, Relaxing Fade In-Out & Gentle Easing (Anti-eye-strain & Comfortable)
+// Fast, Smooth, Lightweight Fade & Swipe (Low memory consumption, prevents tab crash)
 const pageFadeSwipeVariants: Variants = {
   initial: (dir: 'next' | 'prev') => ({
     opacity: 0,
-    x: dir === 'next' ? 10 : -10,
-    scale: 0.996,
+    x: dir === 'next' ? 6 : -6,
   }),
   animate: {
     opacity: 1,
     x: 0,
-    scale: 1,
     transition: { 
-      duration: 0.52, 
-      ease: [0.22, 1, 0.36, 1] 
+      duration: 0.16, 
+      ease: 'easeOut' 
     }
   },
   exit: (dir: 'next' | 'prev') => ({
     opacity: 0,
-    x: dir === 'next' ? -10 : 10,
-    scale: 0.996,
+    x: dir === 'next' ? -6 : 6,
     transition: { 
-      duration: 0.35, 
-      ease: [0.22, 1, 0.36, 1] 
+      duration: 0.1, 
+      ease: 'easeIn' 
     }
   })
 };
@@ -253,6 +250,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
   
   const viewerContainerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const lastReadDebounceRef = useRef<any>(null);
 
   const totalPages = Math.max(material.totalPages || material.pages?.length || 1, 1);
 
@@ -332,20 +330,14 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
       playAlertChime('paper');
     }
     
-    // Save last read page position only (no chunk rewrite or page re-upload!)
-    saveMaterialLastReadPage(material.id, clamped).catch(console.warn);
-    if (onUpdateMaterial) {
-      onUpdateMaterial({
-        ...material,
-        lastReadPage: clamped,
-        annotations,
-        bookmarks,
-        stickyNotes,
-        fillableFields,
-        toc: currentToc
-      });
+    // Debounce saving last read page position to prevent Firestore flooding on rapid page flips
+    if (lastReadDebounceRef.current) {
+      clearTimeout(lastReadDebounceRef.current);
     }
-  }, [currentPage, totalPages, soundEnabled, material, annotations, bookmarks, stickyNotes, fillableFields, currentToc, onUpdateMaterial]);
+    lastReadDebounceRef.current = setTimeout(() => {
+      saveMaterialLastReadPage(material.id, clamped).catch(console.warn);
+    }, 600);
+  }, [currentPage, totalPages, soundEnabled, material.id]);
 
   // Smart Preload adjacent pages for silky-smooth page turning
   useEffect(() => {
@@ -1782,7 +1774,7 @@ export const FlipbookViewer: React.FC<FlipbookViewerProps> = ({
                     : '0 20px 40px -10px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.08), inset 0 0 20px rgba(0,0,0,0.02)'
                 }}
               >
-              <AnimatePresence mode="popLayout" custom={flipDirection}>
+              <AnimatePresence mode="sync" initial={false} custom={flipDirection}>
                 {/* LEFT PAGE CONTAINER */}
                 <motion.div
                   key={`left-page-${leftPageNum}`}

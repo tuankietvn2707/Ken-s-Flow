@@ -17,11 +17,36 @@ import { Student, PageTextBox } from '../../types';
 // =============================================================
 // HIGH-FIDELITY WEB AUDIO SYNTHESIZER FOR ONLINE CLASSROOM
 // =============================================================
+let sharedAudioCtx: AudioContext | null = null;
+let lastPaperChimeTime = 0;
+
+function getSharedAudioContext(): AudioContext | null {
+  try {
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return null;
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
 export function playAlertChime(type: 'timer' | 'win' | 'star' | 'dice' | 'tick' | 'click' | 'paper') {
   try {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const now = Date.now();
+    // Throttle fast paper sound to prevent audio pipeline congestion during rapid flipping
+    if (type === 'paper') {
+      if (now - lastPaperChimeTime < 100) return;
+      lastPaperChimeTime = now;
+    }
+
+    const ctx = getSharedAudioContext();
+    if (!ctx) return;
 
     if (type === 'timer') {
       // Warm, joyful resonant harmonic chord progression
@@ -110,10 +135,8 @@ export function playAlertChime(type: 'timer' | 'win' | 'star' | 'dice' | 'tick' 
       let lastOut = 0.0;
       for (let i = 0; i < bufferSize; i++) {
         const white = Math.random() * 2 - 1;
-        // Brown noise integration for warm, low-frequency presence without harsh hiss
         lastOut = (lastOut + 0.02 * white) / 1.02;
         const progress = i / bufferSize;
-        // Smooth bell curve envelope
         const env = Math.sin(progress * Math.PI) * Math.exp(-progress * 1.8);
         data[i] = (lastOut * 3.5 + white * 0.15) * env;
       }
@@ -121,14 +144,13 @@ export function playAlertChime(type: 'timer' | 'win' | 'star' | 'dice' | 'tick' 
       const noise = ctx.createBufferSource();
       noise.buffer = buffer;
       
-      // Gentle lowpass filter to remove any annoying sharp friction/hiss
+      // Gentle lowpass filter
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(650, ctx.currentTime);
       filter.frequency.exponentialRampToValueAtTime(280, ctx.currentTime + 0.16);
       filter.Q.setValueAtTime(0.7, ctx.currentTime);
       
-      // Subtle low gain for a whisper-quiet, premium book feel
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.04, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);

@@ -147,11 +147,11 @@ export function unmarkMaterialAsDeleted(id: string): void {
 export async function syncCloudDeletionState(): Promise<Set<string>> {
   const localDeleted = getDeletedMaterialIds();
 
-  // 1. Check Global Wipe Marker
+  // 1. Check Global Wipe Marker (wrapped in 1.8s timeout)
   try {
     const syncDocRef = doc(db, 'system', 'materials_sync');
-    const syncSnap = await getDoc(syncDocRef);
-    if (syncSnap.exists()) {
+    const syncSnap = await withTimeout(getDoc(syncDocRef), 1800, null as any);
+    if (syncSnap && syncSnap.exists()) {
       const data = syncSnap.data();
       const lastWipeAt = data?.lastWipeAt;
       const lastChecked = typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_WIPE_CHECKED_KEY) : null;
@@ -171,18 +171,20 @@ export async function syncCloudDeletionState(): Promise<Set<string>> {
     // Normal if offline
   }
 
-  // 2. Fetch specific deleted material IDs from Cloud Firestore
+  // 2. Fetch specific deleted material IDs from Cloud Firestore (wrapped in 1.8s timeout)
   try {
     const deletedColRef = collection(db, 'deleted_materials');
-    const delSnapshot = await getDocs(deletedColRef);
-    delSnapshot.forEach(docSnap => {
-      if (docSnap.id) {
-        localDeleted.add(docSnap.id);
-      }
-    });
+    const delSnapshot = await withTimeout(getDocs(deletedColRef), 1800, null as any);
+    if (delSnapshot) {
+      delSnapshot.forEach(docSnap => {
+        if (docSnap.id) {
+          localDeleted.add(docSnap.id);
+        }
+      });
 
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(DELETED_MATERIALS_KEY, JSON.stringify(Array.from(localDeleted)));
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(DELETED_MATERIALS_KEY, JSON.stringify(Array.from(localDeleted)));
+      }
     }
   } catch (e) {
     // Normal if offline
@@ -623,13 +625,53 @@ export async function ensureMaterialPagesLoaded(material: TeachingMaterial, targ
 }
 
 /**
+ * Fast synchronous/local-first getter for immediate UI rendering without waiting for network
+ */
+export async function getLocalTeachingMaterials(): Promise<TeachingMaterial[]> {
+  const map = new Map<string, TeachingMaterial>();
+  const deletedIds = getDeletedMaterialIds();
+
+  // 1. Load presets
+  PRESET_TEACHING_MATERIALS.forEach(m => {
+    if (!deletedIds.has(m.id)) {
+      map.set(m.id, { ...m });
+    }
+  });
+
+  // 2. Load from IndexedDB (instant local cache)
+  try {
+    const idb = await openDB();
+    const tx = idb.transaction(STORE_NAME, 'readonly');
+    const store = tx.objectStore(STORE_NAME);
+    const getAllReq = store.getAll();
+
+    await new Promise<void>((resolve) => {
+      getAllReq.onsuccess = () => {
+        const localMaterials: TeachingMaterial[] = getAllReq.result || [];
+        localMaterials.forEach(m => {
+          if (!m.isPreset && !m.id.startsWith('preset-') && !deletedIds.has(m.id)) {
+            map.set(m.id, m);
+          }
+        });
+        resolve();
+      };
+      getAllReq.onerror = () => resolve();
+    });
+  } catch (e) {
+    console.warn('Local IndexedDB fast read note:', e);
+  }
+
+  return Array.from(map.values());
+}
+
+/**
  * Get all materials (combining Presets + Local IndexedDB + Cloud Firestore + Firebase Storage CDN)
  * Performs intelligent cross-device synchronization with cloud-authoritative deletion sync.
  */
 export async function getAllTeachingMaterials(customUserId?: string): Promise<TeachingMaterial[]> {
   const map = new Map<string, TeachingMaterial>();
 
-  // 1. Sync Deleted IDs and Global Wipe State from Cloud FIRST
+  // 1. Sync Deleted IDs and Global Wipe State from Cloud FIRST (with 1.8s timeout)
   const deletedIds = await syncCloudDeletionState();
 
   // 2. Load presets (if any exist and not deleted)
@@ -669,7 +711,7 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
     console.warn('IndexedDB read note:', e);
   }
 
-  // 4. Sync from Cloud Firestore & Firebase Storage
+  // 4. Sync from Cloud Firestore & Firebase Storage with strict timeouts
   const currentUser = await getCurrentAuthUser();
   if (currentUser?.uid && typeof localStorage !== 'undefined') {
     try {
@@ -690,12 +732,12 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
   const candidateUids = new Set<string>();
   if (targetUid) candidateUids.add(targetUid);
 
-  // If email is available, fetch all UIDs linked to this email
+  // If email is available, fetch all UIDs linked to this email (with timeout)
   if (cleanEmailKey) {
     try {
       const emailDocRef = doc(db, 'user_emails', cleanEmailKey);
-      const emailDocSnap = await getDoc(emailDocRef);
-      if (emailDocSnap.exists()) {
+      const emailDocSnap = await withTimeout(getDoc(emailDocRef), 1800, null as any);
+      if (emailDocSnap && emailDocSnap.exists()) {
         const eData = emailDocSnap.data();
         if (Array.isArray(eData?.uids)) {
           eData.uids.forEach((u: string) => {
@@ -752,37 +794,43 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
     }
   };
 
-  // A. Query universal shared_materials library
+  // A. Query universal shared_materials library (with 2.5s timeout)
   try {
     const sharedColRef = collection(db, 'shared_materials');
-    const sharedSnapshot = await getDocs(sharedColRef);
-    sharedSnapshot.forEach(docSnap => {
-      const data = docSnap.data();
-      if (data && data.id && !deletedIds.has(data.id)) {
-        processFetchedMaterial(data);
-      }
-    });
+    const sharedSnapshot = await withTimeout(getDocs(sharedColRef), 2500, null as any);
+    if (sharedSnapshot) {
+      sharedSnapshot.forEach(docSnap => {
+        const data = docSnap.data();
+        if (data && data.id && !deletedIds.has(data.id)) {
+          processFetchedMaterial(data);
+        }
+      });
+    }
   } catch (sErr) {
     console.warn('Shared materials fetch note:', sErr);
   }
 
-  // B. Query candidate user subcollections
+  // B. Query candidate user subcollections (with 2.0s timeout per candidate)
   for (const uid of Array.from(candidateUids)) {
     try {
       const matColRef = collection(db, `users/${uid}/materials`);
-      const snapshot = await getDocs(matColRef);
-      snapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
+      const snapshot = await withTimeout(getDocs(matColRef), 2000, null as any);
+      if (snapshot) {
+        snapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
+      }
     } catch (uidFetchErr) {
       console.warn(`Firestore uid ${uid} fetch note:`, uidFetchErr);
     }
   }
 
-  // C. Query email_materials collection
+  // C. Query email_materials collection (with 2.0s timeout)
   if (cleanEmailKey) {
     try {
       const emailMatColRef = collection(db, `email_materials/${cleanEmailKey}/materials`);
-      const emailSnapshot = await getDocs(emailMatColRef);
-      emailSnapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
+      const emailSnapshot = await withTimeout(getDocs(emailMatColRef), 2000, null as any);
+      if (emailSnapshot) {
+        emailSnapshot.forEach(docSnap => processFetchedMaterial(docSnap.data()));
+      }
     } catch (eErr) {
       console.warn('Email materials collection fetch note:', eErr);
     }
@@ -804,10 +852,9 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
 
   // Self-healing cloud sync:
   // If we have local materials that are not in Firestore and NOT in deletedIds,
-  // push them up to Firestore so other devices (iPhone/Safari/Vercel) receive them!
+  // push them up to Firestore in background
   localItems.forEach(localItem => {
     if (!firestoreMaterialIds.has(localItem.id) && !deletedIds.has(localItem.id)) {
-      // Async upload in background
       saveTeachingMaterial(localItem).catch(e => console.warn('Background cloud upload note:', e));
     }
   });
@@ -816,33 +863,30 @@ export async function getAllTeachingMaterials(customUserId?: string): Promise<Te
 }
 
 /**
- * Force two-way cloud synchronization:
- * 1. Uploads all local non-deleted books from IndexedDB to Cloud Firestore & Storage
- * 2. Fetches all remote books from Cloud Firestore
- * 3. Updates local cache and returns full book list
- */
-
-/**
  * Real-time listener for materials on all devices (iPhone, Macbook, Vercel).
- * When a book is added, updated, or deleted on any device, calls onUpdate callback instantly.
+ * When a book is added, updated, or deleted on any device, calls onUpdate callback with debouncing.
  */
 export function subscribeToTeachingMaterials(
   onUpdate: (materials: TeachingMaterial[]) => void,
   customUserId?: string
 ): () => void {
   let isSubscribed = true;
+  let debounceTimer: any = null;
   const unsubs: Unsubscribe[] = [];
 
-  const triggerUpdate = async () => {
+  const triggerUpdate = () => {
     if (!isSubscribed) return;
-    try {
-      const mats = await getAllTeachingMaterials(customUserId);
-      if (isSubscribed) {
-        onUpdate(mats);
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(async () => {
+      try {
+        const mats = await getAllTeachingMaterials(customUserId);
+        if (isSubscribed) {
+          onUpdate(mats);
+        }
+      } catch (e) {
+        console.warn('Subscription load error:', e);
       }
-    } catch (e) {
-      console.warn('Subscription load error:', e);
-    }
+    }, 500);
   };
 
   try {
@@ -873,6 +917,7 @@ export function subscribeToTeachingMaterials(
 
   return () => {
     isSubscribed = false;
+    if (debounceTimer) clearTimeout(debounceTimer);
     unsubs.forEach(u => {
       try { u(); } catch {}
     });
