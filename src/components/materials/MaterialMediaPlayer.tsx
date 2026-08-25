@@ -206,6 +206,7 @@ export const MaterialMediaPlayer: React.FC<MaterialMediaPlayerProps> = ({
         title,
         type,
         fileData: dataUrl,
+        blob: file,
         fileName: file.name,
         fileSize: file.size,
         createdAt: new Date().toISOString()

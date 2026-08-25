@@ -271,20 +271,25 @@ async function mapConcurrent<T, R>(
 /**
  * Convert base64 data URL to Blob for ultrafast binary uploads without UI freezing
  */
-function dataUrlToBlob(dataUrl: string): Blob | null {
+async function dataUrlToBlob(dataUrl: string): Promise<Blob | null> {
   try {
-    const parts = dataUrl.split(',');
-    if (parts.length < 2) return null;
-    const mimeMatch = parts[0].match(/:(.*?);/);
-    const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-    const binary = atob(parts[1]);
-    const array = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      array[i] = binary.charCodeAt(i);
+    const res = await fetch(dataUrl);
+    return await res.blob();
+  } catch (e) {
+    try {
+      const parts = dataUrl.split(',');
+      if (parts.length < 2) return null;
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+      const binary = atob(parts[1]);
+      const array = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        array[i] = binary.charCodeAt(i);
+      }
+      return new Blob([array], { type: mime });
+    } catch {
+      return null;
     }
-    return new Blob([array], { type: mime });
-  } catch {
-    return null;
   }
 }
 
@@ -313,7 +318,7 @@ async function uploadPageImageToStorage(
       }
 
       if (page.imageUrl && page.imageUrl.startsWith('data:')) {
-        const blob = dataUrlToBlob(page.imageUrl);
+        const blob = await dataUrlToBlob(page.imageUrl);
         if (blob) {
           await uploadBytes(fileRef, blob, { contentType: 'image/jpeg' });
           return await getDownloadURL(fileRef);
@@ -322,7 +327,7 @@ async function uploadPageImageToStorage(
 
       return page.imageUrl || '';
     })(),
-    8000, // 8s timeout per page max
+    45000, // 45s timeout per page max
     page.imageUrl || ''
   );
 }
@@ -351,7 +356,7 @@ async function uploadMediaItemToStorage(
       }
 
       if (media.fileData && media.fileData.startsWith('data:')) {
-        const blob = dataUrlToBlob(media.fileData);
+        const blob = await dataUrlToBlob(media.fileData);
         if (blob) {
           const contentType = media.type === 'video' ? 'video/mp4' : 'audio/mpeg';
           await uploadBytes(fileRef, blob, { contentType });
@@ -361,7 +366,7 @@ async function uploadMediaItemToStorage(
 
       return media.url || '';
     })(),
-    12000, // 12s timeout for media
+    120000, // 120s timeout for media (can be large audio/video)
     media.url || ''
   );
 }
@@ -390,7 +395,7 @@ async function uploadPdfToStorage(
       }
 
       if (typeof pdfData === 'string' && pdfData.startsWith('data:application/pdf')) {
-        const blob = dataUrlToBlob(pdfData);
+        const blob = await dataUrlToBlob(pdfData);
         if (blob) {
           await uploadBytes(fileRef, blob, { contentType: 'application/pdf' });
           return await getDownloadURL(fileRef);
@@ -399,7 +404,7 @@ async function uploadPdfToStorage(
       
       return (typeof pdfData === 'string' ? pdfData : '');
     })(),
-    12000,
+    120000,
     typeof pdfData === 'string' ? pdfData : ''
   );
 }
