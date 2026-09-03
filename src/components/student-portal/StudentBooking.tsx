@@ -142,22 +142,30 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
   }, [errorMessage]);
 
   // Lọc danh sách slots theo tuần đăng ký mục tiêu của năm 2026
+  // QUY TẮC BẮT BUỘC:
+  // - Nếu chưa tới 20:00 Thứ 7: Học viên CHỈ được xem và đăng ký ca học của tuần hiện tại (bookingWindow.targetWeek: từ startDateStr đến endDateStr).
+  //   Tuyệt đối KHÔNG hiển thị ca học của tuần kế tiếp (slot.date > endDateStr) trước 20:00 Thứ 7!
+  // - Nếu đang trong khoảng 19:30 - 20:00 Thứ 7 (transition): Cổng chốt lịch cũ và chưa mở tuần mới -> bookingWindow.isOpen = false, không hiển thị ca để đăng ký.
+  // - Khi đúng 20:00 Thứ 7: bookingWindow.targetWeek chuyển sang tuần tiếp theo, lúc này mới chính thức mở và hiển thị các ca của tuần tiếp theo.
   const targetWeekSlots = useMemo(() => {
+    // Nếu cổng đang đóng / trong giai đoạn chuyển giao chốt lịch (19:30 - 20:00 Thứ 7)
+    if (!bookingWindow.isOpen) {
+      return [];
+    }
+
     return slots.filter((slot) => {
-      // Nếu là ca của chính học viên này đã đặt thì luôn cho phép xem
-      if (
-        slot.status === 'booked' &&
-        (slot.bookedBy === studentId ||
-          (Boolean(slot.studentName) &&
-            Boolean(studentName) &&
-            slot.studentName?.trim().toLowerCase() === studentName.trim().toLowerCase()))
-      ) {
-        return true;
-      }
-      // Chỉ hiển thị ca học từ tuần mục tiêu trở đi (loại bỏ ca tuần cũ đã qua)
-      return slot.date >= bookingWindow.targetWeek.startDateStr;
+      // Chỉ hiển thị ca học CHÍNH XÁC trong tuần mục tiêu đang mở:
+      return (
+        slot.date >= bookingWindow.targetWeek.startDateStr &&
+        slot.date <= bookingWindow.targetWeek.endDateStr
+      );
     });
-  }, [slots, bookingWindow.targetWeek.startDateStr, studentId, studentName]);
+  }, [
+    slots,
+    bookingWindow.isOpen,
+    bookingWindow.targetWeek.startDateStr,
+    bookingWindow.targetWeek.endDateStr,
+  ]);
 
   // Thống kê cá nhân trong tuần mục tiêu
   const stats = useMemo(() => {
@@ -239,6 +247,27 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
   // 2. Xử lý ĐĂNG KÝ LỊCH (Gọi Firebase runTransaction)
   const handleBook = async (slot: TimeSlot) => {
     if (actionSlotId) return;
+
+    // Kiểm tra tính hợp lệ của thời gian mở đăng ký
+    if (!bookingWindow.isOpen) {
+      soundEffects.playWrong();
+      setErrorMessage(
+        'Cổng đăng ký đang tạm đóng để chốt và tổng hợp lịch. Lịch tuần tiếp theo sẽ chính thức mở vào lúc 20:00 Thứ 7!'
+      );
+      return;
+    }
+
+    // Kiểm tra ca học có đúng trong tuần mục tiêu đang mở hay không
+    if (
+      slot.date < bookingWindow.targetWeek.startDateStr ||
+      slot.date > bookingWindow.targetWeek.endDateStr
+    ) {
+      soundEffects.playWrong();
+      setErrorMessage(
+        `Ca học ngày ${formatVietnameseDate(slot.date)} chưa tới thời gian đăng ký. Lịch tuần này chỉ mở đăng ký từ 20:00 Thứ 7!`
+      );
+      return;
+    }
 
     try {
       setActionSlotId(slot.id);
@@ -725,6 +754,24 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
         <div className="py-20 text-center text-slate-400 space-y-3 bg-white rounded-3xl border border-slate-200">
           <RefreshCw className="w-8 h-8 animate-spin mx-auto text-emerald-600" />
           <p className="text-sm font-bold text-slate-600">Đang tải danh sách lịch học...</p>
+        </div>
+      ) : !bookingWindow.isOpen ? (
+        <div className="py-16 px-6 text-center bg-gradient-to-b from-amber-50/90 via-white to-orange-50/40 rounded-3xl border-2 border-amber-300 border-b-[6px] border-b-amber-400 space-y-4 shadow-sm">
+          <div className="w-16 h-16 rounded-3xl bg-amber-500 text-white flex items-center justify-center mx-auto shadow-md shadow-amber-500/20">
+            <Lock className="w-8 h-8" />
+          </div>
+          <div className="space-y-1.5 max-w-lg mx-auto">
+            <h3 className="text-lg sm:text-xl font-black text-slate-900">
+              Cổng Đăng Ký Đang Tạm Khóa Để Chốt & Reset Lịch
+            </h3>
+            <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
+              Lịch học tuần trước đã được tự động chốt lúc <strong>19:30 Thứ 7</strong>. Cổng đăng ký cho <strong>{bookingWindow.targetWeek.label}</strong> sẽ chính thức mở vào lúc <strong>20:00 Thứ 7 tối nay</strong>.
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black shadow-xs">
+            <Timer className="w-4 h-4 text-amber-700 animate-spin" />
+            <span>Chính thức mở sau: <span className="font-mono text-sm font-black">{bookingWindow.formattedCountdown}</span></span>
+          </div>
         </div>
       ) : filteredSlots.length === 0 ? (
         <div className="py-16 text-center bg-white rounded-3xl border border-dashed border-slate-200 p-6 space-y-3">
