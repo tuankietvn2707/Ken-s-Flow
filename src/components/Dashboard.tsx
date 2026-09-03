@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, Profiler, ProfilerOnRenderCallba
 import { Student, ClassSession, parseDateSafe } from '../types';
 import { motion } from 'motion/react';
 import { SalarySlip } from '../types';
-import { Star, Sparkles, Flag, Heart } from 'lucide-react';
+import { Star, Sparkles, Flag, Heart, CalendarCheck, ArrowRight, Clock } from 'lucide-react';
 
 // Import our newly modularized sub-components
 import MonthPicker from './dashboard/MonthPicker';
@@ -282,6 +282,37 @@ const Dashboard: React.FC<DashboardProps> = ({
             subStyle={currentSubStyle}
           />
         </div>
+
+        {/* Self-Service Booking Quick Action Banner */}
+        <motion.div
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2, duration: 0.5 }}
+          className="mt-6 rounded-3xl p-5 sm:p-6 bg-gradient-to-r from-teal-600 via-emerald-600 to-indigo-700 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative overflow-hidden group"
+        >
+          <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none group-hover:scale-110 transition-transform duration-700" />
+          <div className="relative z-10 flex items-start sm:items-center gap-4">
+            <div className="w-13 h-13 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center shrink-0 border border-white/25 shadow-inner">
+              <CalendarCheck className="w-7 h-7 text-white" />
+            </div>
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-bold tracking-wide mb-1 backdrop-blur-xs">
+                <Sparkles className="w-3 h-3 text-amber-300" /> Tính năng mới: Lịch Đặt Chỗ Trực Tuyến
+              </div>
+              <h3 className="text-lg sm:text-xl font-black tracking-tight">Hệ Thống Đặt Lịch Học Tự Động (Self-Service Booking)</h3>
+              <p className="text-emerald-100 text-xs sm:text-sm mt-0.5 max-w-2xl leading-relaxed">
+                Giáo viên mở các khung giờ trống theo ngày hoặc tạo hàng loạt theo tuần. Học viên tự đăng ký ca học qua link học viên và hệ thống tự động khóa giữ chỗ chống trùng theo thời gian thực.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => setActiveTab && setActiveTab('booking')}
+            className="relative z-10 shrink-0 px-5 py-3 rounded-2xl bg-white text-emerald-800 hover:bg-emerald-50 active:scale-95 font-black text-sm shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <span>Mở Lịch Đặt Chỗ</span>
+            <ArrowRight className="w-4 h-4 stroke-[3]" />
+          </button>
+        </motion.div>
 
         <motion.div 
           initial={{ opacity: 0, y: 20 }} 

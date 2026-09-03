@@ -31,11 +31,11 @@ try {
 
 export const auth = authInstance;
 
-// Khởi tạo Firestore với cấu hình experimentalForceLongPolling để hoạt động ổn định 100% trong sandbox iframe, mobile webview, Vercel và mạng chập chờn
+// Khởi tạo Firestore với cấu hình auto detect long polling để kết nối qua WebSocket siêu tốc và tự động fallback nếu mạng chặn
 let firestoreDb;
 try {
   firestoreDb = initializeFirestore(app, {
-    experimentalForceLongPolling: true,
+    experimentalAutoDetectLongPolling: true,
     localCache: persistentLocalCache({
       tabManager: persistentMultipleTabManager()
     })
@@ -43,7 +43,7 @@ try {
 } catch (error) {
   try {
     firestoreDb = initializeFirestore(app, {
-      experimentalForceLongPolling: true
+      experimentalAutoDetectLongPolling: true
     });
   } catch (innerError) {
     firestoreDb = getFirestore(app);

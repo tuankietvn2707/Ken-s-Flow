@@ -100,6 +100,14 @@ service cloud.firestore {
     match /user_backups/{document=**} {
       allow read, write: if true;
     }
+
+    // Time Slots for Self-Service Booking (Tutor & Student Portal)
+    match /time_slots/{slotId} {
+      allow read, write: if true;
+    }
+    match /time_slots/{slotId}/{document=**} {
+      allow read, write: if true;
+    }
   }
 }
 

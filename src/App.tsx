@@ -6,7 +6,7 @@ import { TabButton, MobileTabButton } from "./components/ui/TabButton";
 import { DongSign } from "./components/ui/DongSign";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip, parseDateSafe } from './types';
-import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles, Volume2, VolumeX, CalendarCheck } from 'lucide-react';
 import { soundEffects } from './utils/soundEffects';
 import { auth, db, setCachedAccessToken } from './firebase';
 import { onAuthStateChanged, signOut, User, updatePassword } from 'firebase/auth';
@@ -22,6 +22,7 @@ import Dashboard from './components/Dashboard';
 const StudentManagement = React.lazy(() => import('./components/StudentManagement'));
 const ClassTracker = React.lazy(() => import('./components/ClassTracker'));
 const HomeworkManagement = React.lazy(() => import('./components/HomeworkManagement'));
+const BookingManager = React.lazy(() => import('./components/dashboard/BookingManager'));
 const FinancialTracking = React.lazy(() => import('./components/FinancialTracking'));
 const SalaryTracker = React.lazy(() => import('./components/SalaryTracker'));
 const PersonalFinance = React.lazy(() => import('./components/PersonalFinance'));
@@ -59,7 +60,7 @@ const createStudentNotification = async (tutorId: string, studentId: string, tit
 };
 
 
-const tabOrder = ['dashboard', 'students', 'classes', 'homework', 'finances', 'salary', 'personal_finance'];
+const tabOrder = ['dashboard', 'students', 'classes', 'homework', 'booking', 'finances', 'salary', 'personal_finance'];
 
 export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(soundEffects.isEnabled());
@@ -548,7 +549,47 @@ export default function App() {
   };
 
   const fetchData = async (uid: string) => {
-    setLoadingData(true);
+    // 1. FAST PATH: Instant local cache hydration (< 50ms)
+    // Renders data on screen immediately while background network query fetches remote updates
+    let hasLoadedFromCache = false;
+    try {
+      const [cachedStudents, cachedClasses, cachedTx, cachedHistory, cachedGoals, cachedSalary, cachedSettings, cachedProfile] = await Promise.all([
+        getDocsFromCache(collection(db, `users/${uid}/students`)).catch(() => null),
+        getDocsFromCache(collection(db, `users/${uid}/classes`)).catch(() => null),
+        getDocsFromCache(collection(db, `users/${uid}/transactions`)).catch(() => null),
+        getDocsFromCache(collection(db, `users/${uid}/financeHistory`)).catch(() => null),
+        getDocsFromCache(collection(db, `users/${uid}/goals`)).catch(() => null),
+        getDocsFromCache(collection(db, `users/${uid}/salarySlips`)).catch(() => null),
+        getDocFromCache(doc(db, `users/${uid}/settings/finance`)).catch(() => null),
+        getDocFromCache(doc(db, `users/${uid}/profile/info`)).catch(() => null)
+      ]);
+
+      if (cachedStudents && cachedClasses && (!cachedStudents.empty || !cachedClasses.empty || (cachedTx && !cachedTx.empty))) {
+        if (cachedProfile && cachedProfile.exists()) {
+          setDisplayName(cachedProfile.data().displayName || '');
+          setShowOnboarding(false);
+        }
+        setStudents(cachedStudents.docs.map(d => d.data() as Student));
+        setClasses(cachedClasses.docs.map(d => d.data() as ClassSession));
+        if (cachedTx) setTransactions(cachedTx.docs.map(d => d.data() as Transaction));
+        if (cachedHistory) setFinanceHistory(cachedHistory.docs.map(d => d.data() as FinanceHistoryRecord));
+        if (cachedGoals) setGoals(cachedGoals.docs.map(d => d.data() as Goal));
+        if (cachedSalary) setSalarySlips(cachedSalary.docs.map(d => d.data() as SalarySlip));
+        if (cachedSettings && cachedSettings.exists()) {
+          setInitialBalance(cachedSettings.data().initialBalance || { cash: 0, banking: 0 });
+        }
+        // Cache hydrated! Let user interact with the dashboard immediately without skeleton
+        setLoadingData(false);
+        hasLoadedFromCache = true;
+      }
+    } catch (cacheErr) {
+      console.log('Cache hydration skipped:', cacheErr);
+    }
+
+    if (!hasLoadedFromCache) {
+      setLoadingData(true);
+    }
+
     try {
       console.log('Fetching data for user:', uid);
       const [studentsSnap, classesSnap, transactionsSnap, historySnap, goalsSnap, salarySlipsSnap, settingsSnap, profileSnap] = await Promise.all([
@@ -1538,6 +1579,7 @@ export default function App() {
                     { id: 'students', label: 'Students', icon: Users },
                     { id: 'classes', label: 'Classes & Services', icon: BookOpen },
                     { id: 'homework', label: 'Homework', icon: FileText },
+                    { id: 'booking', label: 'Bookings', icon: CalendarCheck },
                     { id: 'finances', label: 'Finances', icon: DongSign },
                     { id: 'salary', label: 'Salary', icon: Banknote },
                     { id: 'personal_finance', label: 'Income/Expense', icon: Wallet },
@@ -1675,6 +1717,11 @@ export default function App() {
               id: 'homework', label: 'Homework', icon: FileText, 
               inactiveClasses: 'bg-sky-50 text-sky-500 border-sky-200 shadow-[0_3px_0_0_#bae6fd]',
               activeClasses: 'bg-sky-500 text-white border-sky-600 shadow-[0_4px_0_0_#0284c7] -translate-y-1 mb-1' 
+            },
+            { 
+              id: 'booking', label: 'Bookings', icon: CalendarCheck, 
+              inactiveClasses: 'bg-teal-50 text-teal-600 border-teal-200 shadow-[0_3px_0_0_#99f6e4]',
+              activeClasses: 'bg-teal-600 text-white border-teal-700 shadow-[0_4px_0_0_#0f766e] -translate-y-1 mb-1' 
             },
             { 
               id: 'finances', label: 'Finances', icon: DongSign, 
@@ -1846,6 +1893,27 @@ export default function App() {
                 </motion.div>
             )}
 
+            {/* Booking Tab */}
+            {visitedTabs.has('booking') && (
+              <motion.div
+                initial={false}
+                animate={{ opacity: activeTab === 'booking' ? 1 : 0, display: activeTab === 'booking' ? 'block' : 'none' }}
+                transition={{ 
+                  duration: 0.25, 
+                  ease: "easeInOut",
+                  display: { delay: activeTab === 'booking' ? 0 : 0.25 }
+                }}
+                className="w-full [grid-area:1/1/2/2]"
+              >
+                <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                  <BookingManager 
+                    tutorId={user?.uid || ''} 
+                    tutorName={displayName || user?.displayName || 'Giáo viên'} 
+                  />
+                </React.Suspense>
+              </motion.div>
+            )}
+
             {/* Finances Tab */}
             {visitedTabs.has('finances') && (
               <motion.div
@@ -1952,10 +2020,10 @@ export default function App() {
 
         {/* Version Footer */}
         <footer className="mt-16 pt-6 border-t border-slate-100/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
-          <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
+          <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.24.7</span>
+            <span>Version v1.26.1</span>
           </div>
         </footer>
       </main>

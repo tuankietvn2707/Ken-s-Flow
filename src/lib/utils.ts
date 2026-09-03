@@ -66,8 +66,13 @@ export async function resolveChunkedQuizzes(
   getDocs: any,
   collection: any
 ): Promise<any[]> {
-  for (const cls of classesData) {
-    if (cls.homeworkQuiz && cls.homeworkQuiz.length === 1 && cls.homeworkQuiz[0].id === 'chunked_quiz') {
+  const chunkedClasses = classesData.filter(
+    cls => cls.homeworkQuiz && cls.homeworkQuiz.length === 1 && cls.homeworkQuiz[0]?.id === 'chunked_quiz'
+  );
+  if (chunkedClasses.length === 0) return classesData;
+
+  await Promise.all(
+    chunkedClasses.map(async (cls) => {
       try {
         const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/quizChunks`);
         const chunkSnap = await getDocs(chunksRef);
@@ -81,8 +86,8 @@ export async function resolveChunkedQuizzes(
         console.error("Failed to load chunked quiz for class", cls.id, e);
         cls.homeworkQuiz = [];
       }
-    }
-  }
+    })
+  );
   return classesData;
 }
 

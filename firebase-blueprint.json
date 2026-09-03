@@ -79,9 +79,32 @@
       "properties": {
         "initialBalance": { "type": "number" }
       }
+    },
+    "TimeSlot": {
+      "title": "TimeSlot",
+      "description": "Tutoring time slot for booking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tutorId": { "type": "string" },
+        "date": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "status": { "type": "string", "enum": ["available", "booked"] },
+        "bookedBy": { "type": "string" },
+        "studentName": { "type": "string" },
+        "bookedAt": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "notes": { "type": "string" }
+      },
+      "required": ["id", "tutorId", "date", "startTime", "endTime", "status", "createdAt"]
     }
   },
   "firestore": {
+    "/time_slots/{slotId}": {
+      "schema": "TimeSlot",
+      "description": "Tutoring time slots available for self-service booking"
+    },
     "/users/{userId}/students/{studentId}": {
       "schema": "Student",
       "description": "Students managed by the user"

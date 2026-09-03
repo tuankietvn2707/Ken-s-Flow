@@ -127,10 +127,10 @@ export function NotificationMenu({
           >
             <div className="flex flex-col bg-slate-50/50 border-b border-slate-100 p-2">
               <div className="flex items-center justify-between px-3 py-2">
-                <h3 className="text-sm font-bold text-slate-800">Trung tâm thông báo</h3>
+                <h3 className="text-sm font-bold text-slate-800">Notification Center</h3>
                 {unreadCount > 0 && bellTab === 'list' && (
                   <button onClick={onMarkAllAsRead} className="text-xs font-bold text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 px-2 py-1 rounded-lg transition-colors cursor-pointer border-none">
-                    Đánh dấu đã đọc tất cả
+                    Mark all as read
                   </button>
                 )}
               </div>
@@ -139,13 +139,13 @@ export function NotificationMenu({
                   onClick={() => setBellTab('list')}
                   className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer border-none ${bellTab === 'list' ? 'bg-white text-sky-700 shadow-sm' : 'bg-transparent text-slate-500 hover:text-slate-700'}`}
                 >
-                  <Bell className="w-3.5 h-3.5" /> Thông báo
+                  <Bell className="w-3.5 h-3.5" /> Notifications
                 </button>
                 <button
                   onClick={() => setBellTab('settings')}
                   className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer border-none ${bellTab === 'settings' ? 'bg-white text-sky-700 shadow-sm' : 'bg-transparent text-slate-500 hover:text-slate-700'}`}
                 >
-                  <Settings className="w-3.5 h-3.5" /> Cài đặt OS
+                  <Settings className="w-3.5 h-3.5" /> OS Settings
                 </button>
               </div>
             </div>
@@ -159,9 +159,9 @@ export function NotificationMenu({
                         {permission === 'granted' ? <Check className="w-5 h-5" /> : <BellRing className="w-5 h-5" />}
                       </div>
                       <div>
-                        <h4 className="text-sm font-bold text-slate-800">Quyền thông báo hệ thống</h4>
+                        <h4 className="text-sm font-bold text-slate-800">System Notifications</h4>
                         <p className="text-xs font-medium text-slate-500">
-                          {permission === 'granted' ? 'Đã được cấp quyền' : permission === 'denied' ? 'Bị từ chối' : 'Chưa được cấp quyền'}
+                          {permission === 'granted' ? 'Permission Granted' : permission === 'denied' ? 'Permission Denied' : 'Not Granted'}
                         </p>
                       </div>
                     </div>
@@ -170,12 +170,12 @@ export function NotificationMenu({
                         onClick={async () => {
                           const res = await requestPermission();
                           if (res === 'denied') {
-                            alert('Vui lòng bật quyền thông báo trong cài đặt trình duyệt của bạn.');
+                            alert('Please allow notification permissions in your browser settings.');
                           }
                         }}
                         className="w-full mt-3 py-2 bg-white border border-sky-200 text-sky-700 text-sm font-bold rounded-xl hover:bg-sky-50 transition-colors cursor-pointer"
                       >
-                        Bật thông báo
+                        Enable Notifications
                       </button>
                     )}
                   </div>
@@ -183,18 +183,18 @@ export function NotificationMenu({
                   <div className="p-4 border border-slate-100 rounded-2xl space-y-3">
                     <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                       <Search className="w-4 h-4 text-slate-400" />
-                      Kiểm tra hoạt động
+                      Test Notifications
                     </h4>
                     <p className="text-xs text-slate-500 leading-relaxed font-medium">
-                      Gửi một thông báo đẩy thử nghiệm để đảm bảo hệ thống đang hoạt động tốt. 
-                      Lưu ý: Bạn phải cấp quyền trước.
+                      Send a test push notification to ensure notifications are delivered properly.
+                      Note: You must grant permission first.
                     </p>
                     <button
                       onClick={() => setCountdown(3)}
                       disabled={countdown !== null || permission !== 'granted'}
                       className="w-full py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer border-none flex items-center justify-center gap-2"
                     >
-                      {countdown !== null ? `Đang gửi sau ${countdown}s...` : 'Gửi thông báo thử nghiệm'}
+                      {countdown !== null ? `Sending in ${countdown}s...` : 'Send Test Notification'}
                     </button>
                   </div>
 
@@ -202,8 +202,8 @@ export function NotificationMenu({
                     <div className="p-3 bg-amber-50 rounded-xl border border-amber-200/50 flex gap-3 items-start">
                       <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                       <p className="text-xs font-medium text-amber-800 leading-relaxed">
-                        Bạn đang mở ứng dụng trên trình duyệt web. Thông báo có thể không hoạt động ổn định khi bạn đóng tab. 
-                        <strong> Cài đặt ứng dụng (PWA)</strong> để nhận thông báo tốt hơn ngay cả khi không mở trình duyệt.
+                        You are currently using TutorFlow in a web browser. Notifications may not be received when the tab is closed. 
+                        <strong> Install App (PWA)</strong> for instant notifications even when your browser is closed.
                       </p>
                     </div>
                   )}
@@ -216,8 +216,8 @@ export function NotificationMenu({
                     <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-3">
                       <BellOff className="w-8 h-8 text-slate-300" />
                     </div>
-                    <p className="text-sm font-bold text-slate-500">Không có thông báo mới</p>
-                    <p className="text-xs mt-1 font-medium">Bạn đã cập nhật tất cả.</p>
+                    <p className="text-sm font-bold text-slate-500">No new notifications</p>
+                    <p className="text-xs mt-1 font-medium">You are all caught up.</p>
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-50">
@@ -225,21 +225,21 @@ export function NotificationMenu({
                       {filteredNotifications.map((n) => {
                         const displayMessage = n.message || (() => {
                           if (n.type === 'payment') {
-                            return `${n.studentName || 'Học viên'} đã báo chuyển khoản học phí số tiền ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n.amount || 0)}.`;
+                            return `${n.studentName || 'Student'} reported tuition payment of ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n.amount || 0)}.`;
                           }
                           if (n.type === 'homework_submit') {
-                            return `${n.studentName || 'Học viên'} đã nộp bài tập cho chủ đề: ${n.topic || 'Chưa rõ'}.`;
+                            return `${n.studentName || 'Student'} submitted homework for topic: ${n.topic || 'General'}.`;
                           }
                           if (n.type === 'homework_draft') {
-                            return `${n.studentName || 'Học viên'} đã lưu nháp bài tập cho chủ đề: ${n.topic || 'Chưa rõ'}.`;
+                            return `${n.studentName || 'Student'} saved draft for topic: ${n.topic || 'General'}.`;
                           }
                           if (n.type === 'schedule_confirm') {
-                            return `${n.studentName || 'Học viên'} đã ${n.confirmed ? 'xác nhận tham gia' : 'hủy xác nhận tham gia'} buổi học: ${n.eventSummary || 'Buổi học'}.`;
+                            return `${n.studentName || 'Student'} ${n.confirmed ? 'confirmed attendance for' : 'cancelled attendance for'} class: ${n.eventSummary || 'Class'}.`;
                           }
                           if (n.type === 'expense_reminder') {
-                            return 'Đã đến giờ cập nhật chi tiêu của bạn! Nhấn vào đây để cập nhật ngay.';
+                            return 'Time to log your daily expenses! Click to update.';
                           }
-                          return 'Thông báo mới.';
+                          return 'New notification.';
                         })();
 
                         return (
@@ -265,7 +265,7 @@ export function NotificationMenu({
                                   {displayMessage}
                                 </p>
                                 <p className="text-xs text-slate-400 mt-1 font-medium">
-                                  {n.timestamp ? new Date(n.timestamp).toLocaleString('vi-VN') : 'Mới'}
+                                  {n.timestamp ? new Date(n.timestamp).toLocaleString('vi-VN') : 'New'}
                                 </p>
                                 {n.status === 'pending' && n.type === 'payment' && (
                                   <div className="flex gap-2 mt-3">
@@ -273,13 +273,13 @@ export function NotificationMenu({
                                       onClick={(e) => { e.stopPropagation(); onConfirm(n); }}
                                       className="flex-1 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer border-none"
                                     >
-                                      Xác nhận
+                                      Confirm
                                     </button>
                                     <button
                                       onClick={(e) => { e.stopPropagation(); onDelete(n); }}
                                       className="flex-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition-colors cursor-pointer border-none"
                                     >
-                                      Bỏ qua
+                                      Dismiss
                                     </button>
                                   </div>
                                 )}
@@ -291,7 +291,7 @@ export function NotificationMenu({
                                 onDeleteNotificationDoc(n.id);
                               }}
                               className="absolute right-4 top-4 p-2 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all opacity-0 group-hover:opacity-100 cursor-pointer border-none bg-transparent"
-                              title="Xóa thông báo"
+                              title="Delete notification"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>

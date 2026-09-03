@@ -302,3 +302,6 @@ export interface CustomBillData {
   studentId?: string;
   createdAt?: string;
 }
+
+// Re-export self-service booking types
+export * from './types/booking';

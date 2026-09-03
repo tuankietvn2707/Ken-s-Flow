@@ -379,6 +379,73 @@ Yêu cầu:
   }
 });
 
+app.post("/api/generate-subtitles", async (req, res) => {
+  try {
+    const { title, context, duration, rawScript } = req.body;
+    const approxDuration = duration && duration > 5 ? Math.round(duration) : 60;
+
+    const systemInstruction = `Bạn là một trợ lý AI chuyên gia về phụ đề video bài giảng tiếng Anh (Captions & Subtitles Expert).
+Nhiệm vụ của bạn là tạo các câu phụ đề song ngữ (Tiếng Anh + Dịch Tiếng Việt) chuẩn xác, tự nhiên và được canh mốc thời gian (start, end tính bằng giây) phù hợp với video bài giảng hoặc audio nghe.
+Nếu người dùng cung cấp kịch bản hoặc tên bài giảng (ví dụ "nav a1 report unit1", "Unit 1: Meeting New Friends", "Daily Activities"), hãy tạo kịch bản đối thoại, bài thuyết trình, hoặc bài đọc tiếng Anh tương ứng chuẩn A1/A2/B1/B2 với ngữ điệu tự nhiên, từ vựng chuẩn xác và lời dịch tiếng Việt dễ hiểu.`;
+
+    const prompt = `Hãy tạo danh sách các câu phụ đề song ngữ (tiếng Anh và dịch tiếng Việt) cho video/audio bài giảng sau:
+Tên tệp/Bài giảng: "${title || 'English Lesson Video'}"
+${context ? `Bối cảnh / Tài liệu: "${context}"` : ''}
+${duration ? `Thời lượng video ước tính: khoảng ${approxDuration} giây` : ''}
+${rawScript ? `Nội dung kịch bản gốc của người dùng: """${rawScript}"""` : ''}
+
+YÊU CẦU:
+1. Chia thành từng câu hoặc cụm câu ngắn gọn (khoảng 3 - 6 giây mỗi câu).
+2. Thời gian bắt đầu (start) và kết thúc (end) tính bằng giây (số thực hoặc số nguyên, ví dụ: 0.5, 4.0, 4.5, 9.0). Các mốc thời gian phải liên tục và tăng dần.
+3. "text": Câu tiếng Anh chuẩn xác, tự nhiên.
+4. "translation": Bản dịch tiếng Việt tự nhiên, phù hợp với ngữ cảnh bài học.
+5. Tạo số lượng câu phù hợp để phủ kín nội dung bài giảng (từ 5 đến 15 câu).
+
+BẮT BUỘC TRẢ VỀ KẾT QUẢ DUY NHẤT LÀ MỘT CHUỖI JSON HỢP LỆ (mảng các object không có markdown backticks, không giải thích bên ngoài):
+[
+  {
+    "id": "cue-1",
+    "start": 0.5,
+    "end": 4.0,
+    "text": "Hello and welcome to our English class!",
+    "translation": "Xin chào và chào mừng các em đến với lớp học tiếng Anh!"
+  },
+  {
+    "id": "cue-2",
+    "start": 4.5,
+    "end": 8.5,
+    "text": "Today we are going to explore Unit 1 report.",
+    "translation": "Hôm nay chúng ta sẽ cùng tìm hiểu bài báo cáo Unit 1."
+  }
+]`;
+
+    const rawText = await generateContentWithFallback({
+      prompt,
+      systemInstruction,
+      responseJson: true
+    });
+
+    let cues;
+    try {
+      cues = JSON.parse(rawText);
+    } catch (e) {
+      const cleaned = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
+      cues = JSON.parse(cleaned);
+    }
+
+    if (!Array.isArray(cues) && cues && Array.isArray((cues as any).subtitles)) {
+      cues = (cues as any).subtitles;
+    } else if (!Array.isArray(cues) && cues && Array.isArray((cues as any).cues)) {
+      cues = (cues as any).cues;
+    }
+
+    res.json({ cues });
+  } catch (error: any) {
+    console.error("Generate subtitles error:", error);
+    res.status(500).json({ error: error.message || "Lỗi tạo phụ đề tự động bằng AI" });
+  }
+});
+
 
 app.post("/api/tts", async (req, res) => {
   try {
@@ -561,6 +628,119 @@ Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC �
   } catch (error: any) {
     console.error("Generate all curriculum sub-units error:", error);
     res.status(500).json({ error: error.message || "Lỗi khi AI tạo mục con cho giáo trình" });
+  }
+});
+
+// AI Tự động nhận diện và phân cấp mục lục giáo trình chuẩn (Level 1: ALL-CAPS Unit/Chương, Level 2: Topic/Lesson rõ ràng, loại bỏ bài tập vụn vặt)
+app.post("/api/generate-material-toc", async (req, res) => {
+  try {
+    const { materialTitle, pagesSample, totalPages } = req.body;
+    if (!Array.isArray(pagesSample) || pagesSample.length === 0) {
+      return res.status(400).json({ error: "Dữ liệu mẫu trang sách không hợp lệ" });
+    }
+
+    const prompt = `Bạn là chuyên gia phân tích cấu trúc sách giáo trình học thuật chuẩn quốc tế (như Oxford Navigate, English File, Cambridge, Family & Friends, SGK Tiếng Anh, Toán học...).
+Giáo trình: "${materialTitle || 'Tài liệu học tập'}" (Tổng cộng ${totalPages || pagesSample.length} trang).
+
+Dưới đây là trích xuất văn bản tiêu đề và mở đầu từng trang trong sách:
+${pagesSample.map((p: any) => `[Trang ${p.pageNumber}]: ${String(p.textSample || '').replace(/\s+/g, ' ').substring(0, 320)}`).join('\n')}
+
+QUY TẮC PHÂN CẤP & ĐỊNH DẠNG MỤC LỤC CHÍNH XÁC 100%:
+1. LEVEL 1 (UNIT LỚN / CHƯƠNG LỚN / PHẦN CHÍNH):
+   - BẮT BUỘC ĐỊNH DẠNG VIẾT HOA TOÀN BỘ (CAPSLOCK) TỰA ĐỀ LỚN.
+   - Ví dụ: "UNIT 1: FRIENDS AND FAMILY", "STARTER UNIT: HELLO", "UNIT 2: PLACES AND BUILDINGS", "CHƯƠNG 1: ĐẠI SỐ TUYẾN TÍNH", "REVIEW 1-2", "GRAMMAR REFERENCE", "VOCABULARY BANK", "WRITING BANK", "AUDIOSCRIPTS".
+   - Gán level = 1.
+
+2. LEVEL 2 (TOPIC NHỎ / BÀI HỌC CON / BÀI GIẢNG CỤ THỂ):
+   - Định dạng chuẩn bài học (Title Case): Ví dụ "1.1 On business or on holiday?", "1.2 Where are you from?", "6.1 In the city", "6.3 Has each flat got a kitchen?", "Lesson 1: Introduction", "Phần 1.2: Phương trình bậc hai".
+   - Gán level = 2.
+
+3. QUY TẮC LỌC BỎ RÁC (TUYỆT ĐỐI TUÂN THỦ):
+   - TUYỆT ĐỐI KHÔNG LẤY các mã số bài tập nhỏ, câu hỏi hoặc yêu cầu làm bài như: "1a", "1b", "2a", "2b", "3c", "4d", "7a", "7b", "1/1)))", "1a 1/1))) Listen and read", "7a Complete the conversation...", "1a 1", "7a 1".
+   - TUYỆT ĐỐI KHÔNG LẤY các câu lệnh thông thường: "Listen and read", "Work in pairs", "Complete the table", "Write sentences", "Check your answers", "Grammar focus box".
+   - Mỗi trang bắt đầu của một bài học chỉ trích xuất duy nhất 1 tiêu đề chính (Unit hoặc Topic đại diện), KHÔNG lấy nhiều mục vụn vặt trên cùng một trang.
+
+4. Gán chính xác số trang bắt đầu (pageNumber) theo số trang thực tế trong tài liệu.
+
+Yêu cầu trả về DUY NHẤT một chuỗi JSON chuẩn chứa MẢNG CÁC ĐỐI TƯỢNG (không có giải thích, không có markdown):
+[
+  {
+    "id": "toc-1",
+    "title": "UNIT 1: FRIENDS AND FAMILY",
+    "pageNumber": 4,
+    "level": 1
+  },
+  {
+    "id": "toc-2",
+    "title": "1.1 On business or on holiday?",
+    "pageNumber": 4,
+    "level": 2
+  },
+  {
+    "id": "toc-3",
+    "title": "1.2 Where are you from?",
+    "pageNumber": 8,
+    "level": 2
+  },
+  {
+    "id": "toc-4",
+    "title": "UNIT 2: PLACES AND BUILDINGS",
+    "pageNumber": 14,
+    "level": 1
+  }
+]`;
+
+    const rawResult = await generateContentWithFallback({
+      prompt,
+      systemInstruction: "Bạn là AI chuyên gia phân tích cấu trúc mục lục giáo trình sách giáo khoa (Table of Contents / Units / Lessons) với tiêu đề Level 1 viết hoa toàn bộ CAPSLOCK, phân cấp rõ ràng Unit lớn và Topic nhỏ, loại bỏ 100% các bài tập vụn vặt.",
+      responseJson: true
+    });
+
+    let cleanJson = rawResult.trim();
+    if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace(/^```json/, '').replace(/```$/, '').trim();
+    else if (cleanJson.startsWith('```')) cleanJson = cleanJson.replace(/^```/, '').replace(/```$/, '').trim();
+
+    const result = JSON.parse(cleanJson);
+    const rawTocItems: any[] = Array.isArray(result) ? result : (result.toc || result.items || []);
+
+    // Post-process: Filter out exercise artifacts and enforce uppercase on Level 1
+    const bannedPrefixes = /^(?:\d+[a-z]|\d+\/\d+|\b(?:listen|complete|work\s+with|practise|read|match|tick|circle|choose|write|check)\b)/i;
+    const sanitizedToc: any[] = [];
+    const seenTitles = new Set<string>();
+
+    for (let i = 0; i < rawTocItems.length; i++) {
+      const item = rawTocItems[i];
+      let title = String(item.title || '').trim().replace(/[\r\n]+/g, ' ');
+      if (!title || title.length < 3) continue;
+
+      // Filter out exercise numbers like "1a 1/1))) Listen and read", "7a 1", "2a"
+      if (bannedPrefixes.test(title) && !/^(?:unit|chapter|chương|lesson|bài\s+\d|\d+\.\d+)/i.test(title)) {
+        continue;
+      }
+
+      let level = parseInt(item.level, 10) || 2;
+      const isUnit = /^(?:unit\s+\d+|starter\s+unit|chapter\s+|chương\s+|module\s+|review\s+|grammar\s+reference|vocabulary\s+bank|wordlist|audioscripts?)/i.test(title);
+      if (isUnit) {
+        level = 1;
+        title = title.toUpperCase();
+      }
+
+      const dedupeKey = `${title.toLowerCase()}-${item.pageNumber}`;
+      if (!seenTitles.has(dedupeKey)) {
+        seenTitles.add(dedupeKey);
+        sanitizedToc.push({
+          id: item.id || `toc-${sanitizedToc.length + 1}-${item.pageNumber || 1}`,
+          title,
+          pageNumber: parseInt(item.pageNumber, 10) || 1,
+          level
+        });
+      }
+    }
+
+    return res.json({ toc: sanitizedToc });
+  } catch (error: any) {
+    console.error("Generate material TOC error:", error);
+    res.status(500).json({ error: error.message || "Lỗi khi AI nhận diện mục lục sách" });
   }
 });
 

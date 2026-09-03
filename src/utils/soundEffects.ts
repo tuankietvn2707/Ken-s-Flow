@@ -314,6 +314,10 @@ class SoundEffectsManager {
     }
   }
 
+  public playError() {
+    this.playWrong();
+  }
+
   public playQuizComplete() {
     haptics.notificationSuccess();
     if (!this.config.enabled) return;

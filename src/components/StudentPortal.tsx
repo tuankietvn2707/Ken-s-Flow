@@ -32,6 +32,7 @@ import { ProfileTab } from './student-portal/ProfileTab';
 import { HistoryTab } from './student-portal/HistoryTab';
 import { PaymentTab } from './student-portal/PaymentTab';
 import { HomeworkTab } from './student-portal/HomeworkTab';
+import { StudentBooking } from './student-portal/StudentBooking';
 import { DuolingoQuiz } from './student-portal/DuolingoQuiz';
 import { MascotOwl } from './student-portal/MascotOwl';
 import { useSystemNotifications } from '../hooks/useSystemNotifications';
@@ -107,22 +108,33 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [activePortalTab, setActivePortalTab] = useState<'home' | 'history' | 'homework' | 'payment' | 'profile'>('home');
+  const [activePortalTab, setActivePortalTab] = useState<'home' | 'booking' | 'history' | 'homework' | 'payment' | 'profile'>('home');
   const [visitedPortalTabs, setVisitedPortalTabs] = useState<Set<string>>(new Set(['home']));
   const isInitialPortalTabMount = useRef(true);
 
-  // Theme Settings state for Student Portal
+  // Theme Settings state for Student Portal (Bắt buộc trở về Theme Standard Tiêu Chuẩn)
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(() => {
-    try {
-      const saved = localStorage.getItem('tutorflow_student_theme_settings') || localStorage.getItem('tutorflow_theme_settings');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return {
-      isNationalDayEnabled: true,
+    const standardTheme: ThemeSettings = {
+      isNationalDayEnabled: false,
       subStyle: 'classic-red',
-      activeThemeId: 'national-day'
+      activeThemeId: 'default',
+      enableFireworks: false
     };
+    try {
+      const isForcedStandard = localStorage.getItem('tutorflow_student_theme_forced_standard_v1');
+      if (!isForcedStandard) {
+        localStorage.setItem('tutorflow_student_theme_forced_standard_v1', 'true');
+        localStorage.setItem('tutorflow_student_theme_settings', JSON.stringify(standardTheme));
+        return standardTheme;
+      }
+      const saved = localStorage.getItem('tutorflow_student_theme_settings');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (e) {}
+    return standardTheme;
   });
 
   useEffect(() => {
@@ -1506,6 +1518,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             <div className="flex items-center gap-3 transition-all duration-300">
               {[
                 { id: 'home', icon: Home, label: 'Trang chủ', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-sky-500' },
+                { id: 'booking', icon: CalendarCheck, label: 'Đặt lịch', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-teal-500' },
                 { id: 'history', icon: BookOpen, label: 'Lịch sử', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-amber-500' },
                 { id: 'homework', icon: Target, label: 'Bài tập', badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length, color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-indigo-500' },
                 { id: 'payment', icon: Gem, label: 'Thanh toán', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-emerald-500' },
@@ -1636,6 +1649,24 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6 mt-6 relative z-20">
         {/* Tab Content Area */}
+
+        {/* Booking Tab (Self-Service Slot Booking) */}
+        {visitedPortalTabs.has('booking') && (
+          <div className={activePortalTab === 'booking' ? "block" : "hidden"}>
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: activePortalTab === 'booking' ? 1 : 0, y: activePortalTab === 'booking' ? 0 : 8 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="w-full"
+            >
+              <StudentBooking
+                tutorId={tutorId}
+                studentId={studentId}
+                studentName={studentFullName}
+              />
+            </motion.div>
+          </div>
+        )}
 
         {/* History Tab (Study History Timeline) */}
         {visitedPortalTabs.has('history') && (
@@ -2437,6 +2468,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <nav className="sm:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t-2 border-slate-200 z-50 flex items-center justify-around pb-safe pt-2.5 px-2 shadow-[0_-8px_20px_rgba(0,0,0,0.06)]">
           {[
             { id: 'home', icon: Home, label: 'Trang chủ' },
+            { id: 'booking', icon: CalendarCheck, label: 'Đặt lịch' },
             { id: 'history', icon: BookOpen, label: 'Lịch sử' },
             { id: 'homework', icon: Target, label: 'Bài tập', badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length },
             { id: 'payment', icon: Gem, label: 'Thanh toán' },
@@ -2478,12 +2510,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.24.7</span>
+          <span>Version v1.26.1</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.24.7" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.26.1" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal
