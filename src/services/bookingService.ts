@@ -442,8 +442,8 @@ export async function cleanupWeekSlots(
 }
 
 /**
- * Lắng nghe cấu hình hệ thống đăng ký của giáo viên theo thời gian thực (Real-time onSnapshot)
- * Đồng bộ ngay lập tức giữa Dashboard của Giáo viên và Portal của Học viên.
+ * Lắng nghe cấu hình hệ thống đăng ký của giáo viên theo thời gian thực (Real-time onSnapshot + Cross-tab sync)
+ * Đồng bộ ngay lập tức giữa Dashboard của Giáo viên, Giả lập giao diện, và Cổng Học Viên chính thức.
  */
 export function subscribeBookingSystemConfig(
   tutorId: string,
@@ -456,21 +456,66 @@ export function subscribeBookingSystemConfig(
     return () => {};
   }
 
-  // Khởi tạo từ LocalStorage trước để phản hồi tức thì
+  let latestTimestamp = 0;
+
+  const emitConfig = (cfg: BookingSystemConfig) => {
+    const ts = cfg.updatedAt || 0;
+    if (ts >= latestTimestamp) {
+      latestTimestamp = ts;
+      onData(cfg);
+    }
+  };
+
+  // 1. Khởi tạo từ LocalStorage trước để phản hồi tức thì trong ms đầu tiên
   try {
     const cached = localStorage.getItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`);
     if (cached) {
       const parsed = JSON.parse(cached);
-      onData({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...parsed, tutorId: cleanTutorId });
+      emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...parsed, tutorId: cleanTutorId });
     }
   } catch (e) {
     console.warn('[BookingService] Error reading cached booking config:', e);
   }
 
-  const docRef = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
+  // 2. Lắng nghe CustomEvent và Storage event cùng tab / khác tab ngay lập tức
+  const handleCustomEvent = (e: Event) => {
+    try {
+      const detail = (e as CustomEvent).detail;
+      if (detail && detail.tutorId === cleanTutorId) {
+        emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...detail, tutorId: cleanTutorId });
+      }
+    } catch {}
+  };
 
-  return onSnapshot(
-    docRef,
+  const handleStorageEvent = (e: StorageEvent) => {
+    try {
+      if (e.key === `${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}` && e.newValue) {
+        const parsed = JSON.parse(e.newValue);
+        emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...parsed, tutorId: cleanTutorId });
+      }
+    } catch {}
+  };
+
+  window.addEventListener('tutorflow_booking_config_update', handleCustomEvent);
+  window.addEventListener('storage', handleStorageEvent);
+
+  // BroadcastChannel cho giao tiếp giữa các tab / iframe siêu tốc
+  let broadcastChannel: BroadcastChannel | null = null;
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      broadcastChannel = new BroadcastChannel('tutorflow_booking_channel');
+      broadcastChannel.onmessage = (event) => {
+        if (event.data && event.data.tutorId === cleanTutorId) {
+          emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...event.data, tutorId: cleanTutorId });
+        }
+      };
+    }
+  } catch {}
+
+  // 3. Lắng nghe Firestore Real-time trên collection chính: booking_configs
+  const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
+  const unsub1 = onSnapshot(
+    docRef1,
     (docSnap) => {
       if (docSnap.exists()) {
         const remoteData = docSnap.data() as BookingSystemConfig;
@@ -482,21 +527,51 @@ export function subscribeBookingSystemConfig(
         try {
           localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(merged));
         } catch {}
-        onData(merged);
+        emitConfig(merged);
       } else {
-        // Nếu chưa có trên Firestore, dùng cấu hình mặc định
-        const defaultConfig: BookingSystemConfig = {
-          ...DEFAULT_BOOKING_SYSTEM_CONFIG,
-          tutorId: cleanTutorId,
-        };
-        onData(defaultConfig);
+        // Fallback sang doc phụ nếu doc chính chưa khởi tạo
       }
     },
     (err) => {
-      console.warn('[BookingService] onSnapshot config warning (fallback to local cache):', err);
+      console.warn('[BookingService] onSnapshot booking_configs warning:', err);
       if (onError) onError(err);
     }
   );
+
+  // 4. Lắng nghe Firestore Real-time trên đường dẫn cài đặt phụ: users/{tutorId}/settings/booking_config
+  const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
+  const unsub2 = onSnapshot(
+    docRef2,
+    (docSnap) => {
+      if (docSnap.exists()) {
+        const remoteData = docSnap.data() as BookingSystemConfig;
+        const merged: BookingSystemConfig = {
+          ...DEFAULT_BOOKING_SYSTEM_CONFIG,
+          ...remoteData,
+          tutorId: cleanTutorId,
+        };
+        try {
+          localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(merged));
+        } catch {}
+        emitConfig(merged);
+      }
+    },
+    (err) => {
+      // Bỏ qua nếu có lỗi quyền
+    }
+  );
+
+  return () => {
+    window.removeEventListener('tutorflow_booking_config_update', handleCustomEvent);
+    window.removeEventListener('storage', handleStorageEvent);
+    if (broadcastChannel) {
+      try {
+        broadcastChannel.close();
+      } catch {}
+    }
+    unsub1();
+    unsub2();
+  };
 }
 
 /**
@@ -535,10 +610,43 @@ export async function updateBookingSystemConfig(
     localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(updatedConfig));
   } catch {}
 
-  // 2. Đồng bộ Firestore lên đám mây để tất cả học viên nhận ngay
+  // 2. Phát sự kiện CustomEvent cho các component trong cùng tab
   try {
-    const docRef = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
-    await setDoc(docRef, updatedConfig, { merge: true });
+    window.dispatchEvent(
+      new CustomEvent('tutorflow_booking_config_update', {
+        detail: updatedConfig,
+      })
+    );
+  } catch {}
+
+  // 3. Broadcast qua BroadcastChannel cho các tab khác
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('tutorflow_booking_channel');
+      channel.postMessage(updatedConfig);
+      setTimeout(() => channel.close(), 200);
+    }
+  } catch {}
+
+  // 4. Đồng bộ lên Firestore cả 2 vị trí để đảm bảo học viên mọi thiết bị nhận được ngay lập tức
+  const savePromises: Promise<any>[] = [];
+
+  try {
+    const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
+    savePromises.push(setDoc(docRef1, updatedConfig, { merge: true }));
+  } catch (err) {
+    console.warn('[BookingService] Lưu booking_configs lỗi:', err);
+  }
+
+  try {
+    const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
+    savePromises.push(setDoc(docRef2, updatedConfig, { merge: true }));
+  } catch (err) {
+    console.warn('[BookingService] Lưu users/settings/booking_config lỗi:', err);
+  }
+
+  try {
+    await Promise.allSettled(savePromises);
   } catch (err) {
     console.warn('[BookingService] Lưu Firestore config gặp lỗi, đã lưu cục bộ:', err);
   }

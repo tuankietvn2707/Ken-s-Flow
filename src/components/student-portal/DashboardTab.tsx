@@ -1,11 +1,14 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { 
-  Calendar, BookOpen, FileText, Search, ShieldCheck, DollarSign, Activity, Palette 
+  Calendar, BookOpen, FileText, Search, ShieldCheck, DollarSign, Activity, Palette,
+  CalendarCheck, CalendarRange, Clock, ArrowRight, Lock, Timer, Sparkles, Info
 } from 'lucide-react';
 import { SparkleIcon } from '../SparkleIcon';
 import { DefaultAvatar } from '../ui/DefaultAvatar';
 import { Student, ClassSession } from '../../types';
+import { BookingSystemConfig } from '../../types/booking';
+import { BookingWindowInfo } from '../../utils/bookingScheduleUtils';
 import NationalDayThemeBanner, { SharpStar, NationalDaySubStyle } from '../dashboard/NationalDayThemeBanner';
 
 interface DashboardTabProps {
@@ -17,13 +20,15 @@ interface DashboardTabProps {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   setCurrentPage: (page: number) => void;
-  setActivePortalTab: (tab: 'home' | 'history' | 'homework' | 'payment' | 'profile') => void;
+  setActivePortalTab: (tab: 'home' | 'booking' | 'history' | 'homework' | 'payment' | 'profile') => void;
   homeworkSessions: ClassSession[];
   formatVND: (amount: number) => string;
   isNationalDayTheme?: boolean;
   subStyle?: NationalDaySubStyle;
   onChangeSubStyle?: (style: NationalDaySubStyle) => void;
   onOpenThemeSettings?: () => void;
+  bookingConfig?: BookingSystemConfig;
+  bookingWindow?: BookingWindowInfo;
 }
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({
@@ -41,7 +46,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   isNationalDayTheme = false,
   subStyle = 'classic-red',
   onChangeSubStyle,
-  onOpenThemeSettings
+  onOpenThemeSettings,
+  bookingConfig,
+  bookingWindow
 }) => {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -126,6 +133,141 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <p className="text-sm font-medium text-slate-700 leading-relaxed">
               Chúc bạn có một ngày học tập thật hiệu quả và tràn đầy năng lượng! Hãy khám phá bài tập và lịch sử học tập của bạn ở bên dưới nhé. ✨
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* A.1 CỔNG ĐĂNG KÝ LỊCH HỌC TỰ PHỤC VỤ (REAL-TIME LIVE BOOKING STATUS BANNER) */}
+      {bookingWindow && (
+        <div
+          className={`rounded-[28px] p-5 sm:p-6 border-2 shadow-sm transition-all relative overflow-hidden ${
+            bookingWindow.isOpen
+              ? isNationalDayTheme
+                ? 'bg-gradient-to-br from-red-950/90 via-red-900/80 to-amber-950/90 border-2 border-[#ffc107]/70 border-b-[8px] border-b-[#ffc107] text-white shadow-xl'
+                : 'bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-emerald-500/15 border-2 border-emerald-300 border-b-[8px] border-b-emerald-400 bg-white text-slate-900 shadow-md'
+              : isNationalDayTheme
+              ? 'bg-gradient-to-br from-red-950/70 via-red-900/60 to-slate-950/80 border-2 border-red-800/60 border-b-[8px] border-b-red-950 text-white shadow-md'
+              : 'bg-gradient-to-br from-slate-50 via-slate-100/60 to-slate-100 border-2 border-slate-200 border-b-[8px] border-b-slate-300 text-slate-800'
+          }`}
+        >
+          {/* Header & Status Indicator */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
+                  bookingWindow.isOpen
+                    ? isNationalDayTheme
+                      ? 'bg-[#ffff00] text-[#da251d] shadow-sm'
+                      : 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-amber-500 text-white shadow-xs'
+                }`}
+              >
+                {bookingWindow.isOpen ? (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-current opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-current"></span>
+                  </span>
+                ) : (
+                  <Lock className="w-3 h-3" />
+                )}
+                <span>{bookingWindow.statusBadge}</span>
+              </span>
+
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
+                  isNationalDayTheme
+                    ? 'bg-red-900/70 text-amber-200 border border-[#ffc107]/40'
+                    : 'bg-slate-100 text-slate-700 border border-slate-200'
+                }`}
+              >
+                <CalendarRange className="w-3.5 h-3.5" />
+                <span>{bookingWindow.targetWeek.label}</span>
+              </span>
+
+              {bookingConfig?.mode && bookingConfig.mode !== 'auto' && (
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                  isNationalDayTheme
+                    ? 'bg-[#ffff00]/20 text-[#ffff00] border border-[#ffc107]/50'
+                    : 'bg-amber-100 text-amber-900 border border-amber-300'
+                }`}>
+                  Điều khiển thủ công
+                </span>
+              )}
+            </div>
+
+            {/* Countdown Badge */}
+            <div className="flex items-center gap-1.5 text-xs font-mono font-black">
+              <Timer className={`w-3.5 h-3.5 ${bookingWindow.isOpen ? 'text-emerald-500' : 'text-amber-500'}`} />
+              <span className="opacity-75">{bookingWindow.isOpen ? 'Chốt sau:' : 'Mở sau:'}</span>
+              <span className={`px-2 py-0.5 rounded-md ${
+                isNationalDayTheme 
+                  ? 'bg-red-950 text-[#ffff00] border border-[#ffc107]/50' 
+                  : 'bg-slate-800 text-white'
+              }`}>
+                {bookingWindow.formattedCountdown}
+              </span>
+            </div>
+          </div>
+
+          {/* Title & Description */}
+          <div className="space-y-1.5 mb-4">
+            <h3 className={`text-base sm:text-lg font-black tracking-tight flex items-center gap-2 ${
+              isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-900'
+            }`}>
+              <CalendarCheck className={`w-5 h-5 ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-emerald-600'}`} />
+              <span>Đăng Ký Lịch Học Tuần {bookingWindow.targetWeek.weekNumber} (Năm 2026)</span>
+            </h3>
+            <p className={`text-xs sm:text-sm font-medium leading-relaxed ${
+              isNationalDayTheme ? 'text-amber-100/90' : 'text-slate-600'
+            }`}>
+              {bookingWindow.message}
+            </p>
+          </div>
+
+          {/* Lời nhắn riêng từ giáo viên nếu có */}
+          {bookingConfig?.announcement && (
+            <div className={`mb-4 p-3 rounded-2xl flex items-start gap-2.5 text-xs font-bold ${
+              isNationalDayTheme
+                ? 'bg-red-900/80 border border-[#ffc107]/50 text-amber-100'
+                : 'bg-amber-50 border border-amber-200 text-amber-900'
+            }`}>
+              <Info className={`w-4 h-4 shrink-0 mt-0.5 ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-amber-600'}`} />
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider block opacity-80">Thông báo từ Giáo viên:</span>
+                <span>{bookingConfig.announcement}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Action CTA Button */}
+          <div className="flex items-center justify-between gap-3 pt-2">
+            <span className={`text-xs font-medium hidden sm:inline ${
+              isNationalDayTheme ? 'text-amber-200/80' : 'text-slate-500'
+            }`}>
+              {bookingWindow.isOpen 
+                ? 'Chọn ngay ca học mong muốn trước khi hết chỗ!'
+                : 'Xem danh sách các ca học và thời gian mở cổng.'}
+            </span>
+
+            <button
+              onClick={() => {
+                setActivePortalTab('booking');
+                setCurrentPage(1);
+              }}
+              className={`ml-auto px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer border-none shadow-md hover:-translate-y-0.5 active:translate-y-0.5 ${
+                bookingWindow.isOpen
+                  ? isNationalDayTheme
+                    ? 'bg-[#ffff00] text-[#da251d] hover:bg-yellow-300 shadow-[0_4px_16px_rgba(255,255,0,0.3)]'
+                    : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500 shadow-emerald-600/20'
+                  : isNationalDayTheme
+                  ? 'bg-red-800/80 text-amber-200 hover:bg-red-700 hover:text-white border border-red-700'
+                  : 'bg-slate-800 text-white hover:bg-slate-700'
+              }`}
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>{bookingWindow.isOpen ? 'Đặt Lịch Ca Học Ngay' : 'Xem Lịch & Ca Học'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </div>
         </div>
       )}

@@ -2,7 +2,7 @@ interface Props { tutorId: string; studentId: string; }
 import { StudentNotificationBell } from "./student-portal/StudentNotificationBell";
 import { SparkleIcon } from './SparkleIcon';
 import { DefaultAvatar } from "./ui/DefaultAvatar";
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { db } from '../firebase';
 import { doc, getDoc, collection, getDocs, query, where, updateDoc, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy } from 'firebase/firestore';
 import { Student, ClassSession, PaymentSettings, formatVND } from '../types';
@@ -40,6 +40,9 @@ import { ThemeSettingsModal, ThemeSettings } from './ThemeSettingsModal';
 import { StudentAppUpdateBanner } from './student-portal/StudentAppUpdateBanner';
 import { SharpStar } from './dashboard/NationalDayThemeBanner';
 import Fireworks from './dashboard/Fireworks';
+import { subscribeBookingSystemConfig } from '../services/bookingService';
+import { getStudentBookingWindow } from '../utils/bookingScheduleUtils';
+import { BookingSystemConfig, DEFAULT_BOOKING_SYSTEM_CONFIG } from '../types/booking';
 
 
 
@@ -58,6 +61,28 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [isQrRefreshing, setIsQrRefreshing] = useState<boolean>(false);
   const qrSecondsRef = useRef<number>(QR_SESSION_SECONDS);
   const [pendingNotification, setPendingNotification] = useState<any>(null);
+
+  // Lắng nghe cấu hình Đặt lịch Real-time từ Giáo viên để hiển thị ngay trên Trang Chủ và Tab Đặt Lịch
+  const [bookingConfig, setBookingConfig] = useState<BookingSystemConfig>(DEFAULT_BOOKING_SYSTEM_CONFIG);
+  const [currentBookingTime, setCurrentBookingTime] = useState<Date>(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentBookingTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!tutorId) return;
+    const unsub = subscribeBookingSystemConfig(tutorId, (cfg) => {
+      setBookingConfig(cfg);
+    });
+    return () => unsub();
+  }, [tutorId]);
+
+  const bookingWindow = useMemo(
+    () => getStudentBookingWindow(currentBookingTime, bookingConfig),
+    [currentBookingTime, bookingConfig]
+  );
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -1642,6 +1667,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 }));
               }}
               onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+              bookingConfig={bookingConfig}
+              bookingWindow={bookingWindow}
             />
           </motion.div>
         </div>
@@ -2510,12 +2537,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.26.3</span>
+          <span>Version v1.26.4</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.26.3" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.26.4" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal
