@@ -64,3 +64,34 @@ export const DEFAULT_WEEKEND_PRESETS: SlotPreset[] = [
   { id: 'we_6', name: 'Ca 6', startTime: '18:00', endTime: '19:30', applicableFor: 'weekend', enabled: true },
   { id: 'we_7', name: 'Ca 7', startTime: '19:30', endTime: '21:00', applicableFor: 'weekend', enabled: true },
 ];
+
+/**
+ * Các chế độ điều khiển hệ thống đăng ký của Giáo viên
+ */
+export type BookingSystemMode =
+  | 'auto' // Chế độ Tự Động theo chu kỳ Thứ 7 (19:30 chốt tuần cũ -> 20:00 mở tuần tiếp theo)
+  | 'manual_open_next' // Mở đăng ký Tuần Kế Tiếp thủ công ngay lập tức
+  | 'manual_open_current' // Mở đăng ký Tuần Hiện Tại thủ công
+  | 'manual_closed' // Tạm khóa / đóng cổng đăng ký
+  | 'manual_finalized'; // Đã chốt đăng ký & tổng hợp danh sách
+
+export interface BookingSystemConfig {
+  tutorId: string;
+  mode: BookingSystemMode;
+  manualTargetWeekStartDate?: string; // Ngày Thứ 2 bắt đầu tuần cụ thể (YYYY-MM-DD) nếu muốn chỉ định
+  announcement?: string; // Lời nhắn hoặc thông báo đặc biệt gửi tới học viên
+  simulatedDate?: string | null; // Chuỗi ngày giờ giả lập để thử nghiệm (YYYY-MM-DDTHH:mm hoặc ISO)
+  isTestMode?: boolean; // Bật chế độ giả lập thời gian để test
+  updatedAt: number;
+  updatedBy?: string;
+}
+
+export const DEFAULT_BOOKING_SYSTEM_CONFIG: BookingSystemConfig = {
+  tutorId: '',
+  mode: 'auto',
+  announcement: '',
+  simulatedDate: null,
+  isTestMode: false,
+  updatedAt: Date.now(),
+};
+

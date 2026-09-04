@@ -108,6 +108,14 @@ service cloud.firestore {
     match /time_slots/{slotId}/{document=**} {
       allow read, write: if true;
     }
+
+    // Booking System Settings & Manual Overrides
+    match /booking_configs/{configId} {
+      allow read, write: if true;
+    }
+    match /booking_configs/{configId}/{document=**} {
+      allow read, write: if true;
+    }
   }
 }
 

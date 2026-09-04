@@ -24,9 +24,14 @@ import {
   CreateTimeSlotDTO,
   BatchCreateSlotsInput,
   BookingResult,
+  BookingSystemConfig,
+  DEFAULT_BOOKING_SYSTEM_CONFIG,
 } from '../types/booking';
 
 const TIME_SLOTS_COLLECTION = 'time_slots';
+const BOOKING_CONFIGS_COLLECTION = 'booking_configs';
+
+const LOCAL_STORAGE_CONFIG_PREFIX = 'tutorflow_booking_config_';
 
 /**
  * Đặt lịch học với cơ chế chống tranh chấp bằng Firebase runTransaction
@@ -435,3 +440,109 @@ export async function cleanupWeekSlots(
     throw error;
   }
 }
+
+/**
+ * Lắng nghe cấu hình hệ thống đăng ký của giáo viên theo thời gian thực (Real-time onSnapshot)
+ * Đồng bộ ngay lập tức giữa Dashboard của Giáo viên và Portal của Học viên.
+ */
+export function subscribeBookingSystemConfig(
+  tutorId: string,
+  onData: (config: BookingSystemConfig) => void,
+  onError?: (error: Error) => void
+): Unsubscribe {
+  const cleanTutorId = tutorId?.trim();
+  if (!cleanTutorId) {
+    onData(DEFAULT_BOOKING_SYSTEM_CONFIG);
+    return () => {};
+  }
+
+  // Khởi tạo từ LocalStorage trước để phản hồi tức thì
+  try {
+    const cached = localStorage.getItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      onData({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...parsed, tutorId: cleanTutorId });
+    }
+  } catch (e) {
+    console.warn('[BookingService] Error reading cached booking config:', e);
+  }
+
+  const docRef = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
+
+  return onSnapshot(
+    docRef,
+    (docSnap) => {
+      if (docSnap.exists()) {
+        const remoteData = docSnap.data() as BookingSystemConfig;
+        const merged: BookingSystemConfig = {
+          ...DEFAULT_BOOKING_SYSTEM_CONFIG,
+          ...remoteData,
+          tutorId: cleanTutorId,
+        };
+        try {
+          localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(merged));
+        } catch {}
+        onData(merged);
+      } else {
+        // Nếu chưa có trên Firestore, dùng cấu hình mặc định
+        const defaultConfig: BookingSystemConfig = {
+          ...DEFAULT_BOOKING_SYSTEM_CONFIG,
+          tutorId: cleanTutorId,
+        };
+        onData(defaultConfig);
+      }
+    },
+    (err) => {
+      console.warn('[BookingService] onSnapshot config warning (fallback to local cache):', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+/**
+ * Cập nhật cấu hình mở/đóng/chốt hệ thống đăng ký của giáo viên
+ */
+export async function updateBookingSystemConfig(
+  tutorId: string,
+  configUpdate: Partial<BookingSystemConfig>
+): Promise<BookingSystemConfig> {
+  const cleanTutorId = tutorId?.trim();
+  if (!cleanTutorId) {
+    throw new Error('Mã giáo viên không hợp lệ.');
+  }
+
+  let currentConfig: BookingSystemConfig = {
+    ...DEFAULT_BOOKING_SYSTEM_CONFIG,
+    tutorId: cleanTutorId,
+  };
+
+  try {
+    const cached = localStorage.getItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`);
+    if (cached) {
+      currentConfig = { ...currentConfig, ...JSON.parse(cached) };
+    }
+  } catch {}
+
+  const updatedConfig: BookingSystemConfig = {
+    ...currentConfig,
+    ...configUpdate,
+    tutorId: cleanTutorId,
+    updatedAt: Date.now(),
+  };
+
+  // 1. Lưu LocalStorage ngay lập tức
+  try {
+    localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(updatedConfig));
+  } catch {}
+
+  // 2. Đồng bộ Firestore lên đám mây để tất cả học viên nhận ngay
+  try {
+    const docRef = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
+    await setDoc(docRef, updatedConfig, { merge: true });
+  } catch (err) {
+    console.warn('[BookingService] Lưu Firestore config gặp lỗi, đã lưu cục bộ:', err);
+  }
+
+  return updatedConfig;
+}
+

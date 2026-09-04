@@ -11,6 +11,8 @@
  * 6. Tự động dọn dẹp các lịch tuần cũ sau khi đã chốt để đón tuần mới.
  */
 
+import { BookingSystemConfig, BookingSystemMode } from '../types/booking';
+
 export interface WeekDayInfo {
   dateStr: string; // YYYY-MM-DD
   dayIndex: number; // 0 = CN, 1 = T2, ..., 6 = T7
@@ -32,7 +34,7 @@ export interface WeekInfo {
   isCurrentWeek: boolean;
 }
 
-export type BookingWindowStatus = 'open' | 'upcoming' | 'transition';
+export type BookingWindowStatus = 'open' | 'upcoming' | 'transition' | 'closed';
 
 export interface BookingWindowInfo {
   status: BookingWindowStatus;
@@ -45,6 +47,10 @@ export interface BookingWindowInfo {
   secondsRemaining: number;
   formattedCountdown: string;
   message: string;
+  mode?: BookingSystemMode;
+  isManualOverride?: boolean;
+  isSimulated?: boolean;
+  announcement?: string;
 }
 
 /**
@@ -176,34 +182,186 @@ export function getPreviousWeekInfo(weekInfo: WeekInfo): WeekInfo {
  * - Reset & chốt lúc 19:30 tối Thứ Bảy tuần tới.
  * - Luân phiên mỗi tuần.
  * - Số tuần đếm chính xác theo chuẩn lịch 2026.
+ * - Hỗ trợ các chế độ điều khiển thủ công & chế độ thử nghiệm / giả lập thời gian từ Giáo viên.
  */
-export function getStudentBookingWindow(now: Date = new Date()): BookingWindowInfo {
-  const currentWeek = getWeekInfoFromDate(now, now);
+export function getStudentBookingWindow(
+  now: Date = new Date(),
+  config?: BookingSystemConfig | null
+): BookingWindowInfo {
+  // 1. Xác định mốc thời gian hiệu dụng (nếu đang ở Test Mode giả lập)
+  let effectiveNow = now;
+  let isSimulated = false;
+
+  if (config?.isTestMode && config.simulatedDate) {
+    const sim = new Date(config.simulatedDate);
+    if (!isNaN(sim.getTime())) {
+      effectiveNow = sim;
+      isSimulated = true;
+    }
+  }
+
+  const currentWeek = getWeekInfoFromDate(effectiveNow, effectiveNow);
   const nextWeek = getNextWeekInfo(currentWeek);
 
-  // Tìm Thứ 7 của tuần hiện tại
-  const currentMonday = getMondayOfWeek(now);
-  const saturdayCurrentWeek = new Date(currentMonday.getFullYear(), currentMonday.getMonth(), currentMonday.getDate() + 5); // T7 = Monday + 5 days
-  
+  // Tìm Thứ 7 của tuần hiệu dụng
+  const currentMonday = getMondayOfWeek(effectiveNow);
+  const saturdayCurrentWeek = new Date(
+    currentMonday.getFullYear(),
+    currentMonday.getMonth(),
+    currentMonday.getDate() + 5
+  ); // T7 = Monday + 5 days
+
   // Mốc 19:30 T7 tuần hiện tại (chốt lịch tuần hiện tại)
-  const saturday1930 = new Date(saturdayCurrentWeek.getFullYear(), saturdayCurrentWeek.getMonth(), saturdayCurrentWeek.getDate(), 19, 30, 0, 0);
+  const saturday1930 = new Date(
+    saturdayCurrentWeek.getFullYear(),
+    saturdayCurrentWeek.getMonth(),
+    saturdayCurrentWeek.getDate(),
+    19,
+    30,
+    0,
+    0
+  );
 
   // Mốc 20:00 T7 tuần hiện tại (mở đăng ký cho tuần tới)
-  const saturday2000 = new Date(saturdayCurrentWeek.getFullYear(), saturdayCurrentWeek.getMonth(), saturdayCurrentWeek.getDate(), 20, 0, 0, 0);
+  const saturday2000 = new Date(
+    saturdayCurrentWeek.getFullYear(),
+    saturdayCurrentWeek.getMonth(),
+    saturdayCurrentWeek.getDate(),
+    20,
+    0,
+    0,
+    0
+  );
 
   // Mốc 19:30 T7 tuần tiếp theo (chốt lịch tuần tới)
-  const nextSaturday1930 = new Date(saturdayCurrentWeek.getFullYear(), saturdayCurrentWeek.getMonth(), saturdayCurrentWeek.getDate() + 7, 19, 30, 0, 0);
+  const nextSaturday1930 = new Date(
+    saturdayCurrentWeek.getFullYear(),
+    saturdayCurrentWeek.getMonth(),
+    saturdayCurrentWeek.getDate() + 7,
+    19,
+    30,
+    0,
+    0
+  );
 
   // Mốc 20:00 T7 tuần trước (đã mở đăng ký cho tuần hiện tại)
-  const prevSaturday2000 = new Date(saturdayCurrentWeek.getFullYear(), saturdayCurrentWeek.getMonth(), saturdayCurrentWeek.getDate() - 7, 20, 0, 0, 0);
+  const prevSaturday2000 = new Date(
+    saturdayCurrentWeek.getFullYear(),
+    saturdayCurrentWeek.getMonth(),
+    saturdayCurrentWeek.getDate() - 7,
+    20,
+    0,
+    0,
+    0
+  );
 
-  const nowTime = now.getTime();
+  const mode = config?.mode || 'auto';
+  const customMessage = config?.announcement?.trim();
 
-  // TRƯỜNG HỢP 1: Trước 19:30 Thứ 7 của tuần hiện tại
-  // => Đang trong đợt đăng ký của tuần hiện tại (mở từ 20:00 T7 tuần trước tới 19:30 T7 tuần này).
-  // Đợt đăng ký tiếp theo (cho tuần tới) sẽ mở vào 20:00 tối Thứ 7 tuần này.
+  // 2. XỬ LÝ CÁC CHẾ ĐỘ THỦ CÔNG CỦA GIÁO VIÊN (MANUAL CONTROLS)
+
+  // TH 1: Giáo viên bấm "Mở đăng ký Tuần Kế Tiếp thủ công"
+  if (mode === 'manual_open_next') {
+    const secondsRemaining = Math.max(
+      0,
+      Math.floor((nextSaturday1930.getTime() - effectiveNow.getTime()) / 1000)
+    );
+    return {
+      status: 'open',
+      statusBadge: 'Đang mở (Thủ công)',
+      isOpen: true,
+      targetWeek: nextWeek,
+      previousWeek: currentWeek,
+      openTime: saturday2000,
+      closeTime: nextSaturday1930,
+      secondsRemaining,
+      formattedCountdown: formatSecondsToDHMS(secondsRemaining),
+      message:
+        customMessage ||
+        `Giáo viên đã mở đăng ký sớm cho ${nextWeek.label}. Học viên có thể đặt lịch ngay!`,
+      mode,
+      isManualOverride: true,
+      isSimulated,
+      announcement: customMessage,
+    };
+  }
+
+  // TH 2: Giáo viên bấm "Mở đăng ký Tuần Hiện Tại thủ công"
+  if (mode === 'manual_open_current') {
+    const secondsRemaining = Math.max(
+      0,
+      Math.floor((saturday1930.getTime() - effectiveNow.getTime()) / 1000)
+    );
+    return {
+      status: 'open',
+      statusBadge: 'Đang mở Tuần Hiện Tại (Thủ công)',
+      isOpen: true,
+      targetWeek: currentWeek,
+      previousWeek: getPreviousWeekInfo(currentWeek),
+      openTime: prevSaturday2000,
+      closeTime: saturday1930,
+      secondsRemaining,
+      formattedCountdown: formatSecondsToDHMS(secondsRemaining),
+      message:
+        customMessage ||
+        `Giáo viên đang mở đăng ký cho ${currentWeek.label}.`,
+      mode,
+      isManualOverride: true,
+      isSimulated,
+      announcement: customMessage,
+    };
+  }
+
+  // TH 3: Giáo viên bấm "Tạm Đóng Cổng Đăng Ký"
+  if (mode === 'manual_closed') {
+    return {
+      status: 'closed',
+      statusBadge: 'Tạm Khóa Đăng Ký',
+      isOpen: false,
+      targetWeek: currentWeek,
+      previousWeek: getPreviousWeekInfo(currentWeek),
+      openTime: saturday2000,
+      closeTime: saturday1930,
+      secondsRemaining: 0,
+      formattedCountdown: '00:00:00',
+      message:
+        customMessage ||
+        'Cổng đăng ký lịch học đang tạm đóng theo cấu hình của giáo viên để bảo trì hoặc điều chỉnh lịch dạy.',
+      mode,
+      isManualOverride: true,
+      isSimulated,
+      announcement: customMessage,
+    };
+  }
+
+  // TH 4: Giáo viên bấm "Chốt Lịch Đăng Ký"
+  if (mode === 'manual_finalized') {
+    return {
+      status: 'transition',
+      statusBadge: 'Đã Chốt Lịch Đăng Ký',
+      isOpen: false,
+      targetWeek: nextWeek,
+      previousWeek: currentWeek,
+      openTime: saturday2000,
+      closeTime: saturday1930,
+      secondsRemaining: 0,
+      formattedCountdown: '00:00:00',
+      message:
+        customMessage ||
+        'Lịch đăng ký đã được giáo viên chốt. Danh sách lịch học đang được tổng hợp và phân bổ chính thức.',
+      mode,
+      isManualOverride: true,
+      isSimulated,
+      announcement: customMessage,
+    };
+  }
+
+  // 3. CHẾ ĐỘ TỰ ĐỘNG CHUẨN NĂM 2026 (MODE === 'AUTO')
+  const nowTime = effectiveNow.getTime();
+
+  // Tự động - Giai đoạn 1: Trước 19:30 Thứ 7 của tuần hiện tại
+  // => Đang trong đợt đăng ký của tuần hiện tại
   if (nowTime < saturday1930.getTime()) {
-    // Đang mở cho Tuần Hiện Tại (kết thúc lúc 19:30 T7 tuần này)
     const secondsRemaining = Math.max(0, Math.floor((saturday1930.getTime() - nowTime) / 1000));
     return {
       status: 'open',
@@ -215,11 +373,19 @@ export function getStudentBookingWindow(now: Date = new Date()): BookingWindowIn
       closeTime: saturday1930,
       secondsRemaining,
       formattedCountdown: formatSecondsToDHMS(secondsRemaining),
-      message: `Cổng đăng ký ${currentWeek.label} đang mở. Tự động chốt và reset lúc 19:30 Thứ 7 (${pad2(saturday1930.getDate())}/${pad2(saturday1930.getMonth() + 1)}).`,
+      message:
+        customMessage ||
+        `Cổng đăng ký ${currentWeek.label} đang mở. Tự động chốt và reset lúc 19:30 Thứ 7 (${pad2(
+          saturday1930.getDate()
+        )}/${pad2(saturday1930.getMonth() + 1)}).`,
+      mode: 'auto',
+      isManualOverride: false,
+      isSimulated,
+      announcement: customMessage,
     };
   }
 
-  // TRƯỜNG HỢP 2: Giữa 19:30 và 20:00 Thứ 7 của tuần hiện tại
+  // Tự động - Giai đoạn 2: Giữa 19:30 và 20:00 Thứ 7 của tuần hiện tại
   // => Khoảng thời gian 30 phút chuyển giao / chốt lịch cũ và chuẩn bị mở lịch mới.
   if (nowTime >= saturday1930.getTime() && nowTime < saturday2000.getTime()) {
     const secondsRemaining = Math.max(0, Math.floor((saturday2000.getTime() - nowTime) / 1000));
@@ -233,11 +399,17 @@ export function getStudentBookingWindow(now: Date = new Date()): BookingWindowIn
       closeTime: nextSaturday1930,
       secondsRemaining,
       formattedCountdown: formatSecondsToDHMS(secondsRemaining),
-      message: `Hệ thống vừa chốt lịch tuần cũ lúc 19:30. Cổng đăng ký ${nextWeek.label} sẽ chính thức mở lúc 20:00 tối nay.`,
+      message:
+        customMessage ||
+        `Hệ thống vừa chốt lịch tuần cũ lúc 19:30. Cổng đăng ký ${nextWeek.label} sẽ chính thức mở lúc 20:00 tối nay.`,
+      mode: 'auto',
+      isManualOverride: false,
+      isSimulated,
+      announcement: customMessage,
     };
   }
 
-  // TRƯỜNG HỢP 3: Từ 20:00 Thứ 7 của tuần hiện tại trở đi (đến 19:30 Thứ 7 tuần sau)
+  // Tự động - Giai đoạn 3: Từ 20:00 Thứ 7 của tuần hiện tại trở đi (đến 19:30 Thứ 7 tuần sau)
   // => Đang mở đăng ký cho TUẦN TIẾP THEO (nextWeek)!
   const secondsRemaining = Math.max(0, Math.floor((nextSaturday1930.getTime() - nowTime) / 1000));
   return {
@@ -250,7 +422,15 @@ export function getStudentBookingWindow(now: Date = new Date()): BookingWindowIn
     closeTime: nextSaturday1930,
     secondsRemaining,
     formattedCountdown: formatSecondsToDHMS(secondsRemaining),
-    message: `Cổng đăng ký ${nextWeek.label} đang mở. Hạn chốt & reset lúc 19:30 Thứ 7 tuần sau (${pad2(nextSaturday1930.getDate())}/${pad2(nextSaturday1930.getMonth() + 1)}).`,
+    message:
+      customMessage ||
+      `Cổng đăng ký ${nextWeek.label} đang mở. Hạn chốt & reset lúc 19:30 Thứ 7 tuần sau (${pad2(
+        nextSaturday1930.getDate()
+      )}/${pad2(nextSaturday1930.getMonth() + 1)}).`,
+    mode: 'auto',
+    isManualOverride: false,
+    isSimulated,
+    announcement: customMessage,
   };
 }
 

@@ -33,9 +33,14 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import confetti from 'canvas-confetti';
-import { TimeSlot } from '../../types/booking';
+import {
+  TimeSlot,
+  BookingSystemConfig,
+  DEFAULT_BOOKING_SYSTEM_CONFIG,
+} from '../../types/booking';
 import {
   subscribeTimeSlotsByTutor,
+  subscribeBookingSystemConfig,
   bookSlot,
   cancelSlotBooking,
   formatVietnameseDate,
@@ -92,7 +97,26 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  const bookingWindow = useMemo(() => getStudentBookingWindow(currentTime), [currentTime]);
+  // Cấu hình điều khiển mở/đóng/chốt hệ thống từ giáo viên (Real-time Sync)
+  const [bookingConfig, setBookingConfig] = useState<BookingSystemConfig>(DEFAULT_BOOKING_SYSTEM_CONFIG);
+  useEffect(() => {
+    if (!tutorId) return;
+    const unsub = subscribeBookingSystemConfig(
+      tutorId,
+      (cfg) => {
+        setBookingConfig(cfg);
+      },
+      (err) => {
+        console.warn('[StudentBooking] Config subscription warning:', err);
+      }
+    );
+    return () => unsub();
+  }, [tutorId]);
+
+  const bookingWindow = useMemo(
+    () => getStudentBookingWindow(currentTime, bookingConfig),
+    [currentTime, bookingConfig]
+  );
 
   // Tự động dọn dẹp các ca học thuộc tuần cũ đã chốt theo yêu cầu
   useEffect(() => {
@@ -440,6 +464,13 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
             : 'bg-gradient-to-br from-indigo-50/80 via-sky-50/50 to-indigo-100/40 border-indigo-300 border-b-[6px] border-b-indigo-400'
         }`}
       >
+        {bookingWindow.isSimulated && (
+          <div className="mb-3 px-3 py-1.5 rounded-xl bg-purple-100 border border-purple-300 text-purple-900 text-xs font-bold flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-purple-600 animate-ping" />
+            <span>🧪 Đang trong chế độ Giả Lập Thời Gian Thử Nghiệm của Giáo viên</span>
+          </div>
+        )}
+
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
@@ -463,6 +494,12 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
                 <CalendarRange className="w-3.5 h-3.5 text-slate-500" />
                 <span>{bookingWindow.targetWeek.label}</span>
               </span>
+
+              {bookingConfig.mode !== 'auto' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-black">
+                  Điều khiển thủ công
+                </span>
+              )}
             </div>
 
             <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -473,6 +510,16 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
             <p className="text-xs sm:text-sm text-slate-600 font-medium max-w-xl leading-relaxed">
               {bookingWindow.message}
             </p>
+
+            {bookingConfig.announcement && (
+              <div className="p-3 bg-white/80 rounded-2xl border border-amber-200/80 text-xs font-bold text-amber-900 flex items-start gap-2 shadow-xs">
+                <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-[11px] font-black uppercase text-amber-800 block">Lời nhắn từ Giáo viên:</span>
+                  <span>{bookingConfig.announcement}</span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Đồng hồ đếm ngược sinh động */}
@@ -762,16 +809,27 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
           </div>
           <div className="space-y-1.5 max-w-lg mx-auto">
             <h3 className="text-lg sm:text-xl font-black text-slate-900">
-              Cổng Đăng Ký Đang Tạm Khóa Để Chốt & Reset Lịch
+              {bookingConfig.mode === 'manual_closed'
+                ? 'Cổng Đăng Ký Đang Tạm Khóa'
+                : bookingConfig.mode === 'manual_finalized'
+                ? 'Lịch Đăng Ký Đã Được Chốt'
+                : 'Cổng Đang Tạm Khóa Để Chốt & Reset Lịch'}
             </h3>
             <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
-              Lịch học tuần trước đã được tự động chốt lúc <strong>19:30 Thứ 7</strong>. Cổng đăng ký cho <strong>{bookingWindow.targetWeek.label}</strong> sẽ chính thức mở vào lúc <strong>20:00 Thứ 7 tối nay</strong>.
+              {bookingWindow.message}
             </p>
           </div>
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black shadow-xs">
-            <Timer className="w-4 h-4 text-amber-700 animate-spin" />
-            <span>Chính thức mở sau: <span className="font-mono text-sm font-black">{bookingWindow.formattedCountdown}</span></span>
-          </div>
+          {bookingWindow.status === 'transition' && bookingWindow.secondsRemaining > 0 && (
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black shadow-xs">
+              <Timer className="w-4 h-4 text-amber-700 animate-spin" />
+              <span>
+                Chính thức mở sau:{' '}
+                <span className="font-mono text-sm font-black">
+                  {bookingWindow.formattedCountdown}
+                </span>
+              </span>
+            </div>
+          )}
         </div>
       ) : filteredSlots.length === 0 ? (
         <div className="py-16 text-center bg-white rounded-3xl border border-dashed border-slate-200 p-6 space-y-3">

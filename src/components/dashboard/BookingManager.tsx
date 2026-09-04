@@ -39,9 +39,13 @@ import {
   SlotPreset,
   DEFAULT_WEEKDAY_PRESETS,
   DEFAULT_WEEKEND_PRESETS,
+  BookingSystemConfig,
+  DEFAULT_BOOKING_SYSTEM_CONFIG,
 } from '../../types/booking';
 import {
   subscribeTimeSlotsByTutor,
+  subscribeBookingSystemConfig,
+  updateBookingSystemConfig,
   createTimeSlot,
   batchCreateDirectSlots,
   deleteTimeSlot,
@@ -61,6 +65,8 @@ import {
   pad2,
 } from '../../utils/bookingScheduleUtils';
 import { soundEffects } from '../../utils/soundEffects';
+import { BookingControlPanel } from './BookingControlPanel';
+import { StudentBooking } from '../student-portal/StudentBooking';
 
 interface BookingManagerProps {
   tutorId: string;
@@ -181,12 +187,43 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
     return () => clearInterval(timer);
   }, []);
 
-  const currentWeek = useMemo(() => getWeekInfoFromDate(currentTime), [currentTime]);
+  // Cấu hình điều khiển mở/đóng/chốt hệ thống từ giáo viên (Real-time Sync)
+  const [bookingConfig, setBookingConfig] = useState<BookingSystemConfig>(DEFAULT_BOOKING_SYSTEM_CONFIG);
+  const [isStudentPreviewOpen, setIsStudentPreviewOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!tutorId) return;
+    const unsub = subscribeBookingSystemConfig(
+      tutorId,
+      (cfg) => {
+        setBookingConfig(cfg);
+      },
+      (err) => {
+        console.warn('[BookingManager] Config subscription warning:', err);
+      }
+    );
+    return () => unsub();
+  }, [tutorId]);
+
+  const handleUpdateBookingConfig = async (configUpdate: Partial<BookingSystemConfig>) => {
+    if (!tutorId) return;
+    await updateBookingSystemConfig(tutorId, configUpdate);
+  };
+
+  const effectiveTime = useMemo(() => {
+    if (bookingConfig.isTestMode && bookingConfig.simulatedDate) {
+      const d = new Date(bookingConfig.simulatedDate);
+      if (!isNaN(d.getTime())) return d;
+    }
+    return currentTime;
+  }, [currentTime, bookingConfig]);
+
+  const currentWeek = useMemo(() => getWeekInfoFromDate(effectiveTime), [effectiveTime]);
   const [selectedWeekDate, setSelectedWeekDate] = useState<Date>(() => new Date());
   const viewingWeek = useMemo(() => getWeekInfoFromDate(selectedWeekDate), [selectedWeekDate]);
   const nextWeek = useMemo(() => getNextWeekInfo(currentWeek), [currentWeek]);
   const prevWeek = useMemo(() => getPreviousWeekInfo(currentWeek), [currentWeek]);
-  const bookingWindow = useMemo(() => getStudentBookingWindow(currentTime), [currentTime]);
+  const bookingWindow = useMemo(() => getStudentBookingWindow(currentTime, bookingConfig), [currentTime, bookingConfig]);
 
   // Bộ lọc theo tuần đang xem (Mặc định: true để giáo viên xem rõ từng tuần 2026)
   const [filterByViewingWeek, setFilterByViewingWeek] = useState<boolean>(true);
@@ -868,6 +905,14 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
           </button>
         </div>
       )}
+
+      {/* BỘ ĐIỀU KHIỂN CỔNG ĐĂNG KÝ & PHÒNG THỬ NGHIỆM CHU KỲ 2026 */}
+      <BookingControlPanel
+        tutorId={tutorId}
+        bookingConfig={bookingConfig}
+        onUpdateConfig={handleUpdateBookingConfig}
+        onOpenStudentPreview={() => setIsStudentPreviewOpen(true)}
+      />
 
       {/* THANH ĐIỀU HƯỚNG & QUẢN LÝ THEO TUẦN 2026 (THEO YÊU CẦU NGƯỜI DÙNG) */}
       <div className="bg-white rounded-[28px] p-5 sm:p-6 border-2 border-teal-200 border-b-[6px] border-b-teal-300 shadow-sm space-y-4">
@@ -2374,6 +2419,57 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
                   )}
                   <span>{confirmModal.confirmText}</span>
                 </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL XEM THỬ GIAO DIỆN HỌC VIÊN TRỰC TIẾP (LIVE STUDENT PORTAL PREVIEW) */}
+      <AnimatePresence>
+        {isStudentPreviewOpen && (
+          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-y-auto">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              className="bg-white w-full max-w-5xl max-h-[92vh] rounded-[32px] shadow-2xl border-4 border-slate-900 flex flex-col overflow-hidden"
+            >
+              {/* Header Modal Preview */}
+              <div className="p-4 sm:p-5 bg-gradient-to-r from-emerald-800 via-teal-800 to-slate-900 text-white flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-white font-black text-base">
+                    👁️
+                  </div>
+                  <div>
+                    <h3 className="text-base sm:text-lg font-black tracking-tight">
+                      Mô Phỏng Trực Tiếp Giao Diện Học Viên (Live Student Portal Preview)
+                    </h3>
+                    <p className="text-xs text-teal-100">
+                      Mọi thiết lập mở/đóng/chốt hoặc giả lập thời gian chu kỳ Thứ 7 sẽ phản ánh trực tiếp tại đây!
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEffects.playClick();
+                    setIsStudentPreviewOpen(false);
+                  }}
+                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Body Modal Preview */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50">
+                <StudentBooking
+                  tutorId={tutorId}
+                  studentId="test_student_preview_mode"
+                  studentName="Học Viên Thử Nghiệm"
+                  onClose={() => setIsStudentPreviewOpen(false)}
+                />
               </div>
             </motion.div>
           </div>
