@@ -127,6 +127,7 @@ export default function App() {
   const [salarySlips, setSalarySlips] = useState<SalarySlip[]>([]);
   const [initialBalance, setInitialBalance] = useState<{ cash: number; banking: number }>({ cash: 0, banking: 0 });
   const [notifications, setNotifications] = useState<any[]>([]);
+  const notificationsRef = useRef<any[]>([]);
 
   // PWA & Home screen pinning states
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -301,6 +302,7 @@ export default function App() {
         id: doc.id,
         ...doc.data()
       }));
+      notificationsRef.current = data;
       setNotifications(data);
     }, (error) => {
       console.error("Error watching notifications:", error);
@@ -383,22 +385,21 @@ export default function App() {
       const hourStr = String(currentHour).padStart(2, '0');
       const uniqueId = `expense_remind_${year}_${month}_${date}_${hourStr}`;
 
-      try {
-        // Let's check if this notification already exists
-        const notifRef = doc(db, `users/${user.uid}/notifications`, uniqueId);
-        const notifSnap = await getDoc(notifRef);
+      // Kiểm tra nếu đã có thông báo cho mốc giờ này trong danh sách đã tải
+      if (notificationsRef.current.some((n: any) => n.id === uniqueId)) {
+        return;
+      }
 
-        if (!notifSnap.exists()) {
-          // It doesn't exist, so create it!
-          await setDoc(notifRef, {
-            type: 'expense_reminder',
-            studentName: 'Hệ thống',
-            message: `Đã đến lúc (${currentHour}h) cập nhật chi tiêu hôm nay của bạn! Nhấn vào đây để cập nhật ngay.`,
-            timestamp: now.toISOString(),
-            read: false,
-            route: 'personal_finance'
-          });
-        }
+      try {
+        const notifRef = doc(db, `users/${user.uid}/notifications`, uniqueId);
+        await setDoc(notifRef, {
+          type: 'expense_reminder',
+          studentName: 'Hệ thống',
+          message: `Đã đến lúc (${currentHour}h) cập nhật chi tiêu hôm nay của bạn! Nhấn vào đây để cập nhật ngay.`,
+          timestamp: now.toISOString(),
+          read: false,
+          route: 'personal_finance'
+        }, { merge: true });
       } catch (error) {
         console.error("Error checking/triggering background notification:", error);
       }
@@ -1674,6 +1675,8 @@ export default function App() {
                   }
                   if (n.route === 'personal_finance') {
                     setActiveTab('personal_finance');
+                  } else if (n.type?.startsWith('booking_') || n.route === 'booking') {
+                    setActiveTab('booking');
                   }
                 }}
               />
@@ -1909,6 +1912,7 @@ export default function App() {
                   <BookingManager 
                     tutorId={user?.uid || ''} 
                     tutorName={displayName || user?.displayName || 'Giáo viên'} 
+                    students={students}
                   />
                 </React.Suspense>
               </motion.div>
@@ -2023,7 +2027,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.26.4</span>
+            <span>Version v1.27.2</span>
           </div>
         </footer>
       </main>

@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, initializeAuth, browserPopupRedirectResolver, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence, GoogleAuthProvider, onAuthStateChanged, User } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAnalytics } from 'firebase/analytics';
 // Cấu hình Firebase của bạn
@@ -31,23 +31,41 @@ try {
 
 export const auth = authInstance;
 
-// Khởi tạo Firestore với cấu hình auto detect long polling để kết nối qua WebSocket siêu tốc và tự động fallback nếu mạng chặn
+// Khởi tạo Firestore với cấu hình ổn định cao, tương thích tối đa cho iframe, PWA, Safari và tránh lỗi race condition
 let firestoreDb;
 try {
   firestoreDb = initializeFirestore(app, {
-    experimentalAutoDetectLongPolling: true,
     localCache: persistentLocalCache({
-      tabManager: persistentMultipleTabManager()
+      tabManager: persistentSingleTabManager({})
     })
   });
 } catch (error) {
   try {
-    firestoreDb = initializeFirestore(app, {
-      experimentalAutoDetectLongPolling: true
-    });
+    firestoreDb = initializeFirestore(app, {});
   } catch (innerError) {
     firestoreDb = getFirestore(app);
   }
+}
+
+// Tự động ngăn chặn lỗi assertion nội bộ của Firebase SDK (như ID: ca9 / b815) làm gián đoạn ứng dụng
+if (typeof window !== 'undefined') {
+  window.addEventListener('error', (event) => {
+    const msg = String(event?.message || event?.error?.message || '');
+    if (msg.includes('FIRESTORE') && msg.includes('INTERNAL ASSERTION FAILED')) {
+      console.warn('[Firestore Guard] Đã bắt và xử lý an toàn assertion nội bộ của Firestore SDK:', msg);
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
+
+  window.addEventListener('unhandledrejection', (event) => {
+    const reasonStr = String(event?.reason?.message || event?.reason || '');
+    if (reasonStr.includes('FIRESTORE') && reasonStr.includes('INTERNAL ASSERTION FAILED')) {
+      console.warn('[Firestore Guard] Đã bắt và xử lý an toàn rejection assertion của Firestore SDK:', reasonStr);
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
 }
 
 export const db = firestoreDb;

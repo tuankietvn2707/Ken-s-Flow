@@ -15,6 +15,7 @@ import {
   onSnapshot,
   deleteDoc,
   setDoc,
+  addDoc,
   getDocs,
   Unsubscribe,
 } from 'firebase/firestore';
@@ -95,6 +96,29 @@ export async function bookSlot(
       };
     });
 
+    // Thông báo tức thời lên Giáo viên khi học viên đăng ký ca học mới
+    if (result.slot?.tutorId) {
+      try {
+        const notifRef = collection(db, `users/${result.slot.tutorId}/notifications`);
+        const slotDateFormatted = formatVietnameseDate(result.slot.date);
+        await addDoc(notifRef, {
+          studentId: cleanStudentId,
+          studentName: cleanStudentName,
+          type: 'booking_add',
+          slotId: cleanSlotId,
+          date: result.slot.date,
+          startTime: result.slot.startTime,
+          endTime: result.slot.endTime,
+          message: `Học viên ${cleanStudentName} vừa đăng ký ca học ${slotDateFormatted} (${result.slot.startTime} - ${result.slot.endTime}).`,
+          timestamp: new Date().toISOString(),
+          status: 'pending',
+          read: false,
+        });
+      } catch (notifErr) {
+        console.warn('[BookingService] Gửi thông báo booking_add thất bại:', notifErr);
+      }
+    }
+
     return result;
   } catch (error: any) {
     console.error(`[BookingService] Lỗi khi bookSlot (${cleanSlotId}):`, error);
@@ -104,16 +128,116 @@ export async function bookSlot(
 }
 
 /**
+ * Chuẩn hóa chuỗi định danh: NFC Unicode, trim khoảng trắng, chuyển chữ thường
+ */
+export function normalizeIdentityString(str?: string | null): string {
+  if (!str) return '';
+  return str
+    .normalize('NFC')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Chuẩn hóa loại bỏ dấu tiếng Việt để so sánh phụ trợ (chống lệch dấu)
+ */
+export function removeVietnameseDiacritics(str?: string | null): string {
+  if (!str) return '';
+  return normalizeIdentityString(str)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd');
+}
+
+/**
+ * Kiểm tra xem 2 định danh (Tên hoặc Mã/ID) có tương đương hay không
+ * Hỗ trợ:
+ * 1. Khớp tuyệt đối sau khi chuẩn hóa Unicode NFC
+ * 2. Khớp không dấu tiếng Việt
+ * 3. Khớp họ tên chứa nhau (VD: "Nguyễn Tuấn Kiệt" chứa "Tuấn Kiệt" hoặc ngược lại)
+ */
+export function matchesIdentity(a?: string | null, b?: string | null): boolean {
+  if (!a || !b) return false;
+  const normA = normalizeIdentityString(a);
+  const normB = normalizeIdentityString(b);
+  if (!normA || !normB) return false;
+
+  // 1. So khớp trực tiếp (đã NFC & lowercase & trim)
+  if (normA === normB) return true;
+
+  // 2. So khớp không dấu tiếng Việt
+  const diacriticsA = removeVietnameseDiacritics(normA);
+  const diacriticsB = removeVietnameseDiacritics(normB);
+  if (diacriticsA === diacriticsB) return true;
+
+  return false;
+}
+
+export interface SlotOwnershipOptions {
+  aliases?: string[];
+  isTutor?: boolean;
+  expectedOldBookedBy?: string | null;
+  expectedOldStudentName?: string | null;
+}
+
+/**
+ * Xác minh xem một khung giờ (TimeSlot) có thuộc quyền sở hữu của học viên đang yêu cầu hay không
+ */
+export function isSlotOwnedByStudent(
+  slot: { bookedBy?: string | null; studentName?: string | null; tutorId?: string },
+  studentId?: string | null,
+  studentName?: string | null,
+  options?: SlotOwnershipOptions
+): boolean {
+  if (!slot) return false;
+
+  // 1. Kiểm tra nếu slot đã trùng khớp trực tiếp với expectedOldBookedBy / expectedOldStudentName từ component
+  if (options?.expectedOldBookedBy && slot.bookedBy && options.expectedOldBookedBy.trim() === slot.bookedBy.trim()) {
+    return true;
+  }
+  if (options?.expectedOldStudentName && slot.studentName && matchesIdentity(slot.studentName, options.expectedOldStudentName)) {
+    return true;
+  }
+
+  // 2. Tập hợp tất cả các định danh có thể có của học viên này
+  const candidateList = [
+    studentId,
+    studentName,
+    options?.expectedOldBookedBy,
+    options?.expectedOldStudentName,
+    ...(options?.aliases || []),
+  ].filter((item): item is string => Boolean(item && item.trim().length > 0));
+
+  if (candidateList.length === 0) return false;
+
+  // 3. Đối chiếu chéo với slot.bookedBy và slot.studentName
+  for (const cand of candidateList) {
+    if (slot.bookedBy && matchesIdentity(slot.bookedBy, cand)) {
+      return true;
+    }
+    if (slot.studentName && matchesIdentity(slot.studentName, cand)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
  * Hủy đăng ký slot học bằng Firebase runTransaction
  * Cho phép chính học viên đã đặt hoặc Giáo viên (tutor) hủy lịch
  * @param slotId ID của khung giờ học
  * @param requesterId ID của người gửi yêu cầu (studentId hoặc tutorId)
  * @param isTutor true nếu là giáo viên hủy thay mặt học viên
+ * @param options Tùy chọn mở rộng: tên học viên, bí danh (aliases)
  */
 export async function cancelSlotBooking(
   slotId: string,
   requesterId?: string,
-  isTutor: boolean = false
+  isTutor: boolean = false,
+  options?: { studentName?: string; aliases?: string[] }
 ): Promise<BookingResult> {
   const cleanSlotId = slotId?.trim();
   const cleanRequesterId = requesterId?.trim() || (isTutor ? 'tutor' : '');
@@ -144,16 +268,17 @@ export async function cancelSlotBooking(
 
       // Kiểm tra quyền hủy: Phải là giáo viên HOẶC chính học viên đã đặt
       if (!isTutor) {
-        const matchesBookedBy =
-          slotData.bookedBy &&
-          cleanRequesterId &&
-          slotData.bookedBy.trim().toLowerCase() === cleanRequesterId.toLowerCase();
-        const matchesStudentName =
-          slotData.studentName &&
-          cleanRequesterId &&
-          slotData.studentName.trim().toLowerCase() === cleanRequesterId.toLowerCase();
+        const isAuthorized = isSlotOwnedByStudent(
+          slotData,
+          cleanRequesterId,
+          options?.studentName || cleanRequesterId,
+          {
+            isTutor: false,
+            aliases: options?.aliases,
+          }
+        );
 
-        if (!matchesBookedBy && !matchesStudentName) {
+        if (!isAuthorized) {
           throw new Error('Bạn không có quyền hủy lịch đăng ký của học viên khác.');
         }
       }
@@ -169,12 +294,181 @@ export async function cancelSlotBooking(
       return {
         success: true,
         message: `Đã hủy đăng ký khung giờ ${slotData.startTime} - ${slotData.endTime} ngày ${slotData.date}. Khung giờ đã sẵn sàng cho người khác.`,
+        cancelledSlot: slotData,
       };
     });
+
+    // Thông báo tức thời lên Giáo viên khi học viên hủy lịch học
+    if (result.cancelledSlot?.tutorId && !isTutor) {
+      try {
+        const notifRef = collection(db, `users/${result.cancelledSlot.tutorId}/notifications`);
+        const slotDateFormatted = formatVietnameseDate(result.cancelledSlot.date);
+        const studentDisplayName = result.cancelledSlot.studentName || cleanRequesterId || 'Học viên';
+        await addDoc(notifRef, {
+          studentId: result.cancelledSlot.bookedBy || cleanRequesterId,
+          studentName: studentDisplayName,
+          type: 'booking_cancel',
+          slotId: cleanSlotId,
+          date: result.cancelledSlot.date,
+          startTime: result.cancelledSlot.startTime,
+          endTime: result.cancelledSlot.endTime,
+          message: `Học viên ${studentDisplayName} vừa hủy ca học ${slotDateFormatted} (${result.cancelledSlot.startTime} - ${result.cancelledSlot.endTime}).`,
+          timestamp: new Date().toISOString(),
+          status: 'pending',
+          read: false,
+        });
+      } catch (notifErr) {
+        console.warn('[BookingService] Gửi thông báo booking_cancel thất bại:', notifErr);
+      }
+    }
 
     return result;
   } catch (error: any) {
     console.error(`[BookingService] Lỗi khi cancelSlotBooking (${cleanSlotId}):`, error);
+    throw error;
+  }
+}
+
+export type ChangeSlotOptions = SlotOwnershipOptions;
+
+/**
+ * Đổi ca học (chuyển từ ca cũ sang ca mới) bằng Firestore runTransaction nguyên tử
+ * Tự động gửi thông báo chi tiết "Học viên thay đổi từ [Ca cũ] thành [Ca mới]" lên Giáo viên
+ */
+export async function changeSlotBooking(
+  oldSlotId: string,
+  newSlotId: string,
+  studentId: string,
+  studentName: string,
+  options?: ChangeSlotOptions
+): Promise<BookingResult & { oldSlot?: TimeSlot; newSlot?: TimeSlot }> {
+  const cleanOldId = oldSlotId?.trim();
+  const cleanNewId = newSlotId?.trim();
+  const cleanStudentId = studentId?.trim();
+  const cleanStudentName = studentName?.trim();
+
+  if (!cleanOldId || !cleanNewId || !cleanStudentId || !cleanStudentName) {
+    throw new Error('Thông tin đổi ca học không hợp lệ. Vui lòng thử lại!');
+  }
+
+  if (cleanOldId === cleanNewId) {
+    throw new Error('Bạn đang chọn lại chính ca học hiện tại.');
+  }
+
+  const oldDocRef = doc(db, TIME_SLOTS_COLLECTION, cleanOldId);
+  const newDocRef = doc(db, TIME_SLOTS_COLLECTION, cleanNewId);
+
+  try {
+    const txResult = await runTransaction(db, async (transaction) => {
+      const [oldSnap, newSnap] = await Promise.all([
+        transaction.get(oldDocRef),
+        transaction.get(newDocRef),
+      ]);
+
+      if (!oldSnap.exists()) {
+        throw new Error('Ca học ban đầu không tồn tại hoặc đã bị xóa.');
+      }
+      if (!newSnap.exists()) {
+        throw new Error('Ca học mới chọn không tồn tại hoặc đã bị xóa.');
+      }
+
+      const oldData = oldSnap.data() as TimeSlot;
+      const newData = newSnap.data() as TimeSlot;
+
+      // Xác minh quyền đổi ca linh hoạt & an toàn: Phải là ca do học viên này đặt HOẶC giáo viên
+      const isAuthorized = isSlotOwnedByStudent(
+        oldData,
+        cleanStudentId,
+        cleanStudentName,
+        options
+      );
+
+      if (!isAuthorized) {
+        throw new Error('Bạn không có quyền chuyển đổi lịch của học viên khác.');
+      }
+
+      // Xác minh ca mới còn trống (chống race condition)
+      if (newData.status === 'booked') {
+        const holderText = newData.studentName ? `học viên "${newData.studentName}"` : 'học viên khác';
+        throw new Error(`Rất tiếc! Ca mới (${newData.startTime} - ${newData.endTime} ngày ${newData.date}) vừa được ${holderText} nhanh tay đăng ký. Vui lòng chọn ca trống khác.`);
+      }
+
+      const now = Date.now();
+
+      // 1. Giải phóng ca cũ về 'available'
+      transaction.update(oldDocRef, {
+        status: 'available',
+        bookedBy: null,
+        studentName: null,
+        cancelledAt: now,
+      });
+
+      // 2. Chiếm ca mới sang 'booked'
+      transaction.update(newDocRef, {
+        status: 'booked',
+        bookedBy: cleanStudentId,
+        studentName: cleanStudentName,
+        bookedAt: now,
+      });
+
+      return {
+        oldData,
+        newData,
+        now,
+      };
+    });
+
+    const oldDateFormatted = formatVietnameseDate(txResult.oldData.date);
+    const newDateFormatted = formatVietnameseDate(txResult.newData.date);
+    const oldTimeStr = `${oldDateFormatted} (${txResult.oldData.startTime} - ${txResult.oldData.endTime})`;
+    const newTimeStr = `${newDateFormatted} (${txResult.newData.startTime} - ${txResult.newData.endTime})`;
+
+    // Thông báo chi tiết cho Giáo viên: Thay đổi từ ca ... thành ca ...
+    const tutorId = txResult.newData.tutorId || txResult.oldData.tutorId;
+    if (tutorId) {
+      try {
+        const notifRef = collection(db, `users/${tutorId}/notifications`);
+        await addDoc(notifRef, {
+          studentId: cleanStudentId,
+          studentName: cleanStudentName,
+          type: 'booking_change',
+          oldSlotId: cleanOldId,
+          newSlotId: cleanNewId,
+          oldTime: oldTimeStr,
+          newTime: newTimeStr,
+          message: `Học viên ${cleanStudentName} đã đổi ca học từ ${oldTimeStr} thành ${newTimeStr}.`,
+          details: {
+            from: oldTimeStr,
+            to: newTimeStr,
+          },
+          timestamp: new Date().toISOString(),
+          status: 'pending',
+          read: false,
+        });
+      } catch (notifErr) {
+        console.warn('[BookingService] Gửi thông báo booking_change thất bại:', notifErr);
+      }
+    }
+
+    return {
+      success: true,
+      message: `Đổi ca thành công từ ${txResult.oldData.startTime} (${txResult.oldData.date}) sang ${txResult.newData.startTime} (${txResult.newData.date})!`,
+      oldSlot: {
+        ...txResult.oldData,
+        status: 'available',
+        bookedBy: null,
+        studentName: null,
+      },
+      newSlot: {
+        ...txResult.newData,
+        status: 'booked',
+        bookedBy: cleanStudentId,
+        studentName: cleanStudentName,
+        bookedAt: txResult.now,
+      },
+    };
+  } catch (error: any) {
+    console.error(`[BookingService] Lỗi khi changeSlotBooking:`, error);
     throw error;
   }
 }
@@ -514,6 +808,8 @@ export function subscribeBookingSystemConfig(
 
   // 3. Lắng nghe Firestore Real-time trên collection chính: booking_configs
   const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
+  let unsub2: (() => void) | null = null;
+
   const unsub1 = onSnapshot(
     docRef1,
     (docSnap) => {
@@ -528,36 +824,40 @@ export function subscribeBookingSystemConfig(
           localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(merged));
         } catch {}
         emitConfig(merged);
-      } else {
+
+        // Hủy listener phụ nếu doc chính đã tồn tại
+        if (unsub2) {
+          try { unsub2(); } catch {}
+          unsub2 = null;
+        }
+      } else if (!unsub2) {
         // Fallback sang doc phụ nếu doc chính chưa khởi tạo
+        try {
+          const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
+          unsub2 = onSnapshot(
+            docRef2,
+            (docSnap2) => {
+              if (docSnap2.exists()) {
+                const remoteData = docSnap2.data() as BookingSystemConfig;
+                const merged: BookingSystemConfig = {
+                  ...DEFAULT_BOOKING_SYSTEM_CONFIG,
+                  ...remoteData,
+                  tutorId: cleanTutorId,
+                };
+                try {
+                  localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(merged));
+                } catch {}
+                emitConfig(merged);
+              }
+            },
+            () => {}
+          );
+        } catch {}
       }
     },
     (err) => {
       console.warn('[BookingService] onSnapshot booking_configs warning:', err);
       if (onError) onError(err);
-    }
-  );
-
-  // 4. Lắng nghe Firestore Real-time trên đường dẫn cài đặt phụ: users/{tutorId}/settings/booking_config
-  const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
-  const unsub2 = onSnapshot(
-    docRef2,
-    (docSnap) => {
-      if (docSnap.exists()) {
-        const remoteData = docSnap.data() as BookingSystemConfig;
-        const merged: BookingSystemConfig = {
-          ...DEFAULT_BOOKING_SYSTEM_CONFIG,
-          ...remoteData,
-          tutorId: cleanTutorId,
-        };
-        try {
-          localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(merged));
-        } catch {}
-        emitConfig(merged);
-      }
-    },
-    (err) => {
-      // Bỏ qua nếu có lỗi quyền
     }
   );
 
@@ -569,8 +869,14 @@ export function subscribeBookingSystemConfig(
         broadcastChannel.close();
       } catch {}
     }
-    unsub1();
-    unsub2();
+    try {
+      unsub1();
+    } catch {}
+    if (unsub2) {
+      try {
+        unsub2();
+      } catch {}
+    }
   };
 }
 

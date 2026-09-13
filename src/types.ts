@@ -14,6 +14,8 @@ export interface Student {
   schedule: string;
   notes: string;
   targetColor?: string;
+  customColor?: string;
+  color?: string;
   status?: 'active' | 'inactive';
   role?: 'student' | 'client'; // student = Học viên, client = Khách giải đề
   classCode?: string;

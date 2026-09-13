@@ -969,11 +969,15 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
 
                       <div className="space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10 max-h-[450px] overflow-y-auto">
                         <div className="flex flex-col gap-2.5 bg-white/90 backdrop-blur-xl p-3 rounded-2xl border border-sky-100/50 sticky top-0 z-10 shadow-sm sm:flex-row sm:justify-between sm:items-center">
-                          <div className="flex justify-between items-center w-full sm:w-auto">
+                          <div className="flex justify-between items-center w-full sm:w-auto gap-2">
                             <label className="text-xs font-black text-sky-950 uppercase tracking-wide flex items-center gap-1.5">
                               <FileText className="w-4 h-4 text-sky-600" />
                               <span>Câu hỏi ({quizQuestions.length})</span>
                             </label>
+                            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs select-none">
+                              <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
+                              Gemini 3.8 Flash • Free
+                            </span>
                             
                             <button
                               type="button"
@@ -2406,11 +2410,15 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
 
                 <div className="space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10">
                   <div className="flex flex-col gap-2.5 bg-white/90 backdrop-blur-xl p-3 rounded-2xl border border-sky-100/50 sticky top-0 z-10 shadow-sm sm:flex-row sm:justify-between sm:items-center">
-                      <div className="flex justify-between items-center w-full sm:w-auto">
+                      <div className="flex justify-between items-center w-full sm:w-auto gap-2">
                         <label className="text-xs font-black text-sky-950 uppercase tracking-wide flex items-center gap-1.5">
                           <FileText className="w-4 h-4 text-sky-600 animate-pulse" />
                           <span>Câu hỏi ({quizQuestions.length})</span>
                         </label>
+                        <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs select-none">
+                          <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
+                          Gemini 3.8 Flash • Free
+                        </span>
                         
                         <button
                           type="button"

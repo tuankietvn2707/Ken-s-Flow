@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Bell, BellRing, Settings, Info, Search, Trash2, Check, BellOff } from 'lucide-react';
+import { Bell, BellRing, Settings, Info, Search, Trash2, Check, BellOff, CalendarPlus, CalendarX, ArrowLeftRight } from 'lucide-react';
 import { useSystemNotifications } from '../../hooks/useSystemNotifications';
 
 export function NotificationMenu({ 
@@ -90,7 +90,7 @@ export function NotificationMenu({
     // If it has a non-empty message, it is valid
     if (n.message && n.message.trim() !== '') return true;
     // If it has a valid type that we can construct a message for, it is valid
-    if (n.type === 'payment' || n.type === 'homework_submit' || n.type === 'homework_draft' || n.type === 'schedule_confirm' || n.type === 'expense_reminder') {
+    if (n.type === 'payment' || n.type === 'homework_submit' || n.type === 'homework_draft' || n.type === 'schedule_confirm' || n.type === 'expense_reminder' || n.type === 'booking_add' || n.type === 'booking_cancel' || n.type === 'booking_change') {
       return true;
     }
     // Otherwise, filter it out (do not display / hide)
@@ -239,8 +239,42 @@ export function NotificationMenu({
                           if (n.type === 'expense_reminder') {
                             return 'Time to log your daily expenses! Click to update.';
                           }
+                          if (n.type === 'booking_add') {
+                            return `Học viên ${n.studentName || 'Học viên'} đã đăng ký một ca học mới.`;
+                          }
+                          if (n.type === 'booking_cancel') {
+                            return `Học viên ${n.studentName || 'Học viên'} đã hủy đăng ký một ca học.`;
+                          }
+                          if (n.type === 'booking_change') {
+                            return `Học viên ${n.studentName || 'Học viên'} đã thay đổi lịch học.`;
+                          }
                           return 'New notification.';
                         })();
+
+                        const getNotificationBadge = () => {
+                          if (n.type === 'booking_add') {
+                            return (
+                              <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-200">
+                                <CalendarPlus className="w-4 h-4" />
+                              </div>
+                            );
+                          }
+                          if (n.type === 'booking_cancel') {
+                            return (
+                              <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 border border-rose-200">
+                                <CalendarX className="w-4 h-4" />
+                              </div>
+                            );
+                          }
+                          if (n.type === 'booking_change') {
+                            return (
+                              <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 border border-indigo-200">
+                                <ArrowLeftRight className="w-4 h-4" />
+                              </div>
+                            );
+                          }
+                          return null;
+                        };
 
                         return (
                           <motion.div
@@ -257,16 +291,33 @@ export function NotificationMenu({
                             }}
                           >
                             <div className="flex gap-3">
-                              <div className="mt-1">
-                                <div className={`w-2 h-2 rounded-full ${n.read ? 'bg-transparent' : 'bg-sky-500'}`} />
-                              </div>
+                              {getNotificationBadge() ? (
+                                getNotificationBadge()
+                              ) : (
+                                <div className="mt-1">
+                                  <div className={`w-2 h-2 rounded-full ${n.read ? 'bg-transparent' : 'bg-sky-500'}`} />
+                                </div>
+                              )}
                               <div className="flex-1 min-w-0 pr-8">
-                                <p className={`text-sm ${n.read ? 'text-slate-600 font-medium' : 'text-slate-900 font-bold'}`}>
+                                <p className={`text-sm leading-snug ${n.read ? 'text-slate-600 font-medium' : 'text-slate-900 font-bold'}`}>
                                   {displayMessage}
                                 </p>
-                                <p className="text-xs text-slate-400 mt-1 font-medium">
-                                  {n.timestamp ? new Date(n.timestamp).toLocaleString('vi-VN') : 'New'}
-                                </p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  {n.type?.startsWith('booking_') && (
+                                    <span className={`text-[10px] font-black px-1.5 py-0.2 rounded uppercase ${
+                                      n.type === 'booking_add'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : n.type === 'booking_cancel'
+                                        ? 'bg-rose-100 text-rose-800'
+                                        : 'bg-indigo-100 text-indigo-800'
+                                    }`}>
+                                      {n.type === 'booking_add' ? 'Đặt ca' : n.type === 'booking_cancel' ? 'Hủy ca' : 'Đổi ca'}
+                                    </span>
+                                  )}
+                                  <p className="text-xs text-slate-400 font-medium">
+                                    {n.timestamp ? new Date(n.timestamp).toLocaleString('vi-VN') : 'Mới'}
+                                  </p>
+                                </div>
                                 {n.status === 'pending' && n.type === 'payment' && (
                                   <div className="flex gap-2 mt-3">
                                     <button

@@ -278,7 +278,7 @@ export function getStudentBookingWindow(
       formattedCountdown: formatSecondsToDHMS(secondsRemaining),
       message:
         customMessage ||
-        `Giáo viên đã mở đăng ký sớm cho ${nextWeek.label}. Học viên có thể đặt lịch ngay!`,
+        `Lựa chọn buổi học đã mở sớm cho ${nextWeek.label}.`,
       mode,
       isManualOverride: true,
       isSimulated,
@@ -286,7 +286,7 @@ export function getStudentBookingWindow(
     };
   }
 
-  // TH 2: Giáo viên bấm "Mở đăng ký Tuần Hiện Tại thủ công"
+  // TH 2: Giáo viên bấm "Mở Tuần Hiện Tại thủ công"
   if (mode === 'manual_open_current') {
     const secondsRemaining = Math.max(
       0,
@@ -294,7 +294,7 @@ export function getStudentBookingWindow(
     );
     return {
       status: 'open',
-      statusBadge: 'Đang mở Tuần Hiện Tại (Thủ công)',
+      statusBadge: 'Đang mở Tuần Này',
       isOpen: true,
       targetWeek: currentWeek,
       previousWeek: getPreviousWeekInfo(currentWeek),
@@ -304,7 +304,7 @@ export function getStudentBookingWindow(
       formattedCountdown: formatSecondsToDHMS(secondsRemaining),
       message:
         customMessage ||
-        `Giáo viên đang mở đăng ký cho ${currentWeek.label}.`,
+        `Lựa chọn buổi học đang mở cho ${currentWeek.label}.`,
       mode,
       isManualOverride: true,
       isSimulated,
@@ -312,11 +312,11 @@ export function getStudentBookingWindow(
     };
   }
 
-  // TH 3: Giáo viên bấm "Tạm Đóng Cổng Đăng Ký"
+  // TH 3: Giáo viên bấm "Tạm Khóa Cổng"
   if (mode === 'manual_closed') {
     return {
       status: 'closed',
-      statusBadge: 'Tạm Khóa Đăng Ký',
+      statusBadge: 'Tạm Khóa',
       isOpen: false,
       targetWeek: currentWeek,
       previousWeek: getPreviousWeekInfo(currentWeek),
@@ -326,7 +326,7 @@ export function getStudentBookingWindow(
       formattedCountdown: '00:00:00',
       message:
         customMessage ||
-        'Cổng đăng ký lịch học đang tạm đóng theo cấu hình của giáo viên để bảo trì hoặc điều chỉnh lịch dạy.',
+        'Cổng lựa chọn buổi học đang tạm đóng để điều chỉnh lịch.',
       mode,
       isManualOverride: true,
       isSimulated,
@@ -334,11 +334,11 @@ export function getStudentBookingWindow(
     };
   }
 
-  // TH 4: Giáo viên bấm "Chốt Lịch Đăng Ký"
+  // TH 4: Giáo viên bấm "Chốt Lịch"
   if (mode === 'manual_finalized') {
     return {
       status: 'transition',
-      statusBadge: 'Đã Chốt Lịch Đăng Ký',
+      statusBadge: 'Đã Chốt Buổi Học',
       isOpen: false,
       targetWeek: nextWeek,
       previousWeek: currentWeek,
@@ -348,7 +348,7 @@ export function getStudentBookingWindow(
       formattedCountdown: '00:00:00',
       message:
         customMessage ||
-        'Lịch đăng ký đã được giáo viên chốt. Danh sách lịch học đang được tổng hợp và phân bổ chính thức.',
+        'Lựa chọn buổi học đã được chốt và phân bổ.',
       mode,
       isManualOverride: true,
       isSimulated,
@@ -360,12 +360,11 @@ export function getStudentBookingWindow(
   const nowTime = effectiveNow.getTime();
 
   // Tự động - Giai đoạn 1: Trước 19:30 Thứ 7 của tuần hiện tại
-  // => Đang trong đợt đăng ký của tuần hiện tại
   if (nowTime < saturday1930.getTime()) {
     const secondsRemaining = Math.max(0, Math.floor((saturday1930.getTime() - nowTime) / 1000));
     return {
       status: 'open',
-      statusBadge: 'Đang mở đăng ký',
+      statusBadge: 'Đang mở',
       isOpen: true,
       targetWeek: currentWeek,
       previousWeek: getPreviousWeekInfo(currentWeek),
@@ -375,7 +374,7 @@ export function getStudentBookingWindow(
       formattedCountdown: formatSecondsToDHMS(secondsRemaining),
       message:
         customMessage ||
-        `Cổng đăng ký ${currentWeek.label} đang mở. Tự động chốt và reset lúc 19:30 Thứ 7 (${pad2(
+        `Lựa chọn buổi học ${currentWeek.label} đang mở. Chốt lúc 19:30 T7 (${pad2(
           saturday1930.getDate()
         )}/${pad2(saturday1930.getMonth() + 1)}).`,
       mode: 'auto',
@@ -386,12 +385,11 @@ export function getStudentBookingWindow(
   }
 
   // Tự động - Giai đoạn 2: Giữa 19:30 và 20:00 Thứ 7 của tuần hiện tại
-  // => Khoảng thời gian 30 phút chuyển giao / chốt lịch cũ và chuẩn bị mở lịch mới.
   if (nowTime >= saturday1930.getTime() && nowTime < saturday2000.getTime()) {
     const secondsRemaining = Math.max(0, Math.floor((saturday2000.getTime() - nowTime) / 1000));
     return {
       status: 'transition',
-      statusBadge: 'Đang chốt & Reset',
+      statusBadge: 'Đang chốt lịch',
       isOpen: false,
       targetWeek: nextWeek,
       previousWeek: currentWeek,
@@ -401,7 +399,7 @@ export function getStudentBookingWindow(
       formattedCountdown: formatSecondsToDHMS(secondsRemaining),
       message:
         customMessage ||
-        `Hệ thống vừa chốt lịch tuần cũ lúc 19:30. Cổng đăng ký ${nextWeek.label} sẽ chính thức mở lúc 20:00 tối nay.`,
+        `Hệ thống chốt tuần cũ lúc 19:30. Cổng mở ${nextWeek.label} lúc 20:00 tối nay.`,
       mode: 'auto',
       isManualOverride: false,
       isSimulated,
@@ -410,11 +408,10 @@ export function getStudentBookingWindow(
   }
 
   // Tự động - Giai đoạn 3: Từ 20:00 Thứ 7 của tuần hiện tại trở đi (đến 19:30 Thứ 7 tuần sau)
-  // => Đang mở đăng ký cho TUẦN TIẾP THEO (nextWeek)!
   const secondsRemaining = Math.max(0, Math.floor((nextSaturday1930.getTime() - nowTime) / 1000));
   return {
     status: 'open',
-    statusBadge: 'Đang mở đăng ký',
+    statusBadge: 'Đang mở',
     isOpen: true,
     targetWeek: nextWeek,
     previousWeek: currentWeek,
@@ -424,7 +421,7 @@ export function getStudentBookingWindow(
     formattedCountdown: formatSecondsToDHMS(secondsRemaining),
     message:
       customMessage ||
-      `Cổng đăng ký ${nextWeek.label} đang mở. Hạn chốt & reset lúc 19:30 Thứ 7 tuần sau (${pad2(
+      `Lựa chọn buổi học ${nextWeek.label} đang mở. Chốt lúc 19:30 T7 tuần sau (${pad2(
         nextSaturday1930.getDate()
       )}/${pad2(nextSaturday1930.getMonth() + 1)}).`,
     mode: 'auto',

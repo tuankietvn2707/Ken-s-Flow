@@ -67,13 +67,34 @@ import {
 import { soundEffects } from '../../utils/soundEffects';
 import { BookingControlPanel } from './BookingControlPanel';
 import { StudentBooking } from '../student-portal/StudentBooking';
+import { Student } from '../../types';
+import { getStudentPastelColor } from '../StudentManagementUtils';
 
 interface BookingManagerProps {
   tutorId: string;
   tutorName?: string;
+  students?: Student[];
 }
 
-export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorName }) => {
+export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorName, students = [] }) => {
+  // Helper lấy màu đồng bộ Google Calendar cho học viên đã đăng ký
+  const getSlotStudentPastelColor = (slot: TimeSlot) => {
+    const matchedStudent = students.find((s) => {
+      if (slot.bookedBy && s.id === slot.bookedBy) return true;
+      if (slot.studentName) {
+        const sFullName = `${s.lastName || ''} ${s.firstName || ''}`.trim().toLowerCase();
+        const sName = (s.name || '').trim().toLowerCase();
+        const target = slot.studentName.trim().toLowerCase();
+        return sFullName === target || sName === target;
+      }
+      return false;
+    });
+
+    return getStudentPastelColor(
+      matchedStudent?.id || slot.bookedBy || slot.studentName || 'student_default',
+      matchedStudent?.customColor || matchedStudent?.color
+    );
+  };
   // Real-time slots state
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -90,6 +111,25 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
   const [filterStatus, setFilterStatus] = useState<'all' | 'available' | 'booked'>('all');
   const [filterDate, setFilterDate] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  // Danh sách các học viên đã đăng ký ca để hiển thị chú giải màu Google Calendar
+  const bookedStudentsInSlots = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; color: any }>();
+    slots.forEach((slot) => {
+      if (slot.status === 'booked' && (slot.studentName || slot.bookedBy)) {
+        const key = slot.bookedBy || slot.studentName || 'student';
+        if (!map.has(key)) {
+          const color = getSlotStudentPastelColor(slot);
+          map.set(key, {
+            id: key,
+            name: slot.studentName || 'Học viên',
+            color,
+          });
+        }
+      }
+    });
+    return Array.from(map.values());
+  }, [slots, students]);
 
   // 1. Cấu hình Ca dạy Mẫu (Tùy chỉnh & Lưu trữ LocalStorage)
   const presetsStorageKey = useMemo(() => `tutorflow_booking_presets_${tutorId || 'default'}`, [tutorId]);
@@ -809,73 +849,77 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
   return (
     <div className="w-full max-w-7xl mx-auto space-y-6">
       {/* Header Banner phong cách TutorFlow Tactile 3D */}
-      <div className="bg-gradient-to-r from-teal-900 via-emerald-800 to-indigo-950 rounded-[28px] p-6 sm:p-8 text-white shadow-xl relative overflow-hidden border-2 border-teal-600/50 border-b-[8px] border-b-teal-950">
+      <div className="bg-gradient-to-r from-teal-900 via-emerald-800 to-indigo-950 rounded-2xl sm:rounded-[28px] p-4 sm:p-7 text-white shadow-xl relative overflow-hidden border-2 border-teal-600/50 border-b-[6px] sm:border-b-[8px] border-b-teal-950">
         <div className="absolute top-0 right-0 w-96 h-96 bg-teal-400/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20"></div>
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-400/20 text-teal-200 text-xs font-bold uppercase tracking-wider mb-3 border border-teal-400/30 backdrop-blur-xs">
-              <Calendar className="w-3.5 h-3.5" /> TimeSlot & Booking Management
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-400/20 text-teal-200 text-[11px] font-bold uppercase tracking-wider mb-2 border border-teal-400/30 backdrop-blur-xs">
+              <Calendar className="w-3 h-3" /> Lựa chọn buổi học
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              Online Booking & Schedule System
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white">
+              Lựa Chọn Buổi Học
             </h1>
-            <p className="text-teal-100/90 text-xs sm:text-sm mt-1.5 max-w-2xl leading-relaxed">
-              Open teaching slots for weekdays and weekends. Students self-book transparently with real-time conflict locking.
+            <p className="hidden sm:block text-teal-100/80 text-xs sm:text-sm mt-1 max-w-xl">
+              Mở và quản lý các ca dạy trong tuần để học viên chủ động lựa chọn lịch học.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full md:w-auto">
             <button
               onClick={() => {
                 soundEffects.playClick();
                 setActiveTab('list');
               }}
-              className={`px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition-all duration-200 flex items-center gap-2 border-2 ${
+              className={`px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm transition-all duration-200 flex items-center justify-center gap-1.5 border-2 ${
                 activeTab === 'list'
                   ? 'bg-white text-teal-950 border-white border-b-4 border-b-slate-300 shadow-md'
                   : 'bg-teal-950/60 text-teal-200 hover:bg-teal-900 hover:text-white border-teal-700/50 border-b-4 border-b-teal-950'
               }`}
             >
-              <Calendar className="w-4 h-4" /> Schedule List ({slots.length})
+              <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>Danh sách ({slots.length})</span>
             </button>
             <button
               onClick={() => {
                 soundEffects.playClick();
                 setActiveTab('create-batch');
               }}
-              className={`px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition-all duration-200 flex items-center gap-2 border-2 ${
+              className={`px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm transition-all duration-200 flex items-center justify-center gap-1.5 border-2 ${
                 activeTab === 'create-batch'
                   ? 'bg-emerald-500 text-white border-emerald-400 border-b-4 border-b-emerald-700 shadow-md'
                   : 'bg-emerald-600/80 text-white hover:bg-emerald-600 border-emerald-500/60 border-b-4 border-b-emerald-800'
               }`}
             >
-              <Sparkles className="w-4 h-4" /> Quick Batch Create
+              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>Tạo nhanh</span>
             </button>
             <button
               onClick={() => {
                 soundEffects.playClick();
                 setActiveTab('customize-presets');
               }}
-              className={`px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition-all duration-200 flex items-center gap-2 border-2 ${
+              className={`px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm transition-all duration-200 flex items-center justify-center gap-1.5 border-2 ${
                 activeTab === 'customize-presets'
                   ? 'bg-amber-400 text-amber-950 border-amber-300 border-b-4 border-b-amber-600 shadow-md'
                   : 'bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 hover:text-white border-amber-400/40 border-b-4 border-b-amber-900'
               }`}
             >
-              <Sliders className="w-4 h-4" /> Default Presets
+              <Sliders className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>Cấu hình ca</span>
             </button>
             <button
               onClick={() => {
                 soundEffects.playClick();
                 setActiveTab('create-single');
               }}
-              className={`px-3.5 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition-all duration-200 flex items-center gap-2 border-2 ${
+              className={`px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm transition-all duration-200 flex items-center justify-center gap-1.5 border-2 ${
                 activeTab === 'create-single'
                   ? 'bg-indigo-600 text-white border-indigo-500 border-b-4 border-b-indigo-800 shadow-md'
                   : 'bg-teal-950/60 text-teal-200 hover:bg-teal-900 hover:text-white border-teal-700/50 border-b-4 border-b-teal-950'
               }`}
             >
-              <Plus className="w-4 h-4" /> Add Single Slot
+              <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>Thêm ca lẻ</span>
             </button>
           </div>
         </div>
@@ -914,16 +958,16 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
         onOpenStudentPreview={() => setIsStudentPreviewOpen(true)}
       />
 
-      {/* THANH ĐIỀU HƯỚNG & QUẢN LÝ THEO TUẦN 2026 (THEO YÊU CẦU NGƯỜI DÙNG) */}
-      <div className="bg-white rounded-[28px] p-5 sm:p-6 border-2 border-teal-200 border-b-[6px] border-b-teal-300 shadow-sm space-y-4">
+      {/* THANH ĐIỀU HƯỚNG & QUẢN LÝ THEO TUẦN 2026 */}
+      <div className="bg-white rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 border-2 border-teal-200 border-b-[4px] sm:border-b-[6px] border-b-teal-300 shadow-sm space-y-3 sm:space-y-4">
         {/* Hàng 1: Bộ chọn tuần và Trạng thái đếm tuần 2026 */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-xs font-black uppercase tracking-wider">
-                <CalendarCheck className="w-3.5 h-3.5 text-teal-600" /> Lịch Học Theo Tuần 2026
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-black uppercase">
+                <CalendarCheck className="w-3 h-3 text-teal-600" /> Theo Tuần
               </span>
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-black ${
+              <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
                 viewingWeek.weekNumber === currentWeek.weekNumber
                   ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                   : viewingWeek.weekNumber === nextWeek.weekNumber
@@ -935,32 +979,25 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
                 {viewingWeek.weekNumber === currentWeek.weekNumber
                   ? 'Tuần hiện tại'
                   : viewingWeek.weekNumber === nextWeek.weekNumber
-                  ? 'Tuần kế tiếp (Sắp mở đăng ký)'
+                  ? 'Tuần kế tiếp'
                   : viewingWeek.weekNumber < currentWeek.weekNumber
                   ? 'Tuần đã qua'
                   : 'Tuần tương lai'}
               </span>
             </div>
 
-            <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-              <span>{viewingWeek.label}</span>
-              <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-lg">
-                Chuẩn ISO-8601
-              </span>
+            <h2 className="text-base sm:text-xl font-black text-slate-900 tracking-tight">
+              {viewingWeek.label}
             </h2>
-
-            <p className="text-xs text-slate-500 font-medium">
-              Học viên đăng ký vào đúng 20:00 tối Thứ 7 | Tự động reset và chốt lịch vào 19:30 Thứ 7 tuần tiếp theo.
-            </p>
           </div>
 
           {/* Cụm nút điều hướng tuần */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center justify-between sm:justify-end gap-1 w-full sm:w-auto bg-slate-100 p-1 rounded-xl sm:rounded-2xl border border-slate-200">
             <button
               type="button"
               onClick={handleGoToPrevWeek}
               title="Xem tuần trước"
-              className="p-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold border border-slate-200 transition-all flex items-center justify-center"
+              className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white hover:bg-slate-200 active:scale-95 text-slate-700 font-bold border border-slate-200 transition-all flex items-center justify-center shrink-0 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -968,13 +1005,13 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
             <button
               type="button"
               onClick={handleGoToCurrentWeek}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-black transition-all border-2 ${
+              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-xs font-black transition-all border ${
                 viewingWeek.weekNumber === currentWeek.weekNumber
                   ? 'bg-teal-700 text-white border-teal-800 shadow-xs'
-                  : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
               }`}
             >
-              Tuần hiện tại (T{currentWeek.weekNumber})
+              Tuần này (T{currentWeek.weekNumber})
             </button>
 
             <button
@@ -985,10 +1022,10 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
                 d.setDate(d.getDate() + 7);
                 setSelectedWeekDate(d);
               }}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-black transition-all border-2 ${
+              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-xs font-black transition-all border ${
                 viewingWeek.weekNumber === nextWeek.weekNumber
                   ? 'bg-indigo-700 text-white border-indigo-800 shadow-xs'
-                  : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                  : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
               }`}
             >
               Tuần sau (T{nextWeek.weekNumber})
@@ -998,32 +1035,32 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
               type="button"
               onClick={handleGoToNextWeek}
               title="Xem tuần tiếp theo"
-              className="p-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold border border-slate-200 transition-all flex items-center justify-center"
+              className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white hover:bg-slate-200 active:scale-95 text-slate-700 font-bold border border-slate-200 transition-all flex items-center justify-center shrink-0 cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Hàng 2: Thao tác nhanh cho Tuần đang chọn (Lên lịch mẫu 1 chạm, Dọn dẹp ca cũ, Xóa ca tuần) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-2 flex-wrap">
+        {/* Hàng 2: Thao tác nhanh cho Tuần đang chọn */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-0.5">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
             {/* Nút 1-Click: Lên lịch mẫu cho cả tuần */}
             <button
               type="button"
               disabled={isAutoSchedulingWeek}
               onClick={handleAutoScheduleViewingWeek}
-              className="px-4 py-2.5 rounded-2xl text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all shadow-xs border-2 border-emerald-500 border-b-4 border-b-emerald-800 flex items-center gap-2 disabled:opacity-50"
+              className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all shadow-xs border-2 border-emerald-500 border-b-4 border-b-emerald-800 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               {isAutoSchedulingWeek ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Đang tạo ca...</span>
+                  <span>Đang tạo...</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>⚡ Lên lịch mẫu Tuần {viewingWeek.weekNumber} (T2-CN)</span>
+                  <span>Lên mẫu Tuần {viewingWeek.weekNumber}</span>
                 </>
               )}
             </button>
@@ -1033,11 +1070,11 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
               type="button"
               disabled={isCleaningOldSlots}
               onClick={handleCleanPastClosedSlots}
-              className="px-3.5 py-2.5 rounded-2xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 transition-all border border-slate-300 flex items-center gap-1.5 disabled:opacity-50"
+              className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 transition-all border border-slate-300 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
               title="Xóa các ca học của những tuần trước đó đã chốt"
             >
               <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-              <span>🧹 Dọn ca tuần cũ đã chốt</span>
+              <span>Dọn ca cũ</span>
             </button>
 
             {/* Nút Xóa toàn bộ ca của tuần đang xem */}
@@ -1046,17 +1083,18 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
                 type="button"
                 disabled={isCleaningOldSlots}
                 onClick={handleCleanViewingWeekSlots}
-                className="px-3.5 py-2.5 rounded-2xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 active:scale-95 transition-all border border-rose-200 flex items-center gap-1.5 disabled:opacity-50"
+                className="col-span-2 sm:col-span-1 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 active:scale-95 transition-all border border-rose-200 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 title="Xóa tất cả ca thuộc tuần đang xem để sắp xếp lại"
               >
                 <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                <span>Xóa ca Tuần {viewingWeek.weekNumber} ({viewingWeekSlots.length})</span>
+                <span>Xóa ({viewingWeekSlots.length} ca)</span>
               </button>
             )}
           </div>
 
           {/* Toggle Lọc theo tuần đang xem */}
-          <label className="flex items-center gap-2 cursor-pointer bg-slate-50 hover:bg-slate-100 p-2 rounded-2xl border border-slate-200 transition-colors">
+          <label className="flex items-center justify-between sm:justify-start gap-2 cursor-pointer bg-slate-50 hover:bg-slate-100 px-3 py-2 rounded-xl border border-slate-200 transition-colors w-full sm:w-auto text-xs font-bold text-slate-700">
+            <span>Chỉ xem Tuần {viewingWeek.weekNumber} ({viewingWeekSlots.length} ca)</span>
             <input
               type="checkbox"
               checked={filterByViewingWeek}
@@ -1066,61 +1104,58 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
               }}
               className="w-4 h-4 text-teal-600 rounded border-slate-300 focus:ring-teal-500"
             />
-            <span className="text-xs font-bold text-slate-700">
-              Chỉ xem ca Tuần {viewingWeek.weekNumber} ({viewingWeekSlots.length} ca)
-            </span>
           </label>
         </div>
       </div>
 
       {/* Thống kê Bento Cards - Đồng bộ với TutorFlow Tactile 3D */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Card 1: Tổng số slot */}
-        <div className="bg-white p-5 rounded-[26px] border-2 border-slate-200 border-b-[6px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-slate-300 hover:border-b-slate-400 hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden group">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-[26px] border-2 border-slate-200 border-b-[4px] sm:border-b-[6px] border-b-slate-300 shadow-xs hover:border-slate-300 hover:border-b-slate-400 hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-wider">Total Slots</span>
-            <div className="w-9 h-9 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 shadow-xs group-hover:scale-110 transition-transform">
-              <Calendar className="w-4.5 h-4.5" />
+            <span className="text-[11px] sm:text-xs font-black text-slate-500 uppercase tracking-wider">Tổng Số Ca</span>
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 shadow-xs group-hover:scale-110 transition-transform">
+              <Calendar className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
           </div>
-          <div className="mt-3 text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{stats.total}</div>
-          <p className="text-xs text-slate-500 mt-1 font-medium">Published on system</p>
+          <div className="mt-2 sm:mt-3 text-xl sm:text-3xl font-black text-slate-900 tracking-tight">{stats.total}</div>
+          <p className="hidden sm:block text-xs text-slate-400 mt-1 font-medium">Tất cả ca dạy</p>
         </div>
 
         {/* Card 2: Còn trống */}
-        <div className="bg-white p-5 rounded-[26px] border-2 border-emerald-200 border-b-[6px] border-b-emerald-300 shadow-[0_4px_12px_rgba(16,185,129,0.04)] hover:border-emerald-300 hover:border-b-emerald-400 hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden group">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-[26px] border-2 border-emerald-200 border-b-[4px] sm:border-b-[6px] border-b-emerald-300 shadow-xs hover:border-emerald-300 hover:border-b-emerald-400 hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black text-emerald-700 uppercase tracking-wider">Available Slots</span>
-            <div className="w-9 h-9 rounded-2xl bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-700 shadow-xs group-hover:scale-110 transition-transform">
-              <CheckCircle2 className="w-4.5 h-4.5" />
+            <span className="text-[11px] sm:text-xs font-black text-emerald-700 uppercase tracking-wider">Còn Trống</span>
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-700 shadow-xs group-hover:scale-110 transition-transform">
+              <CheckCircle2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
           </div>
-          <div className="mt-3 text-2xl sm:text-3xl font-black text-emerald-600 tracking-tight">{stats.available}</div>
-          <p className="text-xs text-slate-500 mt-1 font-medium">Ready for student booking</p>
+          <div className="mt-2 sm:mt-3 text-xl sm:text-3xl font-black text-emerald-600 tracking-tight">{stats.available}</div>
+          <p className="hidden sm:block text-xs text-emerald-600/70 mt-1 font-medium">Chờ học viên chọn</p>
         </div>
 
         {/* Card 3: Đã có người đặt */}
-        <div className="bg-white p-5 rounded-[26px] border-2 border-indigo-200 border-b-[6px] border-b-indigo-300 shadow-[0_4px_12px_rgba(99,102,241,0.04)] hover:border-indigo-300 hover:border-b-indigo-400 hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden group">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-[26px] border-2 border-indigo-200 border-b-[4px] sm:border-b-[6px] border-b-indigo-300 shadow-xs hover:border-indigo-300 hover:border-b-indigo-400 hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black text-indigo-700 uppercase tracking-wider">Booked Slots</span>
-            <div className="w-9 h-9 rounded-2xl bg-indigo-100 border border-indigo-200 flex items-center justify-center text-indigo-700 shadow-xs group-hover:scale-110 transition-transform">
-              <UserCheck className="w-4.5 h-4.5" />
+            <span className="text-[11px] sm:text-xs font-black text-indigo-700 uppercase tracking-wider">Đã Chọn</span>
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-indigo-100 border border-indigo-200 flex items-center justify-center text-indigo-700 shadow-xs group-hover:scale-110 transition-transform">
+              <UserCheck className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
           </div>
-          <div className="mt-3 text-2xl sm:text-3xl font-black text-indigo-600 tracking-tight">{stats.booked}</div>
-          <p className="text-xs text-slate-500 mt-1 font-medium">Confirmed bookings</p>
+          <div className="mt-2 sm:mt-3 text-xl sm:text-3xl font-black text-indigo-600 tracking-tight">{stats.booked}</div>
+          <p className="hidden sm:block text-xs text-indigo-600/70 mt-1 font-medium">Đã có học viên</p>
         </div>
 
         {/* Card 4: Tỷ lệ lấp đầy */}
-        <div className="bg-white p-5 rounded-[26px] border-2 border-amber-200 border-b-[6px] border-b-amber-300 shadow-[0_4px_12px_rgba(245,158,11,0.04)] hover:border-amber-300 hover:border-b-amber-400 hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden group">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-[26px] border-2 border-amber-200 border-b-[4px] sm:border-b-[6px] border-b-amber-300 shadow-xs hover:border-amber-300 hover:border-b-amber-400 hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black text-amber-700 uppercase tracking-wider">Occupancy Rate</span>
-            <div className="w-9 h-9 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700 shadow-xs group-hover:scale-110 transition-transform">
-              <Users className="w-4.5 h-4.5" />
+            <span className="text-[11px] sm:text-xs font-black text-amber-700 uppercase tracking-wider">Tỷ Lệ Đặt</span>
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700 shadow-xs group-hover:scale-110 transition-transform">
+              <Users className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
           </div>
-          <div className="mt-3 text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{stats.fillRate}%</div>
-          <div className="w-full bg-slate-100 h-2.5 rounded-full mt-2 overflow-hidden border border-slate-200/50">
+          <div className="mt-2 sm:mt-3 text-xl sm:text-3xl font-black text-slate-900 tracking-tight">{stats.fillRate}%</div>
+          <div className="w-full bg-slate-100 h-2 sm:h-2.5 rounded-full mt-1.5 sm:mt-2 overflow-hidden border border-slate-200/50">
             <div
               className="bg-gradient-to-r from-emerald-500 to-teal-600 h-full rounded-full transition-all duration-700"
               style={{ width: `${stats.fillRate}%` }}
@@ -1915,6 +1950,37 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
           </div>
         </div>
 
+        {/* Thanh Chú Giải Màu Sắc Học Viên (Đồng Bộ Google Calendar) */}
+        {bookedStudentsInSlots.length > 0 && (
+          <div className="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-slate-50 via-indigo-50/40 to-purple-50/40 border-2 border-indigo-100/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
+            <div className="flex items-center gap-2 text-indigo-950 font-black text-xs shrink-0">
+              <span className="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                <Sparkles className="w-3.5 h-3.5" />
+              </span>
+              <span>Đồng Bộ Màu Google Calendar:</span>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {bookedStudentsInSlots.map((st) => (
+                <div
+                  key={st.id}
+                  className="px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5 border shadow-2xs transition-all"
+                  style={{
+                    backgroundColor: st.color.lightHex,
+                    borderColor: st.color.borderHex,
+                    color: st.color.textHex,
+                  }}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full ring-1 ring-white shadow-xs"
+                    style={{ backgroundColor: st.color.hex }}
+                  />
+                  <span className="font-black">{st.name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Loading state */}
         {isLoading ? (
           <div className="py-16 text-center text-slate-400 space-y-3">
@@ -2057,19 +2123,28 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
                         daySlots.map((slot) => {
                           const isBooked = slot.status === 'booked';
                           const isBusy = actionSlotId === slot.id;
+                          const studentColor = isBooked ? getSlotStudentPastelColor(slot) : null;
 
                           return (
                             <div
                               key={slot.id}
+                              style={
+                                isBooked && studentColor
+                                  ? {
+                                      borderLeftColor: studentColor.hex,
+                                      borderLeftWidth: '5px',
+                                    }
+                                  : undefined
+                              }
                               className={`p-3 rounded-xl border-2 transition-all flex flex-col justify-between gap-2 ${
                                 isBooked
-                                  ? 'bg-gradient-to-br from-indigo-50/90 to-white border-indigo-200 border-b-[4px] border-b-indigo-300 text-indigo-950 shadow-xs'
+                                  ? 'bg-gradient-to-br from-slate-50/80 to-white border-slate-200 border-b-[4px] border-b-slate-300 text-slate-900 shadow-xs'
                                   : 'bg-white border-emerald-200 border-b-[4px] border-b-emerald-300 text-slate-800 hover:border-emerald-300 shadow-xs'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-1.5 flex-wrap">
                                 <span className={`text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wide whitespace-nowrap ${
-                                  isBooked ? 'bg-indigo-600 text-white' : 'bg-emerald-100 text-emerald-800'
+                                  isBooked ? 'bg-slate-800 text-white' : 'bg-emerald-100 text-emerald-800'
                                 }`}>
                                   {isBooked ? 'Đã Đặt' : 'Trống'}
                                 </span>
@@ -2079,11 +2154,34 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
                                 </span>
                               </div>
 
-                              {isBooked && (
-                                <div className="p-2 rounded-lg bg-indigo-100/70 border border-indigo-200 text-xs space-y-0.5">
-                                  <div className="font-black text-indigo-950 flex items-center gap-1.5 truncate">
-                                    <UserCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                                    <span className="truncate">{slot.studentName || 'Học viên'}</span>
+                              {isBooked && studentColor && (
+                                <div
+                                  className="p-2 rounded-xl text-xs space-y-0.5 border shadow-2xs transition-all"
+                                  style={{
+                                    backgroundColor: studentColor.lightHex,
+                                    borderColor: studentColor.borderHex,
+                                    color: studentColor.textHex,
+                                  }}
+                                >
+                                  <div className="font-black flex items-center justify-between gap-1 truncate">
+                                    <div className="flex items-center gap-1.5 truncate">
+                                      <span
+                                        className="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs ring-1 ring-white"
+                                        style={{ backgroundColor: studentColor.hex }}
+                                      />
+                                      <span className="truncate">{slot.studentName || 'Học viên'}</span>
+                                    </div>
+                                    <span
+                                      className="text-[9px] font-black px-1.5 py-0.5 rounded-full border shrink-0"
+                                      style={{
+                                        backgroundColor: `${studentColor.hex}22`,
+                                        borderColor: studentColor.borderHex,
+                                        color: studentColor.textHex,
+                                      }}
+                                      title="Màu đồng bộ Google Calendar"
+                                    >
+                                      G-Cal
+                                    </span>
                                   </div>
                                 </div>
                               )}
@@ -2233,13 +2331,22 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
                     {daySlots.map((slot) => {
                       const isBooked = slot.status === 'booked';
                       const isBusy = actionSlotId === slot.id;
+                      const studentColor = isBooked ? getSlotStudentPastelColor(slot) : null;
 
                       return (
                         <div
                           key={slot.id}
+                          style={
+                            isBooked && studentColor
+                              ? {
+                                  borderLeftColor: studentColor.hex,
+                                  borderLeftWidth: '5px',
+                                }
+                              : undefined
+                          }
                           className={`rounded-2xl p-4 border-2 transition-all flex flex-col justify-between relative overflow-hidden group ${
                             isBooked
-                              ? 'bg-gradient-to-br from-indigo-50/90 via-white to-sky-50/50 border-indigo-200 border-b-[5px] border-b-indigo-300 hover:border-indigo-300 shadow-xs'
+                              ? 'bg-white border-slate-200 border-b-[5px] border-b-slate-300 hover:border-slate-300 shadow-xs'
                               : 'bg-white border-emerald-200 border-b-[5px] border-b-emerald-300 hover:border-emerald-300 shadow-xs'
                           }`}
                         >
@@ -2249,7 +2356,7 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
                               <span
                                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
                                   isBooked
-                                    ? 'bg-indigo-600 text-white shadow-xs'
+                                    ? 'bg-slate-800 text-white shadow-xs'
                                     : 'bg-emerald-100 text-emerald-800'
                                 }`}
                               >
@@ -2272,19 +2379,41 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
                               </div>
                             </div>
 
-                            {/* Khối học viên nếu đã đăng ký */}
-                            {isBooked ? (
-                              <div className="p-2.5 bg-white rounded-xl border-2 border-indigo-100 shadow-xs mb-2.5 space-y-1">
-                                <div className="text-[10px] font-black uppercase tracking-wider text-indigo-600 flex items-center gap-1">
-                                  <Users className="w-3 h-3" /> Học viên đăng ký:
+                            {/* Khối học viên nếu đã đăng ký (Đồng bộ màu Google Calendar) */}
+                            {isBooked && studentColor ? (
+                              <div
+                                className="p-3 rounded-xl border shadow-2xs mb-2.5 space-y-1.5 transition-all"
+                                style={{
+                                  backgroundColor: studentColor.lightHex,
+                                  borderColor: studentColor.borderHex,
+                                  color: studentColor.textHex,
+                                }}
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <div className="text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                                    <Users className="w-3 h-3" /> Học viên đăng ký:
+                                  </div>
+                                  <span
+                                    className="text-[9px] font-black px-1.5 py-0.5 rounded-full border shrink-0"
+                                    style={{
+                                      backgroundColor: `${studentColor.hex}22`,
+                                      borderColor: studentColor.borderHex,
+                                      color: studentColor.textHex,
+                                    }}
+                                  >
+                                    Google Calendar
+                                  </span>
                                 </div>
-                                <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                                  <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
+                                <div className="text-xs font-black flex items-center gap-2">
+                                  <span
+                                    className="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs ring-2 ring-white"
+                                    style={{ backgroundColor: studentColor.hex }}
+                                  />
                                   <span>{slot.studentName || 'Học viên'}</span>
                                 </div>
                                 {slot.bookedAt && (
-                                  <div className="text-[9px] text-slate-400 font-medium">
-                                    Đặt: {new Date(slot.bookedAt).toLocaleTimeString('vi-VN')} {new Date(slot.bookedAt).toLocaleDateString('vi-VN')}
+                                  <div className="text-[9px] opacity-75 font-medium">
+                                    Thời gian đặt: {new Date(slot.bookedAt).toLocaleTimeString('vi-VN')} {new Date(slot.bookedAt).toLocaleDateString('vi-VN')}
                                   </div>
                                 )}
                               </div>
@@ -2468,6 +2597,7 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
                   tutorId={tutorId}
                   studentId="test_student_preview_mode"
                   studentName="Học Viên Thử Nghiệm"
+                  isTutorPreview={true}
                   onClose={() => setIsStudentPreviewOpen(false)}
                 />
               </div>
