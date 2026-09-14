@@ -110,21 +110,35 @@ async function generateContentWithFallback(options: GenerateOptions): Promise<st
         }];
       }
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.5-flash',
-        contents,
-        config: {
-          systemInstruction: options.systemInstruction,
-          responseMimeType: options.responseJson ? "application/json" : undefined
-        }
-      });
+      // Danh sách các model Gemini Miễn phí (Free Tier) thế hệ mới, tối ưu hóa theo thứ tự ưu tiên:
+      // 1. 'gemini-3.8-flash': Model thông minh nhất dòng Flash, tốc độ cao, hoàn toàn Free tier với rate limit lớn.
+      // 2. 'gemini-3.1-flash-lite': Model nhẹ, cực nhanh, tối ưu khi model chính gặp lỗi 503 Spikes in demand.
+      // 3. 'gemini-2.5-flash': Model ổn định giữ vai trò dự phòng cấp 3 cho Gemini.
+      const freeGeminiModels = ['gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'];
 
-      if (response.text) {
-        console.log(`[AI Runner] Gemini API Key ${i + 1} xử lý thành công!`);
-        return response.text;
+      for (const modelName of freeGeminiModels) {
+        try {
+          const response = await ai.models.generateContent({
+            model: modelName,
+            contents,
+            config: {
+              systemInstruction: options.systemInstruction,
+              responseMimeType: options.responseJson ? "application/json" : undefined
+            }
+          });
+
+          if (response.text) {
+            console.log(`[AI Runner] Gemini Model ${modelName} (Key ${i + 1}) xử lý thành công!`);
+            return response.text;
+          }
+        } catch (modelErr: any) {
+          console.warn(`[AI Runner] Gemini Model ${modelName} (Key ${i + 1}) gặp lỗi/quá tải: ${modelErr.message || modelErr}`);
+          errors.push(`Gemini ${modelName} (Key ${i + 1}): ${modelErr.message || modelErr}`);
+          // Tự động thử model miễn phí tiếp theo nếu model hiện tại bị 503 hoặc quá tải
+        }
       }
     } catch (err: any) {
-      console.warn(`[AI Runner] Gemini Key ${i + 1} gặp lỗi/quá tải: ${err.message || err}`);
+      console.warn(`[AI Runner] Gemini Key ${i + 1} gặp lỗi cấu hình: ${err.message || err}`);
       errors.push(`Gemini Key ${i + 1}: ${err.message || err}`);
     }
   }

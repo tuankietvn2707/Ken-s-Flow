@@ -14,7 +14,7 @@ export function SharpStar(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-export type NationalDaySubStyle = 'classic-red' | 'crimson-gold' | 'clean-white';
+export type NationalDaySubStyle = 'classic-red' | 'crimson-gold' | 'clean-white' | 'flag-minimal';
 
 interface NationalDayThemeBannerProps {
   subStyle?: NationalDaySubStyle;

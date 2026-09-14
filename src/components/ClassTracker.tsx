@@ -1082,19 +1082,45 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
                                     </div>
 
                                     <div className="space-y-1.5">
-                                      <label className="text-[11px] font-bold text-slate-400">
-                                        {currentType === 'cloze' ? 'Đoạn văn đề bài (Dùng ký hiệu [1], [2], [3]... để làm ô trống)' : 'Nội dung câu hỏi'}
-                                      </label>
-                                      {currentType === 'cloze' ? (
+                                      <div className="flex items-center justify-between">
+                                        <label className="text-[11px] font-bold text-slate-400">
+                                          {currentType === 'cloze' 
+                                            ? 'Đoạn văn đề bài (Dùng ký hiệu [1], [2], [3]... để làm ô trống)' 
+                                            : currentType === 'audio' 
+                                              ? 'Nội dung đề bài Speaking (Part 2 - Hỗ trợ xuống dòng & Cue card)' 
+                                              : currentType === 'essay' 
+                                                ? 'Nội dung đề bài tự luận' 
+                                                : 'Nội dung câu hỏi'}
+                                        </label>
+                                        {currentType === 'audio' && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              const template = `Describe a memorable journey you have made.\nYou should say:\n• Where you went\n• How you traveled\n• Why you went there\nand explain why this journey was so memorable to you.`;
+                                              setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: template } : item));
+                                            }}
+                                            className="text-[10px] font-black text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100 px-2 py-0.5 rounded-md border border-sky-200 transition-colors cursor-pointer"
+                                          >
+                                            ✨ Chèn mẫu Speaking Part 2
+                                          </button>
+                                        )}
+                                      </div>
+                                      {currentType === 'cloze' || currentType === 'audio' || currentType === 'essay' ? (
                                         <textarea
-                                          placeholder="Ví dụ: London is the [1] of England. It is a very [2] and interesting city..."
+                                          placeholder={
+                                            currentType === 'audio'
+                                              ? `Ví dụ Speaking Part 2:\nDescribe a memorable journey you have made.\nYou should say:\n• Where you went\n• How you traveled\n• Why you went there\nand explain why this journey was so memorable to you.`
+                                              : currentType === 'essay'
+                                                ? 'Nhập nội dung đề bài tự luận...'
+                                                : 'Ví dụ: London is the [1] of England. It is a very [2] and interesting city...'
+                                          }
                                           value={q.questionText}
                                           onChange={(e) => {
                                             const text = e.target.value;
                                             setQuizQuestions(prev => prev.map((item, idx) => idx === qIndex ? { ...item, questionText: text } : item));
                                           }}
-                                          rows={4}
-                                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-slate-50/30 resize-y"
+                                          rows={currentType === 'audio' ? 5 : 4}
+                                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-all bg-slate-50/30 resize-y whitespace-pre-wrap leading-relaxed"
                                         />
                                       ) : (
                                         <input

@@ -40,6 +40,7 @@ import { ThemeSettingsModal, ThemeSettings } from './components/ThemeSettingsMod
 import { AppUpdateModal } from './components/AppUpdateModal';
 import { PwaWidgetGuideModal } from './components/PwaWidgetGuideModal';
 import Fireworks from './components/dashboard/Fireworks';
+import Snowfall from './components/dashboard/Snowfall';
 import { SharpStar } from './components/dashboard/NationalDayThemeBanner';
 
 
@@ -1533,7 +1534,13 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <div className={`min-h-screen text-slate-900 font-sans relative ${themeSettings.activeThemeId === 'national-day' ? 'bg-transparent' : 'bg-slate-50'}`}>
+      <div className={`min-h-screen text-slate-900 font-sans relative ${
+        themeSettings.activeThemeId === 'national-day' 
+          ? 'bg-transparent' 
+          : themeSettings.activeThemeId === 'christmas'
+            ? 'bg-gradient-to-b from-emerald-50/40 via-teal-50/20 to-slate-50'
+            : 'bg-slate-50'
+      }`}>
       <Toaster position="top-center" richColors theme="light" />
 
       {/* Global Theme Backgrounds */}
@@ -1546,6 +1553,11 @@ export default function App() {
           </div>
           {themeSettings.enableFireworks === true && <Fireworks zIndex={40} />}
         </>
+      )}
+
+      {/* Christmas Snowfall overlay */}
+      {themeSettings.activeThemeId === 'christmas' && themeSettings.enableSnowfall !== false && (
+        <Snowfall zIndex={40} density={55} />
       )}
 
       <nav className="bg-white/85  border-b border-slate-200/50 fixed w-full top-0 z-50 shadow-xs transition-all pt-safe">
@@ -2027,7 +2039,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.27.2</span>
+            <span>Version v1.27.6</span>
           </div>
         </footer>
       </main>

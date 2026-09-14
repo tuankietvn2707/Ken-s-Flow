@@ -1,9 +1,11 @@
 import React from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip } from 'recharts';
 import { motion } from 'motion/react';
-import { TrendingUp } from 'lucide-react';
+import { TrendingUp, Snowflake } from 'lucide-react';
 import { formatVND } from '../../types';
 import { SharpStar } from './NationalDayThemeBanner';
+import { ChristmasSubStyle } from './ChristmasThemeBanner';
+import { SnowCapTopLeft } from './SnowCap';
 
 interface TuitionRecoveryChartProps {
   selectedMonth: string;
@@ -15,6 +17,8 @@ interface TuitionRecoveryChartProps {
   totalMonthlyIncome: number;
   selectedMonthNetSalary: number;
   isNationalDayTheme?: boolean;
+  isChristmasTheme?: boolean;
+  christmasSubStyle?: ChristmasSubStyle;
 }
 
 function TuitionRecoveryChart({
@@ -26,9 +30,14 @@ function TuitionRecoveryChart({
   soTienCoTheThuConLai,
   totalMonthlyIncome,
   selectedMonthNetSalary,
-  isNationalDayTheme = false
+  isNationalDayTheme = false,
+  isChristmasTheme = false
 }: TuitionRecoveryChartProps) {
-  const donutData = [
+  const donutData = isChristmasTheme ? [
+    { name: 'Đã thanh toán', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: '#0284c7' },
+    { name: 'Chờ duyệt thu', value: choThanhToan > 0 ? choThanhToan : 0, fill: '#38bdf8' },
+    { name: 'Cần thu hồi còn lại', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: '#e0f2fe' }
+  ] : [
     { name: isNationalDayTheme ? 'Đã thanh toán' : 'Paid', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: isNationalDayTheme ? '#dc2626' : '#10b981' },
     { name: isNationalDayTheme ? 'Chờ duyệt thu' : 'Pending', value: choThanhToan > 0 ? choThanhToan : 0, fill: isNationalDayTheme ? '#f59e0b' : '#38bdf8' },
     { name: isNationalDayTheme ? 'Cần thu hồi còn lại' : 'Remaining', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: isNationalDayTheme ? '#fbbf24' : '#e2e8f0' }
@@ -41,15 +50,29 @@ function TuitionRecoveryChart({
     <motion.div 
       whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
       className={`group bg-white border-2 border-b-[8px] shadow-sm transition-all duration-300 rounded-[32px] lg:col-span-1 flex flex-col relative overflow-hidden ${
-        isNationalDayTheme
-          ? 'border-red-200 border-b-red-300 shadow-[0_4px_12px_rgba(220,38,38,0.04)] hover:border-red-400 hover:border-b-red-500 hover:shadow-[0_20px_40px_-10px_rgba(220,38,38,0.2)]'
-          : 'border-slate-200 border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-slate-400 hover:border-b-slate-500 hover:shadow-[0_20px_40px_-10px_rgba(148,163,184,0.25)]'
+        isChristmasTheme
+          ? 'border-sky-200 border-b-sky-400 shadow-[0_6px_20px_rgba(14,165,233,0.12)] hover:border-sky-300 hover:border-b-sky-500 hover:shadow-[0_20px_45px_-10px_rgba(14,165,233,0.25)]'
+          : isNationalDayTheme
+            ? 'border-red-200 border-b-red-300 shadow-[0_4px_12px_rgba(220,38,38,0.04)] hover:border-red-400 hover:border-b-red-500 hover:shadow-[0_20px_40px_-10px_rgba(220,38,38,0.2)]'
+            : 'border-slate-200 border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-slate-400 hover:border-b-slate-500 hover:shadow-[0_20px_40px_-10px_rgba(148,163,184,0.25)]'
       }`}
     >
+      {/* Snow cap on the top left corner */}
+      {isChristmasTheme && <SnowCapTopLeft />}
+
       <div className="bg-noise rounded-[32px]"></div>
       <div className="p-8 flex-1 min-h-[500px] flex flex-col relative z-10">
         <div className="flex justify-between items-center mb-8 gap-4 flex-wrap">
-          {isNationalDayTheme ? (
+          {isChristmasTheme ? (
+            <div className="inline-flex items-center gap-3 px-4 py-2.5 bg-gradient-to-r from-sky-50 via-cyan-50 to-blue-50 border-2 border-sky-200/90 shadow-2xs rounded-2xl">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 via-cyan-500 to-blue-600 p-1.5 flex items-center justify-center shadow-xs shrink-0 border border-sky-200">
+                <Snowflake className="w-full h-full text-white" />
+              </div>
+              <h3 className="text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-sky-700 via-blue-700 to-indigo-700">
+                {hasClients ? 'Thu Hồi Doanh Thu (Giáng Sinh)' : 'Thu Hồi Học Phí (Giáng Sinh)'}
+              </h3>
+            </div>
+          ) : isNationalDayTheme ? (
             <div className="inline-flex items-center gap-3 px-4 py-2.5 bg-gradient-to-r from-red-50 via-amber-50 to-rose-50 border-2 border-red-200/90 shadow-2xs rounded-2xl">
               <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-red-600 via-rose-600 to-amber-500 p-1.5 flex items-center justify-center shadow-xs shrink-0 border border-amber-300/60">
                 <SharpStar className="w-full h-full text-amber-300 fill-amber-300" />
@@ -68,7 +91,14 @@ function TuitionRecoveryChart({
               </h3>
             </div>
           )}
-          <div className={`${isNationalDayTheme ? 'bg-red-50 text-red-800 border-red-200' : 'bg-slate-50 text-slate-700 border-slate-200'} text-xs font-black px-3.5 py-2 rounded-xl border-2 shadow-2xs flex items-center gap-1`}>
+          <div className={`${
+            isChristmasTheme 
+              ? 'bg-sky-50 text-sky-800 border-sky-200'
+              : isNationalDayTheme 
+                ? 'bg-red-50 text-red-800 border-red-200' 
+                : 'bg-slate-50 text-slate-700 border-slate-200'
+          } text-xs font-black px-3.5 py-2 rounded-xl border-2 shadow-2xs flex items-center gap-1`}>
+            {isChristmasTheme && <Snowflake className="w-3.5 h-3.5 text-sky-500" />}
             {isNationalDayTheme && <SharpStar className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />}
             <span>Tháng {monthNum}/{yearNum}</span>
           </div>
@@ -108,22 +138,27 @@ function TuitionRecoveryChart({
                   formatter={(value: number) => formatVND(value)}
                   contentStyle={{ 
                     borderRadius: '20px', 
-                    border: isNationalDayTheme ? '2px solid rgba(239,68,68,0.3)' : '2px solid rgba(148,163,184,0.3)', 
+                    border: isChristmasTheme ? '2px solid rgba(56,189,248,0.4)' : isNationalDayTheme ? '2px solid rgba(239,68,68,0.3)' : '2px solid rgba(148,163,184,0.3)', 
                     backgroundColor: 'rgba(255,255,255,0.95)', 
                     backdropFilter: 'blur(10px)', 
-                    boxShadow: isNationalDayTheme ? '0 12px 40px rgba(220,38,38,0.15)' : '0 12px 40px rgba(0,0,0,0.1)', 
+                    boxShadow: isChristmasTheme ? '0 12px 40px rgba(14,165,233,0.18)' : isNationalDayTheme ? '0 12px 40px rgba(220,38,38,0.15)' : '0 12px 40px rgba(0,0,0,0.1)', 
                     padding: '12px 16px', 
                     fontWeight: 700 
                   }}
-                  itemStyle={{ color: isNationalDayTheme ? '#991b1b' : '#334155' }}
+                  itemStyle={{ color: isChristmasTheme ? '#0369a1' : isNationalDayTheme ? '#991b1b' : '#334155' }}
                 />
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className={`text-5xl leading-none font-extrabold tracking-tighter drop-shadow-sm ${isNationalDayTheme ? 'text-red-700' : 'text-slate-800'}`}>
+              <span className={`text-5xl leading-none font-extrabold tracking-tighter drop-shadow-sm ${
+                isChristmasTheme ? 'text-sky-950' : isNationalDayTheme ? 'text-red-700' : 'text-slate-800'
+              }`}>
                 {(tongTienCoTheThu > 0 ? (soTienThanhToan / tongTienCoTheThu) * 100 : 0).toFixed(0)}%
               </span>
-              <span className={`text-[0.65rem] font-black uppercase tracking-[0.25em] mt-3 opacity-90 flex items-center gap-0.5 ${isNationalDayTheme ? 'text-amber-600' : 'text-slate-500'}`}>
+              <span className={`text-[0.65rem] font-black uppercase tracking-[0.25em] mt-3 opacity-90 flex items-center gap-1 ${
+                isChristmasTheme ? 'text-sky-600' : isNationalDayTheme ? 'text-amber-600' : 'text-slate-500'
+              }`}>
+                {isChristmasTheme && <Snowflake className="w-2.5 h-2.5 text-sky-500 animate-spin" style={{ animationDuration: '8s' }} />}
                 {isNationalDayTheme && <SharpStar className="w-2.5 h-2.5 text-amber-500 fill-amber-400" />}
                 <span>Hoàn thành</span>
               </span>
@@ -131,9 +166,20 @@ function TuitionRecoveryChart({
           </motion.div>
         </div>
         
-        <div className={`mt-8 border-2 border-b-[5px] rounded-[24px] p-6 shadow-2xs ${isNationalDayTheme ? 'bg-red-50/50 border-red-200 border-b-red-300' : 'bg-slate-50/50 border-slate-200 border-b-slate-300'}`}>
-          <div className={`flex justify-between items-center pb-5 border-b-2 mb-5 ${isNationalDayTheme ? 'border-red-200/60' : 'border-slate-200/60'}`}>
-            <span className={`text-[0.8rem] font-extrabold uppercase tracking-widest font-mono flex items-center gap-1 ${isNationalDayTheme ? 'text-red-800' : 'text-slate-700'}`}>
+        <div className={`mt-8 border-2 border-b-[5px] rounded-[24px] p-6 shadow-2xs ${
+          isChristmasTheme
+            ? 'bg-sky-50/50 border-sky-200 border-b-sky-300'
+            : isNationalDayTheme 
+              ? 'bg-red-50/50 border-red-200 border-b-red-300' 
+              : 'bg-slate-50/50 border-slate-200 border-b-slate-300'
+        }`}>
+          <div className={`flex justify-between items-center pb-5 border-b-2 mb-5 ${
+            isChristmasTheme ? 'border-sky-200/60' : isNationalDayTheme ? 'border-red-200/60' : 'border-slate-200/60'
+          }`}>
+            <span className={`text-[0.8rem] font-extrabold uppercase tracking-widest font-mono flex items-center gap-1 ${
+              isChristmasTheme ? 'text-sky-800' : isNationalDayTheme ? 'text-red-800' : 'text-slate-700'
+            }`}>
+              {isChristmasTheme && <Snowflake className="w-3.5 h-3.5 text-sky-500" />}
               {isNationalDayTheme && <SharpStar className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />}
               <span>Dự Kiến Cần Thu</span>
             </span>
@@ -142,59 +188,101 @@ function TuitionRecoveryChart({
           <div className="space-y-4">
             <div className="flex items-center justify-between group/item">
               <div className="flex items-center gap-3 w-1/2">
-                <div className={`w-3.5 h-3.5 rounded-full ${isNationalDayTheme ? 'bg-[#dc2626] border border-red-500/30' : 'bg-[#10b981] border border-emerald-500/30'}`}></div>
-                <span className="text-sm font-bold text-slate-700 truncate">{isNationalDayTheme ? 'Đã thanh toán' : 'Paid'}</span>
+                <div className={`w-3.5 h-3.5 rounded-full ${
+                  isChristmasTheme 
+                    ? 'bg-[#0284c7] border border-sky-500/30' 
+                    : isNationalDayTheme 
+                      ? 'bg-[#dc2626] border border-red-500/30' 
+                      : 'bg-[#10b981] border border-emerald-500/30'
+                }`}></div>
+                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Đã thanh toán' : 'Paid'}</span>
               </div>
-              <span className={`font-extrabold text-right w-1/2 ${isNationalDayTheme ? 'text-red-700' : 'text-emerald-700'}`}>{formatVND(soTienThanhToan)}</span>
+              <span className={`font-extrabold text-right w-1/2 ${
+                isChristmasTheme ? 'text-sky-700' : isNationalDayTheme ? 'text-red-700' : 'text-emerald-700'
+              }`}>{formatVND(soTienThanhToan)}</span>
             </div>
             <div className="flex items-center justify-between group/item">
               <div className="flex items-center gap-3 w-1/2">
-                <div className={`w-3.5 h-3.5 rounded-full ${isNationalDayTheme ? 'bg-[#f59e0b] border border-amber-500/30' : 'bg-[#38bdf8] border border-sky-500/30'}`}></div>
-                <span className="text-sm font-bold text-slate-700 truncate">{isNationalDayTheme ? 'Chờ duyệt thu' : 'Pending'}</span>
+                <div className={`w-3.5 h-3.5 rounded-full ${
+                  isChristmasTheme 
+                    ? 'bg-[#38bdf8] border border-sky-400/30' 
+                    : isNationalDayTheme 
+                      ? 'bg-[#f59e0b] border border-amber-500/30' 
+                      : 'bg-[#38bdf8] border border-sky-500/30'
+                }`}></div>
+                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Chờ duyệt thu' : 'Pending'}</span>
               </div>
-              <span className={`font-extrabold text-right w-1/2 ${isNationalDayTheme ? 'text-amber-700' : 'text-sky-700'}`}>{formatVND(choThanhToan)}</span>
+              <span className={`font-extrabold text-right w-1/2 ${
+                isChristmasTheme ? 'text-sky-600' : isNationalDayTheme ? 'text-amber-700' : 'text-sky-700'
+              }`}>{formatVND(choThanhToan)}</span>
             </div>
             <div className="flex items-center justify-between group/item">
               <div className="flex items-center gap-3 w-1/2">
-                <div className={`w-3.5 h-3.5 rounded-full ${isNationalDayTheme ? 'bg-[#fbbf24] border border-yellow-500/30' : 'bg-[#e2e8f0] border border-slate-300/50'}`}></div>
-                <span className="text-sm font-bold text-slate-700 truncate">{isNationalDayTheme ? 'Chờ thu hồi' : 'Remaining'}</span>
+                <div className={`w-3.5 h-3.5 rounded-full ${
+                  isChristmasTheme 
+                    ? 'bg-[#bae6fd] border border-sky-300/50' 
+                    : isNationalDayTheme 
+                      ? 'bg-[#fbbf24] border border-yellow-500/30' 
+                      : 'bg-[#e2e8f0] border border-slate-300/50'
+                }`}></div>
+                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Chờ thu hồi' : 'Remaining'}</span>
               </div>
-              <span className={`font-extrabold text-right w-1/2 ${isNationalDayTheme ? 'text-amber-800' : 'text-slate-600'}`}>{formatVND(soTienCoTheThuConLai)}</span>
+              <span className={`font-extrabold text-right w-1/2 ${
+                isChristmasTheme ? 'text-sky-800' : isNationalDayTheme ? 'text-amber-800' : 'text-slate-600'
+              }`}>{formatVND(soTienCoTheThuConLai)}</span>
             </div>
           </div>
         </div>
 
         <div className={`mt-4 border-2 border-b-[5px] rounded-[24px] p-6 shadow-2xs relative overflow-hidden group/income ${
-          isNationalDayTheme 
-            ? 'bg-gradient-to-br from-red-500/10 via-amber-500/10 to-rose-500/10 border-red-300/80 border-b-red-400'
-            : 'bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-sky-500/10 border-indigo-200/80 border-b-indigo-300'
+          isChristmasTheme
+            ? 'bg-gradient-to-br from-sky-500/15 via-cyan-500/10 to-blue-500/10 border-sky-300/80 border-b-sky-400'
+            : isNationalDayTheme 
+              ? 'bg-gradient-to-br from-red-500/10 via-amber-500/10 to-rose-500/10 border-red-300/80 border-b-red-400'
+              : 'bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-sky-500/10 border-indigo-200/80 border-b-indigo-300'
         }`}>
           <div className={`absolute -right-6 -top-6 w-24 h-24 transform rotate-12 transition-transform group-hover/income:scale-110 duration-700 pointer-events-none ${
-            isNationalDayTheme ? 'text-red-200/40' : 'text-indigo-200/40'
+            isChristmasTheme ? 'text-sky-200/40' : isNationalDayTheme ? 'text-red-200/40' : 'text-indigo-200/40'
           }`}>
-            <TrendingUp className={`w-full h-full ${isNationalDayTheme ? 'text-red-400' : 'text-indigo-400'}`} />
+            <TrendingUp className={`w-full h-full ${
+              isChristmasTheme ? 'text-sky-400' : isNationalDayTheme ? 'text-red-400' : 'text-indigo-400'
+            }`} />
           </div>
           <div className="relative z-10">
-            <div className={`flex justify-between items-center pb-4 border-b-2 mb-4 ${isNationalDayTheme ? 'border-red-200/60' : 'border-indigo-200/60'}`}>
+            <div className={`flex justify-between items-center pb-4 border-b-2 mb-4 ${
+              isChristmasTheme ? 'border-sky-200/60' : isNationalDayTheme ? 'border-red-200/60' : 'border-indigo-200/60'
+            }`}>
               <div className="flex items-center gap-2.5">
-                <div className={`p-2 bg-white border-2 rounded-xl shadow-xs ${isNationalDayTheme ? 'border-red-200' : 'border-indigo-200'}`}>
-                  <TrendingUp className={`w-4 h-4 ${isNationalDayTheme ? 'text-red-600' : 'text-indigo-600'}`} />
+                <div className={`p-2 bg-white border-2 rounded-xl shadow-xs ${
+                  isChristmasTheme ? 'border-sky-200' : isNationalDayTheme ? 'border-red-200' : 'border-indigo-200'
+                }`}>
+                  <TrendingUp className={`w-4 h-4 ${
+                    isChristmasTheme ? 'text-sky-600' : isNationalDayTheme ? 'text-red-600' : 'text-indigo-600'
+                  }`} />
                 </div>
-                <span className={`text-[0.8rem] font-extrabold uppercase tracking-widest font-mono ${isNationalDayTheme ? 'text-red-900' : 'text-indigo-900'}`}>Tổng Thu Nhập</span>
+                <span className={`text-[0.8rem] font-extrabold uppercase tracking-widest font-mono ${
+                  isChristmasTheme ? 'text-sky-900' : isNationalDayTheme ? 'text-red-900' : 'text-indigo-900'
+                }`}>Tổng Thu Nhập</span>
               </div>
-              <span className={`font-black text-2xl tracking-tight ${isNationalDayTheme ? 'text-red-700' : 'text-indigo-700'}`}>{formatVND(totalMonthlyIncome)}</span>
+              <span className={`font-black text-2xl tracking-tight ${
+                isChristmasTheme ? 'text-sky-700' : isNationalDayTheme ? 'text-red-700' : 'text-indigo-700'
+              }`}>{formatVND(totalMonthlyIncome)}</span>
             </div>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className={`w-1.5 h-1.5 rounded-full ${isNationalDayTheme ? 'bg-red-600' : 'bg-indigo-600'}`}></span>
+                  <span className={`w-1.5 h-1.5 rounded-full ${
+                    isChristmasTheme ? 'bg-sky-600' : isNationalDayTheme ? 'bg-red-600' : 'bg-indigo-600'
+                  }`}></span>
                   <span className="text-slate-700 font-bold text-xs uppercase tracking-wider">Lương Thực Nhận</span>
                 </div>
                 <span className="font-extrabold text-slate-800 text-sm">{formatVND(selectedMonthNetSalary)}</span>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className={`w-1.5 h-1.5 rounded-full ${isNationalDayTheme ? 'bg-amber-500' : 'bg-purple-500'}`}></span>
+                  <span className={`w-1.5 h-1.5 rounded-full ${
+                    isChristmasTheme ? 'bg-cyan-500' : isNationalDayTheme ? 'bg-amber-500' : 'bg-purple-500'
+                  }`}></span>
                   <span className="text-slate-700 font-bold text-xs uppercase tracking-wider">
                     {hasClients ? 'Học Phí Thu Thực Tế' : 'Gia Sư Thu Thực Tế'}
                   </span>

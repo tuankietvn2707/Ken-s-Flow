@@ -645,7 +645,7 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                             <div key={q.id} className={`p-4 rounded-xl border ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'} text-left`}>
                               <p className="text-sm font-bold text-slate-800 flex gap-1.5">
                                 <span className="text-slate-400 font-extrabold">Câu {qIndex + 1}:</span>
-                                <span>{q.questionText}</span>
+                                <span className="whitespace-pre-wrap">{q.questionText}</span>
                               </p>
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
                                 {(q.options || []).map((opt, oIndex) => {
@@ -690,7 +690,7 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                             <div key={q.id} className={`p-4 rounded-xl border text-left ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
                               <p className="text-sm font-bold text-slate-800 flex gap-1.5 mb-2">
                                 <span className="text-slate-400 font-extrabold">Câu {qIndex + 1}:</span>
-                                <span>{q.questionText}</span>
+                                <span className="whitespace-pre-wrap">{q.questionText}</span>
                               </p>
                               <div className="space-y-1.5 text-xs font-semibold text-left">
                                 <div className={`p-2 rounded-lg border ${isCorrect ? 'bg-emerald-500/5 border-emerald-100 text-emerald-900' : 'bg-rose-500/5 border-rose-100 text-rose-900'}`}>
@@ -725,7 +725,7 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                             <div key={q.id} className={`p-4 rounded-xl border text-left ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
                               <p className="text-sm font-bold text-slate-800 flex gap-1.5 mb-2">
                                 <span className="text-slate-400 font-extrabold">Câu {qIndex + 1} (Sắp xếp câu):</span>
-                                <span>{q.questionText}</span>
+                                <span className="whitespace-pre-wrap">{q.questionText}</span>
                               </p>
                               <div className="space-y-1.5 text-xs font-semibold text-left">
                                 <div className={`p-2 rounded-lg border ${isCorrect ? 'bg-emerald-500/5 border-emerald-100 text-emerald-900' : 'bg-rose-500/5 border-rose-100 text-rose-900'}`}>
@@ -817,32 +817,36 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                     : 'bg-rose-50/10 border-rose-100')
                                 : 'bg-sky-50/5 border-sky-100'
                             } space-y-2`}>
-                              <div className="flex items-center justify-between gap-2 flex-wrap text-left">
-                                <p className="text-sm font-bold text-slate-800 flex gap-1.5">
-                                  <span className="text-slate-400 font-extrabold">Câu {qIndex + 1} (Ghi âm nói):</span>
-                                  <span>{q.questionText}</span>
-                                </p>
-                                {hasStatus ? (
-                                  isCorrect ? (
-                                    isCorrectPlus ? (
-                                      <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[9px] font-black uppercase tracking-wider">
-                                        Đúng + ⚠
-                                      </span>
+                              <div className="flex flex-col gap-2 text-left">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                                    Câu {qIndex + 1} (Ghi âm Speaking Part 2):
+                                  </span>
+                                  {hasStatus ? (
+                                    isCorrect ? (
+                                      isCorrectPlus ? (
+                                        <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[9px] font-black uppercase tracking-wider">
+                                          Đúng + ⚠
+                                        </span>
+                                      ) : (
+                                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase tracking-wider">
+                                          Đúng ✓
+                                        </span>
+                                      )
                                     ) : (
-                                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase tracking-wider">
-                                        Đúng ✓
+                                      <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[9px] font-black uppercase tracking-wider">
+                                        Sai ✗
                                       </span>
                                     )
                                   ) : (
-                                    <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[9px] font-black uppercase tracking-wider">
-                                      Sai ✗
+                                    <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-bold uppercase tracking-wider">
+                                      Chờ chấm
                                     </span>
-                                  )
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-bold uppercase tracking-wider">
-                                    Chờ chấm
-                                  </span>
-                                )}
+                                  )}
+                                </div>
+                                <div className="text-sm font-bold text-slate-800 whitespace-pre-wrap leading-relaxed bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+                                  {q.questionText}
+                                </div>
                               </div>
                               <div className="p-3 bg-white rounded-lg border border-slate-100 text-xs font-medium text-slate-700 flex flex-col gap-2">
                                 {studentAnswer ? (
@@ -897,32 +901,36 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                     : 'bg-rose-50/10 border-rose-100')
                                 : 'bg-sky-50/5 border-sky-100'
                             } space-y-2`}>
-                              <div className="flex items-center justify-between gap-2 flex-wrap text-left">
-                                <p className="text-sm font-bold text-slate-800 flex gap-1.5">
-                                  <span className="text-slate-400 font-extrabold">Câu {qIndex + 1} (Tự luận):</span>
-                                  <span>{q.questionText}</span>
-                                </p>
-                                {hasStatus ? (
-                                  isCorrect ? (
-                                    isCorrectPlus ? (
-                                      <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[9px] font-black uppercase tracking-wider">
-                                        Đúng + ⚠
-                                      </span>
+                              <div className="flex flex-col gap-2 text-left">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                                    Câu {qIndex + 1} (Tự luận):
+                                  </span>
+                                  {hasStatus ? (
+                                    isCorrect ? (
+                                      isCorrectPlus ? (
+                                        <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[9px] font-black uppercase tracking-wider">
+                                          Đúng + ⚠
+                                        </span>
+                                      ) : (
+                                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase tracking-wider">
+                                          Đúng ✓
+                                        </span>
+                                      )
                                     ) : (
-                                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase tracking-wider">
-                                        Đúng ✓
+                                      <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[9px] font-black uppercase tracking-wider">
+                                        Sai ✗
                                       </span>
                                     )
                                   ) : (
-                                    <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[9px] font-black uppercase tracking-wider">
-                                      Sai ✗
+                                    <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-bold uppercase tracking-wider">
+                                      Chờ chấm
                                     </span>
-                                  )
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-bold uppercase tracking-wider">
-                                    Chờ chấm
-                                  </span>
-                                )}
+                                  )}
+                                </div>
+                                <div className="text-sm font-bold text-slate-800 whitespace-pre-wrap leading-relaxed bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+                                  {q.questionText}
+                                </div>
                               </div>
                               <div className="p-3 bg-white rounded-lg border border-slate-100 text-xs font-medium text-slate-700 leading-relaxed text-left">
                                 {(() => {

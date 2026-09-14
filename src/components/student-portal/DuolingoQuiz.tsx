@@ -799,9 +799,21 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                   {currentType === 'audio' && 'Ghi âm phát âm 🎙️'}
                 </span>
 
-                <h2 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight leading-snug">
-                  {currentType === 'ordering' ? 'Dịch và sắp xếp các từ thành câu đúng:' : currentType === 'listen-fill' ? 'Lắng nghe và chép lại câu tiếng Anh chính xác:' : currentQuestion.questionText}
-                </h2>
+                {currentType === 'audio' ? (
+                  <div className="mt-3 bg-gradient-to-br from-sky-50/80 via-blue-50/40 to-indigo-50/30 border-2 border-sky-200/90 rounded-2xl p-5 md:p-6 shadow-xs text-left">
+                    <div className="flex items-center gap-2 mb-3 pb-2.5 border-b border-sky-200/60 text-sky-800 font-extrabold text-xs md:text-sm uppercase tracking-wider">
+                      <Mic className="w-4 h-4 text-sky-600 animate-pulse" />
+                      <span>Đề Bài Speaking Part 2 (Cue Card)</span>
+                    </div>
+                    <div className="text-base md:text-lg font-bold text-slate-800 leading-relaxed whitespace-pre-wrap">
+                      {currentQuestion.questionText}
+                    </div>
+                  </div>
+                ) : (
+                  <h2 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight leading-snug whitespace-pre-wrap">
+                    {currentType === 'ordering' ? 'Dịch và sắp xếp các từ thành câu đúng:' : currentType === 'listen-fill' ? 'Lắng nghe và chép lại câu tiếng Anh chính xác:' : currentQuestion.questionText}
+                  </h2>
+                )}
               </div>
 
               
@@ -1024,7 +1036,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                             </div>
 
                             <div className="w-full">
-                              <h5 className="font-extrabold text-slate-800 text-sm md:text-base leading-relaxed break-words w-full text-justify hyphens-auto">
+                              <h5 className="font-extrabold text-slate-800 text-sm md:text-base leading-relaxed break-words w-full whitespace-pre-wrap">
                                 {q.questionText}
                               </h5>
                             </div>
