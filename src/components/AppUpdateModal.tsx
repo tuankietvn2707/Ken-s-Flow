@@ -13,7 +13,7 @@ interface Props {
   tutorId?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v1.27.4';
+export const CURRENT_APP_VERSION = 'v1.27.8';
 
 const getNextAppVersion = (ver: string) => {
   const clean = ver.replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);
@@ -40,7 +40,7 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
   const handleSendUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!version.trim()) {
-      toast.error('Vui lòng nhập số phiên bản (Ví dụ: v1.18.7)');
+      toast.error('Vui lòng nhập số phiên bản (Ví dụ: v1.27.8)');
       return;
     }
     if (!title.trim() || !changelog.trim()) {

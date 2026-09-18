@@ -35,12 +35,12 @@ function TuitionRecoveryChart({
 }: TuitionRecoveryChartProps) {
   const donutData = isChristmasTheme ? [
     { name: 'Đã thanh toán', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: '#0284c7' },
-    { name: 'Chờ duyệt thu', value: choThanhToan > 0 ? choThanhToan : 0, fill: '#38bdf8' },
-    { name: 'Cần thu hồi còn lại', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: '#e0f2fe' }
+    { name: 'Pending (Đã dạy)', value: choThanhToan > 0 ? choThanhToan : 0, fill: '#38bdf8' },
+    { name: 'Còn lại chưa dạy', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: '#e0f2fe' }
   ] : [
     { name: isNationalDayTheme ? 'Đã thanh toán' : 'Paid', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: isNationalDayTheme ? '#dc2626' : '#10b981' },
-    { name: isNationalDayTheme ? 'Chờ duyệt thu' : 'Pending', value: choThanhToan > 0 ? choThanhToan : 0, fill: isNationalDayTheme ? '#f59e0b' : '#38bdf8' },
-    { name: isNationalDayTheme ? 'Cần thu hồi còn lại' : 'Remaining', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: isNationalDayTheme ? '#fbbf24' : '#e2e8f0' }
+    { name: isNationalDayTheme ? 'Pending (Đã dạy)' : 'Pending (Đã dạy)', value: choThanhToan > 0 ? choThanhToan : 0, fill: isNationalDayTheme ? '#f59e0b' : '#38bdf8' },
+    { name: isNationalDayTheme ? 'Còn lại chưa dạy' : 'Remaining', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: isNationalDayTheme ? '#fbbf24' : '#e2e8f0' }
   ];
 
   const monthNum = selectedMonth.split('-')[1];
@@ -176,13 +176,16 @@ function TuitionRecoveryChart({
           <div className={`flex justify-between items-center pb-5 border-b-2 mb-5 ${
             isChristmasTheme ? 'border-sky-200/60' : isNationalDayTheme ? 'border-red-200/60' : 'border-slate-200/60'
           }`}>
-            <span className={`text-[0.8rem] font-extrabold uppercase tracking-widest font-mono flex items-center gap-1 ${
-              isChristmasTheme ? 'text-sky-800' : isNationalDayTheme ? 'text-red-800' : 'text-slate-700'
-            }`}>
-              {isChristmasTheme && <Snowflake className="w-3.5 h-3.5 text-sky-500" />}
-              {isNationalDayTheme && <SharpStar className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />}
-              <span>Dự Kiến Cần Thu</span>
-            </span>
+            <div>
+              <span className={`text-[0.8rem] font-extrabold uppercase tracking-widest font-mono flex items-center gap-1 ${
+                isChristmasTheme ? 'text-sky-800' : isNationalDayTheme ? 'text-red-800' : 'text-slate-700'
+              }`}>
+                {isChristmasTheme && <Snowflake className="w-3.5 h-3.5 text-sky-500" />}
+                {isNationalDayTheme && <SharpStar className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />}
+                <span>Dự Kiến Trong Tháng</span>
+              </span>
+              <span className="block text-[11px] font-semibold text-slate-400 mt-0.5">Số tiền có thể dạy trong tháng</span>
+            </div>
             <span className="font-black text-xl text-slate-900 tracking-tight">{formatVND(tongTienCoTheThu)}</span>
           </div>
           <div className="space-y-4">
@@ -210,7 +213,7 @@ function TuitionRecoveryChart({
                       ? 'bg-[#f59e0b] border border-amber-500/30' 
                       : 'bg-[#38bdf8] border border-sky-500/30'
                 }`}></div>
-                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Chờ duyệt thu' : 'Pending'}</span>
+                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Pending (Đã dạy)' : 'Pending (Đã dạy)'}</span>
               </div>
               <span className={`font-extrabold text-right w-1/2 ${
                 isChristmasTheme ? 'text-sky-600' : isNationalDayTheme ? 'text-amber-700' : 'text-sky-700'
@@ -225,7 +228,7 @@ function TuitionRecoveryChart({
                       ? 'bg-[#fbbf24] border border-yellow-500/30' 
                       : 'bg-[#e2e8f0] border border-slate-300/50'
                 }`}></div>
-                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Chờ thu hồi' : 'Remaining'}</span>
+                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Còn lại chưa dạy' : 'Remaining'}</span>
               </div>
               <span className={`font-extrabold text-right w-1/2 ${
                 isChristmasTheme ? 'text-sky-800' : isNationalDayTheme ? 'text-amber-800' : 'text-slate-600'

@@ -118,18 +118,17 @@ const Dashboard: React.FC<DashboardProps> = ({
 
   // 3. Tuition calculations for selected month (Memoized)
   const { tongTienCoTheThu, soTienThanhToan, choThanhToan, soTienCoTheThuConLai } = useMemo(() => {
-    let tong = 0;
     let daThu = 0;
     let choThu = 0;
 
     monthClasses.forEach(cls => {
+      // Exclude homework/supplementary records from tuition
+      if (cls.isSupplementary) return;
       const student = students.find(s => s.id === cls.studentId);
       const isClient = student?.role === 'client';
       const fee = isClient
         ? (cls.examPrice || 0)
         : (cls.duration || 0) * (student?.fee || 0);
-
-      tong += fee;
 
       if (cls.isPaid) {
         daThu += fee;
@@ -138,11 +137,28 @@ const Dashboard: React.FC<DashboardProps> = ({
       }
     });
 
+    // Calculate total expected tuition to receive in the month
+    let expectedStudentTuition = 0;
+    students.filter(s => s.status !== 'inactive').forEach(student => {
+      if (student.role !== 'client') {
+        const studentClassesInMonth = monthClasses.filter(c => c.studentId === student.id && !c.isSupplementary);
+        const recorded = studentClassesInMonth.reduce((sum, c) => sum + (c.duration || 0) * (student.fee || 0), 0);
+        const cycleExpected = (student.fee || 0) * (student.feeCycle || 8);
+        expectedStudentTuition += Math.max(cycleExpected, recorded);
+      } else {
+        const clientClassesInMonth = monthClasses.filter(c => c.studentId === student.id && !c.isSupplementary);
+        expectedStudentTuition += clientClassesInMonth.reduce((sum, c) => sum + (c.examPrice || 0), 0);
+      }
+    });
+
+    const recordedTotal = daThu + choThu;
+    const tong = Math.max(expectedStudentTuition, recordedTotal);
+
     return {
       tongTienCoTheThu: tong,
       soTienThanhToan: daThu,
       choThanhToan: choThu,
-      soTienCoTheThuConLai: Math.max(0, tong - daThu)
+      soTienCoTheThuConLai: Math.max(0, tong - daThu - choThu)
     };
   }, [monthClasses, students]);
 
@@ -169,6 +185,7 @@ const Dashboard: React.FC<DashboardProps> = ({
 
       classes.forEach(cls => {
         if (cls.date && cls.date.startsWith(monthKey)) {
+          if (cls.isSupplementary) return;
           const student = students.find(s => s.id === cls.studentId);
           const isClient = student?.role === 'client';
           const fee = isClient
@@ -242,7 +259,8 @@ const Dashboard: React.FC<DashboardProps> = ({
     }, 0);
   }, [salarySlips, selectedMonth]);
 
-  const totalMonthlyIncome = useMemo(() => selectedMonthNetSalary + tongTienCoTheThu, [selectedMonthNetSalary, tongTienCoTheThu]);
+  // Current revenue only counts confirmed payments (soTienThanhToan) + net salary
+  const totalMonthlyIncome = useMemo(() => selectedMonthNetSalary + soTienThanhToan, [selectedMonthNetSalary, soTienThanhToan]);
   
   // 5. Target Calculation (Memoized)
   const { defaultMonthlyTarget, targetProgressPercent } = useMemo(() => {
