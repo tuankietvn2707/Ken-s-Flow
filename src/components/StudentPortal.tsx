@@ -40,9 +40,9 @@ import { ThemeSettingsModal, ThemeSettings } from './ThemeSettingsModal';
 import { StudentAppUpdateBanner } from './student-portal/StudentAppUpdateBanner';
 import { SharpStar } from './dashboard/NationalDayThemeBanner';
 import Fireworks from './dashboard/Fireworks';
-import { subscribeBookingSystemConfig } from '../services/bookingService';
+import { subscribeBookingSystemConfig, subscribeTimeSlotsByTutor, isSlotOwnedByStudent } from '../services/bookingService';
 import { getStudentBookingWindow } from '../utils/bookingScheduleUtils';
-import { BookingSystemConfig, DEFAULT_BOOKING_SYSTEM_CONFIG } from '../types/booking';
+import { BookingSystemConfig, DEFAULT_BOOKING_SYSTEM_CONFIG, TimeSlot } from '../types/booking';
 
 
 
@@ -75,11 +75,16 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     if (!tutorId) return;
     const unsub = subscribeBookingSystemConfig(tutorId, (cfg) => {
       setBookingConfig(cfg);
-      if (cfg.mode === 'manual_open_next') {
-        setModalScheduleWeekFilter('target');
-      } else if (cfg.mode === 'manual_open_current') {
-        setModalScheduleWeekFilter('current');
-      }
+    });
+    return () => unsub();
+  }, [tutorId]);
+
+  // Lắng nghe toàn bộ ca học của gia sư để lọc ra các ca mà học viên này đã đặt
+  const [tutorSlots, setTutorSlots] = useState<TimeSlot[]>([]);
+  useEffect(() => {
+    if (!tutorId) return;
+    const unsub = subscribeTimeSlotsByTutor(tutorId, (slots) => {
+      setTutorSlots(slots);
     });
     return () => unsub();
   }, [tutorId]);
@@ -410,10 +415,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [selectedCourseSemester, setSelectedCourseSemester] = useState('HK3 (2025 - 2026)');
   const [showStudentDetailsModal, setShowStudentDetailsModal] = useState(false);
   const [showWeeklyScheduleModal, setShowWeeklyScheduleModal] = useState(false);
-  const [modalScheduleWeekFilter, setModalScheduleWeekFilter] = useState<'current' | 'target'>(() => {
-    if (bookingConfig?.mode === 'manual_open_next') return 'target';
-    return 'current';
-  });
+  const [modalScheduleWeekFilter, setModalScheduleWeekFilter] = useState<'current' | 'target'>('current');
   const [notifications, setNotifications] = useState<any[]>([]);
   const [downloadingFileId, setDownloadingFileId] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<number>(0);
@@ -864,6 +866,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     student.id,
     studentId,
   ].filter(Boolean) as string[]));
+
+  // Lấy các ca học mà học viên đã đăng ký từ hệ thống Đặt lịch ca học (time_slots)
+  const studentBookedSlots = useMemo(() => {
+    return tutorSlots.filter(s => 
+      s.status === 'booked' && 
+      isSlotOwnedByStudent(s, studentId, studentFullName, { aliases: studentAliases })
+    );
+  }, [tutorSlots, studentId, studentFullName, studentAliases]);
 
   const currentWeekStart = getWeekStart(new Date());
   const weeklyEvents = (student?.syncedEvents || []).filter(e => e.weekStart === currentWeekStart);
@@ -1689,6 +1699,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
               bookingConfig={bookingConfig}
               bookingWindow={bookingWindow}
+              studentBookedSlots={studentBookedSlots}
             />
           </motion.div>
         </div>
@@ -2079,6 +2090,32 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   const isViewingTargetWeek = modalScheduleWeekFilter === 'target' && isTargetWeekAvailable;
                   const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === effectiveModalWeekStart && e.confirmed);
 
+                  // Chuyển đổi các ca học đã đăng ký từ cổng đặt lịch thành event để hiển thị trên bảng lịch
+                  const activeBookedSlotsAsEvents = (studentBookedSlots || [])
+                    .filter(s => {
+                      const slotWeekStart = getWeekStart(new Date(s.date));
+                      return slotWeekStart === effectiveModalWeekStart;
+                    })
+                    .map(s => ({
+                      id: s.id,
+                      summary: s.notes ? `${s.notes} (Đã đăng ký)` : 'Ca học đã đăng ký',
+                      startDateTime: `${s.date}T${s.startTime}:00`,
+                      endDateTime: `${s.date}T${s.endTime}:00`,
+                      confirmed: true,
+                      weekStart: effectiveModalWeekStart,
+                      isBookingSlot: true
+                    }));
+
+                  const combinedModalEvents = (() => {
+                    const list = [...activeSyncedEvents];
+                    for (const b of activeBookedSlotsAsEvents) {
+                      if (!list.some(e => e.startDateTime === b.startDateTime)) {
+                        list.push(b as any);
+                      }
+                    }
+                    return list.sort((a, b) => new Date(a.startDateTime).getTime() - new Date(b.startDateTime).getTime());
+                  })();
+
                   const formatEventDateTime = (startDateTimeStr: string) => {
                     if (!startDateTimeStr) return { dayName: 'Lịch học', dayShort: 'L', dateStr: '', timeStr: '' };
                     const d = new Date(startDateTimeStr);
@@ -2143,14 +2180,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                 ? 'bg-red-900/80 text-[#ffff00] border-[#ffc107]/50'
                                 : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             }`}>
-                              {activeSyncedEvents.length} buổi học
+                              {combinedModalEvents.length} buổi học
                             </span>
                           </div>
                         </div>
 
-                        {activeSyncedEvents.length > 0 ? (
+                        {combinedModalEvents.length > 0 ? (
                           <div className="space-y-3">
-                            {activeSyncedEvents.map((event) => {
+                            {combinedModalEvents.map((event) => {
                               const { dayName, dayShort, dateStr, timeStr } = formatEventDateTime(event.startDateTime);
                               return (
                                 <div
@@ -2633,12 +2670,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.28.0</span>
+          <span>Version v1.28.1</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.28.0" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.28.1" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

@@ -7,7 +7,7 @@ import {
 import { SparkleIcon } from '../SparkleIcon';
 import { DefaultAvatar } from '../ui/DefaultAvatar';
 import { Student, ClassSession } from '../../types';
-import { BookingSystemConfig } from '../../types/booking';
+import { BookingSystemConfig, TimeSlot } from '../../types/booking';
 import { BookingWindowInfo } from '../../utils/bookingScheduleUtils';
 import NationalDayThemeBanner, { SharpStar, NationalDaySubStyle } from '../dashboard/NationalDayThemeBanner';
 
@@ -29,6 +29,7 @@ interface DashboardTabProps {
   onOpenThemeSettings?: () => void;
   bookingConfig?: BookingSystemConfig;
   bookingWindow?: BookingWindowInfo;
+  studentBookedSlots?: TimeSlot[];
 }
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({
@@ -48,7 +49,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onChangeSubStyle,
   onOpenThemeSettings,
   bookingConfig,
-  bookingWindow
+  bookingWindow,
+  studentBookedSlots = []
 }) => {
   const currentWeekStart = getWeekStart(new Date());
   const computedNextWeekStart = (() => {
@@ -62,21 +64,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     bookingConfig?.mode === 'manual_open_next'
   );
 
-  // Tự động ưu tiên chọn Tuần sau nếu giáo viên mở tuần sau thủ công (manual_open_next) hoặc targetWeek khác tuần hiện tại
-  const [scheduleWeekFilter, setScheduleWeekFilter] = React.useState<'current' | 'target'>(() => {
-    if (bookingConfig?.mode === 'manual_open_next') return 'target';
-    if (bookingWindow?.isOpen && isTargetWeekAvailable) return 'target';
-    return 'current';
-  });
-
-  // Tự động đồng bộ theo chế độ của giáo viên khi thay đổi real-time
-  React.useEffect(() => {
-    if (bookingConfig?.mode === 'manual_open_next') {
-      setScheduleWeekFilter('target');
-    } else if (bookingConfig?.mode === 'manual_open_current') {
-      setScheduleWeekFilter('current');
-    }
-  }, [bookingConfig?.mode, bookingConfig?.manualTargetWeekStartDate, bookingWindow?.targetWeek?.startDateStr]);
+  // Mặc định luôn là Tuần Hiện Tại để học viên/giáo viên vào luôn nhìn thấy lịch học tuần này
+  const [scheduleWeekFilter, setScheduleWeekFilter] = React.useState<'current' | 'target'>('current');
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -374,6 +363,32 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           const effectiveWeekStart = (scheduleWeekFilter === 'target' && targetWeekStart) ? targetWeekStart : currentWeekStart;
           const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === effectiveWeekStart && e.confirmed);
           
+          // Chuyển đổi các ca học đã đặt từ Cổng Đặt Lịch thành events trên bảng
+          const activeBookedSlotsAsEvents = (studentBookedSlots || [])
+            .filter(s => {
+              const slotWeekStart = getWeekStart(new Date(s.date));
+              return slotWeekStart === effectiveWeekStart;
+            })
+            .map(s => ({
+              id: s.id,
+              summary: s.notes ? `${s.notes} (Đã đăng ký)` : 'Ca học đã đăng ký',
+              startDateTime: `${s.date}T${s.startTime}:00`,
+              endDateTime: `${s.date}T${s.endTime}:00`,
+              confirmed: true,
+              weekStart: effectiveWeekStart,
+              isBookingSlot: true
+            }));
+
+          const combinedEvents = (() => {
+            const list = [...activeSyncedEvents];
+            for (const b of activeBookedSlotsAsEvents) {
+              if (!list.some(e => e.startDateTime === b.startDateTime)) {
+                list.push(b as any);
+              }
+            }
+            return list.sort((a, b) => new Date(a.startDateTime).getTime() - new Date(b.startDateTime).getTime());
+          })();
+
           const formatEventDateTime = (startDateTimeStr: string) => {
             if (!startDateTimeStr) return { dayName: 'Lịch học', dateStr: '', timeStr: '' };
             const d = new Date(startDateTimeStr);
@@ -384,7 +399,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             return { dayName, dateStr, timeStr };
           };
 
-          if (activeSyncedEvents.length === 0) {
+          if (combinedEvents.length === 0) {
             const isViewingNextWeek = scheduleWeekFilter === 'target' && isTargetWeekAvailable;
             return (
               <div className={`p-4 text-center rounded-2xl border border-dashed flex flex-col items-center justify-center ${
@@ -426,7 +441,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
           return (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {activeSyncedEvents.map((event) => {
+              {combinedEvents.map((event) => {
                 const { dayName, dateStr, timeStr } = formatEventDateTime(event.startDateTime);
                 return (
                   <div 

@@ -270,15 +270,8 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
   const [isCleaningOldSlots, setIsCleaningOldSlots] = useState<boolean>(false);
   const [isAutoSchedulingWeek, setIsAutoSchedulingWeek] = useState<boolean>(false);
 
-  // Tự động dọn dẹp các ca của tuần cũ đã chốt theo yêu cầu:
-  // "Lịch sau khi đã được chốt sẽ tự động xoá để cho lịch mới hiện lên."
-  useEffect(() => {
-    if (tutorId && currentWeek.startDateStr) {
-      cleanupPastClosedSlots(tutorId, currentWeek.startDateStr).catch((e) => {
-        console.warn('[BookingManager] Auto cleanup past closed slots notice:', e);
-      });
-    }
-  }, [tutorId, currentWeek.startDateStr]);
+  // Lưu ý: Đã loại bỏ tự động xóa ca cũ trong useEffect để đảm bảo an toàn tuyệt đối cho dữ liệu ca học.
+  // Việc xóa chỉ thực hiện khi giáo viên chủ động bấm nút xác nhận dọn dẹp.
 
   // Điều hướng tuần
   const handleGoToCurrentWeek = () => {
@@ -1041,6 +1034,31 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
             </button>
           </div>
         </div>
+
+        {/* Banner thông báo khi đang mở tuần sau nhưng đang xem tuần khác */}
+        {bookingConfig.mode === 'manual_open_next' && viewingWeek.weekNumber !== nextWeek.weekNumber && (
+          <div className="bg-amber-50 border-2 border-amber-200 border-b-4 border-b-amber-300 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-900">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="w-5 h-5 text-amber-600 shrink-0" />
+              <div>
+                <div className="font-black text-xs">Bạn đang mở đăng ký cho Tuần {nextWeek.weekNumber} ({nextWeek.startDateStr} - {nextWeek.endDateStr})</div>
+                <div className="text-[11px] text-amber-700">Hiện tại bạn đang xem danh sách ca của Tuần {viewingWeek.weekNumber}. Chuyển sang Tuần {nextWeek.weekNumber} để xem các ca học viên đã đăng ký cho tuần sau.</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                soundEffects.playClick();
+                const d = new Date(currentWeek.startDate);
+                d.setDate(d.getDate() + 7);
+                setSelectedWeekDate(d);
+              }}
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shrink-0 transition-all cursor-pointer shadow-xs"
+            >
+              Xem Tuần {nextWeek.weekNumber} ngay →
+            </button>
+          </div>
+        )}
 
         {/* Hàng 2: Thao tác nhanh cho Tuần đang chọn */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-0.5">
