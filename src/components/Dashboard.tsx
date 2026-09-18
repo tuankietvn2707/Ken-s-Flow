@@ -110,7 +110,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     endOfWeek.setHours(23, 59, 59, 999);
 
     return classes.filter(c => {
-      if (!c.date) return false;
+      if (!c.date || c.isSupplementary) return false;
       const classDate = new Date(c.date);
       return classDate >= startOfWeek && classDate <= endOfWeek;
     }).length;
@@ -242,7 +242,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     }, 0);
   }, [salarySlips, selectedMonth]);
 
-  const totalMonthlyIncome = useMemo(() => selectedMonthNetSalary + soTienThanhToan, [selectedMonthNetSalary, soTienThanhToan]);
+  const totalMonthlyIncome = useMemo(() => selectedMonthNetSalary + tongTienCoTheThu, [selectedMonthNetSalary, tongTienCoTheThu]);
   
   // 5. Target Calculation (Memoized)
   const { defaultMonthlyTarget, targetProgressPercent } = useMemo(() => {
