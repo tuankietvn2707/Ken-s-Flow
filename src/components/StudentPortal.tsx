@@ -94,6 +94,30 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     [currentBookingTime, bookingConfig]
   );
 
+  const studentFullName = student?.lastName && student?.firstName 
+    ? `${student.lastName} ${student.firstName}` 
+    : (student?.name || '');
+
+  const studentAliases = useMemo(() => Array.from(new Set([
+    student?.name,
+    studentFullName,
+    student?.firstName,
+    student?.lastName,
+    student?.classCode,
+    student?.phone,
+    student?.id,
+    studentId,
+  ].filter(Boolean) as string[])), [student, studentFullName, studentId]);
+
+  // Lấy các ca học mà học viên đã đăng ký từ hệ thống Đặt lịch ca học (time_slots)
+  const studentBookedSlots = useMemo(() => {
+    if (!student) return [];
+    return tutorSlots.filter(s => 
+      s.status === 'booked' && 
+      isSlotOwnedByStudent(s, studentId, studentFullName, { aliases: studentAliases })
+    );
+  }, [tutorSlots, studentId, studentFullName, studentAliases, student]);
+
   useEffect(() => {
     const timer = setInterval(() => {
       if (qrSecondsRef.current <= 1) {
@@ -853,27 +877,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   if (student.role === 'client') {
     return <ClientPortal tutorId={tutorId} studentId={studentId} />;
   }
-
-  const studentFullName = student.lastName && student.firstName ? `${student.lastName} ${student.firstName}` : (student.name || '');
-
-  const studentAliases = Array.from(new Set([
-    student.name,
-    studentFullName,
-    student.firstName,
-    student.lastName,
-    student.classCode,
-    student.phone,
-    student.id,
-    studentId,
-  ].filter(Boolean) as string[]));
-
-  // Lấy các ca học mà học viên đã đăng ký từ hệ thống Đặt lịch ca học (time_slots)
-  const studentBookedSlots = useMemo(() => {
-    return tutorSlots.filter(s => 
-      s.status === 'booked' && 
-      isSlotOwnedByStudent(s, studentId, studentFullName, { aliases: studentAliases })
-    );
-  }, [tutorSlots, studentId, studentFullName, studentAliases]);
 
   const currentWeekStart = getWeekStart(new Date());
   const weeklyEvents = (student?.syncedEvents || []).filter(e => e.weekStart === currentWeekStart);
@@ -2670,12 +2673,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.28.1</span>
+          <span>Version v1.28.2</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.28.1" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.28.2" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal
