@@ -86,7 +86,12 @@ export const BookingControlPanel: React.FC<BookingControlPanelProps> = ({
     soundEffects.playClick();
     try {
       setIsUpdating(true);
-      await onUpdateConfig({ mode });
+      await onUpdateConfig({ 
+        mode,
+        manualTargetWeekStartDate: mode === 'manual_open_next' 
+          ? nextWeek.startDateStr 
+          : (mode === 'manual_open_current' ? currentWeek.startDateStr : undefined)
+      });
       soundEffects.playSuccess();
     } catch (err) {
       soundEffects.playError();

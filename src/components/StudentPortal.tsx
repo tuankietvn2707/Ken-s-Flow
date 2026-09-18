@@ -12,7 +12,7 @@ import {
   X, Send, Star, MessageSquare, Clock, AlertTriangle, Download, Check,
   QrCode, CreditCard, Copy, ExternalLink, ShieldCheck, Maximize2, Bell, BellOff,
   Eye, EyeOff, Search, Award, Home, ChevronDown, User, MapPin, GraduationCap, Briefcase,
-  Camera, ArrowUp, Smile, Sparkles, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Mic, Square,
+  Camera, ArrowUp, ArrowRight, Smile, Sparkles, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Mic, Square,
   Flame, Trophy, Coins, Volume2, DollarSign, Activity, Lock, Palette
 } from 'lucide-react';
 import { 
@@ -75,6 +75,11 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     if (!tutorId) return;
     const unsub = subscribeBookingSystemConfig(tutorId, (cfg) => {
       setBookingConfig(cfg);
+      if (cfg.mode === 'manual_open_next') {
+        setModalScheduleWeekFilter('target');
+      } else if (cfg.mode === 'manual_open_current') {
+        setModalScheduleWeekFilter('current');
+      }
     });
     return () => unsub();
   }, [tutorId]);
@@ -405,6 +410,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [selectedCourseSemester, setSelectedCourseSemester] = useState('HK3 (2025 - 2026)');
   const [showStudentDetailsModal, setShowStudentDetailsModal] = useState(false);
   const [showWeeklyScheduleModal, setShowWeeklyScheduleModal] = useState(false);
+  const [modalScheduleWeekFilter, setModalScheduleWeekFilter] = useState<'current' | 'target'>(() => {
+    if (bookingConfig?.mode === 'manual_open_next') return 'target';
+    return 'current';
+  });
   const [notifications, setNotifications] = useState<any[]>([]);
   const [downloadingFileId, setDownloadingFileId] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<number>(0);
@@ -2056,7 +2065,19 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 {/* Events & Schedule List */}
                 {(() => {
                   const currentWeekStart = getWeekStart(new Date());
-                  const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === currentWeekStart && e.confirmed);
+                  const computedNextWeekStart = (() => {
+                    const d = new Date();
+                    d.setDate(d.getDate() + 7);
+                    return getWeekStart(d);
+                  })();
+                  const targetWeekStart = bookingWindow?.targetWeek?.startDateStr || computedNextWeekStart;
+                  const isTargetWeekAvailable = Boolean(
+                    (targetWeekStart && targetWeekStart !== currentWeekStart) ||
+                    bookingConfig?.mode === 'manual_open_next'
+                  );
+                  const effectiveModalWeekStart = (modalScheduleWeekFilter === 'target' && targetWeekStart) ? targetWeekStart : currentWeekStart;
+                  const isViewingTargetWeek = modalScheduleWeekFilter === 'target' && isTargetWeekAvailable;
+                  const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === effectiveModalWeekStart && e.confirmed);
 
                   const formatEventDateTime = (startDateTimeStr: string) => {
                     if (!startDateTimeStr) return { dayName: 'Lịch học', dayShort: 'L', dateStr: '', timeStr: '' };
@@ -2072,22 +2093,59 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
                   return (
                     <div className="space-y-6">
-                      {/* SECTION 1: Synced Confirmed Events for Current Week */}
+                      {/* SECTION 1: Synced Confirmed Events for Selected Week */}
                       <div className="space-y-3">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <h4 className={`text-xs font-black uppercase tracking-wider flex items-center gap-2 ${
                             isNationalDayActive ? 'text-amber-200' : 'text-slate-500'
                           }`}>
                             <CalendarCheck className={`w-4 h-4 ${isNationalDayActive ? 'text-[#ffff00]' : 'text-sky-600'}`} />
-                            Lịch học tuần này ({new Date(currentWeekStart).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })} - Đã chốt)
+                            {isViewingTargetWeek 
+                              ? `Lịch học tuần sau - Tuần ${bookingWindow?.targetWeek?.weekNumber} (Đã chốt)` 
+                              : `Lịch học tuần này (${new Date(currentWeekStart).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })} - Đã chốt)`}
                           </h4>
-                          <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
-                            isNationalDayActive
-                              ? 'bg-red-900/80 text-[#ffff00] border-[#ffc107]/50'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          }`}>
-                            {activeSyncedEvents.length} buổi học
-                          </span>
+
+                          <div className="flex items-center gap-2">
+                            {isTargetWeekAvailable && (
+                              <div className={`p-0.5 rounded-xl flex items-center gap-1 border ${
+                                isNationalDayActive ? 'bg-red-950/70 border-[#ffc107]/40' : 'bg-slate-100 border-slate-200'
+                              }`}>
+                                <button
+                                  type="button"
+                                  onClick={() => setModalScheduleWeekFilter('current')}
+                                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                                    modalScheduleWeekFilter === 'current'
+                                      ? (isNationalDayActive ? 'bg-[#ffff00] text-red-950 shadow-xs' : 'bg-white text-slate-800 shadow-xs')
+                                      : (isNationalDayActive ? 'text-amber-100 hover:text-white' : 'text-slate-600 hover:text-slate-900')
+                                  }`}
+                                >
+                                  Tuần Này
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setModalScheduleWeekFilter('target')}
+                                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
+                                    modalScheduleWeekFilter === 'target'
+                                      ? (isNationalDayActive ? 'bg-[#ffff00] text-red-950 shadow-xs' : 'bg-emerald-600 text-white shadow-xs')
+                                      : (isNationalDayActive ? 'text-amber-100 hover:text-white' : 'text-slate-600 hover:text-slate-900')
+                                  }`}
+                                >
+                                  <span>Tuần Sau</span>
+                                  {bookingWindow?.isOpen && (
+                                    <span className={`w-1.5 h-1.5 rounded-full ${modalScheduleWeekFilter === 'target' ? 'bg-white' : 'bg-emerald-500'}`} />
+                                  )}
+                                </button>
+                              </div>
+                            )}
+
+                            <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
+                              isNationalDayActive
+                                ? 'bg-red-900/80 text-[#ffff00] border-[#ffc107]/50'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            }`}>
+                              {activeSyncedEvents.length} buổi học
+                            </span>
+                          </div>
                         </div>
 
                         {activeSyncedEvents.length > 0 ? (
@@ -2157,12 +2215,37 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                             }`} />
                             <p className={`text-sm font-black ${
                               isNationalDayActive ? 'text-[#ffff00]' : 'text-slate-700'
-                            }`}>Chưa có lịch học nào được chốt tuần này</p>
+                            }`}>
+                              {isViewingTargetWeek
+                                ? `Chưa có lịch học nào được chốt cho Tuần ${bookingWindow?.targetWeek?.weekNumber || 'sau'}`
+                                : 'Chưa có lịch học nào được chốt tuần này'}
+                            </p>
                             <p className={`text-xs font-medium max-w-md mx-auto leading-relaxed ${
                               isNationalDayActive ? 'text-amber-200/80' : 'text-slate-500'
                             }`}>
-                              Khi giáo viên sắp xếp và xác nhận lịch học, thông tin chi tiết sẽ tự động cập nhật ngay tại đây.
+                              {isViewingTargetWeek && bookingWindow?.isOpen
+                                ? 'Cổng đăng ký ca học tuần sau đang mở! Hãy đăng ký ca học mong muốn để giáo viên sắp xếp và chốt lịch.'
+                                : 'Khi giáo viên sắp xếp và xác nhận lịch học, thông tin chi tiết sẽ tự động cập nhật ngay tại đây.'}
                             </p>
+                            {isViewingTargetWeek && bookingWindow?.isOpen && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowWeeklyScheduleModal(false);
+                                  setActivePortalTab('booking');
+                                  setCurrentPage(1);
+                                }}
+                                className={`mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs ${
+                                  isNationalDayActive
+                                    ? 'bg-[#ffff00] text-[#da251d] hover:bg-yellow-300'
+                                    : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-600/20'
+                                }`}
+                              >
+                                <Sparkles className="w-3.5 h-3.5" />
+                                <span>Đăng ký ca học Tuần {bookingWindow?.targetWeek?.weekNumber || 'sau'} ngay</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -2550,12 +2633,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.27.8</span>
+          <span>Version v1.28.0</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.27.8" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.28.0" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

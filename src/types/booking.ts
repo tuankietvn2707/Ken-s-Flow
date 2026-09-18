@@ -92,6 +92,6 @@ export const DEFAULT_BOOKING_SYSTEM_CONFIG: BookingSystemConfig = {
   announcement: '',
   simulatedDate: null,
   isTestMode: false,
-  updatedAt: Date.now(),
+  updatedAt: 0,
 };
 

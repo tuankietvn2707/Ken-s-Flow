@@ -59,6 +59,7 @@ interface BentoCardsProps {
   students: Student[];
   classesThisWeek: number;
   choThanhToan: number;
+  soTienThanhToan?: number;
   selectedMonthNetSalary: number;
   totalMonthlyIncome: number;
   defaultMonthlyTarget: number;
@@ -74,6 +75,7 @@ function BentoCards({
   students,
   classesThisWeek,
   choThanhToan,
+  soTienThanhToan = 0,
   selectedMonthNetSalary,
   totalMonthlyIncome,
   defaultMonthlyTarget,
@@ -674,7 +676,16 @@ function BentoCards({
                     ? 'text-slate-800 group-hover:text-red-600' 
                     : 'text-slate-800 group-hover:text-purple-600'
               }`}>
-                <NumberTicker value={totalMonthlyIncome} isCurrency />
+                {soTienThanhToan > 0 ? (
+                  <NumberTicker value={soTienThanhToan + selectedMonthNetSalary} isCurrency />
+                ) : (
+                  <div className="flex flex-col">
+                    <span className="text-3xl lg:text-4xl font-mono font-black text-slate-400">0 ₫</span>
+                    <span className="text-[10.5px] font-sans font-bold text-amber-600 dark:text-amber-500 mt-0.5">
+                      Chưa xác nhận thanh toán
+                    </span>
+                  </div>
+                )}
               </dd>
             </div>
           </div>

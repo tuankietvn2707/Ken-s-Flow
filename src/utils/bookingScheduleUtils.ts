@@ -262,6 +262,15 @@ export function getStudentBookingWindow(
 
   // TH 1: Giáo viên bấm "Mở đăng ký Tuần Kế Tiếp thủ công"
   if (mode === 'manual_open_next') {
+    let effectiveTargetWeek = nextWeek;
+    if (config?.manualTargetWeekStartDate) {
+      const parsed = parseYYYYMMDD(config.manualTargetWeekStartDate);
+      const parsedWeek = getWeekInfoFromDate(parsed, effectiveNow);
+      // Đảm bảo chỉ áp dụng ngày thủ công nếu ngày đó thực sự là tuần kế tiếp hoặc tương lai (không được là tuần hiện tại hoặc quá khứ)
+      if (parsedWeek.startDateStr > currentWeek.startDateStr) {
+        effectiveTargetWeek = parsedWeek;
+      }
+    }
     const secondsRemaining = Math.max(
       0,
       Math.floor((nextSaturday1930.getTime() - effectiveNow.getTime()) / 1000)
@@ -270,7 +279,7 @@ export function getStudentBookingWindow(
       status: 'open',
       statusBadge: 'Đang mở (Thủ công)',
       isOpen: true,
-      targetWeek: nextWeek,
+      targetWeek: effectiveTargetWeek,
       previousWeek: currentWeek,
       openTime: saturday2000,
       closeTime: nextSaturday1930,
@@ -278,7 +287,7 @@ export function getStudentBookingWindow(
       formattedCountdown: formatSecondsToDHMS(secondsRemaining),
       message:
         customMessage ||
-        `Lựa chọn buổi học đã mở sớm cho ${nextWeek.label}.`,
+        `Lựa chọn buổi học đã mở sớm cho ${effectiveTargetWeek.label}.`,
       mode,
       isManualOverride: true,
       isSimulated,
@@ -288,6 +297,9 @@ export function getStudentBookingWindow(
 
   // TH 2: Giáo viên bấm "Mở Tuần Hiện Tại thủ công"
   if (mode === 'manual_open_current') {
+    const effectiveTargetWeek = config?.manualTargetWeekStartDate
+      ? getWeekInfoFromDate(parseYYYYMMDD(config.manualTargetWeekStartDate), effectiveNow)
+      : currentWeek;
     const secondsRemaining = Math.max(
       0,
       Math.floor((saturday1930.getTime() - effectiveNow.getTime()) / 1000)
@@ -296,15 +308,15 @@ export function getStudentBookingWindow(
       status: 'open',
       statusBadge: 'Đang mở Tuần Này',
       isOpen: true,
-      targetWeek: currentWeek,
-      previousWeek: getPreviousWeekInfo(currentWeek),
+      targetWeek: effectiveTargetWeek,
+      previousWeek: getPreviousWeekInfo(effectiveTargetWeek),
       openTime: prevSaturday2000,
       closeTime: saturday1930,
       secondsRemaining,
       formattedCountdown: formatSecondsToDHMS(secondsRemaining),
       message:
         customMessage ||
-        `Lựa chọn buổi học đang mở cho ${currentWeek.label}.`,
+        `Lựa chọn buổi học đang mở cho ${effectiveTargetWeek.label}.`,
       mode,
       isManualOverride: true,
       isSimulated,

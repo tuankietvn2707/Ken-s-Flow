@@ -40,9 +40,9 @@ const formatYAxisCurrency = (value: number) => {
 
 const CustomAreaTooltip = ({ active, payload, label, isNationalDayTheme = false, isChristmasTheme = false }: any) => {
   if (active && payload && payload.length) {
-    const actual = payload.find((p: any) => p.dataKey === 'actual')?.value || 0;
-    const potential = payload.find((p: any) => p.dataKey === 'potential')?.value || 0;
-    const remaining = potential - actual;
+    const potential = payload.find((p: any) => p.dataKey === 'potential')?.value ?? 0;
+    const remaining = payload.find((p: any) => p.dataKey === 'remaining')?.value ?? 0;
+    const actual = payload.find((p: any) => p.dataKey === 'actual')?.value ?? 0;
 
     return (
       <div className={`bg-white/95 backdrop-blur-xs p-5 border-2 shadow-lg ring-1 rounded-2xl min-w-[220px] ${
@@ -69,28 +69,11 @@ const CustomAreaTooltip = ({ active, payload, label, isNationalDayTheme = false,
                     ? 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.5)]' 
                     : 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.5)]'
               }`}></span>
-              <span className="text-slate-600 font-medium">{isChristmasTheme || isNationalDayTheme ? 'Dự kiến đã dạy' : 'Expected'}</span>
+              <span className="text-slate-600 font-medium">{isChristmasTheme || isNationalDayTheme ? 'Doanh thu dự kiến đã dạy' : 'Expected (Taught)'}</span>
             </span>
             <span className="font-bold text-slate-800 tabular-nums">{formatVND(potential)}</span>
           </div>
           <div className="flex justify-between items-center gap-6">
-            <span className="flex items-center gap-2 text-sm">
-              <span className={`w-2.5 h-2.5 rounded-full ${
-                isChristmasTheme
-                  ? 'bg-sky-600 shadow-[0_0_8px_rgba(2,132,199,0.5)]'
-                  : isNationalDayTheme 
-                    ? 'bg-red-600 shadow-[0_0_8px_rgba(220,38,38,0.5)]' 
-                    : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]'
-              }`}></span>
-              <span className={`font-medium ${
-                isChristmasTheme ? 'text-sky-700' : isNationalDayTheme ? 'text-red-700' : 'text-emerald-700'
-              }`}>{isChristmasTheme || isNationalDayTheme ? 'Đã thanh toán' : 'Paid'}</span>
-            </span>
-            <span className={`font-bold tabular-nums ${
-              isChristmasTheme ? 'text-sky-700' : isNationalDayTheme ? 'text-red-600' : 'text-emerald-600'
-            }`}>{formatVND(actual)}</span>
-          </div>
-          <div className="flex justify-between items-center gap-6 pt-3 border-t border-slate-100/60">
             <span className="flex items-center gap-2 text-sm">
               <span className={`w-2.5 h-2.5 rounded-full ${
                 isChristmasTheme
@@ -101,11 +84,28 @@ const CustomAreaTooltip = ({ active, payload, label, isNationalDayTheme = false,
               }`}></span>
               <span className={`font-medium ${
                 isChristmasTheme ? 'text-amber-700' : isNationalDayTheme ? 'text-rose-700' : 'text-amber-700'
-              }`}>{isChristmasTheme || isNationalDayTheme ? 'Pending đã dạy' : 'Pending'}</span>
+              }`}>{isChristmasTheme || isNationalDayTheme ? 'Pending số tiền đã dạy' : 'Pending'}</span>
             </span>
             <span className={`font-bold tabular-nums ${
               isChristmasTheme ? 'text-amber-700' : isNationalDayTheme ? 'text-rose-600' : 'text-amber-600'
             }`}>{formatVND(remaining)}</span>
+          </div>
+          <div className="flex justify-between items-center gap-6 pt-3 border-t border-slate-100/60">
+            <span className="flex items-center gap-2 text-sm">
+              <span className={`w-2.5 h-2.5 rounded-full ${
+                isChristmasTheme
+                  ? 'bg-sky-600 shadow-[0_0_8px_rgba(2,132,199,0.5)]'
+                  : isNationalDayTheme 
+                    ? 'bg-red-600 shadow-[0_0_8px_rgba(220,38,38,0.5)]' 
+                    : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+              }`}></span>
+              <span className={`font-medium ${
+                isChristmasTheme ? 'text-sky-700' : isNationalDayTheme ? 'text-red-700' : 'text-emerald-700'
+              }`}>{isChristmasTheme || isNationalDayTheme ? 'Đã thanh toán' : 'Paid'}</span>
+            </span>
+            <span className={`font-bold tabular-nums ${
+              isChristmasTheme ? 'text-sky-700' : isNationalDayTheme ? 'text-red-600' : 'text-emerald-600'
+            }`}>{formatVND(actual)}</span>
           </div>
         </div>
       </div>
@@ -118,15 +118,15 @@ function RevenueTrendChart({ data, isNationalDayTheme = false, isChristmasTheme 
   const [timeRange, setTimeRange] = useState<'4m' | 'all'>('4m');
   const normalizedData = (data || []).map((item: any, idx: number) => {
     const name = item.name || item.month || `T${idx + 1}`;
-    const potential = item.potential ?? item.total ?? item.tuition ?? 0;
-    const actual = item.actual ?? (item.tuition ? Math.round(item.tuition * 0.7) : 0);
-    const remaining = item.remaining ?? Math.max(0, potential - actual);
+    const potential = item.potential ?? 0;
+    const remaining = item.remaining ?? 0;
+    const actual = item.actual ?? 0;
     return {
       ...item,
       name,
       potential,
-      actual,
-      remaining
+      remaining,
+      actual
     };
   });
   const displayedData = timeRange === '4m' ? normalizedData.slice(-4) : normalizedData;
@@ -302,7 +302,7 @@ function RevenueTrendChart({ data, isNationalDayTheme = false, isChristmasTheme 
               />
               <Bar 
                 dataKey="potential" 
-                name={isChristmasTheme || isNationalDayTheme ? "Dự Kiến Đã Dạy" : "Expected Revenue"} 
+                name={isChristmasTheme || isNationalDayTheme ? "Doanh Thu Dự Kiến Đã Dạy" : "Expected (Taught)"} 
                 fill="url(#colorPotential)" 
                 radius={[8, 8, 0, 0]} 
                 maxBarSize={42} 
@@ -313,9 +313,9 @@ function RevenueTrendChart({ data, isNationalDayTheme = false, isChristmasTheme 
                 filter="url(#barGlow)" 
               />
               <Bar 
-                dataKey="actual" 
-                name={isChristmasTheme || isNationalDayTheme ? "Đã Thanh Toán" : "Paid"} 
-                fill="url(#colorActual)" 
+                dataKey="remaining" 
+                name={isChristmasTheme || isNationalDayTheme ? "Pending Số Tiền Đã Dạy" : "Pending Taught"} 
+                fill="url(#colorRemaining)" 
                 radius={[8, 8, 0, 0]} 
                 maxBarSize={42} 
                 minPointSize={6}
@@ -325,9 +325,9 @@ function RevenueTrendChart({ data, isNationalDayTheme = false, isChristmasTheme 
                 filter="url(#barGlow)" 
               />
               <Bar 
-                dataKey="remaining" 
-                name={isChristmasTheme || isNationalDayTheme ? "Pending Đã Dạy" : "Pending"} 
-                fill="url(#colorRemaining)" 
+                dataKey="actual" 
+                name={isChristmasTheme || isNationalDayTheme ? "Đã Thanh Toán" : "Paid"} 
+                fill="url(#colorActual)" 
                 radius={[8, 8, 0, 0]} 
                 maxBarSize={42} 
                 minPointSize={6}

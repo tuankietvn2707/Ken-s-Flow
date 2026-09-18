@@ -823,7 +823,8 @@ export function subscribeBookingSystemConfig(
         try {
           localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(merged));
         } catch {}
-        emitConfig(merged);
+        latestTimestamp = Math.max(latestTimestamp, remoteData.updatedAt || Date.now());
+        onData(merged);
 
         // Hủy listener phụ nếu doc chính đã tồn tại
         if (unsub2) {
@@ -847,7 +848,8 @@ export function subscribeBookingSystemConfig(
                 try {
                   localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(merged));
                 } catch {}
-                emitConfig(merged);
+                latestTimestamp = Math.max(latestTimestamp, remoteData.updatedAt || Date.now());
+                onData(merged);
               }
             },
             () => {}

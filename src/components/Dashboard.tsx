@@ -144,10 +144,16 @@ const Dashboard: React.FC<DashboardProps> = ({
         const studentClassesInMonth = monthClasses.filter(c => c.studentId === student.id && !c.isSupplementary);
         const recorded = studentClassesInMonth.reduce((sum, c) => sum + (c.duration || 0) * (student.fee || 0), 0);
         const cycleExpected = (student.fee || 0) * (student.feeCycle || 8);
-        expectedStudentTuition += Math.max(cycleExpected, recorded);
+        const studentEventsInMonth = student.syncedEvents?.filter(e => e.startDateTime?.startsWith(selectedMonth)) || [];
+        const scheduledFee = studentEventsInMonth.length * (student.fee || 0);
+
+        expectedStudentTuition += Math.max(cycleExpected, recorded, scheduledFee);
       } else {
         const clientClassesInMonth = monthClasses.filter(c => c.studentId === student.id && !c.isSupplementary);
-        expectedStudentTuition += clientClassesInMonth.reduce((sum, c) => sum + (c.examPrice || 0), 0);
+        const recordedClient = clientClassesInMonth.reduce((sum, c) => sum + (c.examPrice || 0), 0);
+        const clientEventsInMonth = student.syncedEvents?.filter(e => e.startDateTime?.startsWith(selectedMonth)) || [];
+        const scheduledClient = clientEventsInMonth.length * (student.fee || 0);
+        expectedStudentTuition += Math.max(recordedClient, scheduledClient, student.fee || 0);
       }
     });
 
@@ -160,7 +166,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       choThanhToan: choThu,
       soTienCoTheThuConLai: Math.max(0, tong - daThu - choThu)
     };
-  }, [monthClasses, students]);
+  }, [monthClasses, selectedMonth, students]);
 
   // 3.1 Dynamic 6-month Revenue Trend Data calculation
   const dynamicRevenueTrendData = useMemo(() => {
@@ -179,7 +185,6 @@ const Dashboard: React.FC<DashboardProps> = ({
       const monthKey = `${targetYear}-${targetMonth.toString().padStart(2, '0')}`;
       const monthDisplay = `T${targetMonth}`;
 
-      let tuitionRevenue = 0;
       let tuitionPaid = 0;
       let tuitionPending = 0;
 
@@ -192,7 +197,6 @@ const Dashboard: React.FC<DashboardProps> = ({
             ? (cls.examPrice || 0)
             : (cls.duration || 0) * (student?.fee || 0);
 
-          tuitionRevenue += fee;
           if (cls.isPaid) {
             tuitionPaid += fee;
           } else {
@@ -208,9 +212,12 @@ const Dashboard: React.FC<DashboardProps> = ({
         return sum + (gross - deduct);
       }, 0);
 
-      const potential = tuitionRevenue;
-      const actual = tuitionPaid;
+      // Cột 1: Doanh thu dự kiến đã dạy = số tiền các buổi đã dạy
+      const potential = tuitionPaid + tuitionPending;
+      // Cột 2: Pending số tiền đã dạy = số tiền các buổi đã dạy chưa thanh toán (khi chưa thanh toán thì potential == remaining)
       const remaining = tuitionPending;
+      // Cột 3: Đã thanh toán = số tiền các buổi đã dạy và đã thanh toán (chưa thanh toán thì = 0)
+      const actual = tuitionPaid;
 
       result.push({
         name: monthDisplay,
@@ -219,30 +226,9 @@ const Dashboard: React.FC<DashboardProps> = ({
         potential: Math.round(potential),
         actual: Math.round(actual),
         remaining: Math.round(remaining),
-        tuition: Math.round(tuitionRevenue),
+        tuition: Math.round(potential),
         salary: Math.round(salaryRevenue),
-        total: Math.round(tuitionRevenue + salaryRevenue)
-      });
-    }
-
-    // Fallback: If no classes data exists across all 6 months, provide a realistic baseline based on students
-    const hasAnyClassesRevenue = result.some(r => r.potential > 0 || r.actual > 0);
-    if (!hasAnyClassesRevenue) {
-      const activeCount = students.filter(s => s.status !== 'inactive').length || 4;
-      const baseMonthlyRate = activeCount * 2500000;
-      return result.map((r, idx) => {
-        const multiplier = 0.75 + idx * 0.05;
-        const pot = Math.round(baseMonthlyRate * multiplier);
-        const act = Math.round(pot * (0.6 + idx * 0.06));
-        const rem = Math.max(0, pot - act);
-        return {
-          ...r,
-          potential: pot,
-          actual: act,
-          remaining: rem,
-          tuition: pot,
-          total: pot
-        };
+        total: Math.round(potential + salaryRevenue)
       });
     }
 
@@ -264,10 +250,10 @@ const Dashboard: React.FC<DashboardProps> = ({
   
   // 5. Target Calculation (Memoized)
   const { defaultMonthlyTarget, targetProgressPercent } = useMemo(() => {
-    const target = Math.max(15000000, Math.ceil(totalMonthlyIncome / 5000000) * 5000000);
-    const progress = Math.min(100, Math.round((totalMonthlyIncome / target) * 100));
+    const target = Math.max(15000000, Math.ceil((tongTienCoTheThu || 15000000) / 5000000) * 5000000);
+    const progress = soTienThanhToan > 0 ? Math.min(100, Math.round((soTienThanhToan / target) * 100)) : 0;
     return { defaultMonthlyTarget: target, targetProgressPercent: progress };
-  }, [totalMonthlyIncome]);
+  }, [tongTienCoTheThu, soTienThanhToan]);
 
   const getGreeting = useCallback(() => {
     const hour = new Date().getHours();
@@ -394,6 +380,7 @@ const Dashboard: React.FC<DashboardProps> = ({
             students={students}
             classesThisWeek={classesThisWeek}
             choThanhToan={choThanhToan}
+            soTienThanhToan={soTienThanhToan}
             selectedMonthNetSalary={selectedMonthNetSalary}
             totalMonthlyIncome={totalMonthlyIncome}
             defaultMonthlyTarget={defaultMonthlyTarget}

@@ -34,13 +34,13 @@ function TuitionRecoveryChart({
   isChristmasTheme = false
 }: TuitionRecoveryChartProps) {
   const donutData = isChristmasTheme ? [
-    { name: 'Đã thanh toán', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: '#0284c7' },
-    { name: 'Pending (Đã dạy)', value: choThanhToan > 0 ? choThanhToan : 0, fill: '#38bdf8' },
-    { name: 'Còn lại chưa dạy', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: '#e0f2fe' }
+    { name: 'Số tiền đã thanh toán', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: '#0284c7' },
+    { name: 'Pending số tiền đã dạy', value: choThanhToan > 0 ? choThanhToan : 0, fill: '#38bdf8' },
+    { name: 'Dự kiến số tiền có thể dạy trong tháng', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : (tongTienCoTheThu > 0 && soTienThanhToan === 0 && choThanhToan === 0 ? tongTienCoTheThu : 0), fill: '#bae6fd' }
   ] : [
-    { name: isNationalDayTheme ? 'Đã thanh toán' : 'Paid', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: isNationalDayTheme ? '#dc2626' : '#10b981' },
-    { name: isNationalDayTheme ? 'Pending (Đã dạy)' : 'Pending (Đã dạy)', value: choThanhToan > 0 ? choThanhToan : 0, fill: isNationalDayTheme ? '#f59e0b' : '#38bdf8' },
-    { name: isNationalDayTheme ? 'Còn lại chưa dạy' : 'Remaining', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : 0, fill: isNationalDayTheme ? '#fbbf24' : '#e2e8f0' }
+    { name: isNationalDayTheme ? 'Số tiền đã thanh toán' : 'Paid', value: soTienThanhToan > 0 ? soTienThanhToan : 0, fill: isNationalDayTheme ? '#dc2626' : '#10b981' },
+    { name: isNationalDayTheme ? 'Pending số tiền đã dạy' : 'Pending (Đã dạy)', value: choThanhToan > 0 ? choThanhToan : 0, fill: isNationalDayTheme ? '#f59e0b' : '#38bdf8' },
+    { name: isNationalDayTheme ? 'Dự kiến số tiền có thể dạy trong tháng' : 'Expected in month', value: soTienCoTheThuConLai > 0 ? soTienCoTheThuConLai : (tongTienCoTheThu > 0 && soTienThanhToan === 0 && choThanhToan === 0 ? tongTienCoTheThu : 0), fill: isNationalDayTheme ? '#fbbf24' : '#e2e8f0' }
   ];
 
   const monthNum = selectedMonth.split('-')[1];
@@ -198,7 +198,7 @@ function TuitionRecoveryChart({
                       ? 'bg-[#dc2626] border border-red-500/30' 
                       : 'bg-[#10b981] border border-emerald-500/30'
                 }`}></div>
-                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Đã thanh toán' : 'Paid'}</span>
+                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Số tiền đã thanh toán' : 'Paid'}</span>
               </div>
               <span className={`font-extrabold text-right w-1/2 ${
                 isChristmasTheme ? 'text-sky-700' : isNationalDayTheme ? 'text-red-700' : 'text-emerald-700'
@@ -213,7 +213,7 @@ function TuitionRecoveryChart({
                       ? 'bg-[#f59e0b] border border-amber-500/30' 
                       : 'bg-[#38bdf8] border border-sky-500/30'
                 }`}></div>
-                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Pending (Đã dạy)' : 'Pending (Đã dạy)'}</span>
+                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Pending số tiền đã dạy' : 'Pending taught'}</span>
               </div>
               <span className={`font-extrabold text-right w-1/2 ${
                 isChristmasTheme ? 'text-sky-600' : isNationalDayTheme ? 'text-amber-700' : 'text-sky-700'
@@ -228,7 +228,7 @@ function TuitionRecoveryChart({
                       ? 'bg-[#fbbf24] border border-yellow-500/30' 
                       : 'bg-[#e2e8f0] border border-slate-300/50'
                 }`}></div>
-                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Còn lại chưa dạy' : 'Remaining'}</span>
+                <span className="text-sm font-bold text-slate-700 truncate">{isChristmasTheme || isNationalDayTheme ? 'Dự kiến có thể dạy thêm' : 'Remaining expected'}</span>
               </div>
               <span className={`font-extrabold text-right w-1/2 ${
                 isChristmasTheme ? 'text-sky-800' : isNationalDayTheme ? 'text-amber-800' : 'text-slate-600'

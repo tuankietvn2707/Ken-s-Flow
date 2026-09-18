@@ -13,7 +13,7 @@ interface Props {
   tutorId?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v1.27.8';
+export const CURRENT_APP_VERSION = 'v1.27.9';
 
 const getNextAppVersion = (ver: string) => {
   const clean = ver.replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);
@@ -30,7 +30,7 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
   const [version, setVersion] = useState<string>(() => getNextAppVersion(currentVersion));
   const [title, setTitle] = useState<string>('Đã có bản cập nhật ứng dụng mới!');
   const [changelog, setChangelog] = useState<string>(
-    `- Nâng cấp giao diện câu hỏi trắc nghiệm 4 ô thông minh, đẹp mắt.\n- Bổ sung hiệu ứng chúc mừng cột mốc 5 câu siêu sống động.\n- Tối ưu hóa tốc độ tải trang và sửa các lỗi nhỏ.`
+    `- Cập nhật hiển thị doanh thu: chỉ tính khi đã xác nhận thanh toán.\n- Chuẩn hóa biểu đồ doanh thu: Doanh thu dự kiến đã dạy, Pending số tiền đã dạy, và Đã thanh toán.\n- Tối ưu hóa biểu đồ tròn theo dõi doanh thu dự kiến trong tháng.`
   );
   const [isMandatory, setIsMandatory] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -40,7 +40,7 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
   const handleSendUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!version.trim()) {
-      toast.error('Vui lòng nhập số phiên bản (Ví dụ: v1.27.8)');
+      toast.error('Vui lòng nhập số phiên bản (Ví dụ: v1.27.9)');
       return;
     }
     if (!title.trim() || !changelog.trim()) {

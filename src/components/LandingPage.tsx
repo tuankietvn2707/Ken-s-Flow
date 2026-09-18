@@ -121,7 +121,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
             </div>
             <div className="hidden md:flex items-center gap-1.5 ml-3 px-2.5 py-1 rounded-full bg-indigo-50/80 border border-indigo-100/80 text-[11px] font-semibold text-indigo-700 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              v1.27.8
+              v1.27.9
             </div>
           </div>
 
@@ -208,7 +208,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
                 NỀN TẢNG QUẢN LÝ DẠY HỌC 4.0
               </span>
               <span className="text-slate-300">•</span>
-              <span className="text-slate-600 font-medium">Phiên bản v1.27.8</span>
+              <span className="text-slate-600 font-medium">Phiên bản v1.27.9</span>
             </div>
             
             {/* Title */}
@@ -925,7 +925,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
                   <div className="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold border border-emerald-500/40">
                     ✓
                   </div>
-                  <h3 className="text-lg font-bold text-white">Với TutorFlow v1.27.8</h3>
+                  <h3 className="text-lg font-bold text-white">Với TutorFlow v1.27.9</h3>
                 </div>
 
                 <ul className="space-y-4 text-sm text-slate-200">
@@ -1195,7 +1195,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
 
           <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            Version v1.27.8
+            Version v1.27.9
           </div>
 
         </div>

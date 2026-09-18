@@ -50,6 +50,34 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   bookingConfig,
   bookingWindow
 }) => {
+  const currentWeekStart = getWeekStart(new Date());
+  const computedNextWeekStart = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return getWeekStart(d);
+  })();
+  const targetWeekStart = bookingWindow?.targetWeek?.startDateStr || computedNextWeekStart;
+  const isTargetWeekAvailable = Boolean(
+    (targetWeekStart && targetWeekStart !== currentWeekStart) ||
+    bookingConfig?.mode === 'manual_open_next'
+  );
+
+  // Tự động ưu tiên chọn Tuần sau nếu giáo viên mở tuần sau thủ công (manual_open_next) hoặc targetWeek khác tuần hiện tại
+  const [scheduleWeekFilter, setScheduleWeekFilter] = React.useState<'current' | 'target'>(() => {
+    if (bookingConfig?.mode === 'manual_open_next') return 'target';
+    if (bookingWindow?.isOpen && isTargetWeekAvailable) return 'target';
+    return 'current';
+  });
+
+  // Tự động đồng bộ theo chế độ của giáo viên khi thay đổi real-time
+  React.useEffect(() => {
+    if (bookingConfig?.mode === 'manual_open_next') {
+      setScheduleWeekFilter('target');
+    } else if (bookingConfig?.mode === 'manual_open_current') {
+      setScheduleWeekFilter('current');
+    }
+  }, [bookingConfig?.mode, bookingConfig?.manualTargetWeekStartDate, bookingWindow?.targetWeek?.startDateStr]);
+
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* 0. NATIONAL DAY THEME BANNER (HỌC VIÊN) */}
@@ -279,27 +307,72 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           : "bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/80 rounded-[28px] p-6 shadow-[0_4px_16px_rgba(0,0,0,0.03)] hover:border-slate-300 hover:border-b-slate-400 hover:shadow-[0_16px_32px_-10px_rgba(148,163,184,0.2)] hover:-translate-y-1 transition-all duration-300 relative overflow-hidden"
       }>
         <div className={`absolute top-0 left-6 w-2 h-8 rounded-b-md ${isNationalDayTheme ? 'bg-[#ffff00]' : 'bg-amber-500'}`}></div>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2 pl-5">
             <Calendar className={`w-5 h-5 ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-amber-500'}`} />
-            <h3 className={`text-[13px] font-black uppercase tracking-widest ${isNationalDayTheme ? 'text-[#ffff00] drop-shadow-xs' : 'text-slate-800'}`}>
-              Lịch học tuần này (Từ giáo viên)
-            </h3>
+            <div>
+              <h3 className={`text-[13px] font-black uppercase tracking-widest ${isNationalDayTheme ? 'text-[#ffff00] drop-shadow-xs' : 'text-slate-800'}`}>
+                {scheduleWeekFilter === 'target' && isTargetWeekAvailable
+                  ? `Lịch học tuần sau - Tuần ${bookingWindow?.targetWeek?.weekNumber} (Từ giáo viên)`
+                  : 'Lịch học tuần này (Từ giáo viên)'}
+              </h3>
+              <p className={`text-[11px] font-medium ${isNationalDayTheme ? 'text-amber-200/80' : 'text-slate-500'}`}>
+                {scheduleWeekFilter === 'target' && isTargetWeekAvailable
+                  ? (bookingWindow?.targetWeek?.label || 'Tuần kế tiếp')
+                  : (bookingWindow?.previousWeek && bookingConfig?.mode === 'manual_open_next'
+                      ? bookingWindow.previousWeek.label
+                      : 'Tuần hiện tại')}
+              </p>
+            </div>
           </div>
-          <button
-            onClick={() => setShowWeeklyScheduleModal(true)}
-            className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer border-none outline-none flex items-center gap-1.5 ${
-              isNationalDayTheme 
-                ? 'text-red-950 font-black bg-[#ffff00] hover:bg-yellow-300 shadow-xs' 
-                : 'text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100'
-            }`}
-          >
-            Xem chi tiết
-          </button>
+
+          <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap">
+            {isTargetWeekAvailable && (
+              <div className={`p-1 rounded-xl flex items-center gap-1 border ${
+                isNationalDayTheme ? 'bg-red-950/70 border-[#ffc107]/40' : 'bg-slate-100 border-slate-200'
+              }`}>
+                <button
+                  type="button"
+                  onClick={() => setScheduleWeekFilter('current')}
+                  className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                    scheduleWeekFilter === 'current'
+                      ? (isNationalDayTheme ? 'bg-[#ffff00] text-red-950 shadow-xs' : 'bg-white text-slate-800 shadow-xs')
+                      : (isNationalDayTheme ? 'text-amber-100 hover:text-white' : 'text-slate-600 hover:text-slate-900')
+                  }`}
+                >
+                  Tuần Này
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScheduleWeekFilter('target')}
+                  className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                    scheduleWeekFilter === 'target'
+                      ? (isNationalDayTheme ? 'bg-[#ffff00] text-red-950 shadow-xs' : 'bg-emerald-600 text-white shadow-xs')
+                      : (isNationalDayTheme ? 'text-amber-100 hover:text-white' : 'text-slate-600 hover:text-slate-900')
+                  }`}
+                >
+                  <span>Tuần Sau</span>
+                  {bookingWindow?.isOpen && (
+                    <span className={`w-1.5 h-1.5 rounded-full ${scheduleWeekFilter === 'target' ? 'bg-red-950 sm:bg-white' : 'bg-emerald-500'}`} />
+                  )}
+                </button>
+              </div>
+            )}
+            <button
+              onClick={() => setShowWeeklyScheduleModal(true)}
+              className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer border-none outline-none flex items-center gap-1.5 ${
+                isNationalDayTheme 
+                  ? 'text-red-950 font-black bg-[#ffff00] hover:bg-yellow-300 shadow-xs' 
+                  : 'text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100'
+              }`}
+            >
+              Xem chi tiết
+            </button>
+          </div>
         </div>
         {(() => {
-          const currentWeekStart = getWeekStart(new Date());
-          const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === currentWeekStart && e.confirmed);
+          const effectiveWeekStart = (scheduleWeekFilter === 'target' && targetWeekStart) ? targetWeekStart : currentWeekStart;
+          const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === effectiveWeekStart && e.confirmed);
           
           const formatEventDateTime = (startDateTimeStr: string) => {
             if (!startDateTimeStr) return { dayName: 'Lịch học', dateStr: '', timeStr: '' };
@@ -312,16 +385,41 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           };
 
           if (activeSyncedEvents.length === 0) {
+            const isViewingNextWeek = scheduleWeekFilter === 'target' && isTargetWeekAvailable;
             return (
               <div className={`p-4 text-center rounded-2xl border border-dashed flex flex-col items-center justify-center ${
                 isNationalDayTheme 
                   ? 'bg-red-900/40 border-red-700/50 text-amber-100/90' 
                   : 'bg-slate-50 border-slate-200 text-slate-500'
               }`}>
-                <p className="text-xs font-bold">Chưa có lịch học nào được chốt tuần này</p>
-                <p className={`text-[10px] mt-1 leading-relaxed ${isNationalDayTheme ? 'text-amber-200/70' : 'text-slate-400'}`}>
-                  Lịch học được sắp xếp và xác nhận bởi giáo viên sẽ hiển thị tự động tại đây.
+                <p className="text-xs font-bold">
+                  {isViewingNextWeek
+                    ? `Chưa có lịch học nào được chốt cho Tuần ${bookingWindow?.targetWeek?.weekNumber || 'sau'}`
+                    : 'Chưa có lịch học nào được chốt tuần này'}
                 </p>
+                <p className={`text-[10px] mt-1 leading-relaxed ${isNationalDayTheme ? 'text-amber-200/70' : 'text-slate-400'}`}>
+                  {isViewingNextWeek && bookingWindow?.isOpen
+                    ? 'Cổng đăng ký ca học tuần sau đang mở! Hãy chọn ca học bạn mong muốn để giáo viên xác nhận và chốt lịch.'
+                    : 'Lịch học được sắp xếp và xác nhận bởi giáo viên sẽ hiển thị tự động tại đây.'}
+                </p>
+                {isViewingNextWeek && bookingWindow?.isOpen && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePortalTab('booking');
+                      setCurrentPage(1);
+                    }}
+                    className={`mt-2.5 px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
+                      isNationalDayTheme
+                        ? 'bg-[#ffff00] text-[#da251d] hover:bg-yellow-300'
+                        : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-600/20'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Đăng ký ca học Tuần {bookingWindow?.targetWeek?.weekNumber || 'sau'} ngay</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             );
           }
