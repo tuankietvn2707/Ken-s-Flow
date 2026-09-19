@@ -31,17 +31,20 @@ try {
 
 export const auth = authInstance;
 
-// Khởi tạo Firestore với cấu hình ổn định cao, tương thích tối đa cho iframe, PWA, Safari và tránh lỗi race condition
+// Khởi tạo Firestore với cấu hình ổn định cao, tương thích tối đa cho iframe, PWA, Safari, Zalo WebView và tránh lỗi race condition
 let firestoreDb;
 try {
   firestoreDb = initializeFirestore(app, {
     localCache: persistentLocalCache({
       tabManager: persistentSingleTabManager({})
-    })
+    }),
+    experimentalAutoDetectLongPolling: true,
   });
 } catch (error) {
   try {
-    firestoreDb = initializeFirestore(app, {});
+    firestoreDb = initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true,
+    });
   } catch (innerError) {
     firestoreDb = getFirestore(app);
   }

@@ -42,6 +42,8 @@ import {
 import {
   subscribeTimeSlotsByTutor,
   subscribeBookingSystemConfig,
+  fetchBookingConfigFromServer,
+  fetchTimeSlotsFromServer,
   bookSlot,
   cancelSlotBooking,
   isSlotOwnedByStudent,
@@ -49,6 +51,8 @@ import {
 } from '../../services/bookingService';
 import {
   getStudentBookingWindow,
+  getWeekInfoFromDate,
+  getNextWeekInfo,
   WeekInfo,
   pad2,
 } from '../../utils/bookingScheduleUtils';
@@ -187,30 +191,112 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
     }
   }, [errorMessage]);
 
-  // Lọc danh sách slots theo tuần đăng ký mục tiêu của năm 2026
-  // QUY TẮC BẮT BUỘC:
-  // - Nếu chưa tới 20:00 Thứ 7: Học viên CHỈ được xem và đăng ký ca học của tuần hiện tại (bookingWindow.targetWeek: từ startDateStr đến endDateStr).
-  //   Tuyệt đối KHÔNG hiển thị ca học của tuần kế tiếp (slot.date > endDateStr) trước 20:00 Thứ 7!
-  // - Nếu đang trong khoảng 19:30 - 20:00 Thứ 7 (transition): Cổng chốt lịch cũ và chưa mở tuần mới -> bookingWindow.isOpen = false, không hiển thị ca để đăng ký.
-  // - Khi đúng 20:00 Thứ 7: bookingWindow.targetWeek chuyển sang tuần tiếp theo, lúc này mới chính thức mở và hiển thị các ca của tuần tiếp theo.
+  // 1. Tính toán 2 tuần liền kề: Tuần Hiện Tại & Tuần Kế Tiếp
+  const currentWeekInfo = useMemo(() => getWeekInfoFromDate(currentTime), [currentTime]);
+  const nextWeekInfo = useMemo(() => getNextWeekInfo(currentWeekInfo), [currentWeekInfo]);
+
+  // Thống kê số ca học thực tế trong từng tuần để tự động nhận diện tuần mở ca
+  const currentWeekSlots = useMemo(() => {
+    return slots.filter((s) => s.date >= currentWeekInfo.startDateStr && s.date <= currentWeekInfo.endDateStr);
+  }, [slots, currentWeekInfo]);
+
+  const nextWeekSlots = useMemo(() => {
+    return slots.filter((s) => s.date >= nextWeekInfo.startDateStr && s.date <= nextWeekInfo.endDateStr);
+  }, [slots, nextWeekInfo]);
+
+  const currentWeekAvailableCount = useMemo(() => {
+    return currentWeekSlots.filter((s) => s.status === 'available').length;
+  }, [currentWeekSlots]);
+
+  const nextWeekAvailableCount = useMemo(() => {
+    return nextWeekSlots.filter((s) => s.status === 'available').length;
+  }, [nextWeekSlots]);
+
+  // Tab tuần học viên đang chọn xem: 'auto' | 'current' | 'next'
+  const [selectedWeekTab, setSelectedWeekTab] = useState<'auto' | 'current' | 'next'>('auto');
+
+  // Xác định tuần mục tiêu hiển thị (Ưu tiên tuần mở ca, tự động điều chỉnh nếu WebView Zalo trễ cấu hình)
+  const activeTargetWeek: WeekInfo = useMemo(() => {
+    if (selectedWeekTab === 'next') return nextWeekInfo;
+    if (selectedWeekTab === 'current') return currentWeekInfo;
+
+    // Chế độ 'auto':
+    // 1. Nếu cấu hình giáo viên đã đặt mở tuần sau
+    if (bookingConfig.mode === 'manual_open_next') return nextWeekInfo;
+    if (bookingConfig.mode === 'manual_open_current') return currentWeekInfo;
+
+    // 2. Nếu bookingWindow đang chỉ định tuần sau (ví dụ đã qua 20:00 Thứ 7)
+    if (bookingWindow.targetWeek.weekNumber === nextWeekInfo.weekNumber) {
+      return nextWeekInfo;
+    }
+
+    // 3. TỰ ĐỘNG THÔNG MINH CHO TRÌNH DUYỆT ZALO / WEBVIEW:
+    // Nếu giáo viên đã mở ca học cho tuần sau (nextWeekAvailableCount > 0),
+    // mà tuần hiện tại đã hết ca trống hoặc đang vào cuối tuần:
+    const dayOfWeek = currentTime.getDay(); // 5 = Thứ 6, 6 = Thứ 7, 0 = CN
+    const isWeekendApproaching = dayOfWeek === 5 || dayOfWeek === 6 || dayOfWeek === 0;
+    if (nextWeekAvailableCount > 0 && (currentWeekAvailableCount === 0 || isWeekendApproaching)) {
+      return nextWeekInfo;
+    }
+
+    return bookingWindow.targetWeek;
+  }, [
+    selectedWeekTab,
+    nextWeekInfo,
+    currentWeekInfo,
+    bookingConfig.mode,
+    bookingWindow.targetWeek,
+    nextWeekAvailableCount,
+    currentWeekAvailableCount,
+    currentTime,
+  ]);
+
+  // Trạng thái làm mới thủ công từ máy chủ
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleManualRefresh = async () => {
+    if (!tutorId || isRefreshing) return;
+    setIsRefreshing(true);
+    soundEffects.playClick();
+    try {
+      const [freshCfg, freshSlots] = await Promise.all([
+        fetchBookingConfigFromServer(tutorId),
+        fetchTimeSlotsFromServer(tutorId),
+      ]);
+      if (freshCfg) {
+        setBookingConfig(freshCfg);
+      }
+      if (freshSlots && freshSlots.length >= 0) {
+        setSlots(freshSlots);
+      }
+      soundEffects.playSuccess();
+      setSuccessMessage('Đã đồng bộ dữ liệu lịch học mới nhất từ máy chủ!');
+    } catch (e) {
+      console.warn('Lỗi khi làm mới dữ liệu:', e);
+      setErrorMessage('Không thể tải lại lịch từ máy chủ. Vui lòng kiểm tra kết nối mạng!');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  // Lọc danh sách slots theo tuần đăng ký mục tiêu
   const targetWeekSlots = useMemo(() => {
-    // Nếu cổng đang đóng / trong giai đoạn chuyển giao chốt lịch (19:30 - 20:00 Thứ 7)
-    if (!bookingWindow.isOpen) {
+    // Nếu giáo viên đóng thủ công toàn bộ hệ thống
+    if (bookingConfig.mode === 'manual_closed') {
       return [];
     }
 
     return slots.filter((slot) => {
-      // Chỉ hiển thị ca học CHÍNH XÁC trong tuần mục tiêu đang mở:
       return (
-        slot.date >= bookingWindow.targetWeek.startDateStr &&
-        slot.date <= bookingWindow.targetWeek.endDateStr
+        slot.date >= activeTargetWeek.startDateStr &&
+        slot.date <= activeTargetWeek.endDateStr
       );
     });
   }, [
     slots,
-    bookingWindow.isOpen,
-    bookingWindow.targetWeek.startDateStr,
-    bookingWindow.targetWeek.endDateStr,
+    bookingConfig.mode,
+    activeTargetWeek.startDateStr,
+    activeTargetWeek.endDateStr,
   ]);
 
   // Thống kê cá nhân trong tuần mục tiêu
@@ -285,22 +371,22 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
     if (actionSlotId) return;
 
     // Kiểm tra tính hợp lệ của thời gian mở đăng ký
-    if (!bookingWindow.isOpen) {
+    if (bookingConfig.mode === 'manual_closed') {
       soundEffects.playWrong();
       setErrorMessage(
-        'Cổng đăng ký đang tạm đóng để chốt và tổng hợp lịch. Lịch tuần tiếp theo sẽ chính thức mở vào lúc 20:00 Thứ 7!'
+        'Cổng đăng ký đang tạm đóng để điều chỉnh lịch. Vui lòng liên hệ giáo viên hoặc thử lại sau!'
       );
       return;
     }
 
-    // Kiểm tra ca học có đúng trong tuần mục tiêu đang mở hay không
+    // Kiểm tra ca học có đúng trong tuần mục tiêu đang hiển thị hay không
     if (
-      slot.date < bookingWindow.targetWeek.startDateStr ||
-      slot.date > bookingWindow.targetWeek.endDateStr
+      slot.date < activeTargetWeek.startDateStr ||
+      slot.date > activeTargetWeek.endDateStr
     ) {
       soundEffects.playWrong();
       setErrorMessage(
-        `Ca học ngày ${formatVietnameseDate(slot.date)} chưa tới thời gian đăng ký. Lịch tuần này chỉ mở đăng ký từ 20:00 Thứ 7!`
+        `Ca học ngày ${formatVietnameseDate(slot.date)} không nằm trong ${activeTargetWeek.label}. Vui lòng chuyển tab sang tuần tương ứng để đăng ký!`
       );
       return;
     }
@@ -512,13 +598,13 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
 
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/90 border border-slate-200 text-slate-700 text-[11px] font-bold shadow-xs">
                 <CalendarRange className="w-3 h-3 text-slate-500" />
-                <span>{bookingWindow.targetWeek.label}</span>
+                <span>{activeTargetWeek.label}</span>
               </span>
             </div>
 
             <h3 className="text-base sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-1.5">
               <CalendarCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
-              <span>Tuần {bookingWindow.targetWeek.weekNumber}</span>
+              <span>Tuần {activeTargetWeek.weekNumber}</span>
             </h3>
 
             <p className="text-xs sm:text-sm text-slate-600 font-medium max-w-xl leading-relaxed">
@@ -550,6 +636,86 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
             </span>
           </div>
         </div>
+      </div>
+
+      {/* THANH CHỌN TUẦN ĐĂNG KÝ VÀ NÚT LÀM MỚI DỮ LIỆU TRỰC TIẾP TỪ SERVER */}
+      <div className="bg-white/95 backdrop-blur-xs rounded-xl sm:rounded-2xl p-3 sm:p-4 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs font-black uppercase tracking-wider text-slate-500 mr-1 flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-indigo-600" />
+            <span>Chọn Tuần:</span>
+          </span>
+
+          {/* Nút Tuần Này */}
+          <button
+            type="button"
+            onClick={() => {
+              soundEffects.playClick();
+              setSelectedWeekTab('current');
+            }}
+            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer border ${
+              activeTargetWeek.weekNumber === currentWeekInfo.weekNumber
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+            }`}
+          >
+            <span>Tuần {currentWeekInfo.weekNumber} (Hiện tại)</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                activeTargetWeek.weekNumber === currentWeekInfo.weekNumber
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-200 text-slate-600'
+              }`}
+            >
+              {currentWeekAvailableCount} ca trống
+            </span>
+          </button>
+
+          {/* Nút Tuần Sau */}
+          <button
+            type="button"
+            onClick={() => {
+              soundEffects.playClick();
+              setSelectedWeekTab('next');
+            }}
+            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer border relative ${
+              activeTargetWeek.weekNumber === nextWeekInfo.weekNumber
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+            }`}
+          >
+            <span>Tuần {nextWeekInfo.weekNumber} (Tuần sau)</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                activeTargetWeek.weekNumber === nextWeekInfo.weekNumber
+                  ? 'bg-white/20 text-white'
+                  : nextWeekAvailableCount > 0
+                  ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
+                  : 'bg-slate-200 text-slate-600'
+              }`}
+            >
+              {nextWeekAvailableCount} ca trống
+            </span>
+            {nextWeekAvailableCount > 0 && activeTargetWeek.weekNumber !== nextWeekInfo.weekNumber && (
+              <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Nút Làm Mới Trực Tiếp Từ Máy Chủ */}
+        <button
+          type="button"
+          disabled={isRefreshing}
+          onClick={handleManualRefresh}
+          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer border border-slate-200 shrink-0 self-stretch sm:self-auto active:scale-95 disabled:opacity-60"
+          title="Tải lại dữ liệu mới nhất trực tiếp từ máy chủ (bỏ qua bộ nhớ đệm WebView Zalo)"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-indigo-600' : 'text-slate-600'}`} />
+          <span>{isRefreshing ? 'Đang tải lại...' : 'Làm mới lịch từ máy chủ'}</span>
+        </button>
       </div>
 
       {/* Bảng Hướng Dẫn & Chú Giải Màu Sắc Đồng Bộ Google Calendar */}
@@ -895,7 +1061,7 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
                 Bảng Lịch Tuần (Thứ 2 ➔ Chủ Nhật)
               </span>
               <span className="text-xs font-bold text-slate-500">
-                {bookingWindow.targetWeek.label}
+                {activeTargetWeek.label}
               </span>
             </div>
             <span className="text-xs font-medium text-slate-400 italic">
@@ -904,7 +1070,7 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1850px]:grid-cols-7 gap-4 items-start">
-            {bookingWindow.targetWeek.days.map((day) => {
+            {activeTargetWeek.days.map((day) => {
               const daySlots = filteredSlots
                 .filter((s) => s.date === day.dateStr)
                 .sort((a, b) => a.startTime.localeCompare(b.startTime));

@@ -17,6 +17,9 @@ import {
   setDoc,
   addDoc,
   getDocs,
+  getDoc,
+  getDocFromServer,
+  getDocsFromServer,
   Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -555,21 +558,62 @@ export async function deleteTimeSlot(slotId: string): Promise<void> {
 }
 
 /**
- * Lắng nghe toàn bộ danh sách slot của giáo viên theo thời gian thực (Real-time onSnapshot)
+ * Tải trực tiếp danh sách ca học từ Firestore Server qua HTTP (bỏ qua cache IndexedDB của WebView/Zalo)
+ */
+export async function fetchTimeSlotsFromServer(tutorId: string): Promise<TimeSlot[]> {
+  const cleanTutorId = tutorId?.trim();
+  if (!cleanTutorId) return [];
+
+  const q = query(
+    collection(db, TIME_SLOTS_COLLECTION),
+    where('tutorId', '==', cleanTutorId)
+  );
+
+  try {
+    const snapshot = await getDocsFromServer(q).catch(() => getDocs(q));
+    const slots: TimeSlot[] = [];
+    snapshot.forEach((docSnap) => {
+      slots.push({ id: docSnap.id, ...(docSnap.data() as Omit<TimeSlot, 'id'>) });
+    });
+
+    slots.sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return a.startTime.localeCompare(b.startTime);
+    });
+
+    return slots;
+  } catch (err) {
+    console.warn('[BookingService] fetchTimeSlotsFromServer warning:', err);
+    return [];
+  }
+}
+
+/**
+ * Lắng nghe toàn bộ danh sách slot của giáo viên theo thời gian thực (Real-time onSnapshot + Server HTTP Fallback)
  */
 export function subscribeTimeSlotsByTutor(
   tutorId: string,
   onData: (slots: TimeSlot[]) => void,
   onError?: (error: Error) => void
 ): Unsubscribe {
-  if (!tutorId) {
+  const cleanTutorId = tutorId?.trim();
+  if (!cleanTutorId) {
     onData([]);
     return () => {};
   }
 
+  // Luôn chủ động fetch một lần trực tiếp từ server để vượt qua lỗi cache WebView Zalo
+  fetchTimeSlotsFromServer(cleanTutorId)
+    .then((serverSlots) => {
+      if (serverSlots && serverSlots.length > 0) {
+        onData(serverSlots);
+      }
+    })
+    .catch(() => {});
+
   const q = query(
     collection(db, TIME_SLOTS_COLLECTION),
-    where('tutorId', '==', tutorId)
+    where('tutorId', '==', cleanTutorId)
   );
 
   return onSnapshot(
@@ -736,7 +780,60 @@ export async function cleanupWeekSlots(
 }
 
 /**
- * Lắng nghe cấu hình hệ thống đăng ký của giáo viên theo thời gian thực (Real-time onSnapshot + Cross-tab sync)
+ * Lấy trực tiếp cấu hình đặt lịch từ Firestore Server qua HTTP (bỏ qua cache IndexedDB của WebView Zalo/Safari)
+ */
+export async function fetchBookingConfigFromServer(tutorId: string): Promise<BookingSystemConfig | null> {
+  const cleanTutorId = tutorId?.trim();
+  if (!cleanTutorId) return null;
+
+  const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
+  const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
+
+  let bestConfig: BookingSystemConfig | null = null;
+
+  const consider = (data: any) => {
+    if (!data) return;
+    const cfg: BookingSystemConfig = {
+      ...DEFAULT_BOOKING_SYSTEM_CONFIG,
+      ...data,
+      tutorId: cleanTutorId,
+    };
+    if (!bestConfig) {
+      bestConfig = cfg;
+    } else {
+      const bestScore = (bestConfig.mode && bestConfig.mode !== 'auto' ? 10000000000000 : 0) + (bestConfig.updatedAt || 0);
+      const newScore = (cfg.mode && cfg.mode !== 'auto' ? 10000000000000 : 0) + (cfg.updatedAt || 0);
+      if (newScore >= bestScore) {
+        bestConfig = cfg;
+      }
+    }
+  };
+
+  try {
+    const snap1 = await getDocFromServer(docRef1).catch(() => getDoc(docRef1));
+    if (snap1.exists()) {
+      consider(snap1.data());
+    }
+  } catch {}
+
+  try {
+    const snap2 = await getDocFromServer(docRef2).catch(() => getDoc(docRef2));
+    if (snap2.exists()) {
+      consider(snap2.data());
+    }
+  } catch {}
+
+  if (bestConfig) {
+    try {
+      localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(bestConfig));
+    } catch {}
+  }
+
+  return bestConfig;
+}
+
+/**
+ * Lắng nghe cấu hình hệ thống đăng ký của giáo viên theo thời gian thực (Real-time onSnapshot + Server HTTP Fallback + Cross-tab sync)
  * Đồng bộ ngay lập tức giữa Dashboard của Giáo viên, Giả lập giao diện, và Cổng Học Viên chính thức.
  */
 export function subscribeBookingSystemConfig(
@@ -751,11 +848,13 @@ export function subscribeBookingSystemConfig(
   }
 
   let latestTimestamp = 0;
+  let activeConfig: BookingSystemConfig = { ...DEFAULT_BOOKING_SYSTEM_CONFIG, tutorId: cleanTutorId };
 
-  const emitConfig = (cfg: BookingSystemConfig) => {
+  const emitConfig = (cfg: BookingSystemConfig, forceServerUpdate = false) => {
     const ts = cfg.updatedAt || 0;
-    if (ts >= latestTimestamp) {
-      latestTimestamp = ts;
+    if (forceServerUpdate || ts >= latestTimestamp || (cfg.mode && cfg.mode !== 'auto')) {
+      latestTimestamp = Math.max(latestTimestamp, ts);
+      activeConfig = cfg;
       onData(cfg);
     }
   };
@@ -771,12 +870,21 @@ export function subscribeBookingSystemConfig(
     console.warn('[BookingService] Error reading cached booking config:', e);
   }
 
-  // 2. Lắng nghe CustomEvent và Storage event cùng tab / khác tab ngay lập tức
+  // 2. Gọi HTTP trực tiếp từ server để bypass hoàn toàn cache offline / WebView Zalo
+  fetchBookingConfigFromServer(cleanTutorId)
+    .then((serverCfg) => {
+      if (serverCfg) {
+        emitConfig(serverCfg, true);
+      }
+    })
+    .catch(() => {});
+
+  // 3. Lắng nghe CustomEvent và Storage event cùng tab / khác tab ngay lập tức
   const handleCustomEvent = (e: Event) => {
     try {
       const detail = (e as CustomEvent).detail;
       if (detail && detail.tutorId === cleanTutorId) {
-        emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...detail, tutorId: cleanTutorId });
+        emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...detail, tutorId: cleanTutorId }, true);
       }
     } catch {}
   };
@@ -800,61 +908,48 @@ export function subscribeBookingSystemConfig(
       broadcastChannel = new BroadcastChannel('tutorflow_booking_channel');
       broadcastChannel.onmessage = (event) => {
         if (event.data && event.data.tutorId === cleanTutorId) {
-          emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...event.data, tutorId: cleanTutorId });
+          emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...event.data, tutorId: cleanTutorId }, true);
         }
       };
     }
   } catch {}
 
-  // 3. Lắng nghe Firestore Real-time trên collection chính: booking_configs
+  // 4. Lắng nghe song song cả 2 collection docRef1 (booking_configs) và docRef2 (users/settings)
   const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
-  let unsub2: (() => void) | null = null;
+  const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
+
+  let snapData1: BookingSystemConfig | null = null;
+  let snapData2: BookingSystemConfig | null = null;
+
+  const reconcileSnaps = () => {
+    let chosen: BookingSystemConfig | null = null;
+    if (snapData1 && snapData2) {
+      const score1 = (snapData1.mode && snapData1.mode !== 'auto' ? 10000000000000 : 0) + (snapData1.updatedAt || 0);
+      const score2 = (snapData2.mode && snapData2.mode !== 'auto' ? 10000000000000 : 0) + (snapData2.updatedAt || 0);
+      chosen = score1 >= score2 ? snapData1 : snapData2;
+    } else {
+      chosen = snapData1 || snapData2;
+    }
+
+    if (chosen) {
+      try {
+        localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(chosen));
+      } catch {}
+      emitConfig(chosen, true);
+    }
+  };
 
   const unsub1 = onSnapshot(
     docRef1,
     (docSnap) => {
       if (docSnap.exists()) {
         const remoteData = docSnap.data() as BookingSystemConfig;
-        const merged: BookingSystemConfig = {
+        snapData1 = {
           ...DEFAULT_BOOKING_SYSTEM_CONFIG,
           ...remoteData,
           tutorId: cleanTutorId,
         };
-        try {
-          localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(merged));
-        } catch {}
-        latestTimestamp = Math.max(latestTimestamp, remoteData.updatedAt || Date.now());
-        onData(merged);
-
-        // Hủy listener phụ nếu doc chính đã tồn tại
-        if (unsub2) {
-          try { unsub2(); } catch {}
-          unsub2 = null;
-        }
-      } else if (!unsub2) {
-        // Fallback sang doc phụ nếu doc chính chưa khởi tạo
-        try {
-          const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
-          unsub2 = onSnapshot(
-            docRef2,
-            (docSnap2) => {
-              if (docSnap2.exists()) {
-                const remoteData = docSnap2.data() as BookingSystemConfig;
-                const merged: BookingSystemConfig = {
-                  ...DEFAULT_BOOKING_SYSTEM_CONFIG,
-                  ...remoteData,
-                  tutorId: cleanTutorId,
-                };
-                try {
-                  localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(merged));
-                } catch {}
-                latestTimestamp = Math.max(latestTimestamp, remoteData.updatedAt || Date.now());
-                onData(merged);
-              }
-            },
-            () => {}
-          );
-        } catch {}
+        reconcileSnaps();
       }
     },
     (err) => {
@@ -862,6 +957,25 @@ export function subscribeBookingSystemConfig(
       if (onError) onError(err);
     }
   );
+
+  let unsub2: (() => void) | null = null;
+  try {
+    unsub2 = onSnapshot(
+      docRef2,
+      (docSnap2) => {
+        if (docSnap2.exists()) {
+          const remoteData = docSnap2.data() as BookingSystemConfig;
+          snapData2 = {
+            ...DEFAULT_BOOKING_SYSTEM_CONFIG,
+            ...remoteData,
+            tutorId: cleanTutorId,
+          };
+          reconcileSnaps();
+        }
+      },
+      () => {}
+    );
+  } catch {}
 
   return () => {
     window.removeEventListener('tutorflow_booking_config_update', handleCustomEvent);
