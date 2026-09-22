@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Calendar,
   Clock,
@@ -461,6 +461,34 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
   const viewingWeekSlots = useMemo(() => {
     return slots.filter((s) => isDateInWeek(s.date, viewingWeek));
   }, [slots, viewingWeek]);
+
+  // Slots của tuần hiện tại (Tuần 39)
+  const currentWeekSlots = useMemo(() => {
+    return slots.filter((s) => isDateInWeek(s.date, currentWeek));
+  }, [slots, currentWeek]);
+
+  // Slots của tuần sau (Tuần 40)
+  const nextWeekSlots = useMemo(() => {
+    return slots.filter((s) => isDateInWeek(s.date, nextWeek));
+  }, [slots, nextWeek]);
+
+  // Tổng số ca đã có học viên đăng ký trên tất cả các tuần
+  const totalBookedAllWeeks = useMemo(() => {
+    return slots.filter((s) => s.status === 'booked').length;
+  }, [slots]);
+
+  // Tự động nhận diện tuần có dữ liệu khi mở ứng dụng:
+  // Nếu tuần hiện tại chưa có ca nào, nhưng tuần sau đã có ca, tự động điều hướng sang tuần sau để người dùng thấy ngay ca học
+  const hasAutoSwitchedToWeekWithSlotsRef = useRef(false);
+  useEffect(() => {
+    if (hasAutoSwitchedToWeekWithSlotsRef.current || slots.length === 0) return;
+    hasAutoSwitchedToWeekWithSlotsRef.current = true;
+    const curCount = slots.filter((s) => isDateInWeek(s.date, currentWeek)).length;
+    const nxtCount = slots.filter((s) => isDateInWeek(s.date, nextWeek)).length;
+    if (curCount === 0 && nxtCount > 0) {
+      setSelectedWeekDate(new Date(nextWeek.startDate));
+    }
+  }, [slots, currentWeek, nextWeek]);
 
   // Thống kê nhanh (Tính theo tuần đang xem nếu đang bật lọc tuần)
   const stats = useMemo(() => {
@@ -998,13 +1026,24 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
             <button
               type="button"
               onClick={handleGoToCurrentWeek}
-              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-xs font-black transition-all border ${
+              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-xs font-black transition-all border flex items-center gap-1.5 ${
                 viewingWeek.weekNumber === currentWeek.weekNumber
                   ? 'bg-teal-700 text-white border-teal-800 shadow-xs'
                   : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
               }`}
             >
-              Tuần này (T{currentWeek.weekNumber})
+              <span>Tuần này (T{currentWeek.weekNumber})</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  viewingWeek.weekNumber === currentWeek.weekNumber
+                    ? 'bg-white/20 text-white'
+                    : currentWeekSlots.length > 0
+                    ? 'bg-teal-100 text-teal-800'
+                    : 'bg-slate-100 text-slate-500'
+                }`}
+              >
+                {currentWeekSlots.length} ca
+              </span>
             </button>
 
             <button
@@ -1015,13 +1054,24 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
                 d.setDate(d.getDate() + 7);
                 setSelectedWeekDate(d);
               }}
-              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-xs font-black transition-all border ${
+              className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-xs font-black transition-all border flex items-center gap-1.5 ${
                 viewingWeek.weekNumber === nextWeek.weekNumber
                   ? 'bg-indigo-700 text-white border-indigo-800 shadow-xs'
                   : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
               }`}
             >
-              Tuần sau (T{nextWeek.weekNumber})
+              <span>Tuần sau (T{nextWeek.weekNumber})</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  viewingWeek.weekNumber === nextWeek.weekNumber
+                    ? 'bg-white/20 text-white'
+                    : nextWeekSlots.length > 0
+                    ? 'bg-indigo-100 text-indigo-800 font-black'
+                    : 'bg-slate-100 text-slate-500'
+                }`}
+              >
+                {nextWeekSlots.length} ca
+              </span>
             </button>
 
             <button
@@ -1035,8 +1085,57 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
           </div>
         </div>
 
+        {/* Banner thông báo khi tuần đang xem chưa có ca nhưng tuần khác có ca */}
+        {slots.length > 0 && viewingWeekSlots.length === 0 && (
+          <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300/80 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-950 shadow-xs">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <AlertCircle className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="font-black text-xs sm:text-sm text-amber-900">
+                  Tuần {viewingWeek.weekNumber} ({viewingWeek.startDateStr} - {viewingWeek.endDateStr}) chưa có ca nào
+                </div>
+                <div className="text-[11px] sm:text-xs text-amber-800 mt-0.5">
+                  Dữ liệu của bạn được bảo vệ an toàn! Hệ thống ghi nhận bạn đang có <span className="font-black text-amber-950 underline">{slots.length} ca dạy</span> ở các tuần khác
+                  {nextWeekSlots.length > 0 ? ` (trong đó có ${nextWeekSlots.length} ca tại Tuần ${nextWeek.weekNumber})` : ''}.
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {nextWeekSlots.length > 0 && viewingWeek.weekNumber !== nextWeek.weekNumber && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEffects.playClick();
+                    const d = new Date(currentWeek.startDate);
+                    d.setDate(d.getDate() + 7);
+                    setSelectedWeekDate(d);
+                  }}
+                  className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Xem Tuần {nextWeek.weekNumber} ({nextWeekSlots.length} ca) ngay →</span>
+                </button>
+              )}
+              {filterByViewingWeek && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEffects.playClick();
+                    setFilterByViewingWeek(false);
+                  }}
+                  className="px-3 py-2 bg-white hover:bg-slate-100 active:scale-95 text-slate-800 border border-slate-300 font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
+                >
+                  Xem tất cả ({slots.length} ca)
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Banner thông báo khi đang mở tuần sau nhưng đang xem tuần khác */}
-        {bookingConfig.mode === 'manual_open_next' && viewingWeek.weekNumber !== nextWeek.weekNumber && (
+        {bookingConfig.mode === 'manual_open_next' && viewingWeek.weekNumber !== nextWeek.weekNumber && viewingWeekSlots.length > 0 && (
           <div className="bg-amber-50 border-2 border-amber-200 border-b-4 border-b-amber-300 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-900">
             <div className="flex items-center gap-2.5">
               <Sparkles className="w-5 h-5 text-amber-600 shrink-0" />
@@ -1112,7 +1211,12 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
 
           {/* Toggle Lọc theo tuần đang xem */}
           <label className="flex items-center justify-between sm:justify-start gap-2 cursor-pointer bg-slate-50 hover:bg-slate-100 px-3 py-2 rounded-xl border border-slate-200 transition-colors w-full sm:w-auto text-xs font-bold text-slate-700">
-            <span>Chỉ xem Tuần {viewingWeek.weekNumber} ({viewingWeekSlots.length} ca)</span>
+            <span>
+              Chỉ xem Tuần {viewingWeek.weekNumber} ({viewingWeekSlots.length} ca)
+              {slots.length > viewingWeekSlots.length && (
+                <span className="text-slate-400 font-normal ml-1">/ Tổng {slots.length} ca</span>
+              )}
+            </span>
             <input
               type="checkbox"
               checked={filterByViewingWeek}
@@ -1136,8 +1240,26 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
               <Calendar className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
           </div>
-          <div className="mt-2 sm:mt-3 text-xl sm:text-3xl font-black text-slate-900 tracking-tight">{stats.total}</div>
-          <p className="hidden sm:block text-xs text-slate-400 mt-1 font-medium">Tất cả ca dạy</p>
+          <div className="mt-2 sm:mt-3 text-xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-baseline gap-1.5">
+            <span>{stats.total}</span>
+            {filterByViewingWeek && slots.length > viewingWeekSlots.length && (
+              <span className="text-xs font-bold text-slate-400">/ {slots.length} ca</span>
+            )}
+          </div>
+          <p className="text-xs text-slate-400 mt-1 font-medium">
+            {filterByViewingWeek ? `Ca trong Tuần ${viewingWeek.weekNumber}` : 'Tất cả ca dạy'}
+            {filterByViewingWeek && slots.length > viewingWeekSlots.length && (
+              <span
+                onClick={() => {
+                  soundEffects.playClick();
+                  setFilterByViewingWeek(false);
+                }}
+                className="text-teal-600 hover:underline cursor-pointer block font-bold mt-0.5"
+              >
+                (Bấm xem tất cả {slots.length} ca)
+              </span>
+            )}
+          </p>
         </div>
 
         {/* Card 2: Còn trống */}
@@ -1161,7 +1283,14 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
             </div>
           </div>
           <div className="mt-2 sm:mt-3 text-xl sm:text-3xl font-black text-indigo-600 tracking-tight">{stats.booked}</div>
-          <p className="hidden sm:block text-xs text-indigo-600/70 mt-1 font-medium">Đã có học viên</p>
+          <p className="text-xs text-indigo-600/70 mt-1 font-medium">
+            Đã có học viên
+            {totalBookedAllWeeks > stats.booked && (
+              <span className="text-indigo-700 font-bold block mt-0.5">
+                (Tổng {totalBookedAllWeeks} ca các tuần)
+              </span>
+            )}
+          </p>
         </div>
 
         {/* Card 4: Tỷ lệ lấp đầy */}
@@ -2006,22 +2135,58 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
             <p className="text-sm font-bold">Đang tải danh sách lịch học thời gian thực...</p>
           </div>
         ) : filteredSlots.length === 0 ? (
-          <div className="py-16 text-center border-2 border-dashed border-slate-200 rounded-[24px] p-6">
-            <Calendar className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-base font-black text-slate-700">Chưa có khung giờ nào phù hợp</h3>
-            <p className="text-slate-500 text-xs sm:text-sm mt-1 max-w-md mx-auto">
-              Hãy bấm "Tạo Hàng Loạt Nhanh" để áp dụng các ca Thứ 2-6 và Thứ 7-CN mặc định cho học viên vào đăng ký.
+          <div className={`py-14 text-center border-2 border-dashed rounded-[24px] p-6 space-y-3 ${
+            slots.length > 0 ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200 bg-slate-50/50'
+          }`}>
+            <Calendar className={`w-12 h-12 mx-auto ${slots.length > 0 ? 'text-amber-500' : 'text-slate-300'}`} />
+            <h3 className="text-base font-black text-slate-800">
+              {slots.length > 0
+                ? `Không có ca nào trong Tuần ${viewingWeek.weekNumber}`
+                : 'Chưa có khung giờ dạy nào trong hệ thống'}
+            </h3>
+            <p className="text-slate-600 text-xs sm:text-sm max-w-md mx-auto">
+              {slots.length > 0 ? (
+                <>
+                  Dữ liệu của bạn được bảo vệ an toàn! Bạn hiện đang có <strong className="text-indigo-700 font-bold">{slots.length} ca dạy</strong> ở các tuần khác
+                  {nextWeekSlots.length > 0 ? ` (Tuần ${nextWeek.weekNumber} có ${nextWeekSlots.length} ca)` : ''}.
+                </>
+              ) : (
+                `Hãy bấm "Lên mẫu Tuần ${viewingWeek.weekNumber}" bên dưới để hệ thống tự động sinh 24 ca dạy mẫu cho học viên đăng ký.`
+              )}
             </p>
-            <div className="mt-4 flex items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              {nextWeekSlots.length > 0 && viewingWeek.weekNumber !== nextWeek.weekNumber && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEffects.playClick();
+                    const d = new Date(currentWeek.startDate);
+                    d.setDate(d.getDate() + 7);
+                    setSelectedWeekDate(d);
+                  }}
+                  className="px-4 py-2.5 rounded-xl text-xs font-black text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  <Calendar className="w-3.5 h-3.5" /> Chuyển sang Tuần {nextWeek.weekNumber} ({nextWeekSlots.length} ca)
+                </button>
+              )}
+              {filterByViewingWeek && slots.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEffects.playClick();
+                    setFilterByViewingWeek(false);
+                  }}
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 active:scale-95 transition-all cursor-pointer shadow-xs"
+                >
+                  Xem tất cả các tuần ({slots.length} ca)
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => {
-                  soundEffects.playClick();
-                  setActiveTab('create-batch');
-                }}
-                className="px-4 py-2.5 rounded-xl text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 transition-colors flex items-center gap-1.5 border-b-2 border-emerald-800 cursor-pointer"
+                onClick={handleAutoScheduleViewingWeek}
+                className="px-4 py-2.5 rounded-xl text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" /> Mở nhanh khung giờ
+                <Sparkles className="w-3.5 h-3.5" /> Lên mẫu Tuần {viewingWeek.weekNumber} ngay (1 Click)
               </button>
             </div>
           </div>

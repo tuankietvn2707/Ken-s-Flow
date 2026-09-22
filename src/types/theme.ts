@@ -8,4 +8,10 @@ export interface ThemeSettings {
   enableFireworks?: boolean;
   christmasSubStyle?: ChristmasSubStyle;
   enableSnowfall?: boolean;
+  // Christmas Background Music Settings
+  enableChristmasMusic?: boolean;
+  christmasMusicVolume?: number; // 0 to 1, default 0.35
+  christmasMusicTrack?: 'jingle-bells' | 'we-wish-you' | 'silent-night' | 'custom';
+  customChristmasMusicName?: string;
+  customChristmasMusicData?: string; // base64 or audio URL
 }

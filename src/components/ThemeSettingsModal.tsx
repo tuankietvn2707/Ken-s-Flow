@@ -1,9 +1,10 @@
 import { createPortal } from 'react-dom';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Palette, Sparkles, Check, ToggleLeft, ToggleRight, FolderHeart, Star, ShieldCheck, Sun, Layers, ArrowRight, Snowflake, Trees, Gift } from 'lucide-react';
+import { X, Palette, Sparkles, Check, ToggleLeft, ToggleRight, FolderHeart, Star, ShieldCheck, Sun, Layers, ArrowRight, Snowflake, Trees, Gift, Music, Volume2, VolumeX, Play, Pause, Upload, Trash2 } from 'lucide-react';
 import { SharpStar } from './dashboard/NationalDayThemeBanner';
 import { ThemeSettings, NationalDaySubStyle, ChristmasSubStyle } from '../types/theme';
+import { christmasMusic, BuiltInTrackId } from '../utils/christmasMusic';
 import { toast } from 'sonner';
 
 export type { ThemeSettings };
@@ -104,23 +105,144 @@ export function ThemeSettingsModal({
   const handleApplyThemeFromStorage = (themeId: 'national-day' | 'default' | 'tet' | 'christmas') => {
     setThemeSettings(prev => {
       const isNatDay = themeId === 'national-day';
+      const isXmas = themeId === 'christmas';
       const updated: ThemeSettings = {
         ...prev,
         activeThemeId: themeId,
         isNationalDayEnabled: isNatDay,
-        enableSnowfall: themeId === 'christmas' ? (prev.enableSnowfall ?? true) : prev.enableSnowfall
+        enableSnowfall: isXmas ? (prev.enableSnowfall ?? true) : prev.enableSnowfall,
+        enableChristmasMusic: isXmas ? (prev.enableChristmasMusic ?? true) : false
       };
       localStorage.setItem('tutorflow_theme_settings', JSON.stringify(updated));
       
       if (themeId === 'national-day') {
         toast.success('Đã áp dụng Chủ đề Lễ Quốc Khánh 2/9 thành công!');
+        christmasMusic.stop();
       } else if (themeId === 'default') {
         toast.success('Đã áp dụng Giao diện Tiêu chuẩn TutorFlow!');
+        christmasMusic.stop();
       } else if (themeId === 'tet') {
         toast.info('Chủ đề Tết Nguyên Đán đã được chọn vào bộ nhớ tạm!');
+        christmasMusic.stop();
       } else {
         toast.success('Đã áp dụng Chủ đề Giáng Sinh 2026 rực rỡ sắc màu!');
+        if (updated.enableChristmasMusic) {
+          const track = updated.christmasMusicTrack || 'jingle-bells';
+          christmasMusic.setVolume(updated.christmasMusicVolume ?? 0.35);
+          christmasMusic.play(track, updated.customChristmasMusicData);
+        }
       }
+      return updated;
+    });
+  };
+
+  // Music handlers for Christmas Theme
+  const [isPlayingMusic, setIsPlayingMusic] = useState<boolean>(christmasMusic.getIsPlaying());
+
+  React.useEffect(() => {
+    const unsub = christmasMusic.subscribe((playing) => {
+      setIsPlayingMusic(playing);
+    });
+    return unsub;
+  }, []);
+
+  const handleToggleChristmasMusic = () => {
+    setThemeSettings(prev => {
+      const nextVal = !prev.enableChristmasMusic;
+      const updated: ThemeSettings = { ...prev, enableChristmasMusic: nextVal };
+      localStorage.setItem('tutorflow_theme_settings', JSON.stringify(updated));
+      if (nextVal) {
+        const track = updated.christmasMusicTrack || 'jingle-bells';
+        christmasMusic.setVolume(updated.christmasMusicVolume ?? 0.35);
+        christmasMusic.play(track, updated.customChristmasMusicData);
+        toast.success('Đã bật nhạc nền Giáng Sinh (Tự động phát khi vào web)!');
+      } else {
+        christmasMusic.stop();
+        toast.info('Đã tắt nhạc nền Giáng Sinh');
+      }
+      return updated;
+    });
+  };
+
+  const handleChangeTrack = (track: 'jingle-bells' | 'we-wish-you' | 'silent-night' | 'custom') => {
+    setThemeSettings(prev => {
+      const updated: ThemeSettings = { ...prev, christmasMusicTrack: track };
+      localStorage.setItem('tutorflow_theme_settings', JSON.stringify(updated));
+      if (updated.enableChristmasMusic) {
+        christmasMusic.setVolume(updated.christmasMusicVolume ?? 0.35);
+        christmasMusic.play(track, updated.customChristmasMusicData);
+      }
+      toast.success(`Đã chọn bài: ${
+        track === 'jingle-bells' ? 'Jingle Bells' : 
+        track === 'we-wish-you' ? 'We Wish You A Merry Xmas' : 
+        track === 'silent-night' ? 'Silent Night' : 'Nhạc tự tải'
+      }`);
+      return updated;
+    });
+  };
+
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newVol = parseFloat(e.target.value);
+    christmasMusic.setVolume(newVol);
+    setThemeSettings(prev => {
+      const updated = { ...prev, christmasMusicVolume: newVol };
+      localStorage.setItem('tutorflow_theme_settings', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const handleMusicFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('audio/')) {
+      toast.error('Vui lòng chọn tệp âm thanh hợp lệ (MP3, WAV, M4A, OGG...)');
+      return;
+    }
+
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error('Dung lượng tệp tối đa khuyến nghị là 8MB để đảm bảo web luôn tải nhanh mượt');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const base64Audio = event.target?.result as string;
+      setThemeSettings(prev => {
+        const updated: ThemeSettings = {
+          ...prev,
+          christmasMusicTrack: 'custom',
+          customChristmasMusicName: file.name,
+          customChristmasMusicData: base64Audio,
+          enableChristmasMusic: true
+        };
+        try {
+          localStorage.setItem('tutorflow_theme_settings', JSON.stringify(updated));
+        } catch (storageErr) {
+          console.warn('LocalStorage quota limit reached, audio retained in memory', storageErr);
+        }
+        christmasMusic.setVolume(updated.christmasMusicVolume ?? 0.35);
+        christmasMusic.play('custom', base64Audio);
+        toast.success(`Đã lưu tệp nhạc "${file.name}" và bắt đầu phát!`);
+        return updated;
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveCustomAudio = () => {
+    setThemeSettings(prev => {
+      const updated: ThemeSettings = {
+        ...prev,
+        christmasMusicTrack: 'jingle-bells',
+        customChristmasMusicName: undefined,
+        customChristmasMusicData: undefined
+      };
+      localStorage.setItem('tutorflow_theme_settings', JSON.stringify(updated));
+      if (updated.enableChristmasMusic) {
+        christmasMusic.play('jingle-bells');
+      }
+      toast.info('Đã xóa nhạc tự tải, chuyển về bài mặc định Jingle Bells');
       return updated;
     });
   };
@@ -438,6 +560,216 @@ export function ThemeSettingsModal({
                         </div>
                       </button>
                     </div>
+                  </div>
+                )}
+
+                {/* Christmas Background Music & Upload Section */}
+                {isChristmas && (
+                  <div className="p-4 sm:p-5 rounded-2xl border-2 bg-gradient-to-br from-emerald-50/70 via-teal-50/40 to-slate-50 border-emerald-200/80 shadow-xs space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/30 shrink-0 border border-emerald-400">
+                          <Music className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h5 className="font-extrabold text-slate-900 text-xs sm:text-sm">Âm Nhạc Nền Giáng Sinh</h5>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              Tự động phát
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 font-medium mt-0.5">
+                            Giai điệu Giáng sinh du dương, lưu tự động phát khi truy cập web
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleToggleChristmasMusic}
+                        className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-black text-xs border transition-all cursor-pointer shadow-xs shrink-0 ${
+                          themeSettings.enableChristmasMusic !== false
+                            ? 'bg-emerald-600 text-white border-emerald-500 hover:bg-emerald-700'
+                            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        {themeSettings.enableChristmasMusic !== false ? (
+                          <>
+                            <ToggleRight className="w-4 h-4" />
+                            <span>Bật Nhạc</span>
+                          </>
+                        ) : (
+                          <>
+                            <ToggleLeft className="w-4 h-4" />
+                            <span>Tắt</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Track Selection & Volume Slider (when music is active) */}
+                    {themeSettings.enableChristmasMusic !== false && (
+                      <div className="space-y-3 pt-2 border-t border-emerald-200/60">
+                        {/* Track list tabs */}
+                        <div>
+                          <label className="text-[11px] font-black uppercase tracking-wider text-emerald-900 block mb-1.5">
+                            Chọn Giai Điệu Bài Hát:
+                          </label>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {/* Track 1 */}
+                            <button
+                              type="button"
+                              onClick={() => handleChangeTrack('jingle-bells')}
+                              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                                (themeSettings.christmasMusicTrack || 'jingle-bells') === 'jingle-bells'
+                                  ? 'bg-emerald-700 text-white border-emerald-800 shadow-xs'
+                                  : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between w-full mb-1">
+                                <span className="text-xs font-black">🔔 Jingle Bells</span>
+                                {(themeSettings.christmasMusicTrack || 'jingle-bells') === 'jingle-bells' && isPlayingMusic && (
+                                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                                )}
+                              </div>
+                              <span className="text-[10px] opacity-80 line-clamp-1">Hộp nhạc ấm cúng</span>
+                            </button>
+
+                            {/* Track 2 */}
+                            <button
+                              type="button"
+                              onClick={() => handleChangeTrack('we-wish-you')}
+                              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                                themeSettings.christmasMusicTrack === 'we-wish-you'
+                                  ? 'bg-emerald-700 text-white border-emerald-800 shadow-xs'
+                                  : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between w-full mb-1">
+                                <span className="text-xs font-black">🎄 We Wish You</span>
+                                {themeSettings.christmasMusicTrack === 'we-wish-you' && isPlayingMusic && (
+                                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                                )}
+                              </div>
+                              <span className="text-[10px] opacity-80 line-clamp-1">Rộn ràng lễ hội</span>
+                            </button>
+
+                            {/* Track 3 */}
+                            <button
+                              type="button"
+                              onClick={() => handleChangeTrack('silent-night')}
+                              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                                themeSettings.christmasMusicTrack === 'silent-night'
+                                  ? 'bg-emerald-700 text-white border-emerald-800 shadow-xs'
+                                  : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between w-full mb-1">
+                                <span className="text-xs font-black">✨ Silent Night</span>
+                                {themeSettings.christmasMusicTrack === 'silent-night' && isPlayingMusic && (
+                                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                                )}
+                              </div>
+                              <span className="text-[10px] opacity-80 line-clamp-1">Đêm thánh êm đềm</span>
+                            </button>
+
+                            {/* Track 4: Custom Upload */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (themeSettings.customChristmasMusicData) {
+                                  handleChangeTrack('custom');
+                                }
+                              }}
+                              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                                themeSettings.christmasMusicTrack === 'custom'
+                                  ? 'bg-emerald-700 text-white border-emerald-800 shadow-xs'
+                                  : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between w-full mb-1">
+                                <span className="text-xs font-black">🎵 Tự Tải Lên</span>
+                                {themeSettings.christmasMusicTrack === 'custom' && isPlayingMusic && (
+                                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                                )}
+                              </div>
+                              <span className="text-[10px] opacity-80 line-clamp-1">
+                                {themeSettings.customChristmasMusicName ? 'Tệp đã tải' : 'Chưa có file'}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* File Upload Zone */}
+                        <div className="p-3 rounded-xl bg-white border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 overflow-hidden">
+                            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
+                              <Upload className="w-4 h-4" />
+                            </div>
+                            <div className="overflow-hidden">
+                              <p className="text-xs font-bold text-slate-900 truncate">
+                                {themeSettings.customChristmasMusicName ? (
+                                  <span className="text-emerald-700">✓ Đang dùng: {themeSettings.customChristmasMusicName}</span>
+                                ) : (
+                                  'Tải lên tệp nhạc Giáng sinh của bạn (MP3, WAV...)'
+                                )}
+                              </p>
+                              <p className="text-[10px] text-slate-500">
+                                Lưu an toàn trên trình duyệt và tự động phát khi truy cập web
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <label className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer transition-colors shadow-xs flex items-center gap-1.5">
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>{themeSettings.customChristmasMusicName ? 'Đổi tệp' : 'Chọn tệp'}</span>
+                              <input 
+                                type="file" 
+                                accept="audio/*" 
+                                className="hidden" 
+                                onChange={handleMusicFileUpload} 
+                              />
+                            </label>
+
+                            {themeSettings.customChristmasMusicName && (
+                              <button
+                                type="button"
+                                onClick={handleRemoveCustomAudio}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition-colors cursor-pointer"
+                                title="Xóa nhạc tự tải và quay về mặc định"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Volume Slider */}
+                        <div className="flex items-center gap-3 pt-1">
+                          <div className="text-slate-500 shrink-0">
+                            {(themeSettings.christmasMusicVolume ?? 0.35) > 0 ? (
+                              <Volume2 className="w-4 h-4 text-emerald-700" />
+                            ) : (
+                              <VolumeX className="w-4 h-4 text-slate-400" />
+                            )}
+                          </div>
+                          <span className="text-xs font-bold text-slate-700 shrink-0">Âm lượng:</span>
+                          <input
+                            type="range"
+                            min="0"
+                            max="1"
+                            step="0.05"
+                            value={themeSettings.christmasMusicVolume ?? 0.35}
+                            onChange={handleVolumeChange}
+                            className="w-full accent-emerald-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                          />
+                          <span className="text-xs font-mono font-bold text-slate-600 min-w-9 text-right shrink-0">
+                            {Math.round((themeSettings.christmasMusicVolume ?? 0.35) * 100)}%
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 

@@ -215,40 +215,19 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
   // Tab tuần học viên đang chọn xem: 'auto' | 'current' | 'next'
   const [selectedWeekTab, setSelectedWeekTab] = useState<'auto' | 'current' | 'next'>('auto');
 
-  // Xác định tuần mục tiêu hiển thị (Ưu tiên tuần mở ca, tự động điều chỉnh nếu WebView Zalo trễ cấu hình)
+  // Xác định tuần mục tiêu hiển thị (Đồng bộ tuyệt đối với cài đặt của giáo viên và chu kỳ hệ thống)
   const activeTargetWeek: WeekInfo = useMemo(() => {
     if (selectedWeekTab === 'next') return nextWeekInfo;
     if (selectedWeekTab === 'current') return currentWeekInfo;
 
-    // Chế độ 'auto':
-    // 1. Nếu cấu hình giáo viên đã đặt mở tuần sau
-    if (bookingConfig.mode === 'manual_open_next') return nextWeekInfo;
-    if (bookingConfig.mode === 'manual_open_current') return currentWeekInfo;
-
-    // 2. Nếu bookingWindow đang chỉ định tuần sau (ví dụ đã qua 20:00 Thứ 7)
-    if (bookingWindow.targetWeek.weekNumber === nextWeekInfo.weekNumber) {
-      return nextWeekInfo;
-    }
-
-    // 3. TỰ ĐỘNG THÔNG MINH CHO TRÌNH DUYỆT ZALO / WEBVIEW:
-    // Nếu giáo viên đã mở ca học cho tuần sau (nextWeekAvailableCount > 0),
-    // mà tuần hiện tại đã hết ca trống hoặc đang vào cuối tuần:
-    const dayOfWeek = currentTime.getDay(); // 5 = Thứ 6, 6 = Thứ 7, 0 = CN
-    const isWeekendApproaching = dayOfWeek === 5 || dayOfWeek === 6 || dayOfWeek === 0;
-    if (nextWeekAvailableCount > 0 && (currentWeekAvailableCount === 0 || isWeekendApproaching)) {
-      return nextWeekInfo;
-    }
-
+    // Chế độ 'auto' (hoặc theo cấu hình giáo viên):
+    // Tuân thủ chính xác tuần mục tiêu mà bookingWindow đã xác định từ cấu hình giáo viên
     return bookingWindow.targetWeek;
   }, [
     selectedWeekTab,
     nextWeekInfo,
     currentWeekInfo,
-    bookingConfig.mode,
     bookingWindow.targetWeek,
-    nextWeekAvailableCount,
-    currentWeekAvailableCount,
-    currentTime,
   ]);
 
   // Trạng thái làm mới thủ công từ máy chủ
@@ -312,6 +291,18 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
       availableCount: available.length,
     };
   }, [targetWeekSlots, checkIsMyBooking]);
+
+  // Toàn bộ các ca đã đặt của học viên trên mọi tuần (đảm bảo hiển thị đầy đủ, không bao giờ lo bị xoá)
+  const allMyBookedSlots = useMemo(() => {
+    return slots.filter((s) => s.status === 'booked' && checkIsMyBooking(s));
+  }, [slots, checkIsMyBooking]);
+
+  // Ca đã đặt ở các tuần khác ngoài tuần đang xem
+  const otherWeeksMySlots = useMemo(() => {
+    return allMyBookedSlots.filter(
+      (s) => s.date < activeTargetWeek.startDateStr || s.date > activeTargetWeek.endDateStr
+    );
+  }, [allMyBookedSlots, activeTargetWeek]);
 
   // Danh sách các ngày duy nhất có slot trong tuần mục tiêu
   const uniqueDates = useMemo(() => {
@@ -498,6 +489,11 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
             <div>
               <div className="text-[10px] sm:text-[11px] font-bold text-indigo-200 uppercase tracking-wide truncate">Đã chọn</div>
               <div className="text-base sm:text-2xl font-black text-white">{stats.myCount} ca</div>
+              {otherWeeksMySlots.length > 0 && (
+                <div className="text-[10px] font-bold text-indigo-200/90 truncate">
+                  (Tổng {allMyBookedSlots.length} ca các tuần)
+                </div>
+              )}
             </div>
           </div>
 
@@ -1032,11 +1028,33 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
             <Calendar className="w-7 h-7" />
           </div>
           <h3 className="text-base font-bold text-slate-800">Không tìm thấy khung giờ nào phù hợp</h3>
-          <p className="text-slate-500 text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
-            {filterMode === 'my_slots'
-              ? 'Bạn chưa đăng ký ca học nào trong tuần này. Hãy chuyển sang mục "Chỉ ca còn trống" để chọn khung giờ phù hợp nhé!'
-              : 'Hiện chưa có ca học nào theo bộ lọc này. Bạn hãy thử chọn ngày khác hoặc xem tất cả các ca nhé!'}
-          </p>
+          <div className="text-slate-500 text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
+            {filterMode === 'my_slots' ? (
+              otherWeeksMySlots.length > 0 ? (
+                <div className="space-y-3">
+                  <p className="text-slate-700 font-medium">
+                    Bạn chưa có ca học nào trong <strong className="text-slate-900">Tuần {activeTargetWeek.weekNumber}</strong>, nhưng bạn đang có{' '}
+                    <strong className="text-indigo-600 font-black">{otherWeeksMySlots.length} ca học đã đăng ký</strong> an toàn ở tuần khác!
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEffects.playClick();
+                      setSelectedWeekTab(activeTargetWeek.weekNumber === currentWeekInfo.weekNumber ? 'next' : 'current');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer"
+                  >
+                    <span>Xem {otherWeeksMySlots.length} ca ở Tuần {activeTargetWeek.weekNumber === currentWeekInfo.weekNumber ? nextWeekInfo.weekNumber : currentWeekInfo.weekNumber} ngay</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                'Bạn chưa đăng ký ca học nào trong tuần này. Hãy chuyển sang mục "Trống" để chọn khung giờ phù hợp nhé!'
+              )
+            ) : (
+              'Hiện chưa có ca học nào theo bộ lọc này. Bạn hãy thử chọn ngày khác hoặc xem tất cả các ca nhé!'
+            )}
+          </div>
           {(filterMode !== 'all' || selectedDate !== 'all' || timeOfDayFilter !== 'all') && (
             <button
               type="button"

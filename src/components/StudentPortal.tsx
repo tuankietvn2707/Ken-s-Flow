@@ -40,6 +40,10 @@ import { ThemeSettingsModal, ThemeSettings } from './ThemeSettingsModal';
 import { StudentAppUpdateBanner } from './student-portal/StudentAppUpdateBanner';
 import { SharpStar } from './dashboard/NationalDayThemeBanner';
 import Fireworks from './dashboard/Fireworks';
+import Snowfall from './dashboard/Snowfall';
+import ChristmasAtmosphere from './dashboard/ChristmasAtmosphere';
+import ChristmasMusicFloatingWidget from './dashboard/ChristmasMusicFloatingWidget';
+import { christmasMusic } from '../utils/christmasMusic';
 import { subscribeBookingSystemConfig, subscribeTimeSlotsByTutor, isSlotOwnedByStudent } from '../services/bookingService';
 import { getStudentBookingWindow } from '../utils/bookingScheduleUtils';
 import { BookingSystemConfig, DEFAULT_BOOKING_SYSTEM_CONFIG, TimeSlot } from '../types/booking';
@@ -203,6 +207,23 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   }, [themeSettings]);
 
   const isNationalDayActive = themeSettings.isNationalDayEnabled;
+  const isChristmasActive = themeSettings.activeThemeId === 'christmas';
+
+  // Auto-play Christmas background music for Student Portal when enabled
+  useEffect(() => {
+    if (themeSettings.activeThemeId === 'christmas' && themeSettings.enableChristmasMusic !== false) {
+      const track = themeSettings.christmasMusicTrack || 'jingle-bells';
+      christmasMusic.setVolume(themeSettings.christmasMusicVolume ?? 0.35);
+      christmasMusic.play(track, themeSettings.customChristmasMusicData);
+    } else {
+      christmasMusic.stop();
+    }
+  }, [
+    themeSettings.activeThemeId,
+    themeSettings.enableChristmasMusic,
+    themeSettings.christmasMusicTrack,
+    themeSettings.customChristmasMusicData
+  ]);
 
   useEffect(() => {
     if (isInitialPortalTabMount.current) {
@@ -1536,6 +1557,25 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         </>
       )}
 
+      {/* Global Theme Backgrounds for Christmas */}
+      {isChristmasActive && (
+        <>
+          <ChristmasAtmosphere 
+            subStyle={themeSettings.christmasSubStyle || 'forest-pine'} 
+          />
+          {themeSettings.enableSnowfall !== false && (
+            <Snowfall zIndex={40} density={40} />
+          )}
+          {themeSettings.enableChristmasMusic !== false && (
+            <ChristmasMusicFloatingWidget
+              themeSettings={themeSettings}
+              setThemeSettings={setThemeSettings}
+              onOpenSettings={() => setIsThemeSettingsOpen(true)}
+            />
+          )}
+        </>
+      )}
+
       {/* 1. TUTORFLOW PREMIUM HEADER */}
       <header className={`sticky top-0 z-40 px-4 md:px-6 py-3.5 md:py-4 shadow-md pt-safe transition-all ${
         isNationalDayActive 
@@ -2673,12 +2713,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.28.4</span>
+          <span>Version v1.28.8</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.28.4" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.28.8" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

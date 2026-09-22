@@ -14,6 +14,7 @@ import {
   where,
   onSnapshot,
   deleteDoc,
+  deleteField,
   setDoc,
   addDoc,
   getDocs,
@@ -723,15 +724,16 @@ export async function cleanupPastClosedSlots(
 
     snapshot.forEach((docSnap) => {
       const data = docSnap.data() as TimeSlot;
-      // Nếu ngày của ca học trước ngày cutoff (hoặc tuần cũ đã qua)
-      if (data.date && data.date < cutoffDateStr) {
+      // TUYỆT ĐỐI BẢO VỆ LỊCH HỌC VIÊN: Không tự động xóa các ca đã có học viên đăng ký (status === 'booked').
+      // Chỉ dọn dẹp các ca còn trống/chưa có người đăng ký (status === 'available') của các tuần cũ đã qua.
+      if (data.date && data.date < cutoffDateStr && data.status !== 'booked') {
         toDelete.push(deleteDoc(docSnap.ref));
       }
     });
 
     if (toDelete.length > 0) {
       await Promise.all(toDelete);
-      console.log(`[BookingService] Đã tự động dọn dẹp ${toDelete.length} ca học tuần cũ trước ${cutoffDateStr}`);
+      console.log(`[BookingService] Đã dọn dẹp ${toDelete.length} ca trống của tuần cũ trước ${cutoffDateStr} (giữ nguyên toàn bộ ca đã có học viên)`);
     }
 
     return toDelete.length;
@@ -801,8 +803,8 @@ export async function fetchBookingConfigFromServer(tutorId: string): Promise<Boo
     if (!bestConfig) {
       bestConfig = cfg;
     } else {
-      const bestScore = (bestConfig.mode && bestConfig.mode !== 'auto' ? 10000000000000 : 0) + (bestConfig.updatedAt || 0);
-      const newScore = (cfg.mode && cfg.mode !== 'auto' ? 10000000000000 : 0) + (cfg.updatedAt || 0);
+      const bestScore = bestConfig.updatedAt || 0;
+      const newScore = cfg.updatedAt || 0;
       if (newScore >= bestScore) {
         bestConfig = cfg;
       }
@@ -852,7 +854,7 @@ export function subscribeBookingSystemConfig(
 
   const emitConfig = (cfg: BookingSystemConfig, forceServerUpdate = false) => {
     const ts = cfg.updatedAt || 0;
-    if (forceServerUpdate || ts >= latestTimestamp || (cfg.mode && cfg.mode !== 'auto')) {
+    if (forceServerUpdate || ts >= latestTimestamp) {
       latestTimestamp = Math.max(latestTimestamp, ts);
       activeConfig = cfg;
       onData(cfg);
@@ -924,8 +926,8 @@ export function subscribeBookingSystemConfig(
   const reconcileSnaps = () => {
     let chosen: BookingSystemConfig | null = null;
     if (snapData1 && snapData2) {
-      const score1 = (snapData1.mode && snapData1.mode !== 'auto' ? 10000000000000 : 0) + (snapData1.updatedAt || 0);
-      const score2 = (snapData2.mode && snapData2.mode !== 'auto' ? 10000000000000 : 0) + (snapData2.updatedAt || 0);
+      const score1 = snapData1.updatedAt || 0;
+      const score2 = snapData2.updatedAt || 0;
       chosen = score1 >= score2 ? snapData1 : snapData2;
     } else {
       chosen = snapData1 || snapData2;
@@ -1027,6 +1029,11 @@ export async function updateBookingSystemConfig(
     updatedAt: Date.now(),
   };
 
+  // Nếu chuyển về chế độ 'auto', xóa triệt để manualTargetWeekStartDate để áp dụng chu kỳ tự động
+  if (configUpdate.mode === 'auto') {
+    delete (updatedConfig as any).manualTargetWeekStartDate;
+  }
+
   // 1. Lưu LocalStorage ngay lập tức
   try {
     localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(updatedConfig));
@@ -1053,16 +1060,23 @@ export async function updateBookingSystemConfig(
   // 4. Đồng bộ lên Firestore cả 2 vị trí để đảm bảo học viên mọi thiết bị nhận được ngay lập tức
   const savePromises: Promise<any>[] = [];
 
+  const firestoreData: any = {
+    ...updatedConfig,
+  };
+  if (configUpdate.mode === 'auto') {
+    firestoreData.manualTargetWeekStartDate = deleteField();
+  }
+
   try {
     const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
-    savePromises.push(setDoc(docRef1, updatedConfig, { merge: true }));
+    savePromises.push(setDoc(docRef1, firestoreData, { merge: true }));
   } catch (err) {
     console.warn('[BookingService] Lưu booking_configs lỗi:', err);
   }
 
   try {
     const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
-    savePromises.push(setDoc(docRef2, updatedConfig, { merge: true }));
+    savePromises.push(setDoc(docRef2, firestoreData, { merge: true }));
   } catch (err) {
     console.warn('[BookingService] Lưu users/settings/booking_config lỗi:', err);
   }
