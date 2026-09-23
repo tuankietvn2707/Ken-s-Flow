@@ -51,6 +51,8 @@ import {
 } from '../../services/bookingService';
 import {
   getStudentBookingWindow,
+  getWeekBookingStatus,
+  WeekBookingStatus,
   getWeekInfoFromDate,
   getNextWeekInfo,
   WeekInfo,
@@ -215,13 +217,23 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
   // Tab tuần học viên đang chọn xem: 'auto' | 'current' | 'next'
   const [selectedWeekTab, setSelectedWeekTab] = useState<'auto' | 'current' | 'next'>('auto');
 
+  // Xác định trạng thái đăng ký của từng tuần riêng biệt
+  const currentWeekStatus: WeekBookingStatus = useMemo(() => {
+    return getWeekBookingStatus(currentWeekInfo, currentTime, bookingConfig);
+  }, [currentWeekInfo, currentTime, bookingConfig]);
+
+  const nextWeekStatus: WeekBookingStatus = useMemo(() => {
+    return getWeekBookingStatus(nextWeekInfo, currentTime, bookingConfig);
+  }, [nextWeekInfo, currentTime, bookingConfig]);
+
   // Xác định tuần mục tiêu hiển thị (Đồng bộ tuyệt đối với cài đặt của giáo viên và chu kỳ hệ thống)
   const activeTargetWeek: WeekInfo = useMemo(() => {
     if (selectedWeekTab === 'next') return nextWeekInfo;
     if (selectedWeekTab === 'current') return currentWeekInfo;
 
     // Chế độ 'auto' (hoặc theo cấu hình giáo viên):
-    // Tuân thủ chính xác tuần mục tiêu mà bookingWindow đã xác định từ cấu hình giáo viên
+    // Tuân thủ chính xác tuần mục tiêu mà bookingWindow đã xác định từ cấu hình giáo viên.
+    // Khi đang ở chế độ tự động trước 20:00 Thứ 7, bookingWindow.targetWeek luôn là tuần hiện tại.
     return bookingWindow.targetWeek;
   }, [
     selectedWeekTab,
@@ -229,6 +241,11 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
     currentWeekInfo,
     bookingWindow.targetWeek,
   ]);
+
+  // Trạng thái mở/khóa chi tiết của tuần mục tiêu đang hiển thị
+  const activeWeekStatus: WeekBookingStatus = useMemo(() => {
+    return getWeekBookingStatus(activeTargetWeek, currentTime, bookingConfig);
+  }, [activeTargetWeek, currentTime, bookingConfig]);
 
   // Trạng thái làm mới thủ công từ máy chủ
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -361,11 +378,15 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
   const handleBook = async (slot: TimeSlot) => {
     if (actionSlotId) return;
 
-    // Kiểm tra tính hợp lệ của thời gian mở đăng ký
-    if (bookingConfig.mode === 'manual_closed') {
+    // Kiểm tra trạng thái mở cổng của tuần chứa ca học này
+    const slotWeek = getWeekInfoFromDate(new Date(slot.date), currentTime);
+    const slotWeekStatus = getWeekBookingStatus(slotWeek, currentTime, bookingConfig);
+
+    if (!slotWeekStatus.isOpen) {
       soundEffects.playWrong();
       setErrorMessage(
-        'Cổng đăng ký đang tạm đóng để điều chỉnh lịch. Vui lòng liên hệ giáo viên hoặc thử lại sau!'
+        slotWeekStatus.message ||
+          `Cổng đăng ký cho Tuần ${slotWeek.weekNumber} hiện chưa mở! Hệ thống sẽ chính thức mở vào lúc 20:00 tối Thứ 7.`
       );
       return;
     }
@@ -559,11 +580,13 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
       {/* Banner Chu Kỳ Đăng Ký Theo Tuần 2026 & Đếm Ngược Thời Gian Thực */}
       <div
         className={`p-3.5 sm:p-6 rounded-2xl sm:rounded-[28px] border-2 shadow-sm transition-all relative overflow-hidden ${
-          bookingWindow.isOpen
+          activeWeekStatus.isOpen
             ? 'bg-gradient-to-br from-emerald-50/80 via-teal-50/50 to-emerald-100/40 border-emerald-300 border-b-[4px] sm:border-b-[6px] border-b-emerald-400'
-            : bookingWindow.status === 'transition'
+            : activeWeekStatus.isLockedPreview
+            ? 'bg-gradient-to-br from-indigo-50/90 via-sky-50/60 to-purple-50/40 border-indigo-300 border-b-[4px] sm:border-b-[6px] border-b-indigo-400'
+            : activeWeekStatus.statusType === 'transition'
             ? 'bg-gradient-to-br from-amber-50/80 via-orange-50/50 to-amber-100/40 border-amber-300 border-b-[4px] sm:border-b-[6px] border-b-amber-400'
-            : 'bg-gradient-to-br from-indigo-50/80 via-sky-50/50 to-indigo-100/40 border-indigo-300 border-b-[4px] sm:border-b-[6px] border-b-indigo-400'
+            : 'bg-gradient-to-br from-slate-50/90 via-slate-100/60 to-slate-200/40 border-slate-300 border-b-[4px] sm:border-b-[6px] border-b-slate-400'
         }`}
       >
         {bookingWindow.isSimulated && (
@@ -577,19 +600,31 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
-                  bookingWindow.isOpen
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
+                  activeWeekStatus.isOpen
                     ? 'bg-emerald-600 text-white shadow-xs'
-                    : bookingWindow.status === 'transition'
+                    : activeWeekStatus.isLockedPreview
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : activeWeekStatus.statusType === 'transition'
                     ? 'bg-amber-500 text-white shadow-xs'
-                    : 'bg-indigo-600 text-white shadow-xs'
+                    : 'bg-slate-600 text-white shadow-xs'
                 }`}
               >
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white"></span>
+                {activeWeekStatus.isOpen ? (
+                  <span className="relative flex h-1.5 w-1.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white"></span>
+                  </span>
+                ) : activeWeekStatus.isLockedPreview ? (
+                  <Lock className="w-3 h-3 text-indigo-200" />
+                ) : (
+                  <Clock3 className="w-3 h-3 text-slate-200" />
+                )}
+                <span>
+                  {activeWeekStatus.isLockedPreview
+                    ? 'Lịch Xem Trước - Chưa Mở'
+                    : activeWeekStatus.statusBadge}
                 </span>
-                <span>{bookingWindow.statusBadge}</span>
               </span>
 
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/90 border border-slate-200 text-slate-700 text-[11px] font-bold shadow-xs">
@@ -599,12 +634,23 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
             </div>
 
             <h3 className="text-base sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-1.5">
-              <CalendarCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+              {activeWeekStatus.isOpen ? (
+                <CalendarCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+              ) : activeWeekStatus.isLockedPreview ? (
+                <Lock className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 shrink-0" />
+              ) : (
+                <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-slate-500 shrink-0" />
+              )}
               <span>Tuần {activeTargetWeek.weekNumber}</span>
+              {activeWeekStatus.isLockedPreview && (
+                <span className="text-xs font-bold text-indigo-600 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-lg">
+                  (Mở 20:00 Thứ 7)
+                </span>
+              )}
             </h3>
 
             <p className="text-xs sm:text-sm text-slate-600 font-medium max-w-xl leading-relaxed">
-              {bookingWindow.message}
+              {activeWeekStatus.message}
             </p>
 
             {bookingConfig.announcement && (
@@ -621,14 +667,14 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
           {/* Đồng hồ đếm ngược sinh động */}
           <div className="bg-white/95 backdrop-blur-xs rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border border-slate-200/90 shadow-xs flex flex-row sm:flex-col items-center justify-between sm:justify-center min-w-0 sm:min-w-[200px] shrink-0 text-center gap-2">
             <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1">
-              <Timer className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600" />
-              <span>{bookingWindow.isOpen ? 'Chốt sau:' : 'Mở sau:'}</span>
+              <Timer className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${activeWeekStatus.isOpen ? 'text-emerald-600' : 'text-indigo-600'}`} />
+              <span>{activeWeekStatus.isOpen ? 'Chốt sau:' : 'Mở sau:'}</span>
             </span>
             <div className="font-mono text-base sm:text-2xl font-black tracking-tight text-slate-900">
-              {bookingWindow.formattedCountdown}
+              {activeWeekStatus.formattedCountdown || '00:00:00'}
             </div>
             <span className="hidden sm:inline text-[10px] text-slate-400 font-semibold mt-0.5">
-              {bookingWindow.isOpen ? 'Chốt 19:30 Thứ 7' : 'Mở 20:00 Thứ 7'}
+              {activeWeekStatus.isOpen ? 'Chốt 19:30 Thứ 7' : 'Mở 20:00 Thứ 7'}
             </span>
           </div>
         </div>
@@ -660,10 +706,12 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
               className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                 activeTargetWeek.weekNumber === currentWeekInfo.weekNumber
                   ? 'bg-white/20 text-white'
-                  : 'bg-slate-200 text-slate-600'
+                  : currentWeekStatus.isOpen
+                  ? 'bg-slate-200 text-slate-600'
+                  : 'bg-amber-100 text-amber-800'
               }`}
             >
-              {currentWeekAvailableCount} ca trống
+              {currentWeekStatus.isOpen ? `${currentWeekAvailableCount} ca trống` : 'Đã chốt'}
             </span>
           </button>
 
@@ -676,23 +724,30 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
             }}
             className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer border relative ${
               activeTargetWeek.weekNumber === nextWeekInfo.weekNumber
-                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                ? nextWeekStatus.isOpen
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                  : 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
                 : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
             }`}
           >
-            <span>Tuần {nextWeekInfo.weekNumber} (Tuần sau)</span>
+            {!nextWeekStatus.isOpen && (
+              <Lock className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
+            )}
+            <span>Tuần {nextWeekInfo.weekNumber} ({nextWeekStatus.isOpen ? 'Tuần sau' : 'Xem trước'})</span>
             <span
               className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                 activeTargetWeek.weekNumber === nextWeekInfo.weekNumber
                   ? 'bg-white/20 text-white'
-                  : nextWeekAvailableCount > 0
+                  : nextWeekStatus.isOpen && nextWeekAvailableCount > 0
                   ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
-                  : 'bg-slate-200 text-slate-600'
+                  : 'bg-slate-100 text-slate-600 border border-slate-200'
               }`}
             >
-              {nextWeekAvailableCount} ca trống
+              {nextWeekStatus.isOpen
+                ? `${nextWeekAvailableCount} ca trống`
+                : `${nextWeekAvailableCount} ca (Mở 20:00 T7)`}
             </span>
-            {nextWeekAvailableCount > 0 && activeTargetWeek.weekNumber !== nextWeekInfo.weekNumber && (
+            {nextWeekStatus.isOpen && nextWeekAvailableCount > 0 && activeTargetWeek.weekNumber !== nextWeekInfo.weekNumber && (
               <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
@@ -993,7 +1048,7 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
           <RefreshCw className="w-8 h-8 animate-spin mx-auto text-emerald-600" />
           <p className="text-sm font-bold text-slate-600">Đang tải danh sách lịch học...</p>
         </div>
-      ) : !bookingWindow.isOpen ? (
+      ) : (activeWeekStatus.statusType === 'closed' || activeWeekStatus.statusType === 'transition') ? (
         <div className="py-16 px-6 text-center bg-gradient-to-b from-amber-50/90 via-white to-orange-50/40 rounded-3xl border-2 border-amber-300 border-b-[6px] border-b-amber-400 space-y-4 shadow-sm">
           <div className="w-16 h-16 rounded-3xl bg-amber-500 text-white flex items-center justify-center mx-auto shadow-md shadow-amber-500/20">
             <Lock className="w-8 h-8" />
@@ -1004,19 +1059,19 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
                 ? 'Cổng Đăng Ký Đang Tạm Khóa'
                 : bookingConfig.mode === 'manual_finalized'
                 ? 'Lịch Đăng Ký Đã Được Chốt'
-                : 'Cổng Đang Tạm Khóa Để Chốt & Reset Lịch'}
+                : activeWeekStatus.statusBadge || 'Cổng Đang Tạm Khóa Để Chốt & Reset Lịch'}
             </h3>
             <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
-              {bookingWindow.message}
+              {activeWeekStatus.message}
             </p>
           </div>
-          {bookingWindow.status === 'transition' && bookingWindow.secondsRemaining > 0 && (
+          {activeWeekStatus.statusType === 'transition' && (activeWeekStatus.secondsRemaining ?? 0) > 0 && (
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black shadow-xs">
               <Timer className="w-4 h-4 text-amber-700 animate-spin" />
               <span>
                 Chính thức mở sau:{' '}
                 <span className="font-mono text-sm font-black">
-                  {bookingWindow.formattedCountdown}
+                  {activeWeekStatus.formattedCountdown}
                 </span>
               </span>
             </div>
@@ -1027,9 +1082,33 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
           <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
             <Calendar className="w-7 h-7" />
           </div>
-          <h3 className="text-base font-bold text-slate-800">Không tìm thấy khung giờ nào phù hợp</h3>
+          <h3 className="text-base font-bold text-slate-800">
+            {targetWeekSlots.length === 0
+              ? `Chưa có ca học nào trong ${activeTargetWeek.label}`
+              : 'Không tìm thấy khung giờ nào phù hợp'}
+          </h3>
           <div className="text-slate-500 text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
-            {filterMode === 'my_slots' ? (
+            {targetWeekSlots.length === 0 && activeTargetWeek.weekNumber === currentWeekInfo.weekNumber ? (
+              <div className="space-y-3">
+                <p>
+                  Tuần {currentWeekInfo.weekNumber} hiện chưa có ca học nào mở thêm. Cổng đăng ký cho{' '}
+                  <strong className="text-slate-900">Tuần {nextWeekInfo.weekNumber}</strong> sẽ chính thức mở vào lúc 20:00 tối Thứ 7.
+                </p>
+                {nextWeekSlots.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEffects.playClick();
+                      setSelectedWeekTab('next');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer"
+                  >
+                    <span>Xem trước {nextWeekSlots.length} ca Tuần {nextWeekInfo.weekNumber} (Mở 20:00 T7)</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ) : filterMode === 'my_slots' ? (
               otherWeeksMySlots.length > 0 ? (
                 <div className="space-y-3">
                   <p className="text-slate-700 font-medium">
@@ -1249,19 +1328,37 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
                             {/* Button Hành Động Đặt / Hủy */}
                             <div>
                               {isAvailable && (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleBook(slot)}
-                                  className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 disabled:opacity-50"
-                                >
-                                  {isBusy ? (
-                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                                  ) : (
-                                    <Sparkles className="w-3.5 h-3.5 text-emerald-200" />
-                                  )}
-                                  <span>Đặt Ca Này</span>
-                                </button>
+                                activeWeekStatus.isOpen ? (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleBook(slot)}
+                                    className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 disabled:opacity-50"
+                                  >
+                                    {isBusy ? (
+                                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                      <Sparkles className="w-3.5 h-3.5 text-emerald-200" />
+                                    )}
+                                    <span>Đặt Ca Này</span>
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      soundEffects.playClick();
+                                      setErrorMessage(
+                                        activeWeekStatus.message ||
+                                          `Cổng đăng ký sẽ chính thức mở vào lúc 20:00 tối Thứ 7 để đăng ký cho ${activeTargetWeek.label}. Bạn hãy quay lại vào đúng 20:00 nhé!`
+                                      );
+                                    }}
+                                    className="w-full py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer"
+                                    title="Chế độ xem trước - Cổng đăng ký sẽ mở vào lúc 20:00 Thứ 7"
+                                  >
+                                    <Lock className="w-3 h-3 text-slate-500" />
+                                    <span>Mở 20:00 T7</span>
+                                  </button>
+                                )
                               )}
 
                               {isMyBooking && (
@@ -1535,7 +1632,7 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
                         <div>
                           {/* 1. Slot trống (Trạng thái available) -> Đặt */}
                           {isAvailable && (
-                            bookingWindow.isOpen ? (
+                            activeWeekStatus.isOpen ? (
                               <button
                                 type="button"
                                 disabled={isBusy}
@@ -1560,13 +1657,15 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
                                 onClick={() => {
                                   soundEffects.playClick();
                                   setErrorMessage(
-                                    `Cổng đăng ký sẽ chính thức mở vào đúng 20:00 tối Thứ 7 để đăng ký cho ${bookingWindow.targetWeek.label}. Hãy quay lại đúng giờ bạn nhé!`
+                                    activeWeekStatus.message ||
+                                      `Cổng đăng ký sẽ chính thức mở vào lúc 20:00 tối Thứ 7 để đăng ký cho ${activeTargetWeek.label}. Bạn hãy quay lại vào đúng 20:00 nhé!`
                                   );
                                 }}
-                                className="w-full py-2.5 px-4 rounded-xl text-xs font-black text-amber-900 bg-amber-100 hover:bg-amber-200 active:translate-y-0.5 transition-all border-2 border-amber-300 border-b-4 border-b-amber-500 flex items-center justify-center gap-2 cursor-pointer"
+                                className="w-full py-2.5 px-4 rounded-xl text-xs font-black text-indigo-900 bg-indigo-50 hover:bg-indigo-100 active:translate-y-0.5 transition-all border-2 border-indigo-200 border-b-4 border-b-indigo-400 flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                                title="Chế độ xem trước - Cổng đăng ký sẽ mở vào lúc 20:00 Thứ 7"
                               >
-                                <Clock className="w-3.5 h-3.5 text-amber-700" />
-                                <span>Mở đăng ký 20:00 T7</span>
+                                <Lock className="w-3.5 h-3.5 text-indigo-600" />
+                                <span>Mở đăng ký 20:00 T7 (Xem trước)</span>
                               </button>
                             )
                           )}

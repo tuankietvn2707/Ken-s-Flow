@@ -467,6 +467,275 @@ export function isDateInWeek(dateStr: string, weekInfo: WeekInfo): boolean {
   return dateStr >= weekInfo.startDateStr && dateStr <= weekInfo.endDateStr;
 }
 
+export interface WeekBookingStatus {
+  weekNumber: number;
+  isOpen: boolean;            // Học viên có được phép đặt lịch tuần này hay không
+  isLockedPreview: boolean;   // Đang ở chế độ xem trước (chưa tới giờ mở 20:00 Thứ 7)
+  isExpired: boolean;         // Đã qua thời hạn hoặc đã chốt lịch
+  isManualOverride: boolean;
+  statusBadge: string;        // 'Đang mở' | 'Mở lúc 20:00 T7' | 'Đã chốt lịch' | 'Tạm khóa'
+  statusType: 'open' | 'preview' | 'closed' | 'transition';
+  message: string;
+  secondsUntilOpen?: number;
+  secondsRemaining?: number;
+  formattedCountdown?: string;
+  openDate?: Date;
+  closeDate?: Date;
+}
+
+/**
+ * Xác định chính xác trạng thái mở/khóa/xem trước của MỘT TUẦN CỤ THỂ đối với học viên
+ * Đảm bảo tuần mới (ví dụ Tuần 40) TUYỆT ĐỐI KHÔNG mở trước 20:00 Thứ 7 khi đang ở chế độ Tự Động (auto).
+ */
+export function getWeekBookingStatus(
+  week: WeekInfo,
+  now: Date = new Date(),
+  config?: BookingSystemConfig | null
+): WeekBookingStatus {
+  // 1. Xác định mốc thời gian hiệu dụng (nếu đang ở Test Mode giả lập)
+  let effectiveNow = now;
+  if (config?.isTestMode && config.simulatedDate) {
+    const sim = new Date(config.simulatedDate);
+    if (!isNaN(sim.getTime())) {
+      effectiveNow = sim;
+    }
+  }
+
+  const currentWeek = getWeekInfoFromDate(effectiveNow, effectiveNow);
+  const nextWeek = getNextWeekInfo(currentWeek);
+
+  const saturdayCurrentWeek = parseYYYYMMDD(currentWeek.startDateStr);
+  saturdayCurrentWeek.setDate(saturdayCurrentWeek.getDate() + 5);
+
+  const saturday1930 = new Date(
+    saturdayCurrentWeek.getFullYear(),
+    saturdayCurrentWeek.getMonth(),
+    saturdayCurrentWeek.getDate(),
+    19,
+    30,
+    0,
+    0
+  );
+
+  const saturday2000 = new Date(
+    saturdayCurrentWeek.getFullYear(),
+    saturdayCurrentWeek.getMonth(),
+    saturdayCurrentWeek.getDate(),
+    20,
+    0,
+    0,
+    0
+  );
+
+  const nextSaturday1930 = new Date(
+    saturdayCurrentWeek.getFullYear(),
+    saturdayCurrentWeek.getMonth(),
+    saturdayCurrentWeek.getDate() + 7,
+    19,
+    30,
+    0,
+    0
+  );
+
+  const mode = config?.mode || 'auto';
+  const customMessage = config?.announcement?.trim();
+  const nowTime = effectiveNow.getTime();
+
+  // TH 1: Giáo viên Tạm Khóa Cổng thủ công
+  if (mode === 'manual_closed') {
+    return {
+      weekNumber: week.weekNumber,
+      isOpen: false,
+      isLockedPreview: false,
+      isExpired: false,
+      isManualOverride: true,
+      statusBadge: 'Tạm Khóa',
+      statusType: 'closed',
+      message: customMessage || 'Cổng lựa chọn buổi học đang tạm đóng để điều chỉnh lịch.',
+      formattedCountdown: '00:00:00',
+    };
+  }
+
+  // TH 2: Giáo viên Chốt Lịch thủ công
+  if (mode === 'manual_finalized') {
+    return {
+      weekNumber: week.weekNumber,
+      isOpen: false,
+      isLockedPreview: false,
+      isExpired: true,
+      isManualOverride: true,
+      statusBadge: 'Đã Chốt Buổi Học',
+      statusType: 'closed',
+      message: customMessage || 'Lựa chọn buổi học đã được chốt và phân bổ.',
+      formattedCountdown: '00:00:00',
+    };
+  }
+
+  // TH 3: Giáo viên Mở Tuần Kế Tiếp thủ công
+  if (mode === 'manual_open_next') {
+    const isTargetWeek = config?.manualTargetWeekStartDate
+      ? week.startDateStr === config.manualTargetWeekStartDate
+      : week.weekNumber === nextWeek.weekNumber;
+
+    if (isTargetWeek) {
+      const remaining = Math.max(0, Math.floor((nextSaturday1930.getTime() - nowTime) / 1000));
+      return {
+        weekNumber: week.weekNumber,
+        isOpen: true,
+        isLockedPreview: false,
+        isExpired: false,
+        isManualOverride: true,
+        statusBadge: 'Đang mở (Thủ công)',
+        statusType: 'open',
+        message: customMessage || `Lựa chọn buổi học đã mở sớm cho ${week.label}.`,
+        secondsRemaining: remaining,
+        formattedCountdown: formatSecondsToDHMS(remaining),
+        closeDate: nextSaturday1930,
+      };
+    }
+  }
+
+  // TH 4: Giáo viên Mở Tuần Hiện Tại thủ công
+  if (mode === 'manual_open_current') {
+    const isTargetWeek = config?.manualTargetWeekStartDate
+      ? week.startDateStr === config.manualTargetWeekStartDate
+      : week.weekNumber === currentWeek.weekNumber;
+
+    if (isTargetWeek) {
+      const remaining = Math.max(0, Math.floor((saturday1930.getTime() - nowTime) / 1000));
+      return {
+        weekNumber: week.weekNumber,
+        isOpen: true,
+        isLockedPreview: false,
+        isExpired: false,
+        isManualOverride: true,
+        statusBadge: 'Đang mở Tuần Này',
+        statusType: 'open',
+        message: customMessage || `Lựa chọn buổi học đang mở cho ${week.label}.`,
+        secondsRemaining: remaining,
+        formattedCountdown: formatSecondsToDHMS(remaining),
+        closeDate: saturday1930,
+      };
+    }
+  }
+
+  // TH 5: CHẾ ĐỘ TỰ ĐỘNG CHUẨN NĂM 2026 (mode === 'auto')
+
+  // A. Xét Tuần Hiện Tại (currentWeek)
+  if (week.weekNumber === currentWeek.weekNumber) {
+    if (nowTime < saturday1930.getTime()) {
+      const remaining = Math.max(0, Math.floor((saturday1930.getTime() - nowTime) / 1000));
+      return {
+        weekNumber: week.weekNumber,
+        isOpen: true,
+        isLockedPreview: false,
+        isExpired: false,
+        isManualOverride: false,
+        statusBadge: 'Đang mở',
+        statusType: 'open',
+        message: customMessage || `Lựa chọn buổi học ${week.label} đang mở. Chốt lúc 19:30 T7 (${pad2(saturday1930.getDate())}/${pad2(saturday1930.getMonth() + 1)}).`,
+        secondsRemaining: remaining,
+        formattedCountdown: formatSecondsToDHMS(remaining),
+        closeDate: saturday1930,
+      };
+    } else {
+      // Đã qua 19:30 Thứ 7 của tuần hiện tại -> Đã chốt
+      return {
+        weekNumber: week.weekNumber,
+        isOpen: false,
+        isLockedPreview: false,
+        isExpired: true,
+        isManualOverride: false,
+        statusBadge: 'Đã chốt lịch',
+        statusType: 'closed',
+        message: customMessage || `Lịch học ${week.label} đã chốt lúc 19:30 Thứ 7.`,
+        formattedCountdown: '00:00:00',
+      };
+    }
+  }
+
+  // B. Xét Tuần Kế Tiếp / Tuần Mới (nextWeek)
+  if (week.weekNumber === nextWeek.weekNumber) {
+    // CHƯA ĐẾN 20:00 THỨ 7 -> TUYỆT ĐỐI CHƯA MỞ ĐĂNG KÝ! CHỈ Ở CHẾ ĐỘ XEM TRƯỚC
+    if (nowTime < saturday2000.getTime()) {
+      const secondsUntilOpen = Math.max(0, Math.floor((saturday2000.getTime() - nowTime) / 1000));
+      return {
+        weekNumber: week.weekNumber,
+        isOpen: false,
+        isLockedPreview: true,
+        isExpired: false,
+        isManualOverride: false,
+        statusBadge: 'Mở lúc 20:00 T7',
+        statusType: 'preview',
+        message: customMessage || `Cổng đăng ký ${week.label} sẽ chính thức mở vào lúc 20:00 tối Thứ 7 (${pad2(saturday2000.getDate())}/${pad2(saturday2000.getMonth() + 1)}). Hiện tại các ca học chỉ ở chế độ xem trước.`,
+        secondsUntilOpen,
+        secondsRemaining: secondsUntilOpen,
+        formattedCountdown: formatSecondsToDHMS(secondsUntilOpen),
+        openDate: saturday2000,
+      };
+    }
+
+    // ĐÃ TỪ 20:00 THỨ 7 TRỞ ĐI (ĐẾN 19:30 THỨ 7 TUẦN SAU) -> ĐANG MỞ CHÍNH THỨC
+    if (nowTime >= saturday2000.getTime() && nowTime < nextSaturday1930.getTime()) {
+      const remaining = Math.max(0, Math.floor((nextSaturday1930.getTime() - nowTime) / 1000));
+      return {
+        weekNumber: week.weekNumber,
+        isOpen: true,
+        isLockedPreview: false,
+        isExpired: false,
+        isManualOverride: false,
+        statusBadge: 'Đang mở',
+        statusType: 'open',
+        message: customMessage || `Lựa chọn buổi học ${week.label} đang mở. Chốt lúc 19:30 T7 tuần sau (${pad2(nextSaturday1930.getDate())}/${pad2(nextSaturday1930.getMonth() + 1)}).`,
+        secondsRemaining: remaining,
+        formattedCountdown: formatSecondsToDHMS(remaining),
+        closeDate: nextSaturday1930,
+      };
+    }
+
+    // Nếu đã qua cả 19:30 Thứ 7 tuần sau
+    return {
+      weekNumber: week.weekNumber,
+      isOpen: false,
+      isLockedPreview: false,
+      isExpired: true,
+      isManualOverride: false,
+      statusBadge: 'Đã chốt lịch',
+      statusType: 'closed',
+      message: customMessage || `Lịch học ${week.label} đã chốt.`,
+      formattedCountdown: '00:00:00',
+    };
+  }
+
+  // C. Tuần quá khứ
+  if (week.startDateStr < currentWeek.startDateStr) {
+    return {
+      weekNumber: week.weekNumber,
+      isOpen: false,
+      isLockedPreview: false,
+      isExpired: true,
+      isManualOverride: false,
+      statusBadge: 'Đã qua hạn',
+      statusType: 'closed',
+      message: `Lịch học ${week.label} đã qua hạn đăng ký.`,
+      formattedCountdown: '00:00:00',
+    };
+  }
+
+  // D. Tuần tương lai xa hơn (Tuần sau nữa...)
+  return {
+    weekNumber: week.weekNumber,
+    isOpen: false,
+    isLockedPreview: true,
+    isExpired: false,
+    isManualOverride: false,
+    statusBadge: 'Chưa mở',
+    statusType: 'preview',
+    message: `Cổng đăng ký ${week.label} chưa mở.`,
+    formattedCountdown: '00:00:00',
+  };
+}
+
 /**
  * Lấy danh sách N tuần hoàn chỉnh tính từ Thứ 2 của tuần baseDate
  * Đảm bảo mỗi tuần luôn bắt đầu từ Thứ Hai (Monday) và kết thúc vào Chủ Nhật (Sunday)

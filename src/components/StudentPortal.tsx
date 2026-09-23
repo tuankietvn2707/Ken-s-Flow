@@ -45,7 +45,12 @@ import ChristmasAtmosphere from './dashboard/ChristmasAtmosphere';
 import ChristmasMusicFloatingWidget from './dashboard/ChristmasMusicFloatingWidget';
 import { christmasMusic } from '../utils/christmasMusic';
 import { subscribeBookingSystemConfig, subscribeTimeSlotsByTutor, isSlotOwnedByStudent } from '../services/bookingService';
-import { getStudentBookingWindow } from '../utils/bookingScheduleUtils';
+import {
+  getStudentBookingWindow,
+  getWeekBookingStatus,
+  getNextWeekInfo,
+  getWeekInfoFromDate,
+} from '../utils/bookingScheduleUtils';
 import { BookingSystemConfig, DEFAULT_BOOKING_SYSTEM_CONFIG, TimeSlot } from '../types/booking';
 
 
@@ -2119,16 +2124,11 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                 {/* Events & Schedule List */}
                 {(() => {
                   const currentWeekStart = getWeekStart(new Date());
-                  const computedNextWeekStart = (() => {
-                    const d = new Date();
-                    d.setDate(d.getDate() + 7);
-                    return getWeekStart(d);
-                  })();
-                  const targetWeekStart = bookingWindow?.targetWeek?.startDateStr || computedNextWeekStart;
-                  const isTargetWeekAvailable = Boolean(
-                    (targetWeekStart && targetWeekStart !== currentWeekStart) ||
-                    bookingConfig?.mode === 'manual_open_next'
-                  );
+                  const currentWeekObj = getWeekInfoFromDate(new Date(), new Date());
+                  const nextWeekObj = getNextWeekInfo(currentWeekObj);
+                  const nextWeekBookingStatus = getWeekBookingStatus(nextWeekObj, currentBookingTime, bookingConfig);
+                  const targetWeekStart = nextWeekObj.startDateStr;
+                  const isTargetWeekAvailable = true;
                   const effectiveModalWeekStart = (modalScheduleWeekFilter === 'target' && targetWeekStart) ? targetWeekStart : currentWeekStart;
                   const isViewingTargetWeek = modalScheduleWeekFilter === 'target' && isTargetWeekAvailable;
                   const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === effectiveModalWeekStart && e.confirmed);
@@ -2181,7 +2181,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                           }`}>
                             <CalendarCheck className={`w-4 h-4 ${isNationalDayActive ? 'text-[#ffff00]' : 'text-sky-600'}`} />
                             {isViewingTargetWeek 
-                              ? `Lịch học tuần sau - Tuần ${bookingWindow?.targetWeek?.weekNumber} (Đã chốt)` 
+                              ? `Lịch học tuần sau - Tuần ${nextWeekObj.weekNumber} (Đã chốt)` 
                               : `Lịch học tuần này (${new Date(currentWeekStart).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })} - Đã chốt)`}
                           </h4>
 
@@ -2211,7 +2211,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                   }`}
                                 >
                                   <span>Tuần Sau</span>
-                                  {bookingWindow?.isOpen && (
+                                  {nextWeekBookingStatus.isOpen && (
                                     <span className={`w-1.5 h-1.5 rounded-full ${modalScheduleWeekFilter === 'target' ? 'bg-white' : 'bg-emerald-500'}`} />
                                   )}
                                 </button>
@@ -2297,17 +2297,19 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                               isNationalDayActive ? 'text-[#ffff00]' : 'text-slate-700'
                             }`}>
                               {isViewingTargetWeek
-                                ? `Chưa có lịch học nào được chốt cho Tuần ${bookingWindow?.targetWeek?.weekNumber || 'sau'}`
+                                ? `Chưa có lịch học nào được chốt cho Tuần ${nextWeekObj.weekNumber}`
                                 : 'Chưa có lịch học nào được chốt tuần này'}
                             </p>
                             <p className={`text-xs font-medium max-w-md mx-auto leading-relaxed ${
                               isNationalDayActive ? 'text-amber-200/80' : 'text-slate-500'
                             }`}>
-                              {isViewingTargetWeek && bookingWindow?.isOpen
-                                ? 'Cổng đăng ký ca học tuần sau đang mở! Hãy đăng ký ca học mong muốn để giáo viên sắp xếp và chốt lịch.'
+                              {isViewingTargetWeek
+                                ? (nextWeekBookingStatus.isOpen
+                                    ? 'Cổng đăng ký ca học tuần sau đang mở! Hãy đăng ký ca học mong muốn để giáo viên sắp xếp và chốt lịch.'
+                                    : nextWeekBookingStatus.message)
                                 : 'Khi giáo viên sắp xếp và xác nhận lịch học, thông tin chi tiết sẽ tự động cập nhật ngay tại đây.'}
                             </p>
-                            {isViewingTargetWeek && bookingWindow?.isOpen && (
+                            {isViewingTargetWeek && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2318,11 +2320,17 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                                 className={`mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs ${
                                   isNationalDayActive
                                     ? 'bg-[#ffff00] text-[#da251d] hover:bg-yellow-300'
-                                    : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-600/20'
+                                    : nextWeekBookingStatus.isOpen
+                                    ? 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-600/20'
+                                    : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-600/20'
                                 }`}
                               >
                                 <Sparkles className="w-3.5 h-3.5" />
-                                <span>Đăng ký ca học Tuần {bookingWindow?.targetWeek?.weekNumber || 'sau'} ngay</span>
+                                <span>
+                                  {nextWeekBookingStatus.isOpen
+                                    ? `Đăng ký ca học Tuần ${nextWeekObj.weekNumber} ngay`
+                                    : `Xem trước lịch Tuần ${nextWeekObj.weekNumber} (Mở 20:00 T7)`}
+                                </span>
                                 <ArrowRight className="w-3.5 h-3.5" />
                               </button>
                             )}
@@ -2713,12 +2721,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.28.8</span>
+          <span>Version v1.28.9</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.28.8" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.28.9" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal
