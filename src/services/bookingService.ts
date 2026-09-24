@@ -589,8 +589,23 @@ export async function fetchTimeSlotsFromServer(tutorId: string): Promise<TimeSlo
   }
 }
 
+// ==========================================
+// CÁC HUB ĐIỀU PHỐI ĐA ĐĂNG KÝ (MULTIPLEXER & SMART CACHING)
+// Tránh rò rỉ bộ nhớ, tái sử dụng dữ liệu đệm và ngăn chặn request trùng lặp
+// ==========================================
+
+interface SlotHubState {
+  slots: TimeSlot[] | null;
+  lastFetchTime: number;
+  subscribers: Set<(slots: TimeSlot[]) => void>;
+  unsubFirestore: (() => void) | null;
+  inFlightFetch: Promise<TimeSlot[]> | null;
+}
+
+const slotHubs = new Map<string, SlotHubState>();
+
 /**
- * Lắng nghe toàn bộ danh sách slot của giáo viên theo thời gian thực (Real-time onSnapshot + Server HTTP Fallback)
+ * Lắng nghe toàn bộ danh sách slot của giáo viên theo thời gian thực (Real-time onSnapshot + Multi-subscriber Multiplexer + Cache)
  */
 export function subscribeTimeSlotsByTutor(
   tutorId: string,
@@ -603,41 +618,118 @@ export function subscribeTimeSlotsByTutor(
     return () => {};
   }
 
-  // Luôn chủ động fetch một lần trực tiếp từ server để vượt qua lỗi cache WebView Zalo
-  fetchTimeSlotsFromServer(cleanTutorId)
-    .then((serverSlots) => {
-      if (serverSlots && serverSlots.length > 0) {
-        onData(serverSlots);
+  let hub = slotHubs.get(cleanTutorId);
+  if (!hub) {
+    hub = {
+      slots: null,
+      lastFetchTime: 0,
+      subscribers: new Set(),
+      unsubFirestore: null,
+      inFlightFetch: null,
+    };
+    slotHubs.set(cleanTutorId, hub);
+  }
+
+  // 1. Phục hồi ngay lập tức từ Cache Memory hoặc LocalStorage để hiển thị 0ms (không chờ mạng)
+  if (hub.slots && hub.slots.length > 0) {
+    onData(hub.slots);
+  } else {
+    try {
+      const cached = localStorage.getItem(`tutorflow_cache_slots_${cleanTutorId}`);
+      if (cached) {
+        const parsed = JSON.parse(cached) as TimeSlot[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          hub.slots = parsed;
+          onData(parsed);
+        }
       }
-    })
-    .catch(() => {});
+    } catch {}
+  }
 
-  const q = query(
-    collection(db, TIME_SLOTS_COLLECTION),
-    where('tutorId', '==', cleanTutorId)
-  );
+  // Đăng ký callback của subscriber này vào Hub
+  hub.subscribers.add(onData);
 
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const slots: TimeSlot[] = [];
-      snapshot.forEach((docSnap) => {
-        slots.push({ id: docSnap.id, ...(docSnap.data() as Omit<TimeSlot, 'id'>) });
-      });
-
-      // Sắp xếp tăng dần theo Ngày (date) rồi tới Giờ bắt đầu (startTime)
-      slots.sort((a, b) => {
-        if (a.date !== b.date) return a.date.localeCompare(b.date);
-        return a.startTime.localeCompare(b.startTime);
-      });
-
-      onData(slots);
-    },
-    (err) => {
-      console.error('[BookingService] Lỗi onSnapshot danh sách slots:', err);
-      if (onError) onError(err);
+  // 2. Coalesce Server Fetch: Chỉ fetch qua server fallback nếu chưa có dữ liệu hoặc đã qua 60s
+  // và tái sử dụng cùng một promise nếu đang có request đang chạy
+  const now = Date.now();
+  if (!hub.slots || now - hub.lastFetchTime > 60000) {
+    if (!hub.inFlightFetch) {
+      hub.inFlightFetch = fetchTimeSlotsFromServer(cleanTutorId)
+        .then((serverSlots) => {
+          if (serverSlots && serverSlots.length > 0 && hub) {
+            hub.slots = serverSlots;
+            hub.lastFetchTime = Date.now();
+            try {
+              localStorage.setItem(`tutorflow_cache_slots_${cleanTutorId}`, JSON.stringify(serverSlots));
+            } catch {}
+            hub.subscribers.forEach((cb) => cb(serverSlots));
+          }
+          return serverSlots;
+        })
+        .catch((err) => {
+          console.warn('[BookingService] Server fallback warning:', err);
+          return [];
+        })
+        .finally(() => {
+          if (hub) hub.inFlightFetch = null;
+        });
     }
-  );
+  }
+
+  // 3. Khởi tạo một Firestore onSnapshot DUY NHẤT dùng chung cho toàn bộ components cùng tutorId
+  if (!hub.unsubFirestore) {
+    const q = query(
+      collection(db, TIME_SLOTS_COLLECTION),
+      where('tutorId', '==', cleanTutorId)
+    );
+
+    hub.unsubFirestore = onSnapshot(
+      q,
+      (snapshot) => {
+        const slots: TimeSlot[] = [];
+        snapshot.forEach((docSnap) => {
+          slots.push({ id: docSnap.id, ...(docSnap.data() as Omit<TimeSlot, 'id'>) });
+        });
+
+        slots.sort((a, b) => {
+          if (a.date !== b.date) return a.date.localeCompare(b.date);
+          return a.startTime.localeCompare(b.startTime);
+        });
+
+        if (hub) {
+          hub.slots = slots;
+          hub.lastFetchTime = Date.now();
+          try {
+            localStorage.setItem(`tutorflow_cache_slots_${cleanTutorId}`, JSON.stringify(slots));
+          } catch {}
+          hub.subscribers.forEach((cb) => cb(slots));
+        }
+      },
+      (err) => {
+        console.error('[BookingService] Lỗi onSnapshot danh sách slots:', err);
+        if (onError) onError(err);
+      }
+    );
+  }
+
+  // Hàm dọn dẹp trả về khi component unmount
+  return () => {
+    const currentHub = slotHubs.get(cleanTutorId);
+    if (!currentHub) return;
+
+    currentHub.subscribers.delete(onData);
+
+    // Khi không còn subscriber nào lắng nghe, dọn dẹp triệt để onSnapshot để tránh rò rỉ bộ nhớ
+    if (currentHub.subscribers.size === 0) {
+      if (currentHub.unsubFirestore) {
+        try {
+          currentHub.unsubFirestore();
+        } catch {}
+        currentHub.unsubFirestore = null;
+      }
+      slotHubs.delete(cleanTutorId);
+    }
+  };
 }
 
 /**
@@ -834,8 +926,22 @@ export async function fetchBookingConfigFromServer(tutorId: string): Promise<Boo
   return bestConfig;
 }
 
+interface ConfigHubState {
+  config: BookingSystemConfig | null;
+  latestTimestamp: number;
+  subscribers: Set<(config: BookingSystemConfig) => void>;
+  unsub1: (() => void) | null;
+  unsub2: (() => void) | null;
+  broadcastChannel: BroadcastChannel | null;
+  handleCustomEvent: ((e: Event) => void) | null;
+  handleStorageEvent: ((e: StorageEvent) => void) | null;
+  inFlightFetch: Promise<BookingSystemConfig | null> | null;
+}
+
+const configHubs = new Map<string, ConfigHubState>();
+
 /**
- * Lắng nghe cấu hình hệ thống đăng ký của giáo viên theo thời gian thực (Real-time onSnapshot + Server HTTP Fallback + Cross-tab sync)
+ * Lắng nghe cấu hình hệ thống đăng ký của giáo viên theo thời gian thực (Real-time onSnapshot + Multi-subscriber Multiplexer + Cache)
  * Đồng bộ ngay lập tức giữa Dashboard của Giáo viên, Giả lập giao diện, và Cổng Học Viên chính thức.
  */
 export function subscribeBookingSystemConfig(
@@ -849,125 +955,136 @@ export function subscribeBookingSystemConfig(
     return () => {};
   }
 
-  let latestTimestamp = 0;
-  let activeConfig: BookingSystemConfig = { ...DEFAULT_BOOKING_SYSTEM_CONFIG, tutorId: cleanTutorId };
-
-  const emitConfig = (cfg: BookingSystemConfig, forceServerUpdate = false) => {
-    const ts = cfg.updatedAt || 0;
-    if (forceServerUpdate || ts >= latestTimestamp) {
-      latestTimestamp = Math.max(latestTimestamp, ts);
-      activeConfig = cfg;
-      onData(cfg);
-    }
-  };
-
-  // 1. Khởi tạo từ LocalStorage trước để phản hồi tức thì trong ms đầu tiên
-  try {
-    const cached = localStorage.getItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`);
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...parsed, tutorId: cleanTutorId });
-    }
-  } catch (e) {
-    console.warn('[BookingService] Error reading cached booking config:', e);
+  let hub = configHubs.get(cleanTutorId);
+  if (!hub) {
+    hub = {
+      config: null,
+      latestTimestamp: 0,
+      subscribers: new Set(),
+      unsub1: null,
+      unsub2: null,
+      broadcastChannel: null,
+      handleCustomEvent: null,
+      handleStorageEvent: null,
+      inFlightFetch: null,
+    };
+    configHubs.set(cleanTutorId, hub);
   }
 
-  // 2. Gọi HTTP trực tiếp từ server để bypass hoàn toàn cache offline / WebView Zalo
-  fetchBookingConfigFromServer(cleanTutorId)
-    .then((serverCfg) => {
-      if (serverCfg) {
-        emitConfig(serverCfg, true);
-      }
-    })
-    .catch(() => {});
-
-  // 3. Lắng nghe CustomEvent và Storage event cùng tab / khác tab ngay lập tức
-  const handleCustomEvent = (e: Event) => {
-    try {
-      const detail = (e as CustomEvent).detail;
-      if (detail && detail.tutorId === cleanTutorId) {
-        emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...detail, tutorId: cleanTutorId }, true);
-      }
-    } catch {}
+  const emitToAll = (cfg: BookingSystemConfig, forceServerUpdate = false) => {
+    if (!hub) return;
+    const ts = cfg.updatedAt || 0;
+    if (forceServerUpdate || ts >= hub.latestTimestamp) {
+      hub.latestTimestamp = Math.max(hub.latestTimestamp, ts);
+      hub.config = cfg;
+      hub.subscribers.forEach((cb) => cb(cfg));
+    }
   };
 
-  const handleStorageEvent = (e: StorageEvent) => {
+  // 1. Khởi tạo từ Memory Cache hoặc LocalStorage trước để phản hồi tức thì trong 0ms
+  if (hub.config) {
+    onData(hub.config);
+  } else {
     try {
-      if (e.key === `${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}` && e.newValue) {
-        const parsed = JSON.parse(e.newValue);
-        emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...parsed, tutorId: cleanTutorId });
+      const cached = localStorage.getItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        const resolved = { ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...parsed, tutorId: cleanTutorId };
+        hub.config = resolved;
+        onData(resolved);
       }
-    } catch {}
-  };
+    } catch (e) {
+      console.warn('[BookingService] Error reading cached booking config:', e);
+    }
+  }
 
-  window.addEventListener('tutorflow_booking_config_update', handleCustomEvent);
-  window.addEventListener('storage', handleStorageEvent);
+  // Đăng ký subscriber mới
+  hub.subscribers.add(onData);
 
-  // BroadcastChannel cho giao tiếp giữa các tab / iframe siêu tốc
-  let broadcastChannel: BroadcastChannel | null = null;
-  try {
-    if (typeof BroadcastChannel !== 'undefined') {
-      broadcastChannel = new BroadcastChannel('tutorflow_booking_channel');
-      broadcastChannel.onmessage = (event) => {
-        if (event.data && event.data.tutorId === cleanTutorId) {
-          emitConfig({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...event.data, tutorId: cleanTutorId }, true);
+  // 2. Coalesce Server Fetch: Tránh gọi lặp lại nếu có promise đang chạy
+  if (!hub.inFlightFetch && (!hub.config || Date.now() - (hub.config.updatedAt || 0) > 60000)) {
+    hub.inFlightFetch = fetchBookingConfigFromServer(cleanTutorId)
+      .then((serverCfg) => {
+        if (serverCfg && hub) {
+          emitToAll(serverCfg, true);
         }
-      };
-    }
-  } catch {}
+        return serverCfg;
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (hub) hub.inFlightFetch = null;
+      });
+  }
 
-  // 4. Lắng nghe song song cả 2 collection docRef1 (booking_configs) và docRef2 (users/settings)
-  const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
-  const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
-
-  let snapData1: BookingSystemConfig | null = null;
-  let snapData2: BookingSystemConfig | null = null;
-
-  const reconcileSnaps = () => {
-    let chosen: BookingSystemConfig | null = null;
-    if (snapData1 && snapData2) {
-      const score1 = snapData1.updatedAt || 0;
-      const score2 = snapData2.updatedAt || 0;
-      chosen = score1 >= score2 ? snapData1 : snapData2;
-    } else {
-      chosen = snapData1 || snapData2;
-    }
-
-    if (chosen) {
+  // 3. Khởi tạo các listener chia sẻ DUY NHẤT một lần cho tất cả subscriber của tutorId này
+  if (!hub.unsub1) {
+    const customEventHandler = (e: Event) => {
       try {
-        localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(chosen));
+        const detail = (e as CustomEvent).detail;
+        if (detail && detail.tutorId === cleanTutorId) {
+          emitToAll({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...detail, tutorId: cleanTutorId }, true);
+        }
       } catch {}
-      emitConfig(chosen, true);
-    }
-  };
+    };
 
-  const unsub1 = onSnapshot(
-    docRef1,
-    (docSnap) => {
-      if (docSnap.exists()) {
-        const remoteData = docSnap.data() as BookingSystemConfig;
-        snapData1 = {
-          ...DEFAULT_BOOKING_SYSTEM_CONFIG,
-          ...remoteData,
-          tutorId: cleanTutorId,
+    const storageEventHandler = (e: StorageEvent) => {
+      try {
+        if (e.key === `${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}` && e.newValue) {
+          const parsed = JSON.parse(e.newValue);
+          emitToAll({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...parsed, tutorId: cleanTutorId });
+        }
+      } catch {}
+    };
+
+    window.addEventListener('tutorflow_booking_config_update', customEventHandler);
+    window.addEventListener('storage', storageEventHandler);
+    hub.handleCustomEvent = customEventHandler;
+    hub.handleStorageEvent = storageEventHandler;
+
+    // BroadcastChannel dùng chung
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const bc = new BroadcastChannel('tutorflow_booking_channel');
+        bc.onmessage = (event) => {
+          if (event.data && event.data.tutorId === cleanTutorId) {
+            emitToAll({ ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...event.data, tutorId: cleanTutorId }, true);
+          }
         };
-        reconcileSnaps();
+        hub.broadcastChannel = bc;
       }
-    },
-    (err) => {
-      console.warn('[BookingService] onSnapshot booking_configs warning:', err);
-      if (onError) onError(err);
-    }
-  );
+    } catch {}
 
-  let unsub2: (() => void) | null = null;
-  try {
-    unsub2 = onSnapshot(
-      docRef2,
-      (docSnap2) => {
-        if (docSnap2.exists()) {
-          const remoteData = docSnap2.data() as BookingSystemConfig;
-          snapData2 = {
+    // Lắng nghe 2 collection Firestore docRef1 và docRef2
+    const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
+    const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
+
+    let snapData1: BookingSystemConfig | null = null;
+    let snapData2: BookingSystemConfig | null = null;
+
+    const reconcileSnaps = () => {
+      let chosen: BookingSystemConfig | null = null;
+      if (snapData1 && snapData2) {
+        const score1 = snapData1.updatedAt || 0;
+        const score2 = snapData2.updatedAt || 0;
+        chosen = score1 >= score2 ? snapData1 : snapData2;
+      } else {
+        chosen = snapData1 || snapData2;
+      }
+
+      if (chosen) {
+        try {
+          localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(chosen));
+        } catch {}
+        emitToAll(chosen, true);
+      }
+    };
+
+    hub.unsub1 = onSnapshot(
+      docRef1,
+      (docSnap) => {
+        if (docSnap.exists()) {
+          const remoteData = docSnap.data() as BookingSystemConfig;
+          snapData1 = {
             ...DEFAULT_BOOKING_SYSTEM_CONFIG,
             ...remoteData,
             tutorId: cleanTutorId,
@@ -975,25 +1092,62 @@ export function subscribeBookingSystemConfig(
           reconcileSnaps();
         }
       },
-      () => {}
+      (err) => {
+        console.warn('[BookingService] onSnapshot booking_configs warning:', err);
+        if (onError) onError(err);
+      }
     );
-  } catch {}
 
-  return () => {
-    window.removeEventListener('tutorflow_booking_config_update', handleCustomEvent);
-    window.removeEventListener('storage', handleStorageEvent);
-    if (broadcastChannel) {
-      try {
-        broadcastChannel.close();
-      } catch {}
-    }
     try {
-      unsub1();
+      hub.unsub2 = onSnapshot(
+        docRef2,
+        (docSnap2) => {
+          if (docSnap2.exists()) {
+            const remoteData = docSnap2.data() as BookingSystemConfig;
+            snapData2 = {
+              ...DEFAULT_BOOKING_SYSTEM_CONFIG,
+              ...remoteData,
+              tutorId: cleanTutorId,
+            };
+            reconcileSnaps();
+          }
+        },
+        () => {}
+      );
     } catch {}
-    if (unsub2) {
-      try {
-        unsub2();
-      } catch {}
+  }
+
+  // Dọn dẹp an toàn khi subscriber unmount
+  return () => {
+    const currentHub = configHubs.get(cleanTutorId);
+    if (!currentHub) return;
+
+    currentHub.subscribers.delete(onData);
+
+    // Khi không còn ai lắng nghe, giải phóng toàn bộ tài nguyên
+    if (currentHub.subscribers.size === 0) {
+      if (currentHub.handleCustomEvent) {
+        window.removeEventListener('tutorflow_booking_config_update', currentHub.handleCustomEvent);
+      }
+      if (currentHub.handleStorageEvent) {
+        window.removeEventListener('storage', currentHub.handleStorageEvent);
+      }
+      if (currentHub.broadcastChannel) {
+        try {
+          currentHub.broadcastChannel.close();
+        } catch {}
+      }
+      if (currentHub.unsub1) {
+        try {
+          currentHub.unsub1();
+        } catch {}
+      }
+      if (currentHub.unsub2) {
+        try {
+          currentHub.unsub2();
+        } catch {}
+      }
+      configHubs.delete(cleanTutorId);
     }
   };
 }

@@ -825,7 +825,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                           setDownloadProgress(0);
                           const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
                           let progress = 0;
-                          const interval = setInterval(() => {
+                          let interval: any = null;
+                          interval = setInterval(() => {
                             progress += Math.floor(Math.random() * 15) + 5;
                             if (progress > 95) progress = 95;
                             setDownloadProgress(progress);
@@ -835,7 +836,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                           try {
                             const chunksRef = collection(db, `users/${tutorId}/classes/${selectedClass.id}/chunks`);
                             const snapshot = await getDocs(chunksRef);
-                            clearInterval(interval);
+                            if (interval) clearInterval(interval);
                             
                             setDownloadProgress(98);
                             toast.loading(`Đang xử lý tệp: 98%`, { id: toastId });
@@ -850,11 +851,12 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                             toast.dismiss(toastId);
                             toast.success('Tải tệp xuống thành công!');
                           } catch (error) {
-                            clearInterval(interval);
+                            if (interval) clearInterval(interval);
                             console.error("Error downloading chunks:", error);
                             toast.dismiss(toastId);
                             toast.error('Lỗi khi tải tệp.');
                           } finally {
+                            if (interval) clearInterval(interval);
                             setTimeout(() => {
                               setDownloadingFileId(null);
                               setDownloadProgress(0);
@@ -1739,7 +1741,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                         setDownloadProgress(0);
                                         const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
                                         let progress = 0;
-                                        const interval = setInterval(() => {
+                                        let interval: any = null;
+                                        interval = setInterval(() => {
                                           progress += Math.floor(Math.random() * 15) + 5;
                                           if (progress > 95) progress = 95;
                                           setDownloadProgress(progress);
@@ -1749,7 +1752,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                         try {
                                           const chunksRef = collection(db, `users/${tutorId}/classes/${selectedClass.id}/studentChunks`);
                                           const snapshot = await getDocs(chunksRef);
-                                          clearInterval(interval);
+                                          if (interval) clearInterval(interval);
                                           
                                           setDownloadProgress(98);
                                           toast.loading(`Đang xử lý tệp: 98%`, { id: toastId });
@@ -1765,11 +1768,12 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                                           toast.dismiss(toastId);
                                           toast.success('Tải tệp xuống thành công!');
                                         } catch (error) {
-                                          clearInterval(interval);
+                                          if (interval) clearInterval(interval);
                                           console.error("Error downloading chunks:", error);
                                           toast.dismiss(toastId);
                                           toast.error('Lỗi khi tải tệp. Vui lòng thử lại.');
                                         } finally {
+                                          if (interval) clearInterval(interval);
                                           setTimeout(() => {
                                             setDownloadingFileId(null);
                                             setDownloadProgress(0);

@@ -4,7 +4,7 @@ import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2,
 import { getCachedAccessToken, auth, googleCalendarProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
 import { signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider } from 'firebase/auth';
 import { doc, updateDoc, getDoc, setDoc, getDocFromCache } from 'firebase/firestore';
-import { Student, ClassSession, SyncedEvent } from '../types';
+import { Student, StudentGroup, ClassSession, SyncedEvent } from '../types';
 import { getAvatarColor, PASTEL_PALETTE, getPastelColorConfig, getGoogleCalendarColorId } from './StudentManagementUtils';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
@@ -29,13 +29,14 @@ interface CalendarEvent {
 
 interface Props {
   students?: Student[];
+  groups?: StudentGroup[];
   classes?: ClassSession[];
   addClass?: (cls: ClassSession) => Promise<void>;
   updateStudent?: (student: Student, quiet?: boolean) => Promise<void>;
   isNationalDayTheme?: boolean;
 }
 
-export default function GoogleCalendarSync({ students = [], classes = [], addClass, updateStudent, isNationalDayTheme = false }: Props) {
+export default function GoogleCalendarSync({ students = [], groups = [], classes = [], addClass, updateStudent, isNationalDayTheme = false }: Props) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [firestoreLoading, setFirestoreLoading] = useState(true);
@@ -50,9 +51,22 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
   const [newEndTime, setNewEndTime] = useState('');
   const [showCapacitorCalendarInfo, setShowCapacitorCalendarInfo] = useState(false);
   
-  const [recordingEvent, setRecordingEvent] = useState<{ event: CalendarEvent, student: Student, dateObj: Date } | null>(null);
+  const [recordingEvent, setRecordingEvent] = useState<{ event: CalendarEvent, student?: Student, group?: StudentGroup, dateObj: Date } | null>(null);
   const [recordTopic, setRecordTopic] = useState('');
   const [recordDuration, setRecordDuration] = useState(1);
+
+  // Nhận diện nhóm học viên từ tiêu đề lịch Google Calendar
+  const getMatchedGroup = (summary?: string) => {
+    if (!summary || !groups.length) return null;
+    const normalizeStr = (str: string) => str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/đ/g, "d").trim();
+    const lowerSummary = normalizeStr(summary);
+    
+    return groups.find(g => {
+      const gName = normalizeStr(g.name);
+      if (!gName) return false;
+      return lowerSummary.includes(gName);
+    }) || null;
+  };
 
   // Tính năng được coi như "AI matching" - nhận diện từ khoá thông minh dựa trên danh sách sinh viên
   const getMatchedStudent = (summary?: string) => {
@@ -129,12 +143,68 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     return `${year}-${month}-${dayStr}`;
   };
 
-  const handleToggleConfirmEvent = async (eventId: string, studentId: string, confirmed: boolean) => {
-    const student = students.find(s => s.id === studentId);
+  const handleToggleConfirmEvent = async (eventId: string, studentOrGroupId: string, confirmed: boolean, isGroup = false) => {
+    const eventDetails = events.find(e => e.id === eventId);
+    const nowStr = new Date().toISOString();
+    const currentWeekStart = getWeekStart(new Date());
+
+    if (isGroup) {
+      const group = groups.find(g => g.id === studentOrGroupId);
+      if (!group) return;
+
+      for (const sId of group.studentIds) {
+        const student = students.find(s => s.id === sId);
+        if (!student) continue;
+
+        let updatedEvents = student.syncedEvents ? [...student.syncedEvents] : [];
+        if (eventDetails) {
+          const existingIndex = updatedEvents.findIndex(e => e.id === eventId);
+          if (existingIndex >= 0) {
+            updatedEvents[existingIndex] = {
+              ...updatedEvents[existingIndex],
+              confirmed,
+              confirmedAt: confirmed ? nowStr : ''
+            };
+          } else {
+            updatedEvents.push({
+              id: eventId,
+              summary: eventDetails.summary,
+              startDateTime: eventDetails.start.dateTime || eventDetails.start.date || '',
+              endDateTime: eventDetails.end.dateTime || eventDetails.end.date || '',
+              weekStart: currentWeekStart,
+              confirmed,
+              confirmedAt: confirmed ? nowStr : ''
+            });
+          }
+        } else {
+          updatedEvents = updatedEvents.map(e => {
+            if (e.id === eventId) {
+              return { ...e, confirmed, confirmedAt: confirmed ? nowStr : '' };
+            }
+            return e;
+          });
+        }
+
+        try {
+          if (updateStudent) {
+            await updateStudent({ ...student, syncedEvents: updatedEvents }, true);
+          } else if (auth.currentUser) {
+            const studentRef = doc(db, 'users', auth.currentUser.uid, 'students', student.id);
+            await updateDoc(studentRef, { syncedEvents: updatedEvents });
+          }
+        } catch (err) {
+          console.error(`Error updating group member ${student.name} event:`, err);
+        }
+      }
+
+      toast.success(confirmed ? `Đã xác nhận lịch học cho tất cả thành viên nhóm "${group.name}"!` : `Đã hủy xác nhận lịch của nhóm "${group.name}".`);
+      return;
+    }
+
+    const student = students.find(s => s.id === studentOrGroupId);
     if (!student) return;
 
     let updatedEvents = student.syncedEvents ? [...student.syncedEvents] : [];
-    const eventDetails = events.find(e => e.id === eventId);
     
     if (eventDetails) {
       const existingIndex = updatedEvents.findIndex(e => e.id === eventId);
@@ -142,7 +212,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
         updatedEvents[existingIndex] = {
           ...updatedEvents[existingIndex],
           confirmed,
-          confirmedAt: confirmed ? new Date().toISOString() : ''
+          confirmedAt: confirmed ? nowStr : ''
         };
       } else {
         updatedEvents.push({
@@ -150,9 +220,9 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
           summary: eventDetails.summary,
           startDateTime: eventDetails.start.dateTime || eventDetails.start.date || '',
           endDateTime: eventDetails.end.dateTime || eventDetails.end.date || '',
-          weekStart: getWeekStart(new Date()),
+          weekStart: currentWeekStart,
           confirmed,
-          confirmedAt: confirmed ? new Date().toISOString() : ''
+          confirmedAt: confirmed ? nowStr : ''
         });
       }
     } else {
@@ -162,7 +232,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
           return {
             ...e,
             confirmed,
-            confirmedAt: confirmed ? new Date().toISOString() : ''
+            confirmedAt: confirmed ? nowStr : ''
           };
         }
         return e;
@@ -284,15 +354,29 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
 
       // Synced events logic
       if (fetchedItems.length > 0 && students.length > 0 && auth.currentUser) {
-        // Group matched events by student ID
+        // Group matched events by student ID (both directly and via groups)
         const matchedEventsByStudentId: Record<string, CalendarEvent[]> = {};
         fetchedItems.forEach((event: CalendarEvent) => {
-          const matchedStudent = getMatchedStudent(event.summary);
-          if (matchedStudent) {
-            if (!matchedEventsByStudentId[matchedStudent.id]) {
-              matchedEventsByStudentId[matchedStudent.id] = [];
+          const matchedGroup = getMatchedGroup(event.summary);
+          if (matchedGroup) {
+            matchedGroup.studentIds.forEach(sId => {
+              if (!matchedEventsByStudentId[sId]) {
+                matchedEventsByStudentId[sId] = [];
+              }
+              if (!matchedEventsByStudentId[sId].some(e => e.id === event.id)) {
+                matchedEventsByStudentId[sId].push(event);
+              }
+            });
+          } else {
+            const matchedStudent = getMatchedStudent(event.summary);
+            if (matchedStudent) {
+              if (!matchedEventsByStudentId[matchedStudent.id]) {
+                matchedEventsByStudentId[matchedStudent.id] = [];
+              }
+              if (!matchedEventsByStudentId[matchedStudent.id].some(e => e.id === event.id)) {
+                matchedEventsByStudentId[matchedStudent.id].push(event);
+              }
             }
-            matchedEventsByStudentId[matchedStudent.id].push(event);
           }
         });
         
@@ -492,9 +576,9 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     }
   };
 
-  const openRecordModal = (event: CalendarEvent, student: Student, dateObj: Date) => {
+  const openRecordModal = (event: CalendarEvent, student: Student | undefined, group: StudentGroup | undefined, dateObj: Date) => {
     if (!addClass) return;
-    setRecordingEvent({ event, student, dateObj });
+    setRecordingEvent({ event, student, group, dateObj });
     setRecordTopic(event.summary);
     setRecordDuration(1);
   };
@@ -503,7 +587,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     e.preventDefault();
     if (!addClass || !recordingEvent) return;
     
-    const { event, student, dateObj } = recordingEvent;
+    const { event, student, group, dateObj } = recordingEvent;
     
     // Check if a class already exists for this student on this date and time
     const yyyy = dateObj.getFullYear();
@@ -513,6 +597,38 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
     
     const timeStr = event.start.dateTime ? dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
     
+    if (group) {
+      if (!group.studentIds || group.studentIds.length === 0) {
+        toast.error('Nhóm này chưa có học viên nào!');
+        return;
+      }
+      try {
+        const groupSessionId = `gs_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        for (const mId of group.studentIds) {
+          await addClass({
+            id: crypto.randomUUID(),
+            studentId: mId,
+            groupId: group.id,
+            groupName: group.name,
+            groupSessionId,
+            type: 'class',
+            date: isoDate,
+            time: timeStr,
+            topic: recordTopic,
+            duration: recordDuration,
+            isPaid: false
+          });
+        }
+        toast.success(`Đã ghi nhận buổi học cho ${group.studentIds.length} học viên nhóm "${group.name}"!`);
+        setRecordingEvent(null);
+      } catch (e) {
+        toast.error('Có lỗi xảy ra khi ghi nhận cho nhóm!');
+      }
+      return;
+    }
+
+    if (!student) return;
+
     if (classes?.some(c => c.studentId === student.id && c.date === isoDate && (!c.time || c.time === timeStr))) {
       alert('Lớp học này dường như đã được ghi nhận vào hệ thống rồi!');
       return;
@@ -520,7 +636,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
 
     try {
       await addClass({
-        id: Date.now().toString(),
+        id: crypto.randomUUID(),
         studentId: student.id,
         date: isoDate,
         time: timeStr,
@@ -528,7 +644,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
         duration: recordDuration,
         isPaid: false
       });
-      alert(`Đã ghi nhận lớp học cho ${student.name}!`);
+      toast.success(`Đã ghi nhận lớp học cho ${student.name}!`);
       setRecordingEvent(null);
     } catch (e) {
       alert('Có lỗi xảy ra khi ghi nhận!');
@@ -794,23 +910,39 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                         let gradientTo = 'to-purple-50';
                         let iconColor = 'text-indigo-400';
 
-                        const matchedStudent = getMatchedStudent(event.summary);
+                        const matchedGroup = getMatchedGroup(event.summary);
+                        const matchedStudent = !matchedGroup ? getMatchedStudent(event.summary) : null;
                         
                         // Pastel color config resolution
-                        let pastel = matchedStudent
-                          ? getPastelColorConfig(matchedStudent.targetColor)
-                          : (event.colorId ? PASTEL_PALETTE.find(p => p.colorId === event.colorId) || getPastelColorConfig() : null);
+                        let pastel = matchedGroup
+                          ? (PASTEL_PALETTE[3] || getPastelColorConfig())
+                          : (matchedStudent
+                            ? getPastelColorConfig(matchedStudent.targetColor)
+                            : (event.colorId ? PASTEL_PALETTE.find(p => p.colorId === event.colorId) || getPastelColorConfig() : null));
 
                         const endStr = event.end?.dateTime || event.end?.date;
                         const endDateObj = endStr ? new Date(endStr) : null;
-                        const isConfirmed = matchedStudent?.syncedEvents?.find(se => se.id === event.id)?.confirmed;
+                        
+                        const isConfirmed = matchedGroup
+                          ? (matchedGroup.studentIds.length > 0 && matchedGroup.studentIds.every(sId => {
+                              const s = students.find(st => st.id === sId);
+                              return s?.syncedEvents?.some(se => se.id === event.id && se.confirmed);
+                            }))
+                          : (matchedStudent?.syncedEvents?.find(se => se.id === event.id)?.confirmed || false);
                         
                         return (
                           <div
                             key={event.id}
-                            onClick={() => addClass && matchedStudent ? openRecordModal(event, matchedStudent, dateObj) : null}
+                            onClick={() => {
+                              if (!addClass) return;
+                              if (matchedGroup) {
+                                openRecordModal(event, undefined, matchedGroup, dateObj);
+                              } else if (matchedStudent) {
+                                openRecordModal(event, matchedStudent, undefined, dateObj);
+                              }
+                            }}
                             className={`group block border shadow-2xs hover:shadow-md rounded-[18px] p-3.5 transition-all duration-300 relative overflow-hidden ${
-                              addClass && matchedStudent ? 'cursor-pointer' : ''
+                              addClass && (matchedStudent || matchedGroup) ? 'cursor-pointer' : ''
                             }`}
                             style={{
                               backgroundColor: pastel ? pastel.lightHex : '#FFFFFF',
@@ -822,20 +954,28 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                               style={{ backgroundColor: pastel ? pastel.hex : '#A0C4FF' }}
                             />
                             <div className="relative z-10 w-full pr-6">
-                              <div className="flex items-center gap-1.5 mb-1.5">
-                                {pastel && (
-                                  <span 
-                                    className="w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs border border-white"
-                                    style={{ backgroundColor: pastel.hex }}
-                                  />
-                                )}
-                                {matchedStudent && (
-                                  <span 
-                                    className="text-[11px] font-extrabold uppercase tracking-wide truncate max-w-[130px]"
-                                    style={{ color: pastel ? pastel.textHex : '#475569' }}
-                                  >
-                                    {matchedStudent.name}
+                              <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
+                                {matchedGroup ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-300/80 text-[10px] font-black uppercase tracking-wide">
+                                    👥 Nhóm: {matchedGroup.name} ({matchedGroup.studentIds.length} bạn)
                                   </span>
+                                ) : (
+                                  <>
+                                    {pastel && (
+                                      <span 
+                                        className="w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs border border-white"
+                                        style={{ backgroundColor: pastel.hex }}
+                                      />
+                                    )}
+                                    {matchedStudent && (
+                                      <span 
+                                        className="text-[11px] font-extrabold uppercase tracking-wide truncate max-w-[130px]"
+                                        style={{ color: pastel ? pastel.textHex : '#475569' }}
+                                      >
+                                        {matchedStudent.name}
+                                      </span>
+                                    )}
+                                  </>
                                 )}
                               </div>
                               <h4 
@@ -855,7 +995,38 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                                     </div>
                                   </div>
                                 </div>
-                                {matchedStudent ? (
+                                {matchedGroup ? (
+                                  <div className="mt-2.5 pt-2 border-t border-black/5 flex items-center justify-between gap-1">
+                                    {isConfirmed ? (
+                                      <>
+                                        <div className="flex items-center gap-1 bg-amber-600 text-white text-[10px] font-black px-2 py-0.5 rounded-md shadow-xs">
+                                          <Check className="w-2.5 h-2.5 stroke-[3.5px]" />
+                                          Đã chốt cả nhóm
+                                        </div>
+                                        <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleToggleConfirmEvent(event.id, matchedGroup.id, false, true);
+                                          }}
+                                          className="text-[10px] text-slate-500 hover:text-rose-600 hover:underline transition-colors font-bold cursor-pointer bg-transparent border-none"
+                                        >
+                                          Hủy
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleToggleConfirmEvent(event.id, matchedGroup.id, true, true);
+                                        }}
+                                        className="w-full bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold py-1 px-2 rounded-lg border-none shadow-xs transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                                      >
+                                        <Check className="w-3 h-3 stroke-[3px]" />
+                                        Xác nhận cả nhóm ({matchedGroup.studentIds.length})
+                                      </button>
+                                    )}
+                                  </div>
+                                ) : matchedStudent ? (
                                   <div className="mt-2.5 pt-2 border-t border-black/5 flex items-center justify-between gap-1">
                                     {isConfirmed ? (
                                       <>
@@ -888,7 +1059,7 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
                                   </div>
                                 ) : (
                                   <div className="mt-2 pt-1 text-[10px] text-slate-400 italic">
-                                    Không khớp học viên
+                                    Không khớp học viên/nhóm
                                   </div>
                                 )}
                               </div>
@@ -931,11 +1102,20 @@ export default function GoogleCalendarSync({ students = [], classes = [], addCla
       >
         {recordingEvent && (
           <form onSubmit={handleQuickRecord} className="space-y-4 pt-4">
-            <div className="bg-sky-50/50 p-4 rounded-xl border border-sky-100 mb-6">
-              <p className="text-sm font-semibold text-sky-900 mb-1">
-                Học viên: <span className="font-bold text-sky-700">{recordingEvent.student.name}</span>
+            <div className={`p-4 rounded-xl border mb-6 ${
+              recordingEvent.group ? 'bg-amber-50/70 border-amber-200' : 'bg-sky-50/50 border-sky-100'
+            }`}>
+              <p className="text-sm font-semibold mb-1">
+                {recordingEvent.group ? (
+                  <span className="flex items-center gap-1.5 text-amber-900">
+                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                    Lớp học nhóm: <strong className="text-amber-800">{recordingEvent.group.name}</strong> ({recordingEvent.group.studentIds.length} học viên)
+                  </span>
+                ) : (
+                  <span className="text-sky-900">Học viên: <strong className="text-sky-700">{recordingEvent.student?.name}</strong></span>
+                )}
               </p>
-              <p className="text-sm font-medium text-sky-800">
+              <p className={`text-sm font-medium ${recordingEvent.group ? 'text-amber-800' : 'text-sky-800'}`}>
                 Lịch học: {recordingEvent.dateObj.toLocaleDateString('vi-VN')} {recordingEvent.event.start.dateTime ? `lúc ${recordingEvent.dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : '(Cả ngày)'}
               </p>
             </div>

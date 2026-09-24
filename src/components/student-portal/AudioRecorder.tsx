@@ -772,6 +772,10 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
 
   useEffect(() => {
     return () => {
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+        countdownIntervalRef.current = null;
+      }
       if (timerRef.current) clearInterval(timerRef.current);
       stopVisualizer();
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {

@@ -223,8 +223,22 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
   // 2026 Calendar & Weekly Cycle Management
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
+    const handleTick = () => {
+      if (!document.hidden) {
+        setCurrentTime(new Date());
+      }
+    };
+    const timer = setInterval(handleTick, 1000);
+    const handleVisibility = () => {
+      if (!document.hidden) {
+        setCurrentTime(new Date());
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, []);
 
   // Cấu hình điều khiển mở/đóng/chốt hệ thống từ giáo viên (Real-time Sync)

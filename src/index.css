@@ -500,3 +500,21 @@ svg {
   margin-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* GPU-Accelerated Hardware Performance Optimizations */
+.gpu-layer {
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+.tap-active-gpu {
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s ease;
+  will-change: transform, opacity;
+}
+
+.tap-active-gpu:active {
+  transform: scale(0.97) translateZ(0);
+}
+

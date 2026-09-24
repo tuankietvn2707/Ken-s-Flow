@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Student, ClassSession, formatVND } from '../types';
-import { Plus, Users, UserCheck, Wallet, Banknote } from 'lucide-react';
-import { motion } from 'motion/react';
+import { Student, StudentGroup, ClassSession, formatVND } from '../types';
+import { Plus, Users, UserCheck, Wallet, Banknote, UserPlus, Layers, Edit2, Trash2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import StudentForm from './StudentForm';
 import StudentList from './StudentList';
 import StudentDetail from './StudentDetail';
+import { GroupManagementModal } from './groups/GroupManagementModal';
 import { Button } from './ui/Button';
 import { NumberTicker } from './ui/NumberTicker';
 import { ThemeSettings } from './ThemeSettingsModal';
@@ -12,6 +13,10 @@ import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/Nationa
 
 interface StudentManagementProps {
   students: Student[];
+  groups?: StudentGroup[];
+  addGroup?: (group: StudentGroup) => void;
+  updateGroup?: (group: StudentGroup) => void;
+  deleteGroup?: (groupId: string) => void;
   addStudent: (student: Student) => void;
   updateStudent: (student: Student) => void;
   deleteStudent: (id: string) => void;
@@ -24,6 +29,10 @@ interface StudentManagementProps {
 
 const StudentManagement: React.FC<StudentManagementProps> = ({ 
   students, 
+  groups = [],
+  addGroup = () => {},
+  updateGroup = () => {},
+  deleteGroup = () => {},
   addStudent, 
   updateStudent, 
   deleteStudent, 
@@ -34,6 +43,8 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
   onOpenThemeSettings
 }: StudentManagementProps) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
+  const [activeTabFilter, setActiveTabFilter] = useState<'all' | 'individual' | 'groups'>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
 
@@ -109,6 +120,19 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
           <p className={`font-medium text-lg ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'}`}>Track information, goals, and status</p>
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto justify-start sm:justify-end flex-wrap sm:flex-nowrap">
+          {/* Group Management Button */}
+          <Button
+            onClick={() => setIsGroupModalOpen(true)}
+            className={`flex items-center gap-2 font-black h-12 px-5 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0 ${
+              isNationalDayActive 
+                ? 'text-amber-200 bg-red-950/80 hover:bg-red-900 border-red-800 border-b-red-900' 
+                : 'text-sky-800 bg-sky-50/90 hover:bg-sky-100 border-sky-200 border-b-sky-300'
+            }`}
+          >
+            <Users className="w-5 h-5 shrink-0 text-sky-600" />
+            <span>Quản lý lớp nhóm ({groups.length})</span>
+          </Button>
+
           {/* Add Student Button */}
           <Button
             onClick={() => setIsFormOpen(true)}
@@ -242,14 +266,186 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
         </motion.div>
       </div>
 
-      <StudentList 
-        students={students}
-        classes={classes}
-        onUpdate={updateStudent}
-        onDelete={handleDelete}
-        onSelect={setSelectedStudent}
-        onEdit={editStudent}
-      />
+      {/* Tab Switcher: Tất cả / Kèm 1-1 / Lớp học nhóm */}
+      {(() => {
+        const groupedStudentIds = new Set(groups.flatMap(g => g.studentIds || []));
+        const individualStudents = students.filter(s => !groupedStudentIds.has(s.id));
+        const displayedStudents = activeTabFilter === 'individual' ? individualStudents : students;
+
+        return (
+          <>
+            <div className="flex items-center gap-2 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/80 w-full sm:w-fit overflow-x-auto">
+              <button
+                type="button"
+                onClick={() => setActiveTabFilter('all')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                  activeTabFilter === 'all'
+                    ? 'bg-white text-slate-800 shadow-sm border border-slate-200/80'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <Users className="w-4 h-4 text-sky-500" />
+                <span>Tất cả học viên ({students.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTabFilter('individual')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                  activeTabFilter === 'individual'
+                    ? 'bg-white text-slate-800 shadow-sm border border-slate-200/80'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <UserCheck className="w-4 h-4 text-emerald-500" />
+                <span>Kèm 1-1 riêng lẻ ({individualStudents.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTabFilter('groups')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                  activeTabFilter === 'groups'
+                    ? 'bg-white text-slate-800 shadow-sm border border-slate-200/80'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <Layers className="w-4 h-4 text-amber-500" />
+                <span>Lớp học nhóm ({groups.length})</span>
+              </button>
+            </div>
+
+            {activeTabFilter === 'groups' ? (
+              <div className="space-y-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-xl font-black text-slate-800">Danh sách các Lớp học nhóm</h3>
+                    <p className="text-xs font-semibold text-slate-500">Mỗi buổi học nhóm có học phí bằng tổng học phí các thành viên cộng lại</p>
+                  </div>
+                  <Button
+                    onClick={() => setIsGroupModalOpen(true)}
+                    className="text-white bg-sky-500 hover:bg-sky-400 border-2 border-sky-600 border-b-4 border-b-sky-700 shadow-md font-black rounded-xl px-4 py-2 text-xs cursor-pointer active:scale-95 transition-all"
+                  >
+                    <Plus className="w-4 h-4 mr-1 stroke-[3]" />
+                    <span>Tạo nhóm mới</span>
+                  </Button>
+                </div>
+
+                {groups.length === 0 ? (
+                  <div className="text-center py-12 px-4 bg-white rounded-3xl border-2 border-dashed border-slate-200">
+                    <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
+                      <Layers className="w-7 h-7" />
+                    </div>
+                    <h4 className="text-base font-black text-slate-700">Chưa có lớp học nhóm</h4>
+                    <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-5">
+                      Bấm tạo nhóm để gom học viên học cùng giờ. Các em vẫn có trang cá nhân và theo dõi công nợ học phí độc lập.
+                    </p>
+                    <Button
+                      onClick={() => setIsGroupModalOpen(true)}
+                      className="text-white bg-sky-500 hover:bg-sky-400 border-2 border-sky-600 border-b-4 border-b-sky-700 shadow-md font-black rounded-xl px-5 py-2 text-xs"
+                    >
+                      <Plus className="w-4 h-4 mr-1.5" />
+                      Tạo nhóm học viên đầu tiên
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {groups.map(g => {
+                      const memberStudents = (g.studentIds || [])
+                        .map(id => students.find(s => s.id === id))
+                        .filter(Boolean) as Student[];
+
+                      const groupFee = memberStudents.reduce((sum, s) => sum + (s.fee || 0), 0);
+
+                      return (
+                        <div
+                          key={g.id}
+                          className="bg-white rounded-3xl border-2 border-slate-200 border-b-4 border-b-slate-300 p-5 space-y-4 shadow-sm hover:border-sky-300 transition-all flex flex-col justify-between"
+                        >
+                          <div className="space-y-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className={`px-3 py-1 rounded-xl border text-xs font-black ${g.color || 'bg-sky-50 text-sky-700 border-sky-200'}`}>
+                                {g.name}
+                              </span>
+                              <span className="text-[10px] font-bold text-slate-400 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100">
+                                {memberStudents.length} học viên
+                              </span>
+                            </div>
+
+                            {g.notes && (
+                              <p className="text-xs text-slate-500 font-medium line-clamp-2">
+                                {g.notes}
+                              </p>
+                            )}
+
+                            {/* Group Fee Highlight */}
+                            <div className="p-3 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-2xl flex items-center justify-between">
+                              <div>
+                                <span className="text-[10px] font-black text-amber-800 uppercase tracking-wider block">
+                                  Học phí 1 buổi của nhóm
+                                </span>
+                                <span className="text-[11px] text-slate-500 font-semibold">
+                                  Tổng {memberStudents.length} bạn cộng lại
+                                </span>
+                              </div>
+                              <div className="text-right">
+                                <span className="text-base font-black font-mono text-amber-700 block">
+                                  {formatVND(groupFee)}
+                                </span>
+                                <span className="text-[9px] text-slate-400 font-bold">/ buổi</span>
+                              </div>
+                            </div>
+
+                            {/* Member names */}
+                            <div className="space-y-1.5 pt-1">
+                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                                Thành viên:
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {memberStudents.map(m => (
+                                  <span
+                                    key={m.id}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 text-slate-700 text-xs font-bold border border-slate-200/60"
+                                  >
+                                    <span className="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+                                    {m.name}
+                                    <span className="text-[10px] font-mono text-slate-400 font-normal">
+                                      ({formatVND(m.fee)})
+                                    </span>
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setIsGroupModalOpen(true)}
+                              className="px-3 py-1.5 text-xs font-bold text-sky-600 hover:text-sky-700 hover:bg-sky-50 rounded-xl transition-colors cursor-pointer"
+                            >
+                              Chỉnh sửa & Thành viên
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <StudentList 
+                students={displayedStudents}
+                classes={classes}
+                onUpdate={updateStudent}
+                onDelete={handleDelete}
+                onSelect={setSelectedStudent}
+                onEdit={editStudent}
+              />
+            )}
+          </>
+        );
+      })()}
 
       {selectedStudent && (
         <StudentDetail 
@@ -261,6 +457,18 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
           markClassesAsPaid={markClassesAsPaid}
         />
       )}
+
+      {/* Group Management Modal */}
+      <GroupManagementModal
+        isOpen={isGroupModalOpen}
+        onClose={() => setIsGroupModalOpen(false)}
+        groups={groups}
+        students={students}
+        onAddGroup={addGroup}
+        onUpdateGroup={updateGroup}
+        onDeleteGroup={deleteGroup}
+        isNationalDayTheme={isNationalDayActive}
+      />
     </div>
   );
 }

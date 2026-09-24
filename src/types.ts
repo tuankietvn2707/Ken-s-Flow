@@ -102,9 +102,22 @@ export interface SyncedEvent {
   weekStart: string; // YYYY-MM-DD of the Monday of that week
 }
 
+export interface StudentGroup {
+  id: string;
+  name: string;
+  studentIds: string[];
+  color?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface ClassSession {
   id: string;
   studentId: string;
+  groupId?: string;
+  groupName?: string;
+  groupSessionId?: string;
   type?: 'class' | 'exam_solve'; // class = Buổi học, exam_solve = Giải đề
   date: string;
   time?: string;

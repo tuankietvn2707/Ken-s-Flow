@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Student, ClassSession, parseDateSafe, QuizQuestion, formatVND } from '../types';
-import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles, Download, Banknote, Archive } from 'lucide-react';
+import { Student, StudentGroup, ClassSession, parseDateSafe, QuizQuestion, formatVND } from '../types';
+import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles, Download, Banknote, Archive, Users, Layers } from 'lucide-react';
 import { db, auth } from '../firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
@@ -21,6 +21,7 @@ import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/Nationa
 
 interface ClassTrackerProps {
   students: Student[];
+  groups?: StudentGroup[];
   classes: ClassSession[];
   archivedClasses?: ClassSession[];
   isArchiveModalOpen?: boolean;
@@ -33,7 +34,7 @@ interface ClassTrackerProps {
   onOpenThemeSettings?: () => void;
 }
 
-const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archivedClasses = [], isArchiveModalOpen, onCloseArchiveModal, addClass, updateClass, deleteClass, themeSettings, setThemeSettings, onOpenThemeSettings }: ClassTrackerProps) => {
+const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], classes, archivedClasses = [], isArchiveModalOpen, onCloseArchiveModal, addClass, updateClass, deleteClass, themeSettings, setThemeSettings, onOpenThemeSettings }: ClassTrackerProps) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filterMonth, setFilterMonth] = useState<string>('all');
@@ -237,10 +238,16 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
     setIsSubmitting(true);
     
     try {
+      const isGroup = formData.studentId.startsWith('group_');
+      const groupId = isGroup ? formData.studentId.replace('group_', '') : undefined;
+      const targetGroup = isGroup ? (groups || []).find(g => g.id === groupId) : undefined;
+
       if (editingId) {
         const payload: any = {
           ...classes.find(c => c.id === editingId)!,
-          studentId: formData.studentId,
+          studentId: isGroup ? (targetGroup?.studentIds[0] || formData.studentId) : formData.studentId,
+          groupId: isGroup ? targetGroup?.id : undefined,
+          groupName: isGroup ? targetGroup?.name : undefined,
           type: formData.type || 'class',
           examPrice: formData.type === 'exam_solve' ? Number(formData.examPrice.toString().replace(/,/g, '')) : undefined,
           date: formData.date,
@@ -262,30 +269,64 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
           setUploadProgress(progress);
         });
       } else {
-        const payload: any = {
-          id: crypto.randomUUID(),
-          studentId: formData.studentId,
-          type: formData.type || 'class',
-          examPrice: formData.type === 'exam_solve' ? Number(formData.examPrice.toString().replace(/,/g, '')) : undefined,
-          date: formData.date,
-          time: formData.time,
-          topic: formData.topic,
-          duration: formData.type === 'exam_solve' ? 1 : Number(formData.duration),
-          isPaid: false,
-          strengths: formData.strengths,
-          weaknesses: formData.weaknesses,
-          mistakes: formData.mistakes,
-          remedies: formData.remedies,
-          nextLessonPrep: formData.nextLessonPrep,
-          homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
-          homeworkQuiz: isClientForForm ? null : (hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null),
-        };
-        if (hasHomeworkFile && homeworkFile && homeworkFile.data && homeworkFile.data.startsWith('data:')) {
-          setUploadProgress(0);
+        if (isGroup && targetGroup) {
+          if (!targetGroup.studentIds || targetGroup.studentIds.length === 0) {
+            setFormError('Nhóm học này chưa có học viên nào. Vui lòng thêm học viên vào nhóm trước.');
+            setIsSubmitting(false);
+            return;
+          }
+          const groupSessionId = `gs_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+          for (let i = 0; i < targetGroup.studentIds.length; i++) {
+            const mId = targetGroup.studentIds[i];
+            const studentPayload: any = {
+              id: crypto.randomUUID(),
+              studentId: mId,
+              groupId: targetGroup.id,
+              groupName: targetGroup.name,
+              groupSessionId,
+              type: 'class',
+              date: formData.date,
+              time: formData.time,
+              topic: formData.topic,
+              duration: Number(formData.duration),
+              isPaid: false,
+              strengths: formData.strengths,
+              weaknesses: formData.weaknesses,
+              mistakes: formData.mistakes,
+              remedies: formData.remedies,
+              nextLessonPrep: formData.nextLessonPrep,
+              homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
+              homeworkQuiz: hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null,
+            };
+            await addClass(studentPayload, i === 0 ? (progress) => setUploadProgress(progress) : undefined);
+          }
+          toast.success(`Đã ghi nhận buổi học cho ${targetGroup.studentIds.length} học viên nhóm "${targetGroup.name}"!`);
+        } else {
+          const payload: any = {
+            id: crypto.randomUUID(),
+            studentId: formData.studentId,
+            type: formData.type || 'class',
+            examPrice: formData.type === 'exam_solve' ? Number(formData.examPrice.toString().replace(/,/g, '')) : undefined,
+            date: formData.date,
+            time: formData.time,
+            topic: formData.topic,
+            duration: formData.type === 'exam_solve' ? 1 : Number(formData.duration),
+            isPaid: false,
+            strengths: formData.strengths,
+            weaknesses: formData.weaknesses,
+            mistakes: formData.mistakes,
+            remedies: formData.remedies,
+            nextLessonPrep: formData.nextLessonPrep,
+            homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
+            homeworkQuiz: isClientForForm ? null : (hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null),
+          };
+          if (hasHomeworkFile && homeworkFile && homeworkFile.data && homeworkFile.data.startsWith('data:')) {
+            setUploadProgress(0);
+          }
+          await addClass(payload, (progress) => {
+            setUploadProgress(progress);
+          });
         }
-        await addClass(payload, (progress) => {
-          setUploadProgress(progress);
-        });
       }
       closeForm();
       soundEffects.playSuccess();
@@ -332,7 +373,16 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
     if (!confirmDeleteId) return;
     setIsDeleting(true);
     try {
-      await deleteClass(confirmDeleteId);
+      const classToDelete = classes.find(c => c.id === confirmDeleteId);
+      if (classToDelete?.groupSessionId) {
+        const linked = classes.filter(c => c.groupSessionId === classToDelete.groupSessionId);
+        for (const cls of linked) {
+          await deleteClass(cls.id);
+        }
+        toast.success(`Đã xóa buổi học của cả nhóm (${linked.length} học viên)`);
+      } else {
+        await deleteClass(confirmDeleteId);
+      }
       soundEffects.playDelete();
     } finally {
       setConfirmDeleteId(null);
@@ -365,8 +415,13 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
     setUploadProgress(null);
   };
 
-  const getStudentName = (id: string) => {
-    return students.find(s => s.id === id)?.name || 'Unknown Student';
+  const getStudentName = (id: string, cls?: ClassSession) => {
+    const student = students.find(s => s.id === id);
+    const baseName = student?.name || 'Unknown Student';
+    if (cls?.groupName) {
+      return `${baseName} (👥 ${cls.groupName})`;
+    }
+    return baseName;
   };
 
   const getStudentRole = (id: string) => {
@@ -650,26 +705,97 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
               <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Student / Client <span className="text-rose-500">*</span></label>
-                    <Select
-                      value={formData.studentId}
-                      onChange={e => {
-                        const selectedId = e.target.value;
-                        const selectedStudent = students.find(s => s.id === selectedId);
-                        const autoType = selectedStudent?.role === 'client' ? 'exam_solve' : formData.type || 'class';
-                        setFormData({
-                          ...formData,
-                          studentId: selectedId,
-                          type: autoType
-                        });
-                      }}
-                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
-                    >
-                      <option value="">Select Student or Client...</option>
-                      {students.filter(s => s.status !== 'inactive').map(s => (
-                        <option key={s.id} value={s.id}>{s.name} {s.role === 'client' ? '(Exam Client)' : ''}</option>
-                      ))}
-                    </Select>
+                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Student / Client / Group <span className="text-rose-500">*</span></label>
+                    {(() => {
+                      const groupedStudentIds = new Set((groups || []).flatMap(g => g.studentIds || []));
+                      const individualStudents = students.filter(s => s.status !== 'inactive' && !groupedStudentIds.has(s.id));
+
+                      return (
+                        <>
+                          <Select
+                            value={formData.studentId}
+                            onChange={e => {
+                              const selectedId = e.target.value;
+                              if (selectedId.startsWith('group_')) {
+                                const gId = selectedId.replace('group_', '');
+                                const targetGroup = (groups || []).find(g => g.id === gId);
+                                setFormData({
+                                  ...formData,
+                                  studentId: selectedId,
+                                  topic: formData.topic || (targetGroup ? `Lớp ${targetGroup.name}` : ''),
+                                  type: 'class'
+                                });
+                              } else {
+                                const selectedStudent = students.find(s => s.id === selectedId);
+                                const autoType = selectedStudent?.role === 'client' ? 'exam_solve' : formData.type || 'class';
+                                setFormData({
+                                  ...formData,
+                                  studentId: selectedId,
+                                  type: autoType
+                                });
+                              }
+                            }}
+                            className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
+                          >
+                            <option value="">-- Chọn Học viên hoặc Nhóm học --</option>
+                            {groups && groups.length > 0 && (
+                              <optgroup label="👥 LỚP HỌC NHÓM (Học phí = Tổng các bạn cộng lại)">
+                                {groups.map(g => {
+                                  const groupFee = (g.studentIds || []).reduce((sum, sId) => {
+                                    const s = students.find(x => x.id === sId);
+                                    return sum + (s?.fee || 0);
+                                  }, 0);
+                                  return (
+                                    <option key={`group_${g.id}`} value={`group_${g.id}`}>
+                                      👥 {g.name} ({g.studentIds.length} học viên - {formatVND(groupFee)}/buổi)
+                                    </option>
+                                  );
+                                })}
+                              </optgroup>
+                            )}
+                            <optgroup label="👤 HỌC VIÊN KÈM 1-1 (Chưa vào nhóm)">
+                              {individualStudents.map(s => (
+                                <option key={s.id} value={s.id}>
+                                  {s.name} {s.role === 'client' ? '(Khách giải đề)' : `(${formatVND(s.fee)}/buổi)`}
+                                </option>
+                              ))}
+                            </optgroup>
+                          </Select>
+
+                          {/* Group selected preview banner */}
+                          {formData.studentId.startsWith('group_') && (() => {
+                            const gId = formData.studentId.replace('group_', '');
+                            const selectedGroup = (groups || []).find(g => g.id === gId);
+                            if (!selectedGroup) return null;
+                            const memberStudents = (selectedGroup.studentIds || []).map(id => students.find(s => s.id === id)).filter(Boolean) as Student[];
+                            const totalGroupFee = memberStudents.reduce((sum, s) => sum + (s.fee || 0), 0);
+                            return (
+                              <div className="mt-2.5 p-3.5 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-2xl space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs font-black text-amber-800 flex items-center gap-1.5">
+                                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                                    Lớp học nhóm: {selectedGroup.name}
+                                  </span>
+                                  <span className="text-xs font-black font-mono text-amber-700 bg-white px-2.5 py-1 rounded-xl border border-amber-200 shadow-xs">
+                                    {formatVND(totalGroupFee)} / buổi
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  {memberStudents.map(m => (
+                                    <span key={m.id} className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-white/90 text-slate-700 border border-amber-100 shadow-2xs">
+                                      {m.name}: <span className="font-mono text-emerald-600 font-extrabold">{formatVND(m.fee)}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                                <p className="text-[10.5px] text-amber-900/80 font-medium">
+                                  ✓ Khi lưu, buổi học sẽ tự động được ghi nhận và tính học phí độc lập cho từng bạn trong nhóm.
+                                </p>
+                              </div>
+                            );
+                          })()}
+                        </>
+                      );
+                    })()}
                   </div>
                   <div className="space-y-1.5">
                     <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Type <span className="text-rose-500">*</span></label>
@@ -1455,10 +1581,16 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, classes, archived
                     </div>
 
                     {/* Student Pill */}
-                    <div className="shrink-0">
+                    <div className="shrink-0 flex items-center gap-1.5">
                       <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border border-white/50 shadow-sm ${getStudentColor(cls.studentId)}`}>
-                        {getStudentName(cls.studentId)}
+                        {getStudentName(cls.studentId, cls)}
                       </span>
+                      {cls.groupName && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200">
+                          <Users className="w-3 h-3 text-amber-600" />
+                          Nhóm
+                        </span>
+                      )}
                     </div>
 
                     {/* Topic Name & Attachments */}

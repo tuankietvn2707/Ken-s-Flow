@@ -31,6 +31,10 @@ service cloud.firestore {
         allow read, update: if true;
       }
       
+      match /groups/{groupId} {
+        allow read, write: if true;
+      }
+      
       match /students/{studentId}/notifications/{document=**} {
         allow read, write: if true;
       }

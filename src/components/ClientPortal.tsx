@@ -19,9 +19,27 @@ import { downloadBase64File, resolveChunkedQuizzes } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
 
 export default function ClientPortal({ tutorId, studentId }: Props) {
-  const [student, setStudent] = useState<Student | null>(null);
-  const [classes, setClasses] = useState<ClassSession[]>([]);
-  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(null);
+  const [student, setStudent] = useState<Student | null>(() => {
+    try {
+      const cached = localStorage.getItem(`tutorflow_cache_client_student_${studentId}`);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return null;
+  });
+  const [classes, setClasses] = useState<ClassSession[]>(() => {
+    try {
+      const cached = localStorage.getItem(`tutorflow_cache_client_classes_${studentId}`);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return [];
+  });
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(() => {
+    try {
+      const cached = localStorage.getItem(`tutorflow_cache_client_payment_${tutorId}`);
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return null;
+  });
   const [paymentError, setPaymentError] = useState<string>('');
   const [showPaymentDetails, setShowPaymentDetails] = useState(false);
   const [showFee, setShowFee] = useState(false);
@@ -41,6 +59,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
 
   useEffect(() => {
     const timer = setInterval(() => {
+      if (document.hidden) return; // Không tiêu hao CPU khi tắt màn hình hoặc chuyển tab
       if (qrSecondsRef.current <= 1) {
         setIsQrExpired(true);
         clearInterval(timer);
@@ -88,7 +107,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
 
   const [pendingNotification, setPendingNotification] = useState<any>(null);
   const [submittingPayment, setSubmittingPayment] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(() => !student);
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [activePortalTab, setActivePortalTab] = useState<'history' | 'payment'>('history');
@@ -214,7 +233,9 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   useEffect(() => {
     if (!tutorId || !studentId) return;
 
-    setLoading(true);
+    if (!student) {
+      setLoading(true);
+    }
 
     // 1. Listen to Student Profile
     const studentRef = doc(db, `users/${tutorId}/students`, studentId);
@@ -226,6 +247,9 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
       }
       const data = snap.data() as Student;
       setStudent(data);
+      try {
+        localStorage.setItem(`tutorflow_cache_client_student_${studentId}`, JSON.stringify(data));
+      } catch {}
       
       const title = `TutorFlow Client - ${data.name}`;
       document.title = title;
@@ -245,7 +269,11 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
     const paymentRef = doc(db, `users/${tutorId}/settings/payment`);
     const unsubPayment = onSnapshot(paymentRef, (snap) => {
       if (snap.exists()) {
-        setPaymentSettings(snap.data() as PaymentSettings);
+        const pSettings = snap.data() as PaymentSettings;
+        setPaymentSettings(pSettings);
+        try {
+          localStorage.setItem(`tutorflow_cache_client_payment_${tutorId}`, JSON.stringify(pSettings));
+        } catch {}
         setPaymentError('');
       } else {
         setPaymentError('Cấu hình thanh toán chưa được cài đặt.');
@@ -272,6 +300,9 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
       classesData = await resolveChunkedQuizzes(classesData, tutorId, db, getDocs, collection);
       
       setClasses(classesData);
+      try {
+        localStorage.setItem(`tutorflow_cache_client_classes_${studentId}`, JSON.stringify(classesData));
+      } catch {}
     }, (err) => {
       console.error("Error watching classes:", err);
     });
@@ -464,7 +495,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
     if (cls.homeworkFile.data === 'chunked') {
       const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
       let progress = 0;
-      const interval = setInterval(() => {
+      let interval: any = null;
+      interval = setInterval(() => {
         progress += Math.floor(Math.random() * 15) + 5;
         if (progress > 95) progress = 95;
         setDownloadProgress(progress);
@@ -474,7 +506,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
       try {
         const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/chunks`);
         const snapshot = await getDocs(chunksRef);
-        clearInterval(interval);
+        if (interval) clearInterval(interval);
         
         setDownloadProgress(98);
         toast.loading(`Đang xử lý tệp: 98%`, { id: toastId });
@@ -490,11 +522,12 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         toast.dismiss(toastId);
         toast.success('Tải tệp xuống thành công!');
       } catch (error) {
-        clearInterval(interval);
+        if (interval) clearInterval(interval);
         console.error("Error downloading chunked file:", error);
         toast.dismiss(toastId);
         toast.error('Lỗi khi tải tệp. Vui lòng thử lại.');
       } finally {
+        if (interval) clearInterval(interval);
         setTimeout(() => {
           setDownloadingFileId(null);
           setDownloadProgress(0);
@@ -1315,7 +1348,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.28.4</span>
+          <span>Version v1.29.1</span>
         </div>
       </footer>
 
@@ -1567,7 +1600,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
           <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.28.4</span>
+            <span>Version v1.29.1</span>
           </div>
         </footer>
 
@@ -1698,7 +1731,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.28.9</span>
+          <span>Version v1.29.1</span>
         </div>
       </footer>
 

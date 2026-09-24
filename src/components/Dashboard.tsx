@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useCallback, Profiler, ProfilerOnRenderCallback } from 'react';
-import { Student, ClassSession } from '../types';
+import { Student, StudentGroup, ClassSession, SalarySlip } from '../types';
 import { motion } from 'motion/react';
-import { SalarySlip } from '../types';
 import { Sparkles, CalendarCheck, ArrowRight, Snowflake, Trees } from 'lucide-react';
 
 // Import our newly modularized sub-components
@@ -17,6 +16,7 @@ import { Palette } from 'lucide-react';
 
 interface DashboardProps {
   students: Student[];
+  groups?: StudentGroup[];
   classes: ClassSession[];
   salarySlips?: SalarySlip[];
   setActiveTab?: (tab: string) => void;
@@ -41,6 +41,7 @@ const onProfilerRender: ProfilerOnRenderCallback = (
 
 const Dashboard: React.FC<DashboardProps> = ({
   students,
+  groups = [],
   classes,
   salarySlips = [],
   setActiveTab,
@@ -460,6 +461,7 @@ const Dashboard: React.FC<DashboardProps> = ({
 
         <GoogleCalendarSync 
           students={students} 
+          groups={groups}
           addClass={addClass} 
           classes={classes} 
           updateStudent={updateStudent} 

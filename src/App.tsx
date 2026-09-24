@@ -5,7 +5,7 @@ import Onboarding from "./components/Onboarding";
 import { TabButton, MobileTabButton } from "./components/ui/TabButton";
 import { DongSign } from "./components/ui/DongSign";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Student, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip, parseDateSafe } from './types';
+import { Student, StudentGroup, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip, parseDateSafe } from './types';
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles, Volume2, VolumeX, CalendarCheck } from 'lucide-react';
 import { soundEffects } from './utils/soundEffects';
 import { auth, db, setCachedAccessToken } from './firebase';
@@ -125,6 +125,7 @@ export default function App() {
   
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<ClassSession[]>([]);
+  const [groups, setGroups] = useState<StudentGroup[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [financeHistory, setFinanceHistory] = useState<FinanceHistoryRecord[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -305,6 +306,7 @@ export default function App() {
     } else {
       setStudents([]);
       setClasses([]);
+      setGroups([]);
     }
   }, [user]);
 
@@ -389,6 +391,7 @@ export default function App() {
     if (!user || !notificationConfig || !notificationConfig.expenseNotificationEnabled) return;
 
     const checkAndTriggerNotification = async () => {
+      if (document.hidden) return; // Tiết kiệm tài nguyên khi tab đang ẩn
       const now = new Date();
       const currentDay = now.getDay(); // 0 = Sunday, 1 = Monday, etc.
       const currentHour = now.getHours();
@@ -575,9 +578,10 @@ export default function App() {
     // Renders data on screen immediately while background network query fetches remote updates
     let hasLoadedFromCache = false;
     try {
-      const [cachedStudents, cachedClasses, cachedTx, cachedHistory, cachedGoals, cachedSalary, cachedSettings, cachedProfile] = await Promise.all([
+      const [cachedStudents, cachedClasses, cachedGroups, cachedTx, cachedHistory, cachedGoals, cachedSalary, cachedSettings, cachedProfile] = await Promise.all([
         getDocsFromCache(collection(db, `users/${uid}/students`)).catch(() => null),
         getDocsFromCache(collection(db, `users/${uid}/classes`)).catch(() => null),
+        getDocsFromCache(collection(db, `users/${uid}/groups`)).catch(() => null),
         getDocsFromCache(collection(db, `users/${uid}/transactions`)).catch(() => null),
         getDocsFromCache(collection(db, `users/${uid}/financeHistory`)).catch(() => null),
         getDocsFromCache(collection(db, `users/${uid}/goals`)).catch(() => null),
@@ -586,6 +590,14 @@ export default function App() {
         getDocFromCache(doc(db, `users/${uid}/profile/info`)).catch(() => null)
       ]);
 
+      const localCachedGroups = localStorage.getItem('tutorflow_groups');
+      if (localCachedGroups) {
+        try {
+          const parsedG = JSON.parse(localCachedGroups);
+          if (Array.isArray(parsedG) && parsedG.length > 0) setGroups(parsedG);
+        } catch (e) {}
+      }
+
       if (cachedStudents && cachedClasses && (!cachedStudents.empty || !cachedClasses.empty || (cachedTx && !cachedTx.empty))) {
         if (cachedProfile && cachedProfile.exists()) {
           setDisplayName(cachedProfile.data().displayName || '');
@@ -593,6 +605,7 @@ export default function App() {
         }
         setStudents(cachedStudents.docs.map(d => d.data() as Student));
         setClasses(cachedClasses.docs.map(d => d.data() as ClassSession));
+        if (cachedGroups) setGroups(cachedGroups.docs.map(d => d.data() as StudentGroup));
         if (cachedTx) setTransactions(cachedTx.docs.map(d => d.data() as Transaction));
         if (cachedHistory) setFinanceHistory(cachedHistory.docs.map(d => d.data() as FinanceHistoryRecord));
         if (cachedGoals) setGoals(cachedGoals.docs.map(d => d.data() as Goal));
@@ -614,9 +627,10 @@ export default function App() {
 
     try {
       console.log('Fetching data for user:', uid);
-      const [studentsSnap, classesSnap, transactionsSnap, historySnap, goalsSnap, salarySlipsSnap, settingsSnap, profileSnap] = await Promise.all([
+      const [studentsSnap, classesSnap, groupsSnap, transactionsSnap, historySnap, goalsSnap, salarySlipsSnap, settingsSnap, profileSnap] = await Promise.all([
         safeGetDocs(collection(db, `users/${uid}/students`)),
         safeGetDocs(collection(db, `users/${uid}/classes`)),
+        safeGetDocs(collection(db, `users/${uid}/groups`)),
         safeGetDocs(collection(db, `users/${uid}/transactions`)),
         safeGetDocs(collection(db, `users/${uid}/financeHistory`)),
         safeGetDocs(collection(db, `users/${uid}/goals`)),
@@ -634,6 +648,7 @@ export default function App() {
       }
       const studentsData = studentsSnap.docs.map(doc => doc.data() as Student);
       let classesData = classesSnap.docs.map(doc => doc.data() as ClassSession);
+      const groupsData = groupsSnap.docs.map(doc => doc.data() as StudentGroup);
       
       // Resolve chunked quizzes
       classesData = await resolveChunkedQuizzes(classesData, uid, db, getDocs, collection);
@@ -646,6 +661,10 @@ export default function App() {
       
       setStudents(studentsData);
       setClasses(classesData);
+      setGroups(groupsData);
+      try {
+        localStorage.setItem('tutorflow_groups', JSON.stringify(groupsData));
+      } catch (e) {}
       setTransactions(transactionsData);
       setFinanceHistory(historyData);
       setGoals(goalsData);
@@ -682,6 +701,22 @@ export default function App() {
               setClasses(items);
               madeChanges = true;
             }
+          }
+        }
+
+        if (groupsData.length === 0) {
+          const localGroups = localStorage.getItem('tutorflow_groups');
+          if (localGroups) {
+            try {
+              const items = JSON.parse(localGroups) as StudentGroup[];
+              if (Array.isArray(items) && items.length > 0) {
+                items.forEach(item => {
+                  batch.set(doc(db, `users/${uid}/groups`, item.id), item);
+                });
+                setGroups(items);
+                madeChanges = true;
+              }
+            } catch (e) {}
           }
         }
 
@@ -843,6 +878,75 @@ export default function App() {
     } catch (error) {
       console.error("Error deleting student:", error);
       toast.error('An error occurred while deleting student');
+    }
+  }, [user]);
+
+  // CRUD for Groups
+  const addGroup = useCallback(async (group: StudentGroup) => {
+    if (!user) {
+      setGroups(prev => {
+        const next = [...prev, group];
+        try { localStorage.setItem('tutorflow_groups', JSON.stringify(next)); } catch (e) {}
+        return next;
+      });
+      return;
+    }
+    try {
+      const cleanGroup = deepClean(group);
+      await setDoc(doc(db, `users/${user.uid}/groups`, group.id), cleanGroup);
+      setGroups(prev => {
+        const next = [...prev, group];
+        try { localStorage.setItem('tutorflow_groups', JSON.stringify(next)); } catch (e) {}
+        return next;
+      });
+    } catch (error) {
+      console.error("Error adding group:", error);
+      toast.error('Có lỗi xảy ra khi thêm nhóm');
+    }
+  }, [user, deepClean]);
+
+  const updateGroup = useCallback(async (group: StudentGroup) => {
+    if (!user) {
+      setGroups(prev => {
+        const next = prev.map(g => g.id === group.id ? group : g);
+        try { localStorage.setItem('tutorflow_groups', JSON.stringify(next)); } catch (e) {}
+        return next;
+      });
+      return;
+    }
+    try {
+      const cleanGroup = deepClean(group);
+      await setDoc(doc(db, `users/${user.uid}/groups`, group.id), cleanGroup);
+      setGroups(prev => {
+        const next = prev.map(g => g.id === group.id ? group : g);
+        try { localStorage.setItem('tutorflow_groups', JSON.stringify(next)); } catch (e) {}
+        return next;
+      });
+    } catch (error) {
+      console.error("Error updating group:", error);
+      toast.error('Có lỗi xảy ra khi cập nhật nhóm');
+    }
+  }, [user, deepClean]);
+
+  const deleteGroup = useCallback(async (groupId: string) => {
+    if (!user) {
+      setGroups(prev => {
+        const next = prev.filter(g => g.id !== groupId);
+        try { localStorage.setItem('tutorflow_groups', JSON.stringify(next)); } catch (e) {}
+        return next;
+      });
+      return;
+    }
+    try {
+      await deleteDoc(doc(db, `users/${user.uid}/groups`, groupId));
+      setGroups(prev => {
+        const next = prev.filter(g => g.id !== groupId);
+        try { localStorage.setItem('tutorflow_groups', JSON.stringify(next)); } catch (e) {}
+        return next;
+      });
+    } catch (error) {
+      console.error("Error deleting group:", error);
+      toast.error('Có lỗi xảy ra khi xóa nhóm');
     }
   }, [user]);
 
@@ -1834,6 +1938,7 @@ export default function App() {
               >
                   <Dashboard 
                     students={students} 
+                    groups={groups}
                     classes={classes} 
                     salarySlips={salarySlips} 
                     setActiveTab={setActiveTab} 
@@ -1862,6 +1967,10 @@ export default function App() {
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <StudentManagement 
                       students={students} 
+                      groups={groups}
+                      addGroup={addGroup}
+                      updateGroup={updateGroup}
+                      deleteGroup={deleteGroup}
                       addStudent={addStudent} 
                       updateStudent={updateStudent} 
                       deleteStudent={deleteStudent} 
@@ -1890,6 +1999,7 @@ export default function App() {
                   <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                     <ClassTracker
                       students={students}
+                      groups={groups}
                       classes={activeClasses}
                       archivedClasses={archivedClasses}
                       isArchiveModalOpen={isArchiveModalOpen}
@@ -2062,7 +2172,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.28.9</span>
+            <span>Version v1.29.1</span>
           </div>
         </footer>
       </main>
