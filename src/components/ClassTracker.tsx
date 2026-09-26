@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Student, StudentGroup, ClassSession, parseDateSafe, QuizQuestion, formatVND } from '../types';
-import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles, Download, Banknote, Archive, Users, Layers } from 'lucide-react';
+import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles, Download, Banknote, Archive, Users, Layers, Search, Clock, ChevronDown, ChevronUp, Sun, Moon, Sunset, RotateCcw, User, ArrowRight, CheckCheck } from 'lucide-react';
 import { db, auth } from '../firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
@@ -45,6 +45,31 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isArchiveLoaded, setIsArchiveLoaded] = useState(false);
+  
+  // Apple-friendly search & filter states for classes list
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | 'paid' | 'group' | 'exam'>('all');
+  
+  // Apple-friendly student picker combobox state
+  const [isStudentPickerOpen, setIsStudentPickerOpen] = useState(false);
+  const [studentSearchQuery, setStudentSearchQuery] = useState('');
+  const [studentCategoryFilter, setStudentCategoryFilter] = useState<'all' | 'group' | 'individual' | 'client'>('all');
+  const studentPickerRef = useRef<HTMLDivElement>(null);
+
+  // Close student picker on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (studentPickerRef.current && !studentPickerRef.current.contains(e.target as Node)) {
+        setIsStudentPickerOpen(false);
+      }
+    };
+    if (isStudentPickerOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isStudentPickerOpen]);
   
   const avatarColors = [
     'bg-red-50/80 text-red-600',
@@ -110,11 +135,18 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
   const selectedStudentForForm = students.find(s => s.id === formData.studentId);
   const isClientForForm = selectedStudentForForm?.role === 'client';
 
-  // Custom time picker helpers
+  // Apple-friendly time picker helpers & presets
   const [timeHour, timeMinute] = formData.time ? formData.time.split(':') : ['', ''];
+  const [isTimePickerExpanded, setIsTimePickerExpanded] = useState(false);
   const hoursList = Array.from({ length: 24 }, (_, i) => i.toString().padStart(2, '0'));
+  const commonHours = ["07", "08", "09", "10", "11", "13", "14", "15", "16", "17", "18", "19", "20", "21"];
   const minutesList = Array.from({ length: 12 }, (_, i) => (i * 5).toString().padStart(2, '0'));
-  const quickTimes = ["08:00", "09:30", "14:00", "15:30", "18:00", "19:30", "20:00"];
+  const commonMinutes = ["00", "15", "30", "45"];
+
+  // Ca học presets organized by time of day
+  const morningPresets = ["07:30", "08:00", "09:30", "10:00"];
+  const afternoonPresets = ["13:30", "14:00", "15:30", "16:30"];
+  const eveningPresets = ["18:00", "19:30", "20:00", "20:30"];
 
   const handleHourChange = (h: string) => {
     const currentMin = timeMinute || '00';
@@ -126,8 +158,40 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
     setFormData({ ...formData, time: `${currentHour}:${m}` });
   };
 
+  const adjustHour = (delta: number) => {
+    const curH = timeHour ? parseInt(timeHour, 10) : 8;
+    const newH = (curH + delta + 24) % 24;
+    const curM = timeMinute || '00';
+    setFormData({ ...formData, time: `${newH.toString().padStart(2, '0')}:${curM}` });
+  };
+
+  const adjustMinute = (delta: number) => {
+    const curH = timeHour || '08';
+    const curM = timeMinute ? parseInt(timeMinute, 10) : 0;
+    const newM = (curM + delta + 60) % 60;
+    setFormData({ ...formData, time: `${curH}:${newM.toString().padStart(2, '0')}` });
+  };
+
   const selectPresetTime = (t: string) => {
     setFormData({ ...formData, time: t });
+    soundEffects.playClick();
+  };
+
+  const setQuickDate = (type: 'today' | 'yesterday' | 'tomorrow') => {
+    const d = new Date();
+    if (type === 'yesterday') d.setDate(d.getDate() - 1);
+    if (type === 'tomorrow') d.setDate(d.getDate() + 1);
+    setFormData({ ...formData, date: d.toISOString().split('T')[0] });
+    soundEffects.playClick();
+  };
+
+  const formatVietnameseDate = (dateStr: string) => {
+    const d = parseDateSafe(dateStr);
+    if (isNaN(d.getTime())) return { dayOfWeek: '---', dateDisplay: dateStr };
+    const shortDays = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+    const dayOfWeek = shortDays[d.getDay()];
+    const dateDisplay = `${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}/${d.getFullYear()}`;
+    return { dayOfWeek, dateDisplay };
   };
 
   const [homeworkFile, setHomeworkFile] = useState<{ name: string, type: string, size: number, data: string } | null>(null);
@@ -341,8 +405,9 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
 
   const editClass = (cls: ClassSession) => {
     soundEffects.playOpen();
+    const effectiveStudentId = cls.groupId ? `group_${cls.groupId}` : cls.studentId;
     setFormData({
-      studentId: cls.studentId,
+      studentId: effectiveStudentId,
       type: cls.type || 'class',
       examPrice: cls.examPrice ? formatThousandSeparator(cls.examPrice) : '',
       date: cls.date,
@@ -394,6 +459,10 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
     setIsFormOpen(false);
     setEditingId(null);
     setFormError('');
+    setIsStudentPickerOpen(false);
+    setStudentSearchQuery('');
+    setStudentCategoryFilter('all');
+    setIsTimePickerExpanded(false);
     setFormData({
       studentId: '',
       type: 'class',
@@ -428,6 +497,26 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
     return students.find(s => s.id === id)?.role;
   };
 
+  // Apple-friendly filter counts for tabs
+  const filterCounts = React.useMemo(() => {
+    const periodClasses = classes.filter(cls => {
+      if (cls.isSupplementary) return false;
+      const classDate = parseDateSafe(cls.date);
+      if (isNaN(classDate.getTime())) return false;
+      const classMonth = (classDate.getMonth() + 1).toString();
+      const classYear = classDate.getFullYear().toString();
+      return (filterMonth === 'all' || classMonth === filterMonth) && (filterYear === 'all' || classYear === filterYear);
+    });
+
+    return {
+      all: periodClasses.length,
+      unpaid: periodClasses.filter(c => !c.isPaid).length,
+      paid: periodClasses.filter(c => c.isPaid).length,
+      group: periodClasses.filter(c => c.groupId || c.groupName).length,
+      exam: periodClasses.filter(c => c.type === 'exam_solve').length,
+    };
+  }, [classes, filterMonth, filterYear]);
+
   const sortedClasses = React.useMemo(() => {
     return [...classes]
       .filter(cls => {
@@ -440,22 +529,40 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
         
         const matchMonth = filterMonth === 'all' || classMonth === filterMonth;
         const matchYear = filterYear === 'all' || classYear === filterYear;
+        if (!matchMonth || !matchYear) return false;
+
+        // Status tab filter
+        if (statusFilter === 'unpaid' && cls.isPaid) return false;
+        if (statusFilter === 'paid' && !cls.isPaid) return false;
+        if (statusFilter === 'group' && !cls.groupId && !cls.groupName) return false;
+        if (statusFilter === 'exam' && cls.type !== 'exam_solve') return false;
+
+        // Instant search query filter
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase().trim();
+          const student = students.find(s => s.id === cls.studentId);
+          const studentName = (student?.name || '').toLowerCase();
+          const topic = (cls.topic || '').toLowerCase();
+          const groupName = (cls.groupName || '').toLowerCase();
+          const matches = studentName.includes(q) || topic.includes(q) || groupName.includes(q);
+          if (!matches) return false;
+        }
         
-        return matchMonth && matchYear;
+        return true;
       })
       .sort((a, b) => {
         const dateA = parseDateSafe(a.date).getTime();
         const dateB = parseDateSafe(b.date).getTime();
         return dateB - dateA;
       });
-  }, [classes, filterMonth, filterYear]);
+  }, [classes, filterMonth, filterYear, statusFilter, searchQuery, students]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [filterMonth, filterYear]);
+  }, [filterMonth, filterYear, statusFilter, searchQuery]);
 
   const totalPages = Math.max(1, Math.ceil(sortedClasses.length / itemsPerPage));
   const paginatedClasses = React.useMemo(() => {
@@ -704,214 +811,661 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
               )}
               <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Student / Client / Group <span className="text-rose-500">*</span></label>
-                    {(() => {
-                      const groupedStudentIds = new Set((groups || []).flatMap(g => g.studentIds || []));
-                      const individualStudents = students.filter(s => s.status !== 'inactive' && !groupedStudentIds.has(s.id));
+                  {/* Apple Searchable Combobox for Student / Group / Client */}
+                  <div className="sm:col-span-2 space-y-1.5" ref={studentPickerRef}>
+                    <div className="flex items-center justify-between">
+                      <label className="block text-sm font-bold text-sky-950 tracking-wide flex items-center gap-1.5">
+                        <Users className="w-4 h-4 text-sky-600" />
+                        Học viên / Lớp nhóm / Khách hàng <span className="text-rose-500">*</span>
+                      </label>
+                      {formData.studentId && (
+                        <button
+                          type="button"
+                          onClick={() => setIsStudentPickerOpen(!isStudentPickerOpen)}
+                          className="text-xs font-bold text-sky-600 hover:text-sky-800 hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" /> Đổi đối tượng khác
+                        </button>
+                      )}
+                    </div>
 
-                      return (
-                        <>
-                          <Select
-                            value={formData.studentId}
-                            onChange={e => {
-                              const selectedId = e.target.value;
-                              if (selectedId.startsWith('group_')) {
-                                const gId = selectedId.replace('group_', '');
-                                const targetGroup = (groups || []).find(g => g.id === gId);
-                                setFormData({
-                                  ...formData,
-                                  studentId: selectedId,
-                                  topic: formData.topic || (targetGroup ? `Lớp ${targetGroup.name}` : ''),
-                                  type: 'class'
-                                });
-                              } else {
-                                const selectedStudent = students.find(s => s.id === selectedId);
-                                const autoType = selectedStudent?.role === 'client' ? 'exam_solve' : formData.type || 'class';
-                                setFormData({
-                                  ...formData,
-                                  studentId: selectedId,
-                                  type: autoType
-                                });
-                              }
-                            }}
-                            className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
-                          >
-                            <option value="">-- Chọn Học viên hoặc Nhóm học --</option>
-                            {groups && groups.length > 0 && (
-                              <optgroup label="👥 LỚP HỌC NHÓM (Học phí = Tổng các bạn cộng lại)">
-                                {groups.map(g => {
-                                  const groupFee = (g.studentIds || []).reduce((sum, sId) => {
-                                    const s = students.find(x => x.id === sId);
-                                    return sum + (s?.fee || 0);
-                                  }, 0);
-                                  return (
-                                    <option key={`group_${g.id}`} value={`group_${g.id}`}>
-                                      👥 {g.name} ({g.studentIds.length} học viên - {formatVND(groupFee)}/buổi)
-                                    </option>
-                                  );
-                                })}
-                              </optgroup>
-                            )}
-                            <optgroup label="👤 HỌC VIÊN KÈM 1-1 (Chưa vào nhóm)">
-                              {individualStudents.map(s => (
-                                <option key={s.id} value={s.id}>
-                                  {s.name} {s.role === 'client' ? '(Khách giải đề)' : `(${formatVND(s.fee)}/buổi)`}
-                                </option>
-                              ))}
-                            </optgroup>
-                          </Select>
+                    {/* Hidden input for form reliability */}
+                    <input type="hidden" name="studentId" value={formData.studentId} />
 
-                          {/* Group selected preview banner */}
-                          {formData.studentId.startsWith('group_') && (() => {
-                            const gId = formData.studentId.replace('group_', '');
-                            const selectedGroup = (groups || []).find(g => g.id === gId);
-                            if (!selectedGroup) return null;
-                            const memberStudents = (selectedGroup.studentIds || []).map(id => students.find(s => s.id === id)).filter(Boolean) as Student[];
-                            const totalGroupFee = memberStudents.reduce((sum, s) => sum + (s.fee || 0), 0);
-                            return (
-                              <div className="mt-2.5 p-3.5 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-2xl space-y-2">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs font-black text-amber-800 flex items-center gap-1.5">
-                                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                                    Lớp học nhóm: {selectedGroup.name}
-                                  </span>
-                                  <span className="text-xs font-black font-mono text-amber-700 bg-white px-2.5 py-1 rounded-xl border border-amber-200 shadow-xs">
-                                    {formatVND(totalGroupFee)} / buổi
-                                  </span>
+                    {/* Selected Banner / Card */}
+                    {formData.studentId ? (
+                      (() => {
+                        if (formData.studentId.startsWith('group_')) {
+                          const gId = formData.studentId.replace('group_', '');
+                          const selectedGroup = (groups || []).find(g => g.id === gId);
+                          const memberStudents = (selectedGroup?.studentIds || []).map(id => students.find(s => s.id === id)).filter(Boolean) as Student[];
+                          const totalGroupFee = memberStudents.reduce((sum, s) => sum + (s.fee || 0), 0);
+                          return (
+                            <div className="p-4 bg-gradient-to-r from-amber-50/90 via-orange-50/80 to-amber-50/90 border-2 border-amber-200/90 rounded-[22px] shadow-xs transition-all relative overflow-hidden group">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-bold shadow-sm shadow-amber-300 shrink-0">
+                                    <Users className="w-5 h-5" />
+                                  </div>
+                                  <div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-xs font-black px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 uppercase tracking-wider">LỚP NHÓM</span>
+                                      <h4 className="text-base font-extrabold text-slate-900">{selectedGroup?.name || 'Lớp nhóm'}</h4>
+                                    </div>
+                                    <p className="text-xs font-medium text-slate-500 mt-0.5">
+                                      {memberStudents.length} học viên trong nhóm
+                                    </p>
+                                  </div>
                                 </div>
-                                <div className="flex flex-wrap gap-1.5 pt-1">
-                                  {memberStudents.map(m => (
-                                    <span key={m.id} className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-white/90 text-slate-700 border border-amber-100 shadow-2xs">
-                                      {m.name}: <span className="font-mono text-emerald-600 font-extrabold">{formatVND(m.fee)}</span>
+                                <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 pt-2 sm:pt-0 border-amber-100">
+                                  <div className="text-left sm:text-right">
+                                    <span className="text-[10px] font-bold text-amber-700/80 uppercase tracking-wider block">Tổng học phí nhóm</span>
+                                    <span className="text-base font-black text-amber-900 font-mono">{formatVND(totalGroupFee)}/buổi</span>
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setIsStudentPickerOpen(!isStudentPickerOpen)}
+                                    className="rounded-xl border-amber-300 text-amber-800 hover:bg-amber-100/60 font-bold text-xs h-9"
+                                  >
+                                    Thay đổi
+                                  </Button>
+                                </div>
+                              </div>
+
+                              {/* Members pills */}
+                              <div className="mt-3 pt-3 border-t border-amber-200/70 flex flex-wrap gap-1.5 items-center">
+                                <span className="text-[11px] font-bold text-amber-900/70">Thành viên:</span>
+                                {memberStudents.map(m => (
+                                  <span key={m.id} className="text-xs font-bold px-2.5 py-1 rounded-xl bg-white text-slate-700 border border-amber-200 shadow-2xs flex items-center gap-1.5">
+                                    <span>{m.name}</span>
+                                    <span className="font-mono text-emerald-600 font-extrabold text-[11px]">({formatVND(m.fee)})</span>
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        } else {
+                          const student = students.find(s => s.id === formData.studentId);
+                          const isClient = student?.role === 'client';
+                          return (
+                            <div className="p-3.5 sm:p-4 bg-gradient-to-r from-sky-50/80 via-white to-sky-50/40 border-2 border-sky-200/90 rounded-[22px] shadow-xs transition-all flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center font-bold text-sm shadow-xs shrink-0 ${getStudentColor(formData.studentId)}`}>
+                                  {student?.name?.charAt(0).toUpperCase() || 'U'}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <h4 className="text-base font-extrabold text-slate-900 truncate">{student?.name || 'Học viên'}</h4>
+                                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${isClient ? 'bg-purple-100 text-purple-700' : 'bg-sky-100 text-sky-700'}`}>
+                                      {isClient ? '✍️ Khách giải đề' : '👤 Kèm 1-1'}
                                     </span>
-                                  ))}
+                                  </div>
+                                  <p className="text-xs font-medium text-slate-500 mt-0.5">
+                                    {isClient ? 'Dịch vụ giải bài / hỗ trợ đề thi' : `Học phí niêm yết: ${formatVND(student?.fee || 0)}/buổi`}
+                                  </p>
                                 </div>
-                                <p className="text-[10.5px] text-amber-900/80 font-medium">
-                                  ✓ Khi lưu, buổi học sẽ tự động được ghi nhận và tính học phí độc lập cho từng bạn trong nhóm.
-                                </p>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setIsStudentPickerOpen(!isStudentPickerOpen)}
+                                className="rounded-xl border-sky-200 text-sky-700 hover:bg-sky-50 font-bold text-xs h-9 shrink-0"
+                              >
+                                Thay đổi
+                              </Button>
+                            </div>
+                          );
+                        }
+                      })()
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setIsStudentPickerOpen(true)}
+                        className="w-full text-left p-4 rounded-[22px] bg-sky-50/60 hover:bg-sky-50 border-2 border-dashed border-sky-300 hover:border-sky-400 transition-all flex items-center justify-between gap-3 cursor-pointer group shadow-2xs"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-2xl bg-sky-500 text-white flex items-center justify-center font-bold shadow-sm shadow-sky-200 group-hover:scale-105 transition-transform">
+                            <Plus className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <span className="text-sm font-extrabold text-sky-950 block">Chọn Học viên hoặc Lớp học nhóm</span>
+                            <span className="text-xs font-medium text-slate-500">Bấm để tìm kiếm nhanh theo tên hoặc nhóm</span>
+                          </div>
+                        </div>
+                        <ChevronDown className="w-5 h-5 text-sky-600 group-hover:translate-y-0.5 transition-transform" />
+                      </button>
+                    )}
+
+                    {/* Apple Searchable Combobox Popover Panel */}
+                    <AnimatePresence>
+                      {isStudentPickerOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -8, scale: 0.98 }}
+                          transition={{ duration: 0.18 }}
+                          className="mt-2 p-3 bg-white/95 backdrop-blur-xl border-2 border-sky-200 rounded-[24px] shadow-xl space-y-3 z-30 relative"
+                        >
+                          {/* Search box */}
+                          <div className="relative">
+                            <Search className="w-4 h-4 text-sky-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              value={studentSearchQuery}
+                              onChange={e => setStudentSearchQuery(e.target.value)}
+                              placeholder="Tìm nhanh học viên, lớp nhóm..."
+                              className="w-full pl-10 pr-9 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
+                              autoFocus
+                            />
+                            {studentSearchQuery && (
+                              <button
+                                type="button"
+                                onClick={() => setStudentSearchQuery('')}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Filter category pills */}
+                          {(() => {
+                            const groupedStudentIds = new Set((groups || []).flatMap(g => g.studentIds || []));
+                            const indStudents = students.filter(s => s.status !== 'inactive' && !groupedStudentIds.has(s.id) && s.role !== 'client');
+                            const clientStuds = students.filter(s => s.status !== 'inactive' && s.role === 'client');
+
+                            return (
+                              <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                                <button
+                                  type="button"
+                                  onClick={() => setStudentCategoryFilter('all')}
+                                  className={`text-xs font-bold px-3 py-1 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+                                    studentCategoryFilter === 'all'
+                                      ? 'bg-sky-600 text-white shadow-2xs'
+                                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                  }`}
+                                >
+                                  Tất cả
+                                </button>
+                                {groups && groups.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setStudentCategoryFilter('group')}
+                                    className={`text-xs font-bold px-3 py-1 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+                                      studentCategoryFilter === 'group'
+                                        ? 'bg-amber-600 text-white shadow-2xs'
+                                        : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                    }`}
+                                  >
+                                    👥 Nhóm ({groups.length})
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setStudentCategoryFilter('individual')}
+                                  className={`text-xs font-bold px-3 py-1 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+                                    studentCategoryFilter === 'individual'
+                                      ? 'bg-sky-600 text-white shadow-2xs'
+                                      : 'bg-sky-50 text-sky-800 hover:bg-sky-100'
+                                  }`}
+                                >
+                                  👤 Kèm 1-1 ({indStudents.length})
+                                </button>
+                                {clientStuds.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setStudentCategoryFilter('client')}
+                                    className={`text-xs font-bold px-3 py-1 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+                                      studentCategoryFilter === 'client'
+                                        ? 'bg-violet-600 text-white shadow-2xs'
+                                        : 'bg-violet-50 text-violet-800 hover:bg-violet-100'
+                                    }`}
+                                  >
+                                    ✍️ Giải đề ({clientStuds.length})
+                                  </button>
+                                )}
                               </div>
                             );
                           })()}
-                        </>
-                      );
-                    })()}
+
+                          {/* List of choices */}
+                          <div className="max-h-60 overflow-y-auto space-y-1 pr-1">
+                            {(() => {
+                              const q = studentSearchQuery.toLowerCase().trim();
+                              const groupedStudentIds = new Set((groups || []).flatMap(g => g.studentIds || []));
+                              
+                              // Groups
+                              const showGroups = studentCategoryFilter === 'all' || studentCategoryFilter === 'group';
+                              const filteredGroups = (groups || []).filter(g => {
+                                if (!showGroups) return false;
+                                if (!q) return true;
+                                return g.name.toLowerCase().includes(q);
+                              });
+
+                              // Individual students
+                              const showIndividual = studentCategoryFilter === 'all' || studentCategoryFilter === 'individual';
+                              const filteredIndividual = students.filter(s => {
+                                if (s.status === 'inactive' || groupedStudentIds.has(s.id) || s.role === 'client') return false;
+                                if (!showIndividual) return false;
+                                if (!q) return true;
+                                return s.name.toLowerCase().includes(q);
+                              });
+
+                              // Client students
+                              const showClients = studentCategoryFilter === 'all' || studentCategoryFilter === 'client';
+                              const filteredClients = students.filter(s => {
+                                if (s.status === 'inactive' || s.role !== 'client') return false;
+                                if (!showClients) return false;
+                                if (!q) return true;
+                                return s.name.toLowerCase().includes(q);
+                              });
+
+                              const hasAny = filteredGroups.length > 0 || filteredIndividual.length > 0 || filteredClients.length > 0;
+
+                              if (!hasAny) {
+                                return (
+                                  <div className="py-8 text-center text-xs font-bold text-slate-400">
+                                    Không tìm thấy học viên hoặc nhóm phù hợp
+                                  </div>
+                                );
+                              }
+
+                              return (
+                                <>
+                                  {/* Groups section */}
+                                  {filteredGroups.length > 0 && (
+                                    <div className="space-y-1">
+                                      <span className="text-[10px] font-black text-amber-700/80 uppercase tracking-wider px-2 block pt-1">
+                                        👥 Lớp học nhóm
+                                      </span>
+                                      {filteredGroups.map(g => {
+                                        const groupFee = (g.studentIds || []).reduce((sum, sId) => {
+                                          const s = students.find(x => x.id === sId);
+                                          return sum + (s?.fee || 0);
+                                        }, 0);
+                                        const isSelected = formData.studentId === `group_${g.id}`;
+                                        return (
+                                          <button
+                                            key={`group_${g.id}`}
+                                            type="button"
+                                            onClick={() => {
+                                              setFormData({
+                                                ...formData,
+                                                studentId: `group_${g.id}`,
+                                                topic: formData.topic || `Lớp ${g.name}`,
+                                                type: 'class'
+                                              });
+                                              setIsStudentPickerOpen(false);
+                                              soundEffects.playClick();
+                                            }}
+                                            className={`w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                                              isSelected
+                                                ? 'bg-amber-100/90 border-amber-400 font-extrabold'
+                                                : 'bg-amber-50/50 hover:bg-amber-50 border-amber-200/60'
+                                            }`}
+                                          >
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                              <span className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs shrink-0 font-bold">
+                                                👥
+                                              </span>
+                                              <div className="min-w-0">
+                                                <p className="text-xs font-extrabold text-slate-800 truncate">{g.name}</p>
+                                                <p className="text-[11px] text-amber-700 font-medium">
+                                                  {g.studentIds.length} học viên
+                                                </p>
+                                              </div>
+                                            </div>
+                                            <span className="text-xs font-mono font-black text-amber-900 bg-white/90 px-2 py-0.5 rounded-md border border-amber-200 shrink-0">
+                                              {formatVND(groupFee)}
+                                            </span>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                  {/* Individual students section */}
+                                  {filteredIndividual.length > 0 && (
+                                    <div className="space-y-1 pt-1.5">
+                                      <span className="text-[10px] font-black text-sky-700/80 uppercase tracking-wider px-2 block">
+                                        👤 Học viên kèm 1-1
+                                      </span>
+                                      {filteredIndividual.map(s => {
+                                        const isSelected = formData.studentId === s.id;
+                                        return (
+                                          <button
+                                            key={s.id}
+                                            type="button"
+                                            onClick={() => {
+                                              setFormData({
+                                                ...formData,
+                                                studentId: s.id,
+                                                type: 'class'
+                                              });
+                                              setIsStudentPickerOpen(false);
+                                              soundEffects.playClick();
+                                            }}
+                                            className={`w-full text-left p-2 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                                              isSelected
+                                                ? 'bg-sky-100/80 border-sky-400 font-extrabold'
+                                                : 'bg-white hover:bg-sky-50/50 border-slate-100 hover:border-sky-200'
+                                            }`}
+                                          >
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                              <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${getStudentColor(s.id)}`}>
+                                                {s.name.charAt(0).toUpperCase()}
+                                              </div>
+                                              <div className="min-w-0">
+                                                <p className="text-xs font-bold text-slate-800 truncate">{s.name}</p>
+                                                <p className="text-[10.5px] text-slate-400 font-medium">Dạy kèm 1-1</p>
+                                              </div>
+                                            </div>
+                                            <span className="text-xs font-mono font-bold text-emerald-600 shrink-0">
+                                              {formatVND(s.fee)}
+                                            </span>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                  {/* Clients section */}
+                                  {filteredClients.length > 0 && (
+                                    <div className="space-y-1 pt-1.5">
+                                      <span className="text-[10px] font-black text-purple-700/80 uppercase tracking-wider px-2 block">
+                                        ✍️ Khách giải đề
+                                      </span>
+                                      {filteredClients.map(s => {
+                                        const isSelected = formData.studentId === s.id;
+                                        return (
+                                          <button
+                                            key={s.id}
+                                            type="button"
+                                            onClick={() => {
+                                              setFormData({
+                                                ...formData,
+                                                studentId: s.id,
+                                                type: 'exam_solve'
+                                              });
+                                              setIsStudentPickerOpen(false);
+                                              soundEffects.playClick();
+                                            }}
+                                            className={`w-full text-left p-2 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                                              isSelected
+                                                ? 'bg-purple-100/80 border-purple-400 font-extrabold'
+                                                : 'bg-white hover:bg-purple-50/50 border-slate-100 hover:border-purple-200'
+                                            }`}
+                                          >
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                              <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${getStudentColor(s.id)}`}>
+                                                {s.name.charAt(0).toUpperCase()}
+                                              </div>
+                                              <div className="min-w-0">
+                                                <p className="text-xs font-bold text-slate-800 truncate">{s.name}</p>
+                                                <p className="text-[10.5px] text-purple-600 font-medium">Khách giải bài</p>
+                                              </div>
+                                            </div>
+                                            <span className="text-[11px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-100 shrink-0">
+                                              Giải đề
+                                            </span>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            })()}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
+
+                  {/* Row 2: 2 balanced columns (Hình thức & Thời lượng/Học phí) */}
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Type <span className="text-rose-500">*</span></label>
-                    <Select
-                      value={formData.type || 'class'}
-                      onChange={e => setFormData({...formData, type: e.target.value as 'class' | 'exam_solve'})}
-                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
-                    >
-                      <option value="class">🎓 Class Session</option>
-                      <option value="exam_solve">✍️ Exam Solving Service</option>
-                    </Select>
+                    <label className="block text-sm font-bold text-sky-950 tracking-wide">
+                      Hình thức <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="flex bg-slate-100/90 p-1 rounded-[18px] border border-slate-200/80 h-11 items-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormData({ ...formData, type: 'class' });
+                          soundEffects.playClick();
+                        }}
+                        className={`flex-1 h-9 flex items-center justify-center gap-1.5 rounded-[14px] text-xs font-extrabold transition-all cursor-pointer ${
+                          (formData.type || 'class') === 'class'
+                            ? 'bg-white text-sky-700 shadow-sm border border-slate-200/50'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        <span>🎓</span> Buổi học kèm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormData({ ...formData, type: 'exam_solve' });
+                          soundEffects.playClick();
+                        }}
+                        className={`flex-1 h-9 flex items-center justify-center gap-1.5 rounded-[14px] text-xs font-extrabold transition-all cursor-pointer ${
+                          formData.type === 'exam_solve'
+                            ? 'bg-white text-violet-700 shadow-sm border border-slate-200/50'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        <span>✍️</span> Giải đề thi
+                      </button>
+                    </div>
                   </div>
+
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Select Date <span className="text-rose-500">*</span></label>
+                    {formData.type === 'exam_solve' ? (
+                      <>
+                        <label className="block text-sm font-bold text-sky-950 tracking-wide">
+                          Giá giải đề (VND) <span className="text-rose-500">*</span>
+                        </label>
+                        <Input
+                          type="text"
+                          placeholder="150,000"
+                          value={formData.examPrice || ''}
+                          onChange={e => setFormData({ ...formData, examPrice: formatThousandSeparator(e.target.value) })}
+                          className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 text-sm font-bold"
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between">
+                          <label className="block text-sm font-bold text-sky-950 tracking-wide">
+                            Thời lượng buổi học <span className="text-rose-500">*</span>
+                          </label>
+                          <span className="text-[11px] font-semibold text-slate-400">1 buổi = 1.5h</span>
+                        </div>
+                        <Input
+                          type="number"
+                          min="0.5"
+                          step="0.5"
+                          value={formData.duration}
+                          onChange={e => setFormData({ ...formData, duration: e.target.value })}
+                          className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 text-sm font-bold"
+                        />
+                      </>
+                    )}
+                  </div>
+
+                  {/* Row 3: 2 balanced columns (Ngày học & Giờ học) */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-sm font-bold text-sky-950 tracking-wide">
+                        Ngày học <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setQuickDate('today')}
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-lg border transition-all cursor-pointer ${
+                            formData.date === new Date().toISOString().split('T')[0]
+                              ? 'bg-sky-50 text-sky-700 border-sky-300 font-extrabold'
+                              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          Hôm nay
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQuickDate('yesterday')}
+                          className="text-[11px] font-bold px-2 py-0.5 rounded-lg border bg-white text-slate-600 border-slate-200 hover:bg-slate-50 transition-all cursor-pointer"
+                        >
+                          Hôm qua
+                        </button>
+                      </div>
+                    </div>
                     <Input
                       type="date"
                       value={formData.date}
-                      onChange={e => setFormData({...formData, date: e.target.value})}
-                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
+                      onChange={e => setFormData({ ...formData, date: e.target.value })}
+                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 text-sm font-bold"
                     />
                   </div>
+
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Time (Optional)</label>
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1">
-                          <select
-                            value={timeHour}
-                            onChange={e => handleHourChange(e.target.value)}
-                            className="w-full rounded-[16px] bg-white/80 border border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 px-3 text-sm font-semibold text-slate-700"
-                          >
-                            <option value="">Hour</option>
-                            {hoursList.map(h => (
-                              <option key={h} value={h}>{h} h</option>
-                            ))}
-                          </select>
+                    <div className="flex items-center justify-between">
+                      <label className="block text-sm font-bold text-sky-950 tracking-wide flex items-center gap-1.5">
+                        <Clock className="w-4 h-4 text-sky-600" />
+                        Giờ học (Tuỳ chọn)
+                      </label>
+                      {formData.time ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData({ ...formData, time: '' });
+                            soundEffects.playClick();
+                          }}
+                          className="text-[11px] font-bold text-rose-500 hover:text-rose-700 flex items-center gap-0.5 cursor-pointer"
+                        >
+                          <X className="w-3 h-3" /> Xoá giờ
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-slate-400 italic">Để trống nếu chưa rõ</span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <input
+                        type="time"
+                        value={formData.time}
+                        onChange={e => setFormData({ ...formData, time: e.target.value })}
+                        className="w-full rounded-[16px] bg-white/80 border border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 px-4 text-sm font-bold text-slate-800 cursor-pointer"
+                      />
+                      {formData.time && (
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-200 pointer-events-none">
+                          {calculateTimeRange(formData.time, Number(formData.duration) || 1)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Row 4: 3 Equal Columns for Ca học nhanh (Morning, Afternoon, Evening) */}
+                  <div className="sm:col-span-2 space-y-2 bg-slate-50/70 p-3.5 rounded-[22px] border border-slate-200/80 shadow-2xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-sky-600" />
+                        Chọn nhanh ca học phổ biến
+                      </span>
+                      {formData.time && (
+                        <span className="text-xs font-extrabold text-sky-700 font-mono">
+                          Đang chọn: {formData.time}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {/* Ca Sáng */}
+                      <div className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-2xs space-y-2">
+                        <div className="flex items-center justify-center gap-1.5 text-xs font-black text-amber-800 border-b border-slate-100 pb-1.5">
+                          <Sun className="w-3.5 h-3.5 text-amber-500" /> Ca Sáng
                         </div>
-                        <span className="text-sky-400 font-extrabold">:</span>
-                        <div className="flex-1">
-                          <select
-                            value={timeMinute}
-                            onChange={e => handleMinuteChange(e.target.value)}
-                            className="w-full rounded-[16px] bg-white/80 border border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 px-3 text-sm font-semibold text-slate-700"
-                            disabled={!timeHour}
-                          >
-                            <option value="">Minute</option>
-                            {minutesList.map(m => (
-                              <option key={m} value={m}>{m} m</option>
-                            ))}
-                          </select>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {morningPresets.map(qt => (
+                            <button
+                              key={qt}
+                              type="button"
+                              onClick={() => selectPresetTime(qt)}
+                              className={`py-1.5 px-1 rounded-xl text-xs font-extrabold text-center transition-all cursor-pointer border ${
+                                formData.time === qt
+                                  ? 'bg-amber-500 text-white border-amber-600 shadow-2xs'
+                                  : 'bg-slate-50 hover:bg-amber-50 text-slate-700 border-slate-200/60 hover:border-amber-200'
+                              }`}
+                            >
+                              {qt}
+                            </button>
+                          ))}
                         </div>
-                        {formData.time && (
-                          <button
-                            type="button"
-                            onClick={() => setFormData({ ...formData, time: '' })}
-                            className="p-2.5 text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-[14px] transition-all cursor-pointer border border-slate-100 shrink-0"
-                            title="Clear time"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        )}
                       </div>
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {quickTimes.map(qt => (
-                          <button
-                            key={qt}
-                            type="button"
-                            onClick={() => selectPresetTime(qt)}
-                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition-all cursor-pointer ${
-                              formData.time === qt
-                                ? 'bg-sky-600 text-white border-sky-600 shadow-sm shadow-sky-200'
-                                : 'bg-white hover:bg-sky-50 text-sky-700 border-sky-100 hover:border-sky-200'
-                            }`}
-                          >
-                            {qt}
-                          </button>
-                        ))}
+
+                      {/* Ca Chiều */}
+                      <div className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-2xs space-y-2">
+                        <div className="flex items-center justify-center gap-1.5 text-xs font-black text-orange-800 border-b border-slate-100 pb-1.5">
+                          <Sunset className="w-3.5 h-3.5 text-orange-500" /> Ca Chiều
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {afternoonPresets.map(qt => (
+                            <button
+                              key={qt}
+                              type="button"
+                              onClick={() => selectPresetTime(qt)}
+                              className={`py-1.5 px-1 rounded-xl text-xs font-extrabold text-center transition-all cursor-pointer border ${
+                                formData.time === qt
+                                  ? 'bg-orange-500 text-white border-orange-600 shadow-2xs'
+                                  : 'bg-slate-50 hover:bg-orange-50 text-slate-700 border-slate-200/60 hover:border-orange-200'
+                              }`}
+                            >
+                              {qt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Ca Tối */}
+                      <div className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-2xs space-y-2">
+                        <div className="flex items-center justify-center gap-1.5 text-xs font-black text-indigo-800 border-b border-slate-100 pb-1.5">
+                          <Moon className="w-3.5 h-3.5 text-indigo-500" /> Ca Tối
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {eveningPresets.map(qt => (
+                            <button
+                              key={qt}
+                              type="button"
+                              onClick={() => selectPresetTime(qt)}
+                              className={`py-1.5 px-1 rounded-xl text-xs font-extrabold text-center transition-all cursor-pointer border ${
+                                formData.time === qt
+                                  ? 'bg-indigo-600 text-white border-indigo-700 shadow-2xs'
+                                  : 'bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-200/60 hover:border-indigo-200'
+                              }`}
+                            >
+                              {qt}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </div>
+
+                  {/* Row 5: Full width for Topic / Exam title */}
                   <div className="sm:col-span-2 space-y-1.5">
-                    <label className="block text-sm font-bold text-sky-900/90 tracking-wide">
-                      {formData.type === 'exam_solve' ? 'Subject / Exam Title' : 'Class Topic'} <span className="text-rose-500">*</span>
+                    <label className="block text-sm font-bold text-sky-950 tracking-wide">
+                      {formData.type === 'exam_solve' ? 'Tên đề thi / Môn giải đề' : 'Chủ đề buổi học'} <span className="text-rose-500">*</span>
                     </label>
                     <Input
                       type="text"
-                      placeholder={formData.type === 'exam_solve' ? "E.g., Math Final Exam..." : "E.g., Present Perfect, Speaking..."}
+                      placeholder={formData.type === 'exam_solve' ? "Ví dụ: Đề thi cuối kỳ Toán 12, Giải bài tập Hoá..." : "Ví dụ: Thì hiện tại hoàn thành, Luyện nói phản xạ..."}
                       value={formData.topic}
-                      onChange={e => setFormData({...formData, topic: e.target.value})}
-                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
+                      onChange={e => setFormData({ ...formData, topic: e.target.value })}
+                      className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 text-sm font-bold"
                     />
                   </div>
-                  {formData.type === 'exam_solve' ? (
-                    <div className="space-y-1.5">
-                      <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Exam Solving Price (VND) <span className="text-rose-500">*</span></label>
-                      <Input
-                        type="text"
-                        placeholder="150,000"
-                        value={formData.examPrice || ''}
-                        onChange={e => setFormData({...formData, examPrice: formatThousandSeparator(e.target.value)})}
-                        className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
-                      />
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <label className="block text-sm font-bold text-sky-900/90 tracking-wide">Duration (1 session = 1.5 Hours) <span className="text-rose-500">*</span></label>
-                      <Input
-                        type="number"
-                        min="0.5"
-                        step="0.5"
-                        value={formData.duration}
-                        onChange={e => setFormData({...formData, duration: e.target.value})}
-                        className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11"
-                      />
-                    </div>
-                  )}
                 </div>
                   
                   {formData.type !== 'exam_solve' && (
@@ -1515,173 +2069,332 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
       >
         <div className="bg-noise rounded-[32px]"></div>
         <div className="flex flex-col relative z-10">
-          <div className="px-8 py-6 border-b border-sky-100/60 bg-white/45 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <h3 className="text-xl font-extrabold text-sky-950 tracking-tight">Recent Classes</h3>
-            <div className="flex items-center gap-3 bg-white/80 backdrop-blur-xl  rounded-[20px] p-1.5 border border-white shadow-[0_4px_16px_rgba(14,165,233,0.03)] focus-within:ring-2 focus-within:ring-sky-200 focus-within:shadow-[0_8px_24px_rgba(14,165,233,0.08)] transition-all duration-300">
-              <div className="flex items-center pl-3">
-                <Calendar className="w-4 h-4 text-sky-500" />
+          {/* Apple-style Filter & Search Header */}
+          <div className="px-5 sm:px-8 py-5 border-b border-slate-100 bg-white/60 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <h3 className="text-xl font-extrabold text-sky-950 tracking-tight flex items-center gap-2">
+                <span>Recent Classes</span>
+                <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">
+                  {sortedClasses.length} buổi
+                </span>
+              </h3>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              {/* Instant Search Bar */}
+              <div className="relative flex-1 sm:w-64">
+                <Search className="w-4 h-4 text-sky-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Tìm học viên, chủ đề, nhóm..."
+                  className="w-full pl-9 pr-8 py-2 rounded-2xl bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100 shadow-2xs transition-all"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
-              <Select
-                value={filterMonth}
-                onChange={(e) => setFilterMonth(e.target.value)}
-                className="w-[130px] border-none bg-transparent hover:bg-sky-50/50 focus:ring-0 cursor-pointer !h-9 text-sm font-semibold text-sky-950 transition-colors"
-                style={{ WebkitAppearance: 'none' }}
-              >
-                <option value="all">All Months</option>
-                {Array.from({ length: 12 }, (_, i) => i + 1).map(month => (
-                  <option key={month} value={month.toString()}>Month {month}</option>
-                ))}
-              </Select>
-              <div className="w-px h-5 bg-sky-200/50 mx-1"></div>
-              <Select
-                value={filterYear}
-                onChange={(e) => setFilterYear(e.target.value)}
-                className="w-[110px] border-none bg-transparent hover:bg-sky-50/50 focus:ring-0 cursor-pointer !h-9 text-sm font-semibold text-sky-950 transition-colors"
-                style={{ WebkitAppearance: 'none' }}
-              >
-                <option value="all">All Years</option>
-                {availableYears.map((year: string) => (
-                  <option key={year} value={year}>{year}</option>
-                ))}
-              </Select>
+
+              {/* Month and Year Filter Pills */}
+              <div className="flex items-center gap-2 bg-slate-50 rounded-2xl p-1 border border-slate-200/80 shadow-2xs">
+                <div className="flex items-center pl-2.5">
+                  <Calendar className="w-4 h-4 text-sky-500" />
+                </div>
+                <Select
+                  value={filterMonth}
+                  onChange={(e) => setFilterMonth(e.target.value)}
+                  className="w-[125px] border-none bg-transparent hover:bg-white focus:ring-0 cursor-pointer !h-8 text-xs font-bold text-slate-800 transition-colors"
+                  style={{ WebkitAppearance: 'none' }}
+                >
+                  <option value="all">Tất cả tháng</option>
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map(month => (
+                    <option key={month} value={month.toString()}>Tháng {month}</option>
+                  ))}
+                </Select>
+                <div className="w-px h-4 bg-slate-300 mx-0.5"></div>
+                <Select
+                  value={filterYear}
+                  onChange={(e) => setFilterYear(e.target.value)}
+                  className="w-[95px] border-none bg-transparent hover:bg-white focus:ring-0 cursor-pointer !h-8 text-xs font-bold text-slate-800 transition-colors"
+                  style={{ WebkitAppearance: 'none' }}
+                >
+                  <option value="all">Tất cả năm</option>
+                  {availableYears.map((year: string) => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </Select>
+              </div>
             </div>
           </div>
-          {/* Restructured List Layout (Unified Desktop & Mobile, Apple Web Minimalist) */}
-          <div className="px-4 sm:px-6 md:px-8 py-4 bg-white flex flex-col gap-2">
+
+          {/* Apple Segmented Filter Tabs Bar */}
+          <div className="px-5 sm:px-8 py-2.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setStatusFilter('all')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  statusFilter === 'all'
+                    ? 'bg-sky-600 text-white shadow-2xs font-black'
+                    : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/60'
+                }`}
+              >
+                Tất cả ({filterCounts.all})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('unpaid')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  statusFilter === 'unpaid'
+                    ? 'bg-amber-600 text-white shadow-2xs font-black'
+                    : 'bg-white text-amber-800 hover:bg-amber-50 border border-amber-200/80'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                Chưa thu ({filterCounts.unpaid})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('paid')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  statusFilter === 'paid'
+                    ? 'bg-emerald-600 text-white shadow-2xs font-black'
+                    : 'bg-white text-emerald-800 hover:bg-emerald-50 border border-emerald-200/80'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                Đã thu ({filterCounts.paid})
+              </button>
+              {filterCounts.group > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('group')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    statusFilter === 'group'
+                      ? 'bg-amber-700 text-white shadow-2xs font-black'
+                      : 'bg-white text-amber-900 hover:bg-amber-50 border border-amber-200/80'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5 text-amber-600" />
+                  Lớp nhóm ({filterCounts.group})
+                </button>
+              )}
+              {filterCounts.exam > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('exam')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    statusFilter === 'exam'
+                      ? 'bg-violet-600 text-white shadow-2xs font-black'
+                      : 'bg-white text-violet-800 hover:bg-violet-50 border border-violet-200/80'
+                  }`}
+                >
+                  ✍️ Giải đề ({filterCounts.exam})
+                </button>
+              )}
+            </div>
+
+            {(statusFilter !== 'all' || searchQuery.trim() || filterMonth !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('all');
+                  setSearchQuery('');
+                  setFilterMonth('all');
+                  soundEffects.playClick();
+                }}
+                className="text-xs font-bold text-sky-600 hover:text-sky-800 flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer hover:underline"
+              >
+                <RotateCcw className="w-3 h-3" /> Đặt lại bộ lọc
+              </button>
+            )}
+          </div>
+
+          {/* Apple-style Modern Cards List Layout */}
+          <div className="px-4 sm:px-6 md:px-8 py-4 bg-white flex flex-col gap-3">
             {paginatedClasses.length === 0 ? (
-              <div className="py-16 text-center text-sm font-semibold text-slate-500 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200" >
-                No classes recorded yet for the selected period.
+              <div className="py-16 text-center bg-slate-50/60 rounded-[28px] border-2 border-dashed border-slate-200 p-8 space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-500 mx-auto flex items-center justify-center">
+                  <Calendar className="w-6 h-6" />
+                </div>
+                <p className="text-base font-extrabold text-slate-800">Không có buổi học nào</p>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                  {searchQuery || statusFilter !== 'all'
+                    ? 'Không tìm thấy kết quả phù hợp với bộ lọc hiện tại. Thử thay đổi từ khoá hoặc đặt lại bộ lọc.'
+                    : 'Chưa có buổi học nào được ghi nhận trong khoảng thời gian đã chọn.'}
+                </p>
+                {(searchQuery || statusFilter !== 'all' || filterMonth !== 'all') && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setStatusFilter('all');
+                      setSearchQuery('');
+                      setFilterMonth('all');
+                    }}
+                    className="rounded-xl border-sky-200 text-sky-700 hover:bg-sky-50 font-bold text-xs mt-2"
+                  >
+                    Đặt lại bộ lọc
+                  </Button>
+                )}
               </div>
             ) : (
-              paginatedClasses.map((cls) => (
-                <motion.div
-                  key={cls.id}
-                  layout
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
-                  transition={{ duration: 0.35, ease: [0.25, 1, 0.5, 1] }}
-                  className="group flex flex-col md:flex-row md:items-center justify-between gap-4 py-5 md:py-6 my-2 bg-white border border-transparent rounded-[24px] hover:border-sky-400 hover:border-b-[4px] hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)] px-4 sm:px-6 md:px-8 transition-all duration-300 cursor-pointer"
-                >
-                  {/* Left part: Date, Time & Student Info */}
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 md:gap-5 flex-1 min-w-0 w-full">
-                    {/* Date and Time column */}
-                    <div className="flex sm:flex-col items-baseline sm:items-start gap-2 sm:gap-0.5 shrink-0 min-w-[125px]">
-                      <span className="text-[15px] font-bold text-slate-900 tracking-tight">
-                        {!isNaN(parseDateSafe(cls.date).getTime()) 
-                          ? parseDateSafe(cls.date).toLocaleDateString('vi-VN') 
-                          : 'Invalid date'}
-                      </span>
-                      {cls.time && (
-                        <span className="text-sky-600 text-[11px] font-semibold bg-sky-50/60 border border-sky-100/50 px-2.5 py-0.5 rounded-full whitespace-nowrap">
-                          {calculateTimeRange(cls.time, cls.duration)}
-                        </span>
-                      )}
-                    </div>
+              paginatedClasses.map((cls) => {
+                const dateInfo = formatVietnameseDate(cls.date);
+                const student = students.find(s => s.id === cls.studentId);
+                const isGroup = Boolean(cls.groupId || cls.groupName);
 
-                    {/* Student Pill */}
-                    <div className="shrink-0 flex items-center gap-1.5">
-                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border border-white/50 shadow-sm ${getStudentColor(cls.studentId)}`}>
-                        {getStudentName(cls.studentId, cls)}
-                      </span>
-                      {cls.groupName && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200">
-                          <Users className="w-3 h-3 text-amber-600" />
-                          Nhóm
-                        </span>
-                      )}
-                    </div>
+                return (
+                  <motion.div
+                    key={cls.id}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    whileHover={{ y: -3, transition: { duration: 0.2 } }}
+                    className="group bg-white hover:bg-sky-50/20 border-2 border-slate-100 hover:border-sky-300 rounded-[24px] p-4 sm:p-5 shadow-xs hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer relative"
+                    onClick={() => editClass(cls)}
+                  >
+                    {/* Left: Date badge, Time slot & Student info */}
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-5 flex-1 min-w-0">
+                      {/* Apple-style Calendar Card Badge */}
+                      <div className="flex sm:flex-col items-center sm:items-start gap-2 sm:gap-1 shrink-0 min-w-[120px]">
+                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 border border-slate-200/80 group-hover:border-sky-200 group-hover:bg-sky-50/50 transition-colors">
+                          <span className="text-[11px] font-black uppercase tracking-wider text-sky-700">
+                            {dateInfo.dayOfWeek}
+                          </span>
+                          <span className="text-xs font-extrabold text-slate-800">
+                            {dateInfo.dateDisplay}
+                          </span>
+                        </div>
+                        {cls.time && (
+                          <div className="flex items-center gap-1 text-[11px] font-bold text-sky-700 bg-sky-50/70 border border-sky-100/80 px-2 py-0.5 rounded-lg whitespace-nowrap">
+                            <Clock className="w-3 h-3 text-sky-500" />
+                            <span>{calculateTimeRange(cls.time, cls.duration)}</span>
+                          </div>
+                        )}
+                      </div>
 
-                    {/* Topic Name & Attachments */}
-                    <div className="flex-1 min-w-0 w-full">
-                      <div className="flex flex-col gap-1 w-full">
-                        <p className="text-[14px] font-semibold text-slate-800 leading-snug">
-                          {cls.type === 'exam_solve' && (
-                            <span className="inline-block mr-1.5 px-1.5 py-0.5 bg-violet-100 text-violet-700 text-[9px] rounded font-black uppercase tracking-wider">
-                              Exam Solve
-                            </span>
-                          )}
-                          {cls.topic}
-                        </p>
-                        
-                        {/* Homework & Attachments indicators */}
-                        <div className="flex flex-wrap gap-1.5 mt-0.5">
-                          {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && (
-                            <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-purple-50 text-purple-700 border border-purple-100/60">
-                              📝 Quiz ({cls.homeworkQuiz.length} Qs) - {formatFileSize(calculateQuizSize(cls.homeworkQuiz))}
-                            </span>
-                          )}
-                          {cls.homeworkFile && (
-                            <span className="inline-flex items-center text-[10px] px-2 py-0.5 font-bold rounded-md bg-blue-50 text-blue-700 border border-blue-100/60">
-                              📎 {getStudentRole(cls.studentId) === 'client' ? 'Attachment' : 'Homework file'} ({formatFileSize(cls.homeworkFile.size, cls.homeworkFile.data)})
-                            </span>
-                          )}
+                      {/* Student / Group Pill */}
+                      <div className="shrink-0 flex items-center gap-1.5">
+                        <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-white/60 shadow-2xs ${getStudentColor(cls.studentId)}`}>
+                          <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70"></span>
+                          <span>{getStudentName(cls.studentId, cls)}</span>
+                        </span>
+                        {isGroup && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10.5px] font-black bg-amber-50 text-amber-800 border border-amber-200/80">
+                            <Users className="w-3 h-3 text-amber-600" />
+                            Nhóm
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Topic Name & Attachments */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-col gap-1 w-full">
+                          <p className="text-[14.5px] font-extrabold text-slate-800 leading-snug group-hover:text-sky-950 transition-colors">
+                            {cls.type === 'exam_solve' && (
+                              <span className="inline-block mr-1.5 px-2 py-0.5 bg-violet-100 text-violet-700 text-[10px] rounded-lg font-black uppercase tracking-wider">
+                                Giải đề
+                              </span>
+                            )}
+                            {cls.topic}
+                          </p>
+
+                          {/* Homework & Attachments indicators */}
+                          <div className="flex flex-wrap gap-1.5 mt-0.5">
+                            {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && (
+                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 font-bold rounded-lg bg-purple-50 text-purple-700 border border-purple-100">
+                                📝 Quiz ({cls.homeworkQuiz.length} câu)
+                              </span>
+                            )}
+                            {cls.homeworkFile && (
+                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 font-bold rounded-lg bg-blue-50 text-blue-700 border border-blue-100">
+                                📎 {getStudentRole(cls.studentId) === 'client' ? 'File đính kèm' : 'File bài tập'}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Right part: Duration, Price, Status & Large Touch Actions */}
-                  <div className="flex items-center justify-between md:justify-end gap-6 border-t md:border-t-0 border-slate-100 pt-3 md:pt-0 shrink-0">
-                    {/* Duration / Price block */}
-                    <div className="text-left md:text-right min-w-[110px]">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block md:mb-0.5">
-                        Duration / Price
-                      </span>
-                      <span className="text-[14px] font-bold text-slate-900">
-                        {cls.type === 'exam_solve' ? (
-                          <span className="text-violet-600 font-bold">
-                            {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(cls.examPrice || 0)}
+                    {/* Right part: Duration / Price, Payment status & Apple action buttons */}
+                    <div 
+                      className="flex items-center justify-between md:justify-end gap-5 border-t md:border-t-0 border-slate-100 pt-3 md:pt-0 shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {/* Duration / Price block */}
+                      <div className="text-left md:text-right min-w-[110px]">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                          Thời lượng / Học phí
+                        </span>
+                        <span className="text-sm font-black text-slate-900 font-mono">
+                          {cls.type === 'exam_solve' ? (
+                            <span className="text-violet-700 font-extrabold">
+                              {formatVND((cls.examPrice || 0) * cls.duration)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-800">
+                              {cls.duration} <span className="text-xs text-slate-500 font-medium">buổi</span>
+                            </span>
+                          )}
+                        </span>
+                      </div>
+
+                      {/* Payment Status Badge */}
+                      <div className="min-w-[90px]">
+                        {cls.isPaid ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            Đã thu
                           </span>
                         ) : (
-                          <>{cls.duration} <span className="text-slate-500 font-medium text-xs">sessions</span></>
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-black bg-amber-50 text-amber-800 border border-amber-200/80">
+                            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                            Chưa thu
+                          </span>
                         )}
-                      </span>
-                    </div>
+                      </div>
 
-                    {/* Status block */}
-                    <div className="min-w-[80px]">
-                      {cls.isPaid ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                          Paid
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700">
-                          <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                          Unpaid
-                        </span>
-                      )}
+                      {/* Apple-styled Action Buttons (min-height 44px hit container) */}
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            editClass(cls);
+                          }} 
+                          className="h-10 w-10 text-slate-600 hover:text-sky-700 hover:bg-sky-50 bg-slate-50 hover:border-sky-200 border border-slate-200/80 rounded-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-2xs"
+                          title="Chỉnh sửa buổi học"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(cls.id);
+                          }} 
+                          className="h-10 w-10 text-rose-500 hover:text-rose-700 hover:bg-rose-50 bg-slate-50 hover:border-rose-200 border border-slate-200/80 rounded-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-2xs"
+                          title="Xoá buổi học"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-
-                    {/* Touch Optimized Actions (min-width: 44px hit container) */}
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => editClass(cls)} 
-                        className="h-11 w-11 text-slate-500 hover:text-slate-800 hover:bg-slate-100 bg-white border border-slate-200/60 shadow-xs rounded-xl flex items-center justify-center cursor-pointer transition-colors active:scale-95"
-                        title="Edit"
-                      >
-                        <Edit2 className="w-4.5 h-4.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(cls.id)} 
-                        className="h-11 w-11 text-rose-500 hover:text-rose-600 hover:bg-rose-50 bg-white border border-slate-200/60 shadow-xs rounded-xl flex items-center justify-center cursor-pointer transition-colors active:scale-95"
-                        title="Delete"
-                      >
-                        <Trash2 className="w-4.5 h-4.5" />
-                      </Button>
-                    </div>
-                  </div>
-                </motion.div>
-              ))
+                  </motion.div>
+                );
+              })
             )}
           </div>
-          
           {totalPages > 1 && (
             <div className="px-8 py-4 border-t border-sky-50 flex items-center justify-between bg-white/80 backdrop-blur-xl  rounded-b-3xl">
               <span className="text-sm font-medium text-sky-900/60">
