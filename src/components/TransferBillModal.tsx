@@ -1,10 +1,20 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Download, Share2, Printer, Landmark, Copy, Check, QrCode, Tag, Calendar, FileText } from 'lucide-react';
+import { 
+  X, 
+  Download, 
+  Share2, 
+  Printer, 
+  Landmark, 
+  Copy, 
+  Check, 
+  QrCode, 
+  RefreshCw 
+} from 'lucide-react';
 import { Student, ClassSession, CustomBillData, formatVND } from '../types';
 import { toPng } from 'html-to-image';
-import jsPDF from 'jspdf';
 import { toast } from 'sonner';
+import { soundEffects } from '../utils/soundEffects';
 
 interface ReceiptData {
   student: Student;
@@ -24,7 +34,9 @@ interface Props {
   bankId: string;
   accountNo: string;
   accountName: string;
-  qrTemplate: 'qr_only' | 'compact' | 'compact2';
+  bankName?: string;
+  qrTemplate?: 'qr_only' | 'compact' | 'compact2';
+  transferNoteTemplate?: string;
   getVietQrBankId: (id: string) => string;
 }
 
@@ -32,16 +44,25 @@ export default function TransferBillModal({
   isOpen, 
   onClose, 
   receiptData, 
-  customBillData,
-  getPronoun, 
+  customBillData, 
   bankId, 
   accountNo, 
   accountName, 
-  qrTemplate, 
+  bankName,
+  qrTemplate = 'compact2', 
+  transferNoteTemplate,
   getVietQrBankId 
 }: Props) {
   const receiptRef = useRef<HTMLDivElement>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedNote, setCopiedNote] = useState(false);
+  const [copiedAccount, setCopiedAccount] = useState(false);
+  const [isGeneratingPng, setIsGeneratingPng] = useState(false);
+  const [isCopyingPng, setIsCopyingPng] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+
+  // QR state handling to avoid displaying previous user's cached QR code
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [isQrLoading, setIsQrLoading] = useState<boolean>(true);
 
   // Handle Escape key
   useEffect(() => {
@@ -57,299 +78,550 @@ export default function TransferBillModal({
     }
   }, [isOpen, onClose]);
 
-  if (!isOpen || (!receiptData && !customBillData)) return null;
-
-  const qrNonce = new Date().getTime();
-  
-  // Format transfer note and payer info based on whether it's custom or standard receipt
+  // Calculations for current payer & amounts
   const isCustom = !!customBillData;
-  const payerName = customBillData ? customBillData.payerName : (receiptData?.student.name || 'Học viên');
-  const amountDue = customBillData ? customBillData.amount : (receiptData?.totalOwed || 0);
-  
-  const getTransferNote = () => {
-    if (customBillData) {
+  const payerName = useMemo(() => {
+    if (customBillData) return customBillData.payerName;
+    return receiptData?.student.name || 'Học viên';
+  }, [customBillData, receiptData]);
+
+  const amountDue = useMemo(() => {
+    if (customBillData) return customBillData.amount;
+    return receiptData?.totalOwed || 0;
+  }, [customBillData, receiptData]);
+
+  // Normalize text for VietQR memo (remove Vietnamese accents and invalid characters)
+  const removeAccents = (str: string) => {
+    return str
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .replace(/[^a-zA-Z0-9 ]/g, '')
+      .trim();
+  };
+
+  const transferNote = useMemo(() => {
+    if (customBillData && customBillData.transferNote) {
       return customBillData.transferNote;
     }
-    if (!receiptData) return 'Hoc Phi';
-    let base = receiptData.student.role === 'client' ? 'Thanh Toan' : 'Hoc Phi';
-    let name = receiptData.student.name;
+    if (!receiptData) return 'HOC PHI';
     
-    // Remove Vietnamese accents
-    name = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
-    base = base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
-    
-    return `${base} ${name}`.replace(/\s+/g, ' ').substring(0, 50);
-  };
-  
-  const transferNote = getTransferNote();
-  const qrUrl = `https://img.vietqr.io/image/${getVietQrBankId(bankId)}-${accountNo}-${qrTemplate}.png?amount=${amountDue}&addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(accountName)}&t=${qrNonce}`;
+    // If user configured a template like 'TTHocphi [Tên học sinh]'
+    if (transferNoteTemplate && transferNoteTemplate.includes('[Tên học sinh]')) {
+      return transferNoteTemplate
+        .replace(/\[Tên học sinh\]/g, payerName)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .replace(/[^a-zA-Z0-9 ]/g, '')
+        .trim()
+        .substring(0, 50);
+    }
+
+    const basePrefix = receiptData.student.role === 'client' ? 'THANH TOAN' : 'Hoc Phi';
+    const cleanName = removeAccents(payerName);
+    return `${basePrefix} ${cleanName}`.replace(/\s+/g, ' ').substring(0, 50);
+  }, [customBillData, receiptData, transferNoteTemplate, payerName]);
+
+  // Dedicated effect to fetch QR code freshly for the CURRENT student / amount
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let isMounted = true;
+    // CRITICAL: Immediately wipe any previous QR image so the next user's bill starts clean!
+    setQrDataUrl(null);
+    setIsQrLoading(true);
+
+    if (!bankId || !accountNo) {
+      setIsQrLoading(false);
+      return;
+    }
+
+    const timestamp = Date.now();
+    const vietQrBank = getVietQrBankId(bankId);
+    const directUrl = `https://img.vietqr.io/image/${vietQrBank}-${accountNo}-${qrTemplate}.png?amount=${amountDue}&addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(accountName)}&t=${timestamp}`;
+
+    // Fetch as Blob and convert to local Data URL
+    fetch(directUrl)
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`VietQR returned HTTP status ${res.status}`);
+        }
+        const blob = await res.blob();
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (isMounted) {
+            setQrDataUrl(reader.result as string);
+            setIsQrLoading(false);
+          }
+        };
+        reader.readAsDataURL(blob);
+      })
+      .catch((err) => {
+        console.warn('Direct blob fetch failed, falling back to direct URL:', err);
+        if (isMounted) {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            if (isMounted) {
+              setQrDataUrl(directUrl);
+              setIsQrLoading(false);
+            }
+          };
+          img.onerror = () => {
+            if (isMounted) {
+              setQrDataUrl(directUrl);
+              setIsQrLoading(false);
+            }
+          };
+          img.src = directUrl;
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen, bankId, accountNo, qrTemplate, amountDue, transferNote, accountName, getVietQrBankId]);
+
+  if (!isOpen || (!receiptData && !customBillData)) return null;
 
   const handleCopyNote = () => {
     navigator.clipboard.writeText(transferNote);
-    setCopied(true);
+    setCopiedNote(true);
+    soundEffects.playClick();
     toast.success('Đã sao chép nội dung chuyển khoản!');
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => setCopiedNote(false), 2000);
   };
 
-  const handleDownloadImage = async () => {
+  const handleCopyAccount = () => {
+    if (!accountNo) return;
+    navigator.clipboard.writeText(accountNo);
+    setCopiedAccount(true);
+    soundEffects.playClick();
+    toast.success('Đã sao chép số tài khoản ngân hàng!');
+    setTimeout(() => setCopiedAccount(false), 2000);
+  };
+
+  // 1. Primary Action: Download PNG Format
+  const handleDownloadPng = async () => {
     if (receiptRef.current === null) return;
+    setIsGeneratingPng(true);
+    soundEffects.playClick();
     try {
-      const dataUrl = await toPng(receiptRef.current, { cacheBust: true, pixelRatio: 3, backgroundColor: 'transparent' });
+      if (document.fonts) {
+        await document.fonts.ready;
+      }
+      
+      const dataUrl = await toPng(receiptRef.current, { 
+        cacheBust: false, 
+        pixelRatio: 3, 
+        backgroundColor: '#ffffff',
+        filter: (node) => {
+          if (node instanceof HTMLElement && node.getAttribute('data-html2canvas-ignore') === 'true') {
+            return false;
+          }
+          return true;
+        }
+      });
+
+      const safeName = removeAccents(payerName).replace(/\s+/g, '_') || 'HocVien';
       const link = document.createElement('a');
-      link.download = `PhieuChuyenKhoan_${payerName.replace(/\s+/g, '_')}_${new Date().getTime()}.png`;
+      link.download = `PhieuChuyenKhoan_${safeName}_${amountDue}d.png`;
       link.href = dataUrl;
       link.click();
-      toast.success('Đã lưu ảnh phiếu chuyển khoản về thiết bị!');
+
+      soundEffects.playSuccess();
+      toast.success('Đã lưu ảnh phiếu chuyển khoản (.png) sắc nét!');
     } catch (err) {
-      console.error('Error creating transfer bill image:', err);
-      toast.error('Không thể tạo ảnh, vui lòng thử lại.');
+      console.error('Error generating PNG bill:', err);
+      toast.error('Không thể tạo file ảnh PNG, vui lòng thử lại.');
+    } finally {
+      setIsGeneratingPng(false);
     }
   };
 
-  const handleShare = async () => {
+  // 2. Secondary Action: Copy PNG image to clipboard
+  const handleCopyPngToClipboard = async () => {
     if (receiptRef.current === null) return;
+    setIsCopyingPng(true);
+    soundEffects.playClick();
     try {
-      const dataUrl = await toPng(receiptRef.current, { cacheBust: true, pixelRatio: 3, backgroundColor: 'transparent' });
+      if (document.fonts) {
+        await document.fonts.ready;
+      }
+
+      const dataUrl = await toPng(receiptRef.current, { 
+        cacheBust: false, 
+        pixelRatio: 2.5, 
+        backgroundColor: '#ffffff',
+        filter: (node) => {
+          if (node instanceof HTMLElement && node.getAttribute('data-html2canvas-ignore') === 'true') {
+            return false;
+          }
+          return true;
+        }
+      });
+
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+
+      if (navigator.clipboard && window.ClipboardItem) {
+        await navigator.clipboard.write([
+          new ClipboardItem({ 'image/png': blob })
+        ]);
+        soundEffects.playSuccess();
+        toast.success('Đã sao chép ảnh phiếu vào bộ nhớ tạm! Bạn có thể dán (Ctrl+V) vào Zalo / Messenger.');
+      } else {
+        const safeName = removeAccents(payerName).replace(/\s+/g, '_') || 'HocVien';
+        const link = document.createElement('a');
+        link.download = `PhieuChuyenKhoan_${safeName}.png`;
+        link.href = dataUrl;
+        link.click();
+        toast.success('Đã tải ảnh phiếu (.png) về thiết bị.');
+      }
+    } catch (err) {
+      console.error('Error copying PNG to clipboard:', err);
+      toast.error('Không thể sao chép ảnh PNG vào bộ nhớ tạm.');
+    } finally {
+      setIsCopyingPng(false);
+    }
+  };
+
+  // 3. Share Action (Web Share API with PNG file)
+  const handleSharePng = async () => {
+    if (receiptRef.current === null) return;
+    setIsSharing(true);
+    soundEffects.playClick();
+    try {
+      if (document.fonts) {
+        await document.fonts.ready;
+      }
+
+      const dataUrl = await toPng(receiptRef.current, { 
+        cacheBust: false, 
+        pixelRatio: 3, 
+        backgroundColor: '#ffffff',
+        filter: (node) => {
+          if (node instanceof HTMLElement && node.getAttribute('data-html2canvas-ignore') === 'true') {
+            return false;
+          }
+          return true;
+        }
+      });
+
       const blob = await (await fetch(dataUrl)).blob();
-      const file = new File([blob], `PhieuChuyenKhoan_${payerName.replace(/\s+/g, '_')}.png`, { type: 'image/png' });
-      
-      if (navigator.share) {
+      const safeName = removeAccents(payerName).replace(/\s+/g, '_') || 'HocVien';
+      const file = new File([blob], `PhieuChuyenKhoan_${safeName}.png`, { type: 'image/png' });
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           title: `Phiếu chuyển khoản - ${payerName}`,
-          text: `Thông tin chuyển khoản cho ${payerName}: ${formatVND(amountDue)} - Nội dung: ${transferNote}`,
+          text: `Phiếu chuyển khoản: ${payerName} - ${formatVND(amountDue)} - Cú pháp: ${transferNote}`,
           files: [file]
         });
+        soundEffects.playSuccess();
       } else {
         const link = document.createElement('a');
         link.download = file.name;
         link.href = dataUrl;
         link.click();
+        toast.success('Đã tải ảnh phiếu chuyển khoản (.png) về thiết bị!');
       }
     } catch (err) {
-      console.error('Error sharing receipt:', err);
+      console.error('Error sharing PNG bill:', err);
+    } finally {
+      setIsSharing(false);
     }
   };
 
+  // 4. Direct Print Action
   const handlePrint = async () => {
     if (receiptRef.current === null) return;
+    soundEffects.playClick();
     try {
-      const dataUrl = await toPng(receiptRef.current, { cacheBust: true, pixelRatio: 3, backgroundColor: 'transparent' });
-      const pdf = new jsPDF({
-        orientation: 'landscape',
-        unit: 'px',
-        format: [receiptRef.current.offsetWidth, receiptRef.current.offsetHeight]
+      const dataUrl = await toPng(receiptRef.current, {
+        cacheBust: false,
+        pixelRatio: 3,
+        backgroundColor: '#ffffff',
+        filter: (node) => {
+          if (node instanceof HTMLElement && node.getAttribute('data-html2canvas-ignore') === 'true') {
+            return false;
+          }
+          return true;
+        }
       });
-      pdf.addImage(dataUrl, 'PNG', 0, 0, receiptRef.current.offsetWidth, receiptRef.current.offsetHeight);
-      pdf.autoPrint();
-      window.open(pdf.output('bloburl'), '_blank');
+      const printWindow = window.open('', '_blank');
+      if (printWindow) {
+        printWindow.document.write(`
+          <!DOCTYPE html>
+          <html>
+            <head>
+              <title>In Phiếu Chuyển Khoản - ${payerName}</title>
+              <style>
+                @page { size: landscape; margin: 10mm; }
+                body { margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #fff; }
+                img { max-width: 760px; width: 100%; height: auto; display: block; border-radius: 24px; }
+              </style>
+            </head>
+            <body>
+              <img src="${dataUrl}" onload="window.print();window.close();" />
+            </body>
+          </html>
+        `);
+        printWindow.document.close();
+      }
     } catch (err) {
       console.error('Error printing receipt:', err);
+      toast.error('Không thể mở lệnh in trực tiếp.');
     }
   };
-
-  const formattedDate = customBillData?.date || new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  }).format(new Date());
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-md overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            initial={{ opacity: 0, scale: 0.96, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            className="w-full max-w-4xl flex flex-col my-auto relative"
+            exit={{ opacity: 0, scale: 0.96, y: 14 }}
+            transition={{ type: "spring", stiffness: 350, damping: 28 }}
+            className="w-full max-w-[800px] flex flex-col my-auto relative"
           >
-            {/* Close Button placed outside */}
-            <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-[100] print:hidden">
-                <button 
-                  onClick={onClose}
-                  className="p-3 bg-slate-900/40 hover:bg-slate-900/70 text-white rounded-full transition-all backdrop-blur-md shadow-lg cursor-pointer"
-                >
-                  <X className="w-7 h-7" />
-                </button>
+            {/* Top Close Button */}
+            <div className="absolute -top-12 right-0 sm:-right-12 sm:top-0 z-[110] print:hidden">
+              <button 
+                onClick={onClose}
+                className="p-2.5 bg-slate-900/80 hover:bg-slate-900 text-white rounded-full transition-all backdrop-blur-lg shadow-xl cursor-pointer hover:rotate-90 duration-200 border border-white/20"
+                title="Đóng phiếu (Esc)"
+              >
+                <X className="w-5 h-5 stroke-[2.5]" />
+              </button>
             </div>
 
-            <div 
-              ref={receiptRef}
-              className="bg-white rounded-[32px] overflow-hidden relative flex flex-col md:flex-row border-[3px] border-slate-200 shadow-xl"
-            >
-                {/* Left Side: Information */}
-                <div className="flex-1 p-6 md:p-10 flex flex-col justify-center relative">
+            {/* HORIZONTAL RECEIPT CARD EXACTLY MATCHING USER'S MOCKUP (Target for PNG capture) */}
+            <div className="overflow-x-auto w-full pb-1 scrollbar-thin">
+              <div 
+                ref={receiptRef}
+                className="bg-white rounded-[32px] overflow-hidden border border-slate-200/90 shadow-[0_25px_60px_-15px_rgba(15,23,42,0.2)] text-slate-800 flex flex-row min-w-[740px] w-full"
+              >
+                {/* LEFT COLUMN: Bank Header, Amount Due & Attended Sessions Info */}
+                <div className="flex-1 p-6 sm:p-8 flex flex-col justify-between">
+                  <div>
                     {/* Header */}
-                    <div className="flex items-center gap-4 mb-8">
-                        <div className="w-16 h-16 bg-emerald-100 rounded-[20px] flex items-center justify-center text-emerald-500 shrink-0 border-2 border-emerald-200/60">
-                            <Landmark className="w-8 h-8" />
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-13 h-13 rounded-2xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-500 shrink-0 shadow-2xs">
+                        <Landmark className="w-6 h-6 stroke-[2.2]" />
+                      </div>
+                      <div>
+                        <h1 className="text-2xl font-black text-slate-900 tracking-tight leading-none uppercase">
+                          BANK TRANSFER
+                        </h1>
+                        <h2 className="text-2xl font-black text-slate-900 tracking-tight leading-tight uppercase">
+                          RECEIPT
+                        </h2>
+                        <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest mt-1">
+                          {isCustom 
+                            ? (customBillData?.category || 'DỊCH VỤ') 
+                            : (receiptData?.student.role === 'client' ? 'DỊCH VỤ' : 'HỌC PHÍ')
+                          } • TUTORFLOW
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Amount Due Section */}
+                    <div className="mt-6">
+                      <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-mono">
+                        SỐ TIỀN CẦN CHUYỂN / AMOUNT DUE
+                      </p>
+                      <div className="flex items-center gap-3 mt-1 flex-wrap">
+                        <span className="text-4xl font-black text-emerald-500 font-mono tracking-tight">
+                          {formatVND(amountDue)}
+                        </span>
+                        <span className="px-3.5 py-1 bg-emerald-50 border border-emerald-200/90 text-emerald-600 font-black text-xs uppercase rounded-full shadow-2xs">
+                          {payerName}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Memo & Sessions Information Card (Warm Amber Box) */}
+                    <div className="mt-5 bg-amber-50/50 border border-amber-200/70 rounded-2xl p-4 shadow-2xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-black text-amber-600/90 uppercase tracking-wider font-mono">
+                          NỘI DUNG CHUYỂN KHOẢN (MEMO)
+                        </span>
+                        <button
+                          onClick={handleCopyNote}
+                          className="text-amber-500 hover:text-amber-700 p-1 rounded-md transition-colors cursor-pointer"
+                          title="Sao chép nội dung"
+                          data-html2canvas-ignore="true"
+                        >
+                          {copiedNote ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 stroke-[2.2]" />}
+                        </button>
+                      </div>
+
+                      <div className="text-xl font-bold font-mono text-slate-900 tracking-wide mt-1.5 select-all">
+                        {transferNote}
+                      </div>
+
+                      {/* Dashed divider line inside memo box */}
+                      <div className="border-t border-dashed border-amber-200/90 my-3.5" />
+
+                      {/* Two columns: Attended Sessions & Unit Rate */}
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-[10px] font-black text-amber-600/80 uppercase tracking-wider font-mono">
+                            {isCustom ? 'HẠNG MỤC' : 'ATTENDED SESSIONS'}
+                          </p>
+                          <p className="text-lg font-black text-slate-900 mt-0.5">
+                            {isCustom ? (
+                              customBillData?.category || 'Chi phí khác'
+                            ) : (
+                              `${receiptData?.totalUnpaidSessions || 0} buổi`
+                            )}
+                          </p>
                         </div>
                         <div>
-                            <h2 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight uppercase">
-                              {customBillData?.billTitle || 'Bank Transfer Receipt'}
-                            </h2>
-                            <p className="text-sm font-bold text-slate-400 mt-1 uppercase tracking-wider">
-                              {customBillData ? `${customBillData.category || 'Khoản thu theo yêu cầu'} • TutorFlow` : (receiptData?.student.role === 'client' ? 'Dịch vụ giải đề • TutorFlow' : 'Học phí • TutorFlow')}
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Amount */}
-                    <div className="mb-8">
-                        <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">Số tiền cần chuyển / Amount Due</p>
-                        <div className="flex items-center flex-wrap gap-4">
-                            <span className="text-5xl sm:text-6xl font-black text-emerald-500 tracking-tighter drop-shadow-sm">
-                                {formatVND(amountDue)}
-                            </span>
-                            <span className="text-sm font-black text-emerald-600 bg-emerald-50 border-2 border-emerald-200 px-4 py-2 rounded-2xl uppercase tracking-wider">
-                                {payerName}
-                            </span>
-                        </div>
-                    </div>
-
-                    {/* Transfer Note & Details Box */}
-                    <div className="bg-[#FFFDF9] rounded-[24px] p-6 border-2 border-amber-100 relative shadow-sm">
-                        <div className="flex justify-between items-center gap-4 mb-5">
-                           <div className="flex-1">
-                              <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-2">Nội dung chuyển khoản (Memo)</span>
-                              <span className="text-xl sm:text-2xl font-black text-slate-800 tracking-wide font-mono break-all">{transferNote}</span>
-                           </div>
-                           <button
-                             onClick={handleCopyNote}
-                             className="p-3 text-amber-500 hover:bg-amber-100 rounded-[16px] transition-all print:hidden shrink-0 border-2 border-transparent hover:border-amber-200 cursor-pointer"
-                             title="Copy Note"
-                             data-html2canvas-ignore="true"
-                           >
-                             {copied ? <Check className="w-6 h-6 text-emerald-500" /> : <Copy className="w-6 h-6" />}
-                           </button>
-                        </div>
-
-                        <div className="w-full border-t-2 border-dashed border-amber-200/80 mb-5"></div>
-
-                        {/* Details Breakdown */}
-                        {isCustom ? (
-                          <div className="space-y-3">
-                            <div className="grid grid-cols-2 gap-4">
-                              <div>
-                                <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-1 flex items-center gap-1">
-                                  <Tag className="w-3 h-3 text-amber-500" />
-                                  Hạng mục / Loại phí
-                                </span>
-                                <span className="text-base sm:text-lg font-black text-slate-800 line-clamp-1">
-                                  {customBillData.category || 'Phụ phí / Khác'}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-1 flex items-center gap-1">
-                                  <Calendar className="w-3 h-3 text-amber-500" />
-                                  Ngày lập phiếu
-                                </span>
-                                <span className="text-base sm:text-lg font-black text-slate-800">
-                                  {formattedDate}
-                                </span>
-                              </div>
-                            </div>
-                            
-                            {customBillData.description && (
-                              <div className="pt-2 border-t border-amber-100/80">
-                                <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-1 flex items-center gap-1">
-                                  <FileText className="w-3 h-3 text-amber-500" />
-                                  Chi tiết / Ghi chú
-                                </span>
-                                <p className="text-xs font-bold text-slate-700 leading-relaxed bg-amber-50/50 p-2.5 rounded-xl border border-amber-200/50">
-                                  {customBillData.description}
-                                </p>
-                              </div>
+                          <p className="text-[10px] font-black text-amber-600/80 uppercase tracking-wider font-mono">
+                            {isCustom ? 'ĐƠN GIÁ' : 'UNIT RATE'}
+                          </p>
+                          <p className="text-lg font-black text-slate-900 font-mono mt-0.5">
+                            {isCustom ? (
+                              formatVND(amountDue)
+                            ) : (
+                              formatVND(receiptData?.student.fee || 0)
                             )}
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-2 gap-4">
-                            <div>
-                              <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-2">
-                                {receiptData?.student.role === 'client' ? 'Unpaid Items' : 'Attended Sessions'}
-                              </span>
-                              <span className="text-xl font-black text-slate-800">
-                                {receiptData?.totalUnpaidSessions} <span className="text-base text-slate-400 font-bold">/ {receiptData?.student.feeCycle}</span>
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 block mb-2">Unit Rate</span>
-                              <span className="text-xl font-black text-slate-800">{formatVND(receiptData?.student.fee || 0)}</span>
-                            </div>
-                          </div>
-                        )}
-                    </div>
-                </div>
-
-                {/* Dotted Divider representing paper tear */}
-                <div className="hidden md:flex flex-col justify-between items-center w-0 border-l-[3px] border-dashed border-slate-200 my-8 relative">
-                    <div className="absolute -top-11 w-8 h-8 bg-slate-900/60 rounded-full"></div>
-                    <div className="absolute -bottom-11 w-8 h-8 bg-slate-900/60 rounded-full"></div>
-                </div>
-                <div className="md:hidden flex justify-between items-center w-full border-t-[3px] border-dashed border-slate-200 mx-8 max-w-[calc(100%-4rem)] relative">
-                    <div className="absolute -left-12 w-8 h-8 bg-slate-900/60 rounded-full"></div>
-                    <div className="absolute -right-12 w-8 h-8 bg-slate-900/60 rounded-full"></div>
-                </div>
-
-                {/* Right Side: QR Code */}
-                <div className="w-full md:w-[360px] shrink-0 p-6 md:p-10 flex flex-col items-center justify-center bg-slate-50/50">
-                    <div className="flex items-center gap-2 mb-6">
-                        <QrCode className="w-5 h-5 text-emerald-500" />
-                        <span className="text-sm font-black uppercase tracking-widest text-slate-700">Quét Mã VietQR</span>
-                    </div>
-
-                    <div className="bg-white rounded-[24px] p-4 border-[3px] border-slate-200 shadow-sm mb-8 w-full aspect-square flex items-center justify-center relative overflow-hidden">
-                        {bankId && accountNo ? (
-                          <img
-                            src={qrUrl}
-                            alt="VietQR Transfer"
-                            className="w-full h-full object-contain rounded-xl mix-blend-multiply"
-                            crossOrigin="anonymous"
-                          />
-                        ) : (
-                          <div className="text-slate-400 text-sm font-bold text-center flex flex-col items-center justify-center w-full h-full border-2 border-dashed border-slate-200 rounded-xl p-4">
-                            Chưa cấu hình tài khoản nhận tiền ở mục VietQR
-                          </div>
-                        )}
-                    </div>
-
-                    {accountNo && (
-                        <div className="text-center w-full">
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Tài khoản thụ hưởng</p>
-                            <p className="text-xl font-black text-slate-800 mb-3">{accountName || 'TEACHER'}</p>
-                            <p className="text-base font-black text-emerald-600 font-mono bg-emerald-50 py-2 px-5 rounded-2xl inline-block border-[3px] border-emerald-100">
-                                {accountNo}
-                            </p>
+                          </p>
                         </div>
-                    )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
+
+                {/* TICKET PERFORATED DIVIDER WITH CUTOUT NOTCHES */}
+                <div className="w-0 border-l-2 border-dashed border-slate-200 relative my-6 flex items-center justify-center shrink-0">
+                  <div className="absolute -top-10 -left-3.5 w-7 h-7 bg-slate-950/75 rounded-full"></div>
+                  <div className="absolute -bottom-10 -left-3.5 w-7 h-7 bg-slate-950/75 rounded-full"></div>
+                </div>
+
+                {/* RIGHT COLUMN: VietQR Code Frame & Beneficiary Info */}
+                <div className="w-[280px] shrink-0 p-6 sm:p-7 flex flex-col items-center justify-center bg-slate-50/40">
+                  {/* QR Header */}
+                  <div className="flex items-center justify-center gap-1.5 mb-3 text-slate-800">
+                    <QrCode className="w-4 h-4 text-emerald-600 stroke-[2.5]" />
+                    <span className="text-xs font-black uppercase tracking-wider">
+                      QUÉT MÃ VIETQR
+                    </span>
+                  </div>
+
+                  {/* QR Image Card Frame */}
+                  <div className="bg-white rounded-3xl p-3 border border-slate-200/90 shadow-md w-[220px] aspect-square flex items-center justify-center relative overflow-hidden">
+                    {isQrLoading ? (
+                      <div className="flex flex-col items-center justify-center text-center p-3 space-y-2">
+                        <RefreshCw className="w-7 h-7 text-emerald-500 animate-spin" />
+                        <p className="text-xs font-bold text-slate-400 animate-pulse">Đang tạo mã...</p>
+                      </div>
+                    ) : qrDataUrl ? (
+                      <img
+                        key={qrDataUrl}
+                        src={qrDataUrl}
+                        alt={`VietQR - ${payerName}`}
+                        className="w-full h-full object-contain rounded-2xl"
+                      />
+                    ) : (
+                      <div className="text-slate-400 text-xs font-medium text-center p-3">
+                        Chưa cấu hình VietQR
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Beneficiary Info */}
+                  <div className="mt-4 text-center w-full">
+                    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-mono">
+                      TÀI KHOẢN THỤ HƯỞNG
+                    </p>
+                    <p className="text-base font-black text-slate-900 uppercase tracking-wide mt-1">
+                      {accountName || 'CHỦ TÀI KHOẢN'}
+                    </p>
+                    {accountNo && (
+                      <div className="mt-2.5 inline-flex items-center gap-1.5 px-4 py-1.5 bg-emerald-50 border border-emerald-200/80 rounded-full shadow-2xs">
+                        <span className="font-mono font-black text-emerald-600 text-sm select-all">
+                          {accountNo}
+                        </span>
+                        <button
+                          onClick={handleCopyAccount}
+                          className="text-emerald-600 hover:text-emerald-800 transition-colors cursor-pointer"
+                          title="Sao chép STK"
+                          data-html2canvas-ignore="true"
+                        >
+                          {copiedAccount ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
 
-            {/* Action Footer (Duolingo Style Buttons) */}
-            <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center md:justify-end print:hidden">
+            {/* EXTERNAL ACTION TOOLBAR (for the user) */}
+            <div className="mt-4 flex flex-col gap-2.5 print:hidden">
+              {/* Primary Action Button: Save PNG */}
               <button
-                onClick={handlePrint}
-                className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-slate-600 font-black hover:bg-slate-50 transition-all text-sm border-2 border-slate-200 border-b-[4px] active:border-b-2 active:translate-y-[2px] cursor-pointer"
+                onClick={handleDownloadPng}
+                disabled={isGeneratingPng}
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-sm border-2 border-emerald-600 border-b-[3px] active:border-b-2 active:translate-y-[1px] shadow-lg transition-all cursor-pointer disabled:opacity-60"
+                title="Lưu phiếu chuyển khoản ngang định dạng PNG chất lượng cao"
               >
-                <Printer className="w-5 h-5" />
-                <span className="uppercase tracking-wide">In Phiếu (PDF)</span>
-              </button>
-              
-              <button
-                onClick={handleShare}
-                className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-slate-600 font-black hover:bg-slate-50 transition-all text-sm border-2 border-slate-200 border-b-[4px] active:border-b-2 active:translate-y-[2px] cursor-pointer"
-              >
-                <Share2 className="w-5 h-5" />
-                <span className="uppercase tracking-wide">Chia Sẻ</span>
+                {isGeneratingPng ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Đang tạo ảnh PNG...</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4 stroke-[2.5]" />
+                    <span>Xuất File Ảnh PNG (Phiếu Ngang)</span>
+                  </>
+                )}
               </button>
 
-              <button
-                onClick={handleDownloadImage}
-                className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-2xl bg-emerald-500 text-white font-black hover:bg-emerald-400 transition-all text-sm border-2 border-emerald-600 border-b-[4px] active:border-b-2 active:translate-y-[2px] cursor-pointer"
-              >
-                <Download className="w-5 h-5" />
-                <span className="uppercase tracking-wide">Lưu Ảnh Bill</span>
-              </button>
+              {/* Secondary Actions */}
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  onClick={handleCopyPngToClipboard}
+                  disabled={isCopyingPng}
+                  className="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-white/90 hover:bg-white text-slate-700 font-bold text-xs border border-slate-200 shadow-xs transition-all cursor-pointer active:translate-y-0.5 disabled:opacity-50"
+                  title="Sao chép ảnh PNG vào bộ nhớ tạm để dán vào Zalo/Messenger"
+                >
+                  {isCopyingPng ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span className="truncate">Sao chép ảnh</span>
+                </button>
+
+                <button
+                  onClick={handleSharePng}
+                  disabled={isSharing}
+                  className="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-white/90 hover:bg-white text-slate-700 font-bold text-xs border border-slate-200 shadow-xs transition-all cursor-pointer active:translate-y-0.5 disabled:opacity-50"
+                  title="Chia sẻ ảnh phiếu"
+                >
+                  {isSharing ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" /> : <Share2 className="w-3.5 h-3.5" />}
+                  <span className="truncate">Chia sẻ</span>
+                </button>
+
+                <button
+                  onClick={handlePrint}
+                  className="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-white/90 hover:bg-white text-slate-700 font-bold text-xs border border-slate-200 shadow-xs transition-all cursor-pointer active:translate-y-0.5"
+                  title="In trực tiếp ra máy in"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span className="truncate">In phiếu</span>
+                </button>
+              </div>
             </div>
           </motion.div>
         </div>

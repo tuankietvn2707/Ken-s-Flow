@@ -68,7 +68,7 @@ export default function CustomBillCreatorModal({
   const [transferNote, setTransferNote] = useState<string>('');
   const [isTransferNoteManual, setIsTransferNoteManual] = useState<boolean>(false);
   const [description, setDescription] = useState<string>('');
-  const [billTitle, setBillTitle] = useState<string>('Bank Transfer Receipt');
+  const [billTitle, setBillTitle] = useState<string>('Phiếu Chuyển Khoản');
 
   // Recent bills history
   const [recentBills, setRecentBills] = useState<CustomBillData[]>([]);
@@ -91,12 +91,19 @@ export default function CustomBillCreatorModal({
       if (initialStudent) {
         setPayerMode('student');
         setSelectedStudentId(initialStudent.id);
-      } else if (students.length > 0 && !selectedStudentId) {
+        if (initialStudent.fee && initialStudent.fee > 0) {
+          setAmount(initialStudent.fee);
+        }
+      } else if (students.length > 0) {
         const firstActive = students.find(s => s.status !== 'inactive') || students[0];
         if (firstActive) {
           setSelectedStudentId(firstActive.id);
+          if (firstActive.fee && firstActive.fee > 0) {
+            setAmount(firstActive.fee);
+          }
         }
       }
+      setIsTransferNoteManual(false);
     }
   }, [isOpen, initialStudent, students]);
 

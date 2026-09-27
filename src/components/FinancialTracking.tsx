@@ -1162,9 +1162,11 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
       />
 
       <TransferBillModal 
+        key={`${customBillData?.id || receiptData?.student.id || 'bill'}_${customBillData?.amount || receiptData?.totalOwed || 0}_${isTransferBillOpen ? 'open' : 'closed'}`}
         isOpen={isTransferBillOpen}
         onClose={() => {
           setIsTransferBillOpen(false);
+          setReceiptData(null);
           setCustomBillData(null);
         }}
         receiptData={receiptData}
@@ -1173,13 +1175,19 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
         bankId={bankId}
         accountNo={accountNo}
         accountName={accountName}
+        bankName={bankName || POPULAR_BANKS.find(b => b.id === bankId)?.name || ''}
         qrTemplate={qrTemplate}
+        transferNoteTemplate={transferNoteTemplate}
         getVietQrBankId={getVietQrBankId}
       />
 
       <CustomBillCreatorModal
+        key={`${customBillInitialStudent?.id || 'custom'}_${isCustomBillCreatorOpen ? 'open' : 'closed'}`}
         isOpen={isCustomBillCreatorOpen}
-        onClose={() => setIsCustomBillCreatorOpen(false)}
+        onClose={() => {
+          setIsCustomBillCreatorOpen(false);
+          setCustomBillInitialStudent(null);
+        }}
         students={students}
         initialStudent={customBillInitialStudent}
         onGenerateBill={handleGenerateCustomBill}
