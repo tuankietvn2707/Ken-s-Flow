@@ -238,6 +238,7 @@ export default function App() {
 
   const [isGlobalHistoryOpen, setIsGlobalHistoryOpen] = useState(false);
   const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
+  const [isHomeworkArchiveModalOpen, setIsHomeworkArchiveModalOpen] = useState(false);
   const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
   const [isAppUpdateModalOpen, setIsAppUpdateModalOpen] = useState(false);
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
@@ -1824,6 +1825,7 @@ export default function App() {
                 handleLogout={handleLogout} 
                 onViewHistory={() => setIsGlobalHistoryOpen(true)} 
                 onOpenArchive={() => { setActiveTab('classes'); setIsArchiveModalOpen(true); }}
+                onOpenHomeworkArchive={() => { setActiveTab('homework'); setIsHomeworkArchiveModalOpen(true); }}
                 onShowInstallGuide={handleInstallClick}
                 onOpenNotificationSettings={() => setIsNotificationSettingsOpen(true)}
                 onOpenSoundSettings={() => setIsSoundSettingsOpen(true)}
@@ -2036,6 +2038,8 @@ export default function App() {
                       themeSettings={themeSettings}
                       setThemeSettings={setThemeSettings}
                       onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                      isHomeworkArchiveModalOpen={isHomeworkArchiveModalOpen}
+                      onCloseHomeworkArchiveModal={() => setIsHomeworkArchiveModalOpen(false)}
                     />
                   </React.Suspense>
                 </motion.div>
@@ -2172,7 +2176,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.29.7</span>
+            <span>Version v1.29.9</span>
           </div>
         </footer>
       </main>

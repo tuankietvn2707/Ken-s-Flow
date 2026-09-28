@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { History, Smartphone, Bell, Lock, LogOut, Volume2, Palette, Archive, Rocket } from 'lucide-react';
+import { History, Smartphone, Bell, Lock, LogOut, Volume2, Palette, Archive, Rocket, BookOpen } from 'lucide-react';
 import { SetPasswordModal } from '../auth/SetPasswordModal';
 
 export function UserMenu({ 
@@ -12,6 +12,7 @@ export function UserMenu({
   onOpenSoundSettings,
   onOpenThemeSettings,
   onOpenArchive,
+  onOpenHomeworkArchive,
   onOpenAppUpdate
 }: { 
   user: any, 
@@ -22,6 +23,7 @@ export function UserMenu({
   onOpenSoundSettings?: () => void,
   onOpenThemeSettings?: () => void,
   onOpenArchive?: () => void,
+  onOpenHomeworkArchive?: () => void,
   onOpenAppUpdate?: () => void
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -116,6 +118,19 @@ export function UserMenu({
                 >
                   <div className="p-1.5 bg-indigo-100 rounded-lg text-indigo-500"><Archive className="w-4 h-4" /></div>
                   Class Archive
+                </button>
+              )}
+
+              {onOpenHomeworkArchive && (
+                <button
+                  onClick={() => {
+                    setIsOpen(false);
+                    onOpenHomeworkArchive();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-amber-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                >
+                  <div className="p-1.5 bg-amber-100 rounded-lg text-amber-600"><BookOpen className="w-4 h-4" /></div>
+                  Homework Archive
                 </button>
               )}
               

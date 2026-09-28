@@ -182,6 +182,9 @@ export interface ClassSession {
   };
   isHomeworkDraft?: boolean;
   isSupplementary?: boolean;
+  isHomeworkArchived?: boolean;
+  isHomeworkActive?: boolean;
+  homeworkArchivedAt?: string;
 }
 
 export interface QuizQuestion {
@@ -194,6 +197,7 @@ export interface QuizQuestion {
   clozeAnswers?: string[]; // Answers for cloze paragraph blanks in order
   explanation?: string; // Explanation for the correct answer
   audioData?: string; // Base64 WAV audio for listen-fill questions
+  audioPrompt?: string; // Custom instruction for audio questions
 }
 
 export const formatVND = (amount: number | string | undefined | null) => {

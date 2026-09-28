@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import React, { useState, useRef } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
-import { Volume2, BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw, Edit3, ArrowLeftRight, PenTool, Headphones, FileUp } from 'lucide-react';
+import { Volume2, BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw, Edit3, ArrowLeftRight, PenTool, Headphones, FileUp, Archive } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { downloadBase64File, safeAtob, formatFileSize, calculateQuizSize } from '../lib/utils';
@@ -16,6 +16,8 @@ import { StudentSelector } from './homework/StudentSelector';
 import { soundEffects } from '../utils/soundEffects';
 import { playTextToSpeech } from '../utils/audioUtils';
 import { HomeworkTextEditor } from './homework/HomeworkTextEditor';
+import { isClassHomeworkArchived, exportHomeworkPackage, exportQuizQuestionsPackage, parseHomeworkPackageJson } from '../utils/homeworkArchiveUtils';
+import HomeworkArchiveModal from './homework/HomeworkArchiveModal';
 
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
 import { ThemeSettings } from './ThemeSettingsModal';
@@ -206,14 +208,68 @@ interface HomeworkManagementProps {
   themeSettings?: ThemeSettings;
   setThemeSettings?: React.Dispatch<React.SetStateAction<ThemeSettings>>;
   onOpenThemeSettings?: () => void;
+  isHomeworkArchiveModalOpen?: boolean;
+  onCloseHomeworkArchiveModal?: () => void;
 }
 
 
 
-const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, classes, updateClass, addClass, themeSettings, setThemeSettings, onOpenThemeSettings }: HomeworkManagementProps) => {
+const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ 
+  students, 
+  classes, 
+  updateClass, 
+  addClass, 
+  themeSettings, 
+  setThemeSettings, 
+  onOpenThemeSettings,
+  isHomeworkArchiveModalOpen,
+  onCloseHomeworkArchiveModal
+}: HomeworkManagementProps) => {
   const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
   const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
   const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
+
+  // Homework Archive Modal state
+  const [isArchiveModalOpenInternal, setIsArchiveModalOpenInternal] = useState(false);
+  const isArchiveOpen = isHomeworkArchiveModalOpen || isArchiveModalOpenInternal;
+  const handleCloseArchive = () => {
+    if (onCloseHomeworkArchiveModal) onCloseHomeworkArchiveModal();
+    setIsArchiveModalOpenInternal(false);
+  };
+
+  const importFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportHomeworkFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const content = event.target?.result as string;
+        const parsed = parseHomeworkPackageJson(content);
+        
+        setAssignTopic(parsed.topic || '');
+        setQuizQuestions(parsed.questions || []);
+        if (parsed.questions.length > 0) {
+          setHasHomeworkQuiz(true);
+        }
+        if (parsed.homeworkFile) {
+          setAssignFile(parsed.homeworkFile);
+        }
+        setAssignError('');
+        setShowAssignModal(true);
+
+        soundEffects.playSuccess();
+        toast.success(`Đã tải lên file đề bài "${file.name}"! Nạp thành công ${parsed.questions.length} câu hỏi mà không cần gọi AI.`);
+      } catch (err: any) {
+        console.error(err);
+        toast.error(err.message || 'Lỗi khi đọc file bài tập JSON.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
 
   const handleSubStyleChange = (newStyle: NationalDaySubStyle) => {
     if (setThemeSettings) {
@@ -348,12 +404,29 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
   const editFileInputRef = useRef<HTMLInputElement>(null);
 
   // Find class sessions with assigned homework (only for students, not clients)
-  const homeworkSessions = classes.filter(cls => {
+  // Split into active (past 30 days) and archived (> 30 days) to prevent any UI lag!
+  const isArchived = (cls: ClassSession) => isClassHomeworkArchived(cls);
+
+  const activeHomeworkSessions = classes.filter(cls => {
     const student = students.find(s => s.id === cls.studentId);
     const isClient = student?.role === 'client';
     if (isClient) return false;
-    return !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0);
+    const hasHw = !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0);
+    if (!hasHw) return false;
+    return !isArchived(cls);
   });
+
+  const archivedHomeworkSessions = classes.filter(cls => {
+    const student = students.find(s => s.id === cls.studentId);
+    const isClient = student?.role === 'client';
+    if (isClient) return false;
+    const hasHw = !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0);
+    if (!hasHw) return false;
+    return isArchived(cls);
+  });
+
+  // Active sessions are used for the main page
+  const homeworkSessions = activeHomeworkSessions;
 
   const getStudentName = (id: string) => {
     const student = students.find(s => s.id === id);
@@ -746,22 +819,76 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
           </h1>
           <p className={`font-medium text-lg ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'}`}>Assign and grade homework directly</p>
         </div>
-        <button
-          onClick={() => {
-            setAssignStudentId('');
-            setAssignTopic('');
-            setAssignFile(null);
-            setQuizQuestions([]);
-            setQuizSourceText('');
-            setHasHomeworkQuiz(false);
-            setAssignError('');
-            setShowAssignModal(true);
-          }}
-          className={`flex items-center gap-2 ${isNationalDayActive ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] hover:border-[#ffff00] hover:shadow-[0_0_15px_rgba(255,255,0,0.6)] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'} font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
-        >
-          <BookOpen className="w-5 h-5" />
-          <span>Assign Supplementary Homework</span>
-        </button>
+
+        <div className="flex items-center gap-3 w-full sm:w-auto justify-start sm:justify-end flex-wrap sm:flex-nowrap">
+          <input
+            type="file"
+            ref={importFileInputRef}
+            accept=".json"
+            className="hidden"
+            onChange={handleImportHomeworkFile}
+          />
+
+          {/* Import Homework JSON button */}
+          <Button
+            type="button"
+            onClick={() => {
+              soundEffects.playClick();
+              importFileInputRef.current?.click();
+            }}
+            className={`flex items-center gap-2 font-black h-12 px-5 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0 ${
+              isNationalDayActive 
+                ? 'text-amber-200 bg-red-950/80 hover:bg-red-900 border-red-800 border-b-red-900' 
+                : 'text-sky-800 bg-sky-50/90 hover:bg-sky-100 border-sky-200 border-b-sky-300'
+            }`}
+            title="Tải lên file bài tập (.json) đã có sẵn để giao bài ngay không cần tạo lại bằng AI"
+          >
+            <Upload className="w-5 h-5 shrink-0 text-sky-600" />
+            <span>Upload File Đề Bài</span>
+          </Button>
+
+          {/* Homework Archive quick access button */}
+          <Button
+            type="button"
+            onClick={() => {
+              soundEffects.playOpen();
+              setIsArchiveModalOpenInternal(true);
+            }}
+            className={`flex items-center gap-2 font-black h-12 px-5 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0 ${
+              isNationalDayActive 
+                ? 'text-amber-200 bg-amber-950/80 hover:bg-amber-900 border-amber-800 border-b-amber-900' 
+                : 'text-amber-800 bg-amber-50/90 hover:bg-amber-100 border-amber-200 border-b-amber-300'
+            }`}
+            title="Xem các bài tập cũ hơn 1 tháng đã được tự động lưu trữ"
+          >
+            <Archive className="w-5 h-5 shrink-0 text-amber-600" />
+            <span>Kho Lưu Trữ ({archivedHomeworkSessions.length})</span>
+          </Button>
+
+          {/* Assign Supplementary Homework button */}
+          <Button
+            type="button"
+            onClick={() => {
+              soundEffects.playOpen();
+              setAssignStudentId('');
+              setAssignTopic('');
+              setAssignFile(null);
+              setQuizQuestions([]);
+              setQuizSourceText('');
+              setHasHomeworkQuiz(false);
+              setAssignError('');
+              setShowAssignModal(true);
+            }}
+            className={`flex items-center gap-2 ${
+              isNationalDayActive 
+                ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] hover:border-[#ffff00] hover:shadow-[0_0_15px_rgba(255,255,0,0.6)] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' 
+                : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'
+            } font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
+          >
+            <Plus className="w-5 h-5 shrink-0" />
+            <span>Assign Supplementary Homework</span>
+          </Button>
+        </div>
       </motion.div>
 
       {/* 3D KPI Cards */}
@@ -772,6 +899,28 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
         noSubmissionHomeworks={noSubmissionHomeworks}
         isNationalDayTheme={isNationalDayActive}
       />
+
+      {/* Optimization Notice Banner */}
+      {archivedHomeworkSessions.length > 0 && (
+        <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3 px-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-amber-900 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <Archive className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              Đang hiển thị <b>{activeHomeworkSessions.length} bài tập</b> trong 30 ngày gần nhất. Đã tự động lưu trữ <b>{archivedHomeworkSessions.length} bài tập cũ hơn 1 tháng</b> để chống giật lag.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundEffects.playOpen();
+              setIsArchiveModalOpenInternal(true);
+            }}
+            className="px-3 py-1 font-bold text-amber-800 bg-white hover:bg-amber-100 rounded-lg border border-amber-300 shadow-2xs transition-colors shrink-0 cursor-pointer"
+          >
+            Mở Kho Lưu Trữ Bài Tập
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left column: List of assignments */}
@@ -897,6 +1046,26 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
 
                   {!isEditing && (
                     <>
+                      <button
+                        type="button"
+                        onClick={() => exportHomeworkPackage(selectedClass, getStudentName(selectedClass.studentId))}
+                        className="px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100/65 border border-sky-100 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                        title="Xuất file bài tập (.json) để lưu trữ hoặc dùng lại"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Xuất file (.json)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          soundEffects.playClick();
+                          await updateClass({ ...selectedClass, isHomeworkArchived: true, isHomeworkActive: false });
+                          toast.success('Đã chuyển bài tập này vào Kho lưu trữ!');
+                        }}
+                        className="px-3.5 py-1.5 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100/65 border border-amber-100 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                        title="Chuyển bài tập này vào Kho lưu trữ"
+                      >
+                        <Archive className="w-3.5 h-3.5" /> Lưu trữ
+                      </button>
                       <button
                         type="button"
                         onClick={handleStartEdit}
@@ -2482,6 +2651,27 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
                         >
                           <Plus className="w-3 h-3" /> Thêm câu
                         </button>
+
+                        {/* Import / Export JSON buttons in Assign Modal */}
+                        <button
+                          type="button"
+                          onClick={() => importFileInputRef.current?.click()}
+                          className="px-2.5 py-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
+                          title="Nạp đề bài từ file .json đã lưu"
+                        >
+                          <Upload className="w-3 h-3 text-indigo-600" /> Nạp file (.json)
+                        </button>
+
+                        {quizQuestions.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => exportQuizQuestionsPackage(assignTopic, quizQuestions, assignFile)}
+                            className="px-2.5 py-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
+                            title="Xuất các câu hỏi hiện tại ra file .json để tái sử dụng"
+                          >
+                            <Download className="w-3 h-3 text-emerald-600" /> Xuất file (.json)
+                          </button>
+                        )}
                       </div>
                       
                       <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end">
@@ -3184,6 +3374,25 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({ students, class
         </AnimatePresence>,
         document.body
       )}
+
+      {/* Homework Archive Modal */}
+      <HomeworkArchiveModal
+        isOpen={isArchiveOpen}
+        onClose={handleCloseArchive}
+        classes={classes}
+        students={students}
+        updateClass={updateClass}
+        onSelectClassForGrading={(cls) => {
+          handleSelectClass(cls);
+        }}
+        onImportHomeworkForAssign={(data) => {
+          setAssignTopic(data.topic || '');
+          setQuizQuestions(data.questions || []);
+          if (data.questions.length > 0) setHasHomeworkQuiz(true);
+          if (data.file) setAssignFile(data.file);
+          setShowAssignModal(true);
+        }}
+      />
     </div>
   );
 }
