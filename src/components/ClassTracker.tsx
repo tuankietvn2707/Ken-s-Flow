@@ -782,7 +782,7 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: 0.25 }}
               className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
             >
             {/* Backdrop */}
@@ -2492,9 +2492,16 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
       {createPortal(
         <AnimatePresence>
           {isArchiveModalOpen && onCloseArchiveModal && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => { if(onCloseArchiveModal) onCloseArchiveModal(); setIsArchiveLoaded(false); }} />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 w-full max-w-4xl border border-slate-100 flex flex-col max-h-[85vh]">
+            <motion.div
+              key="archive-modal-wrapper"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25 }}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+            >
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => { if(onCloseArchiveModal) onCloseArchiveModal(); setIsArchiveLoaded(false); }} />
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.25 }} className="relative bg-white rounded-3xl shadow-2xl p-6 w-full max-w-4xl border border-slate-100 flex flex-col max-h-[85vh]">
               <div className="flex justify-between items-center mb-5 shrink-0">
                 <h3 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
                   <Archive className="w-6 h-6 text-indigo-500" />
@@ -2581,7 +2588,7 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
                 )}
               </div>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>,
       document.body

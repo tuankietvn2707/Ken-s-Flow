@@ -1727,15 +1727,15 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       )}
 
       {/* 1. TUTORFLOW PREMIUM HEADER */}
-      <header className={`sticky top-0 z-40 px-4 md:px-6 py-3.5 md:py-4 shadow-md pt-safe transition-all ${
+      <header className={`sticky top-0 z-40 relative flex items-center justify-between h-16 px-6 shadow-xs pt-safe transition-all ${
         isNationalDayActive 
-          ? 'bg-[#da251d]/90 backdrop-blur-xl border-b-2 border-[#ffc107]/40 text-white' 
-          : 'bg-white/80 backdrop-blur-xl border-b border-[#5A8CDC]/15'
+          ? 'bg-[#da251d]/95 backdrop-blur-xl border-b-2 border-[#ffc107]/40 text-white' 
+          : 'bg-white border-b border-slate-100'
       }`}>
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 w-full">
+        <div className="relative flex items-center justify-between h-full w-full max-w-7xl mx-auto">
           
           {/* LEFT: Logo & Brand */}
-          <div className="flex items-center gap-2 shrink-0 md:w-1/4 justify-start">
+          <div className="flex items-center gap-2.5 shrink-0 justify-start z-10">
             <div className={`p-1 rounded-xl shadow-xs border overflow-hidden ${
               isNationalDayActive ? 'bg-[#ffff00] border-[#ffc107] p-1.5' : 'bg-white border-sky-100'
             }`}>
@@ -1761,58 +1761,61 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             </div>
           </div>
 
-          {/* CENTER: Desktop Navigation Bar */}
-          <div className="hidden md:flex flex-1 items-center justify-center pointer-events-auto z-20">
-            <div className="flex items-center gap-3 transition-all duration-300">
-              {[
-                { id: 'home', icon: Home, label: 'Trang chủ', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-sky-500' },
-                { id: 'booking', icon: CalendarCheck, label: 'Đặt lịch', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-teal-500' },
-                { id: 'history', icon: BookOpen, label: 'Lịch sử', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-amber-500' },
-                { id: 'homework', icon: Target, label: 'Bài tập', badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length, color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-indigo-500' },
-                { id: 'payment', icon: Gem, label: 'Thanh toán', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-emerald-500' },
-                { id: 'profile', icon: User, label: 'Hồ sơ', color: 'text-[#3D8BFF]', activeBg: 'bg-white', badgeColor: 'bg-rose-500' }
-              ].map(tab => {
-                const isActive = activePortalTab === tab.id;
-                const Icon = tab.icon;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => {
-                      setActivePortalTab(tab.id as any);
-                      setCurrentPage(1);
-                      if (tab.id === 'payment') setShowFee(true);
-                    }}
-                    className={`relative flex items-center justify-center w-12 h-12 rounded-[18px] transition-all duration-200 ease-out cursor-pointer outline-none hover:-translate-y-0.5 active:translate-y-0.5 active:border-b-2 shadow-sm ${
-                      isActive 
-                        ? isNationalDayActive
-                          ? 'bg-[#ffff00] text-[#da251d] border-2 border-[#ffc107] border-b-[5px] border-b-amber-500 shadow-[0_6px_20px_rgba(255,255,0,0.4)] scale-[1.08]'
-                          : 'bg-gradient-to-b from-[#3D8BFF] to-[#2563EB] text-white border-2 border-[#3D8BFF] border-b-[5px] border-b-blue-800 shadow-md scale-[1.08]' 
-                        : isNationalDayActive
-                          ? 'bg-red-950/40 text-amber-100 hover:bg-red-900/60 hover:text-white border-2 border-red-800/40 border-b-4 border-b-red-950'
-                          : 'bg-white border-2 border-slate-200 border-b-4 border-b-slate-300 hover:border-slate-300 hover:border-b-slate-400'
-                    }`}
-                    title={tab.label}
-                  >
-                    <Icon className={`w-5 h-5 stroke-[2.5] ${
-                      isActive 
-                        ? isNationalDayActive ? 'text-[#da251d]' : 'text-white' 
-                        : isNationalDayActive ? 'text-amber-200' : 'text-[#3D8BFF]'
-                    }`} />
-                    {!!tab.badge && tab.badge > 0 && (
-                      <span className={`absolute -top-1 -right-1 w-4 h-4 border-2 rounded-full flex items-center justify-center text-[9px] font-black shadow-sm ${
-                        isNationalDayActive ? 'bg-[#ffff00] text-[#da251d] border-[#da251d]' : 'bg-[#3D8BFF] text-white border-white'
-                      }`}>
-                        {tab.badge > 9 ? '9+' : tab.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {/* CENTER: Absolute Centered Desktop Navigation Bar Pill */}
+          <nav 
+            aria-label="Student navigation bar"
+            className={`hidden md:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 p-1.5 rounded-full border shadow-sm pointer-events-auto z-20 ${
+              isNationalDayActive 
+                ? 'bg-red-950/80 backdrop-blur-md border-[#ffc107]/40 shadow-red-950/30' 
+                : 'bg-slate-50/90 backdrop-blur-md border-slate-200/70 shadow-sm'
+            }`}
+          >
+            {[
+              { id: 'home', icon: Home, label: 'Trang chủ' },
+              { id: 'booking', icon: CalendarCheck, label: 'Đặt lịch' },
+              { id: 'history', icon: BookOpen, label: 'Lịch sử' },
+              { id: 'homework', icon: Target, label: 'Bài tập', badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length },
+              { id: 'payment', icon: Gem, label: 'Thanh toán' },
+              { id: 'profile', icon: User, label: 'Hồ sơ' }
+            ].map(tab => {
+              const isActive = activePortalTab === tab.id;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActivePortalTab(tab.id as any);
+                    setCurrentPage(1);
+                    if (tab.id === 'payment') setShowFee(true);
+                  }}
+                  className={`relative flex items-center justify-center w-10 h-10 rounded-full transition-all duration-200 cursor-pointer outline-none ${
+                    isActive 
+                      ? isNationalDayActive
+                        ? 'bg-[#ffff00] text-[#da251d] shadow-sm scale-105'
+                        : 'bg-sky-500 text-white shadow-sm shadow-sky-500/30 scale-105' 
+                      : isNationalDayActive
+                        ? 'text-amber-100 hover:bg-red-900/60 hover:text-white'
+                        : 'text-slate-500 hover:text-slate-900 hover:bg-white/80'
+                  }`}
+                  title={tab.label}
+                  aria-label={tab.label}
+                >
+                  <Icon className="w-5 h-5 shrink-0 stroke-[2.2] m-auto" />
+                  {!!tab.badge && tab.badge > 0 && (
+                    <span className={`absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center text-[9px] font-black border-2 border-white shadow-xs ${
+                      isNationalDayActive ? 'bg-[#ffff00] text-[#da251d]' : 'bg-rose-500 text-white'
+                    }`}>
+                      {tab.badge > 9 ? '9+' : tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
           {/* RIGHT: Stats & Notifications & Profile */}
-          <div className="flex items-center gap-2 md:gap-2.5 shrink-0 md:w-1/4 justify-end">
+          <div className="flex items-center gap-2 md:gap-2.5 shrink-0 justify-end z-10">
             <div className="flex items-center gap-1.5 sm:gap-2">
               <div className={`flex items-center gap-1 px-2 md:px-2.5 py-1 rounded-full cursor-pointer transition-all shadow-xs ${
                 isNationalDayActive
@@ -1878,6 +1881,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               setCurrentPage={setCurrentPage}
               setActivePortalTab={setActivePortalTab}
               homeworkSessions={homeworkSessions}
+              classes={classes}
               formatVND={formatVND}
               isNationalDayTheme={isNationalDayActive}
               subStyle={themeSettings.subStyle}
@@ -2819,45 +2823,99 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         )}
       </AnimatePresence>
       
-      {/* BOTTOM NAV BAR (3D Tactile Block Style for Mobile) */}
+      {/* Floating Capsule Liquid Glass Dock (Mobile) */}
       {!activeHomeworkFormType && !selectedHomeworkId && (
-        <nav className="sm:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t-2 border-slate-200 z-50 flex items-center justify-around pb-safe pt-2.5 px-2 shadow-[0_-8px_20px_rgba(0,0,0,0.06)]">
-          {[
-            { id: 'home', icon: Home, label: 'Trang chủ' },
-            { id: 'booking', icon: CalendarCheck, label: 'Đặt lịch' },
-            { id: 'history', icon: BookOpen, label: 'Lịch sử' },
-            { id: 'homework', icon: Target, label: 'Bài tập', badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length },
-            { id: 'payment', icon: Gem, label: 'Thanh toán' },
-            { id: 'profile', icon: User, label: 'Hồ sơ' }
-          ].map(tab => {
-            const isActive = activePortalTab === tab.id;
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => {
-                  setActivePortalTab(tab.id as any);
-                  setCurrentPage(1);
-                  if (tab.id === 'payment') setShowFee(true);
-                }}
-                className="flex flex-col items-center justify-center p-1 relative w-full max-w-[76px] transition-transform active:scale-95 cursor-pointer"
-              >
-                <div className={`p-2.5 rounded-[18px] transition-all duration-200 ${
-                  isActive 
-                    ? 'bg-gradient-to-b from-[#3D8BFF] to-[#2563EB] text-white border-2 border-[#3D8BFF] border-b-4 border-b-blue-800 shadow-md' 
-                    : 'bg-slate-50 border-2 border-slate-200 border-b-4 border-b-slate-300 text-slate-500'
-                }`}>
-                  <Icon className={`w-6 h-6 stroke-[2.5] transition-colors ${isActive ? 'text-white' : 'text-[#3D8BFF]'}`} />
-                </div>
-                
-                {!!tab.badge && tab.badge > 0 && (
-                  <span className="absolute top-1 right-2 w-4 h-4 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center text-[8px] font-black text-white animate-bounce shadow-sm">
-                    {tab.badge}
+        <nav 
+          aria-label="Student Mobile Navigation"
+          className={`sm:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-3 right-3 max-w-md mx-auto z-50 pointer-events-auto backdrop-blur-2xl backdrop-saturate-[1.8] backdrop-contrast-105 backdrop-brightness-105 border rounded-full px-2 py-1.5 transition-all shadow-[0_12px_36px_rgba(0,0,0,0.1),0_2px_8px_rgba(0,0,0,0.04)] ring-1 ring-inset ${
+            isNationalDayActive
+              ? 'bg-red-950/50 border-[#ffc107]/40 ring-white/10 text-white shadow-[0_12px_36px_rgba(180,0,0,0.3)]'
+              : 'bg-white/50 dark:bg-slate-900/50 border-white/60 dark:border-white/15 ring-white/30 dark:ring-white/10'
+          }`}
+          style={{
+            backdropFilter: 'blur(24px) saturate(180%) contrast(105%) brightness(105%)',
+            WebkitBackdropFilter: 'blur(24px) saturate(180%) contrast(105%) brightness(105%)',
+          }}
+        >
+          <div className="flex items-center justify-around w-full">
+            {[
+              { 
+                id: 'home', icon: Home, label: 'Trang chủ', 
+                activePill: isNationalDayActive ? 'bg-[#ffff00]/95 text-[#da251d] border border-[#ffc107] shadow-lg shadow-yellow-500/40 ring-1 ring-amber-400/20' : 'bg-sky-100/90 text-sky-600 border border-sky-200/50 shadow-lg shadow-sky-500/30 ring-1 ring-sky-400/20',
+                activeIconColor: isNationalDayActive ? 'text-[#da251d]' : 'text-sky-600',
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-sky-500'
+              },
+              { 
+                id: 'booking', icon: CalendarCheck, label: 'Đặt lịch', 
+                activePill: isNationalDayActive ? 'bg-amber-400/95 text-red-950 border border-amber-300 shadow-lg shadow-amber-500/40 ring-1 ring-amber-400/20' : 'bg-teal-100/90 text-teal-700 border border-teal-200/50 shadow-lg shadow-teal-500/30 ring-1 ring-teal-400/20',
+                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-teal-700',
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-teal-500'
+              },
+              { 
+                id: 'history', icon: BookOpen, label: 'Lịch sử', 
+                activePill: isNationalDayActive ? 'bg-amber-300/95 text-red-950 border border-amber-200 shadow-lg shadow-amber-500/40 ring-1 ring-amber-400/20' : 'bg-amber-100/90 text-amber-700 border border-amber-200/50 shadow-lg shadow-amber-500/30 ring-1 ring-amber-400/20',
+                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-amber-700',
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-amber-500'
+              },
+              { 
+                id: 'homework', icon: Target, label: 'Bài tập', 
+                badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length,
+                activePill: isNationalDayActive ? 'bg-yellow-300/95 text-red-950 border border-yellow-200 shadow-lg shadow-yellow-500/40 ring-1 ring-yellow-400/20' : 'bg-indigo-100/90 text-indigo-700 border border-indigo-200/50 shadow-lg shadow-indigo-500/30 ring-1 ring-indigo-400/20',
+                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-indigo-700',
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-indigo-500'
+              },
+              { 
+                id: 'payment', icon: Gem, label: 'Thanh toán', 
+                activePill: isNationalDayActive ? 'bg-emerald-400/95 text-red-950 border border-emerald-300 shadow-lg shadow-emerald-500/40 ring-1 ring-emerald-400/20' : 'bg-emerald-100/90 text-emerald-700 border border-emerald-200/50 shadow-lg shadow-emerald-500/30 ring-1 ring-emerald-400/20',
+                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-emerald-700',
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-emerald-500'
+              },
+              { 
+                id: 'profile', icon: User, label: 'Hồ sơ', 
+                activePill: isNationalDayActive ? 'bg-rose-300/95 text-red-950 border border-rose-200 shadow-lg shadow-rose-500/40 ring-1 ring-rose-400/20' : 'bg-rose-100/90 text-rose-700 border border-rose-200/50 shadow-lg shadow-rose-500/30 ring-1 ring-rose-400/20',
+                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-rose-700',
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-rose-500'
+              }
+            ].map(tab => {
+              const isActive = activePortalTab === tab.id;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActivePortalTab(tab.id as any);
+                    setCurrentPage(1);
+                    if (tab.id === 'payment') setShowFee(true);
+                  }}
+                  className="relative flex items-center justify-center flex-1 max-w-[56px] h-10 rounded-full transition-all duration-200 outline-none cursor-pointer p-1"
+                  title={tab.label}
+                  aria-label={tab.label}
+                >
+                  {/* Sliding active pill indicator with ambient glow */}
+                  {isActive && (
+                    <motion.div
+                      layoutId="activeStudentMobilePill"
+                      className={`absolute inset-0 rounded-full ${tab.activePill}`}
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    />
+                  )}
+
+                  {/* Icon & Badge */}
+                  <span className={`relative z-10 flex items-center justify-center transition-colors duration-200 ${
+                    isActive ? tab.activeIconColor : tab.inactiveColor
+                  }`}>
+                    <Icon className="w-5 h-5 shrink-0" strokeWidth={isActive ? 2.5 : 1.8} />
+                    {!!tab.badge && tab.badge > 0 && (
+                      <span className="absolute -top-1 -right-1.5 min-w-[15px] h-3.5 px-0.5 bg-rose-500 border border-white rounded-full flex items-center justify-center text-[8px] font-black text-white shadow-xs">
+                        {tab.badge > 9 ? '9+' : tab.badge}
+                      </span>
+                    )}
                   </span>
-                )}
-              </button>
-            )
-          })}
+                </button>
+              );
+            })}
+          </div>
         </nav>
       )}
       
@@ -2866,12 +2924,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.30.8</span>
+          <span>Version v1.31.2</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.30.8" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.31.2" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

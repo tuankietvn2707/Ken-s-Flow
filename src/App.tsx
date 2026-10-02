@@ -1948,71 +1948,100 @@ export default function App() {
         
       </nav>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 px-2 py-3 pb-6 shadow-[0_-10px_30px_rgba(0,0,0,0.05)] flex items-center justify-around gap-1.5">
-        {(() => {
-          const tabsList = [
-            { 
-              id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, 
-              inactiveClasses: 'bg-rose-50 text-rose-500 border-rose-200 shadow-[0_3px_0_0_#fecdd3]',
-              activeClasses: 'bg-rose-500 text-white border-rose-600 shadow-[0_4px_0_0_#e11d48] -translate-y-1 mb-1' 
-            },
-            { 
-              id: 'students', label: 'Students', icon: Users, 
-              inactiveClasses: 'bg-amber-50 text-amber-500 border-amber-200 shadow-[0_3px_0_0_#fde68a]',
-              activeClasses: 'bg-amber-500 text-white border-amber-600 shadow-[0_4px_0_0_#d97706] -translate-y-1 mb-1' 
-            },
-            { 
-              id: 'classes', label: 'Classes & Services', icon: BookOpen, 
-              inactiveClasses: 'bg-emerald-50 text-emerald-500 border-emerald-200 shadow-[0_3px_0_0_#a7f3d0]',
-              activeClasses: 'bg-emerald-500 text-white border-emerald-600 shadow-[0_4px_0_0_#059669] -translate-y-1 mb-1' 
-            },
-            { 
-              id: 'homework', label: 'Homework', icon: FileText, 
-              inactiveClasses: 'bg-sky-50 text-sky-500 border-sky-200 shadow-[0_3px_0_0_#bae6fd]',
-              activeClasses: 'bg-sky-500 text-white border-sky-600 shadow-[0_4px_0_0_#0284c7] -translate-y-1 mb-1' 
-            },
-            { 
-              id: 'booking', label: 'Bookings', icon: CalendarCheck, 
-              inactiveClasses: 'bg-teal-50 text-teal-600 border-teal-200 shadow-[0_3px_0_0_#99f6e4]',
-              activeClasses: 'bg-teal-600 text-white border-teal-700 shadow-[0_4px_0_0_#0f766e] -translate-y-1 mb-1' 
-            },
-            { 
-              id: 'finances', label: 'Finances', icon: DongSign, 
-              inactiveClasses: 'bg-indigo-50 text-indigo-500 border-indigo-200 shadow-[0_3px_0_0_#c7d2fe]',
-              activeClasses: 'bg-indigo-500 text-white border-indigo-600 shadow-[0_4px_0_0_#4f46e5] -translate-y-1 mb-1' 
-            },
-            { 
-              id: 'salary', label: 'Salary', icon: Banknote, 
-              inactiveClasses: 'bg-purple-50 text-purple-500 border-purple-200 shadow-[0_3px_0_0_#e9d5ff]',
-              activeClasses: 'bg-purple-500 text-white border-purple-600 shadow-[0_4px_0_0_#9333ea] -translate-y-1 mb-1' 
-            },
-            { 
-              id: 'personal_finance', label: 'Income/Expense', icon: Wallet, 
-              inactiveClasses: 'bg-pink-50 text-pink-500 border-pink-200 shadow-[0_3px_0_0_#fbcfe8]',
-              activeClasses: 'bg-pink-500 text-white border-pink-600 shadow-[0_4px_0_0_#db2777] -translate-y-1 mb-1' 
-            },
-          ];
+      {/* Floating Capsule Liquid Glass Dock (Mobile) */}
+      <nav 
+        aria-label="Teacher Mobile Navigation"
+        className="sm:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-3 right-3 max-w-md mx-auto z-50 pointer-events-auto backdrop-blur-2xl backdrop-saturate-[1.8] backdrop-contrast-105 backdrop-brightness-105 bg-white/50 dark:bg-slate-900/50 border border-white/60 dark:border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.1),0_2px_8px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-white/30 dark:ring-white/10 rounded-full px-2 py-1.5 transition-all"
+        style={{
+          backdropFilter: 'blur(24px) saturate(180%) contrast(105%) brightness(105%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(180%) contrast(105%) brightness(105%)',
+        }}
+      >
+        <div className="flex items-center justify-between gap-1 overflow-x-auto no-scrollbar scroll-smooth w-full">
+          {(() => {
+            const tabsList = [
+              { 
+                id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, 
+                activePill: 'bg-rose-100/90 text-rose-600 border border-rose-200/50 shadow-lg shadow-rose-500/30 ring-1 ring-rose-400/20',
+                activeIconColor: 'text-rose-600',
+                inactiveColor: 'text-slate-400 hover:text-rose-500'
+              },
+              { 
+                id: 'students', label: 'Students', icon: Users, 
+                activePill: 'bg-amber-100/90 text-amber-700 border border-amber-200/50 shadow-lg shadow-amber-500/30 ring-1 ring-amber-400/20',
+                activeIconColor: 'text-amber-700',
+                inactiveColor: 'text-slate-400 hover:text-amber-500'
+              },
+              { 
+                id: 'classes', label: 'Classes & Services', icon: BookOpen, 
+                activePill: 'bg-emerald-100/90 text-emerald-700 border border-emerald-200/50 shadow-lg shadow-emerald-500/30 ring-1 ring-emerald-400/20',
+                activeIconColor: 'text-emerald-700',
+                inactiveColor: 'text-slate-400 hover:text-emerald-500'
+              },
+              { 
+                id: 'homework', label: 'Homework', icon: FileText, 
+                activePill: 'bg-sky-100/90 text-sky-600 border border-sky-200/50 shadow-lg shadow-sky-500/30 ring-1 ring-sky-400/20',
+                activeIconColor: 'text-sky-600',
+                inactiveColor: 'text-slate-400 hover:text-sky-500'
+              },
+              { 
+                id: 'booking', label: 'Bookings', icon: CalendarCheck, 
+                activePill: 'bg-teal-100/90 text-teal-700 border border-teal-200/50 shadow-lg shadow-teal-500/30 ring-1 ring-teal-400/20',
+                activeIconColor: 'text-teal-700',
+                inactiveColor: 'text-slate-400 hover:text-teal-500'
+              },
+              { 
+                id: 'finances', label: 'Finances', icon: DongSign, 
+                activePill: 'bg-indigo-100/90 text-indigo-600 border border-indigo-200/50 shadow-lg shadow-indigo-500/30 ring-1 ring-indigo-400/20',
+                activeIconColor: 'text-indigo-600',
+                inactiveColor: 'text-slate-400 hover:text-indigo-500'
+              },
+              { 
+                id: 'salary', label: 'Salary', icon: Banknote, 
+                activePill: 'bg-purple-100/90 text-purple-700 border border-purple-200/50 shadow-lg shadow-purple-500/30 ring-1 ring-purple-400/20',
+                activeIconColor: 'text-purple-700',
+                inactiveColor: 'text-slate-400 hover:text-purple-500'
+              },
+              { 
+                id: 'personal_finance', label: 'Income/Expense', icon: Wallet, 
+                activePill: 'bg-pink-100/90 text-pink-600 border border-pink-200/50 shadow-lg shadow-pink-500/30 ring-1 ring-pink-400/20',
+                activeIconColor: 'text-pink-600',
+                inactiveColor: 'text-slate-400 hover:text-pink-500'
+              },
+            ];
 
-          return tabsList.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative flex items-center justify-center rounded-[14px] transition-all duration-200 active:scale-95 outline-none border-2 p-2.5 flex-1 min-w-[42px] max-w-[50px] ${
-                  isActive ? tab.activeClasses : tab.inactiveClasses
-                }`}
-                title={tab.label}
-              >
-                <span className="relative z-10 flex items-center justify-center">
-                  <tab.icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.5 : 2} />
-                </span>
-              </button>
-            );
-          });
-        })()}
-      </div>
+            return tabsList.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className="relative flex items-center justify-center flex-1 min-w-[38px] h-10 rounded-full transition-all duration-200 outline-none cursor-pointer p-1"
+                  title={tab.label}
+                  aria-label={tab.label}
+                >
+                  {/* Sliding active pill indicator with ambient glow */}
+                  {isActive && (
+                    <motion.div
+                      layoutId="activeTeacherMobilePill"
+                      className={`absolute inset-0 rounded-full ${tab.activePill}`}
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    />
+                  )}
+                  
+                  {/* Icon */}
+                  <span className={`relative z-10 flex items-center justify-center transition-colors duration-200 ${
+                    isActive ? tab.activeIconColor : tab.inactiveColor
+                  }`}>
+                    <tab.icon className="w-5 h-5 shrink-0" strokeWidth={isActive ? 2.5 : 1.8} />
+                  </span>
+                </button>
+              );
+            });
+          })()}
+        </div>
+      </nav>
 
       <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(6.5rem+env(safe-area-inset-top,0px))] sm:pt-[calc(7.5rem+env(safe-area-inset-top,0px))] pb-28">
         {loadingData ? (
@@ -2286,7 +2315,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.30.8</span>
+            <span>Version v1.31.2</span>
           </div>
         </footer>
       </main>

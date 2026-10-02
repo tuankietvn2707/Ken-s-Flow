@@ -12,7 +12,7 @@ export interface ToastData {
   duration?: number;
 }
 
-type ToastPhase = 'drop' | 'impact' | 'expand' | 'collapse';
+type ToastPhase = 'drop' | 'impact' | 'expand';
 
 // Custom event for global triggering without React Context dependency
 const TOAST_EVENT_NAME = 'tutorflow-water-droplet-toast';
@@ -79,12 +79,10 @@ function DropletToastItem({ toast, onDismiss }: { toast: ToastData; onDismiss: (
       setPhase('expand');
     }, 580);
 
-    // Giai đoạn 4: Hiển thị 3.2 giây rồi thu nhỏ ngược lại thành chấm tròn rồi rút êm lên
+    // Giai đoạn 4: Hiển thị 3.2 giây rồi thu nhỏ ngược lại và rút êm lên đỉnh màn hình
+    // Tuyệt đối không swap state đột ngột trước khi unmount để tránh nhấp nháy
     const dismissTimer = setTimeout(() => {
-      setPhase('collapse');
-      setTimeout(() => {
-        onDismiss();
-      }, 220);
+      onDismiss();
     }, toast.duration || 3200);
 
     timerRef.current = dismissTimer;
@@ -97,43 +95,51 @@ function DropletToastItem({ toast, onDismiss }: { toast: ToastData; onDismiss: (
   }, [toast, onDismiss]);
 
   const handleClose = () => {
-    setPhase('collapse');
-    setTimeout(() => {
-      onDismiss();
-    }, 180);
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+    }
+    onDismiss();
   };
 
   const isExpanded = phase === 'expand';
 
   return (
     <motion.div
-      layout
       initial={{ y: -50, scale: 0.5, opacity: 0 }}
       animate={{
         y: 0,
         opacity: 1,
-        scale: phase === 'collapse' ? 0.75 : 1,
+        scale: 1,
         // Nảy nhẹ dẹt sang 2 bên khi chạm mặt kính ở giai đoạn impact
         scaleX: phase === 'impact' ? [1, 1.15, 0.96, 1] : 1,
         scaleY: phase === 'impact' ? [1, 0.85, 1.04, 1] : 1,
       }}
       exit={{
-        y: -50,
-        scale: 0.5,
-        opacity: 0,
-        filter: 'blur(4px)',
-        transition: { duration: 0.25, ease: [0.32, 0.72, 0, 1] },
+        // Co nhỏ mượt mà thành chấm tròn rồi rút êm lên mép trên, không filter blur, không nhấp nháy
+        y: [0, 2, -45],
+        scaleX: [1, 0.45, 0.2],
+        scaleY: [1, 0.85, 0.35],
+        scale: [1, 0.8, 0.25],
+        opacity: [1, 0.95, 0],
+        transition: {
+          duration: 0.28,
+          times: [0, 0.25, 1],
+          ease: [0.32, 0.72, 0, 1],
+        },
       }}
       transition={{
         y: { type: 'spring', stiffness: 300, damping: 18 },
         scale: { duration: 0.22, ease: 'easeInOut' },
         scaleX: { duration: 0.28, ease: 'easeOut' },
         scaleY: { duration: 0.28, ease: 'easeOut' },
-        layout: { type: 'spring', stiffness: 280, damping: 20 },
       }}
-      className={`relative overflow-hidden select-none transition-all duration-300 ${
+      style={{
+        willChange: 'transform, opacity',
+        transformOrigin: '50% 15%',
+      }}
+      className={`relative overflow-hidden select-none pointer-events-auto transition-[width,min-width,max-width,padding,background-color,border-color,box-shadow] duration-300 ease-out ${
         isExpanded
-          ? 'w-auto min-w-[260px] max-w-md rounded-full bg-white/95 backdrop-blur-md border border-emerald-100/80 shadow-2xl shadow-emerald-900/10 px-4 py-2.5 flex items-center gap-3'
+          ? 'w-auto min-w-[260px] max-w-md rounded-full bg-white/95 backdrop-blur-md border border-emerald-100/90 shadow-2xl shadow-emerald-950/10 px-4 py-2.5 flex items-center gap-3'
           : 'w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20'
       }`}
     >
@@ -152,7 +158,7 @@ function DropletToastItem({ toast, onDismiss }: { toast: ToastData; onDismiss: (
         <motion.div
           animate={phase === 'impact' ? { rotate: 360 } : { rotate: 0 }}
           transition={{ duration: 0.32, ease: [0.34, 1.4, 0.64, 1] }}
-          className="w-full h-full flex items-center justify-center relative"
+          className="w-full h-full flex items-center justify-center relative shrink-0"
         >
           <Check className="w-5 h-5 text-white stroke-[2.5]" />
         </motion.div>
@@ -161,9 +167,9 @@ function DropletToastItem({ toast, onDismiss }: { toast: ToastData; onDismiss: (
       {/* Giai đoạn 3: Morphing bung thành Capsule cao cấp */}
       {isExpanded && (
         <motion.div
-          layout
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.1, ease: 'easeIn' } }}
           transition={{ duration: 0.18 }}
           className="flex items-center gap-2.5 sm:gap-3 w-full min-w-0"
         >
@@ -176,6 +182,7 @@ function DropletToastItem({ toast, onDismiss }: { toast: ToastData; onDismiss: (
           <motion.div
             initial={{ opacity: 0, x: -8 }}
             animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.1 } }}
             transition={{ duration: 0.25, delay: 0.15, ease: 'easeOut' }}
             className="flex items-center gap-2 min-w-0 text-left flex-1"
           >
@@ -232,7 +239,7 @@ export function WaterDropletToastContainer() {
   return (
     <div
       aria-live="polite"
-      className="fixed top-6 left-1/2 -translate-x-1/2 z-[99999] pointer-events-auto flex flex-col items-center px-4 w-auto"
+      className="fixed top-6 left-1/2 -translate-x-1/2 z-[99999] pointer-events-none flex flex-col items-center px-4 w-auto"
     >
       <AnimatePresence mode="wait">
         {activeToast && (

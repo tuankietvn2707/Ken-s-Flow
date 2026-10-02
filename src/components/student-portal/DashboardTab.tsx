@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { motion } from 'motion/react';
 import { 
   Calendar, BookOpen, FileText, Search, ShieldCheck, DollarSign, Activity, Palette,
-  CalendarCheck, CalendarRange, Clock, ArrowRight, Lock, Timer, Sparkles, Info
+  CalendarCheck, CalendarRange, Clock, ArrowRight, Lock, Timer, Sparkles, Info,
+  Target, AlertCircle, CheckCircle2, Zap
 } from 'lucide-react';
 import { SparkleIcon } from '../SparkleIcon';
 import { DefaultAvatar } from '../ui/DefaultAvatar';
@@ -22,6 +23,7 @@ interface DashboardTabProps {
   setCurrentPage: (page: number) => void;
   setActivePortalTab: (tab: 'home' | 'booking' | 'history' | 'homework' | 'payment' | 'profile') => void;
   homeworkSessions: ClassSession[];
+  classes?: ClassSession[];
   formatVND: (amount: number) => string;
   isNationalDayTheme?: boolean;
   subStyle?: NationalDaySubStyle;
@@ -43,6 +45,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   setCurrentPage,
   setActivePortalTab,
   homeworkSessions,
+  classes = [],
   formatVND,
   isNationalDayTheme = false,
   subStyle = 'classic-red',
@@ -66,6 +69,77 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   // Mặc định luôn là Tuần Hiện Tại để học viên/giáo viên vào luôn nhìn thấy lịch học tuần này
   const [scheduleWeekFilter, setScheduleWeekFilter] = React.useState<'current' | 'target'>('current');
+
+  // Tổng số buổi đã đồng hành cùng giáo viên
+  const totalSessionsCount = classes?.length || 0;
+
+  // Thống kê bài tập về nhà
+  const pendingHomeworkCount = useMemo(() => {
+    return homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length;
+  }, [homeworkSessions]);
+
+  const nearestHomework = useMemo(() => {
+    const pending = homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission);
+    if (pending.length === 0) return null;
+    return [...pending].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
+  }, [homeworkSessions]);
+
+  const formattedDeadline = useMemo(() => {
+    if (!nearestHomework) return 'Đã nộp tất cả!';
+    const d = new Date(nearestHomework.date);
+    if (isNaN(d.getTime())) return nearestHomework.date;
+    const dayNames = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+    const dayName = dayNames[d.getDay()] || '';
+    const dateStr = `${d.getDate()}/${d.getMonth() + 1}`;
+    return `${dayName}, ${dateStr}`;
+  }, [nearestHomework]);
+
+  // Hệ thống cấp độ & điểm XP tích lũy (Thay thế Streak đơn điệu)
+  const currentXP = useMemo(() => {
+    if (typeof student?.xp === 'number' && student.xp > 0) return student.xp;
+    // Tính toán XP thực tế: Level 2 - Explorer mặc định ~350 XP
+    const sessionBonus = totalSessionsCount * 20;
+    const homeworkBonus = homeworkSessions.filter(c => c.studentSubmission || c.studentQuizSubmission).length * 35;
+    return Math.max(350, Math.min(2800, 200 + sessionBonus + homeworkBonus));
+  }, [student?.xp, totalSessionsCount, homeworkSessions]);
+
+  const levelInfo = useMemo(() => {
+    const levels = [
+      { level: 1, title: 'Starter', minXP: 0, nextXP: 200 },
+      { level: 2, title: 'Explorer', minXP: 200, nextXP: 500 },
+      { level: 3, title: 'Achiever', minXP: 500, nextXP: 1000 },
+      { level: 4, title: 'Scholar', minXP: 1000, nextXP: 2000 },
+      { level: 5, title: 'Master', minXP: 2000, nextXP: 3500 },
+    ];
+    const current = levels.find(l => currentXP >= l.minXP && currentXP < l.nextXP) || levels[levels.length - 1];
+    const prevXP = current.minXP;
+    const targetXP = current.nextXP;
+    const progressXP = Math.max(0, currentXP - prevXP);
+    const rangeXP = targetXP - prevXP;
+    const percent = Math.min(100, Math.max(12, Math.round((progressXP / rangeXP) * 100)));
+    return {
+      levelNum: current.level,
+      title: current.title,
+      currentXP,
+      nextXP: targetXP,
+      percent,
+      label: `Level ${current.level} - ${current.title}`
+    };
+  }, [currentXP]);
+
+  // Lời nhắn / Lời khen gần nhất từ giáo viên (Teacher's Note)
+  const latestTeacherComment = useMemo(() => {
+    if (classes && classes.length > 0) {
+      const sessionWithFeedback = classes.find(c => c.strengths && c.strengths.trim().length > 0);
+      if (sessionWithFeedback?.strengths) {
+        return sessionWithFeedback.strengths.trim();
+      }
+    }
+    if (student?.notes && student.notes.trim().length > 0) {
+      return student.notes.trim();
+    }
+    return 'Em tiếp thu bài học rất nhanh, luôn chủ động đặt câu hỏi và hoàn thành bài tập đúng hạn. Tiếp tục phát huy nhé! 🌟';
+  }, [classes, student?.notes]);
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -116,40 +190,136 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
       )}
 
-      {/* A. WELCOME GREETING BANNER */}
+      {/* A. WELCOME GREETING BANNER & LEVEL PROGRESS & TEACHER'S NOTE */}
       {isNationalDayTheme ? (
-        <div className="bg-gradient-to-r from-red-950 via-red-900 to-amber-950 rounded-[28px] p-6 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center gap-6 border-2 border-[#ffc107]/60 border-b-[8px] border-b-[#ffc107]/90 hover:-translate-y-1 transition-all duration-300">
+        <div className="bg-gradient-to-r from-red-950 via-red-900 to-amber-950 rounded-[28px] p-6 text-white shadow-xl relative overflow-hidden space-y-4 border-2 border-[#ffc107]/60 border-b-[8px] border-b-[#ffc107]/90 hover:-translate-y-0.5 transition-all duration-300">
           <div className="absolute top-0 right-0 w-32 h-32 bg-[#ffff00]/10 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
           <div className="absolute bottom-0 left-0 w-24 h-24 bg-red-600/20 rounded-full blur-xl -ml-6 -mb-6 pointer-events-none" />
           
-          <div className="relative shrink-0 bg-[#ffff00]/20 p-4 rounded-2xl border-2 border-[#ffc107]/60 shadow-inner text-4xl flex items-center justify-center">
-            <SharpStar className="w-10 h-10 text-[#ffff00] fill-[#ffff00] animate-pulse" />
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 relative z-10">
+            <div className="shrink-0 bg-[#ffff00]/20 p-3.5 rounded-2xl border-2 border-[#ffc107]/60 shadow-inner flex items-center justify-center">
+              <SharpStar className="w-8 h-8 text-[#ffff00] fill-[#ffff00] animate-pulse" />
+            </div>
+            <div className="flex-1 space-y-1">
+              <h3 className="text-xl sm:text-2xl font-black tracking-tight text-[#ffff00] drop-shadow-md">
+                {`Chào mừng ${studentFullName || student?.name || 'học viên'} quay trở lại! ✨`}
+              </h3>
+              <p className="text-xs sm:text-sm font-medium text-amber-100/90 leading-relaxed">
+                Hăng hái thi đua học tập tốt, hoàn thành bài tập xuất sắc và gặt hái nhiều kết quả rực rỡ nhé!
+              </p>
+            </div>
           </div>
-          <div className="flex-1 text-center md:text-left space-y-2">
-            <h3 className="text-xl font-black tracking-tight text-[#ffff00] drop-shadow-md">
-              {`Chào mừng ${student?.name || 'học viên'} quay trở lại! 🇻🇳`}
-            </h3>
-            <p className="text-sm font-medium text-amber-100/90 leading-relaxed">
-              Chúc mừng đại lễ Quốc Khánh 2/9! Hăng hái thi đua học tập tốt, hoàn thành bài tập xuất sắc và gặt hái nhiều kết quả rực rỡ nhé! ✨
-            </p>
+
+          {/* Level Progress */}
+          <div className="bg-red-950/70 backdrop-blur-md rounded-2xl p-4 border border-[#ffc107]/30 shadow-inner space-y-2 relative z-10">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-xl bg-[#ffff00] text-red-950 flex items-center justify-center text-xs font-black shadow-xs">
+                  L{levelInfo.levelNum}
+                </span>
+                <span className="text-sm font-black text-[#ffff00]">
+                  {levelInfo.label}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs font-black text-amber-200 bg-red-900/80 px-2.5 py-1 rounded-full border border-red-700/50">
+                <Zap className="w-3.5 h-3.5 fill-[#ffff00] text-[#ffff00]" />
+                <span>{levelInfo.currentXP} / {levelInfo.nextXP} XP</span>
+              </div>
+            </div>
+            
+            {/* Soft progress bar */}
+            <div className="w-full bg-red-950/80 h-2.5 rounded-full overflow-hidden p-0.5 border border-red-800/60">
+              <motion.div 
+                initial={{ width: 0 }}
+                animate={{ width: `${levelInfo.percent}%` }}
+                transition={{ duration: 0.8, ease: "easeOut" }}
+                className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-[#ffff00] shadow-xs"
+              />
+            </div>
+          </div>
+
+          {/* Teacher's Note (Warm Pastel Card) */}
+          <div className="bg-amber-100/10 backdrop-blur-md border border-[#ffc107]/40 rounded-2xl p-3.5 flex items-start gap-3 shadow-xs relative z-10">
+            <div className="w-8 h-8 rounded-xl bg-[#ffff00]/20 text-[#ffff00] flex items-center justify-center shrink-0 mt-0.5">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-black uppercase tracking-wider text-amber-200">
+                  Teacher's Note • Lời khen gần nhất
+                </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#ffff00]"></span>
+              </div>
+              <p className="text-xs sm:text-sm font-medium text-amber-100 leading-relaxed italic">
+                "{latestTeacherComment}"
+              </p>
+            </div>
           </div>
         </div>
       ) : (
-        <div className="bg-gradient-to-r from-sky-200 via-sky-100 to-emerald-200 rounded-[28px] p-6 text-slate-800 shadow-[0_8px_20px_rgba(0,0,0,0.06)] relative overflow-hidden flex flex-col md:flex-row items-center gap-6 border-2 border-emerald-300/80 border-b-[8px] border-b-emerald-400 hover:-translate-y-1 transition-all duration-300">
-          {/* Background elements */}
-          <div className="absolute top-0 right-0 w-32 h-32 bg-white/40 rounded-full blur-2xl -mr-10 -mt-10" />
-          <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/40 rounded-full blur-xl -ml-6 -mb-6" />
+        <div className="bg-gradient-to-br from-white via-sky-50/60 to-emerald-50/40 rounded-[28px] p-6 sm:p-7 text-slate-800 shadow-sm relative overflow-hidden space-y-4 border-2 border-slate-200/90 border-b-[6px] border-b-slate-300 hover:-translate-y-0.5 transition-all duration-300">
+          {/* Subtle background decoration */}
+          <div className="absolute top-0 right-0 w-40 h-40 bg-sky-200/20 rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-32 h-32 bg-emerald-200/20 rounded-full blur-2xl -ml-8 -mb-8 pointer-events-none" />
           
-          <div className="relative shrink-0 bg-white/60 p-4 rounded-2xl border-2 border-white shadow-md text-4xl">
-            🎓
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 relative z-10">
+            <div className="shrink-0 bg-gradient-to-tr from-sky-100 to-indigo-100 p-3.5 rounded-2xl border border-sky-200/60 shadow-xs text-3xl flex items-center justify-center">
+              🎓
+            </div>
+            <div className="flex-1 space-y-1">
+              <h3 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 font-display">
+                {`Chào mừng ${studentFullName || student?.name || 'học viên'} quay trở lại! ✨`}
+              </h3>
+              <p className="text-xs sm:text-sm font-medium text-slate-500 leading-relaxed">
+                Chúc bạn có một ngày học tập thật hứng khởi và đạt nhiều tiến bộ mới!
+              </p>
+            </div>
           </div>
-          <div className="flex-1 text-center md:text-left space-y-2">
-            <h3 className="text-xl font-black tracking-tight text-slate-800">
-              {`Chào mừng ${student?.name || 'học viên'} quay trở lại!`}
-            </h3>
-            <p className="text-sm font-medium text-slate-700 leading-relaxed">
-              Chúc bạn có một ngày học tập thật hiệu quả và tràn đầy năng lượng! Hãy khám phá bài tập và lịch sử học tập của bạn ở bên dưới nhé. ✨
-            </p>
+
+          {/* Level Progress (Cấp bậc tích lũy) */}
+          <div className="bg-white/85 backdrop-blur-sm rounded-2xl p-4 border border-slate-200/70 shadow-xs space-y-2.5 relative z-10">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center text-xs font-black shadow-xs">
+                  L{levelInfo.levelNum}
+                </span>
+                <span className="text-sm font-black text-slate-800">
+                  {levelInfo.label}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-600 bg-indigo-50/80 px-2.5 py-1 rounded-full border border-indigo-100/80 shadow-2xs">
+                <Zap className="w-3.5 h-3.5 fill-indigo-500 text-indigo-500" />
+                <span>{levelInfo.currentXP} / {levelInfo.nextXP} XP</span>
+              </div>
+            </div>
+            
+            {/* Soft rounded progress bar */}
+            <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden p-0.5 border border-slate-200/60">
+              <motion.div 
+                initial={{ width: 0 }}
+                animate={{ width: `${levelInfo.percent}%` }}
+                transition={{ duration: 0.8, ease: "easeOut" }}
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 via-indigo-500 to-emerald-400 shadow-xs"
+              />
+            </div>
+          </div>
+
+          {/* Teacher's Note (Lời khen gần nhất từ giáo viên trong khung bo tròn pastel ấm áp) */}
+          <div className="bg-amber-50/90 border border-amber-200/80 rounded-2xl p-4 flex items-start gap-3 shadow-xs relative z-10">
+            <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+              <Sparkles className="w-4 h-4 text-amber-600" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-black uppercase tracking-wider text-amber-800">
+                  Teacher's Note • Lời khen gần nhất
+                </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              </div>
+              <p className="text-xs sm:text-sm font-medium text-amber-950/90 leading-relaxed italic">
+                "{latestTeacherComment}"
+              </p>
+            </div>
           </div>
         </div>
       )}
@@ -157,18 +327,18 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       {/* A.1 CỔNG ĐĂNG KÝ LỊCH HỌC TỰ PHỤC VỤ (REAL-TIME LIVE BOOKING STATUS BANNER) */}
       {bookingWindow && (
         <div
-          className={`rounded-[28px] p-5 sm:p-6 border-2 shadow-sm transition-all relative overflow-hidden ${
+          className={`rounded-[28px] p-5 sm:p-6 border-2 border-b-[6px] shadow-sm transition-all relative overflow-hidden ${
             bookingWindow.isOpen
               ? isNationalDayTheme
-                ? 'bg-gradient-to-br from-red-950/90 via-red-900/80 to-amber-950/90 border-2 border-[#ffc107]/70 border-b-[8px] border-b-[#ffc107] text-white shadow-xl'
-                : 'bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-emerald-500/15 border-2 border-emerald-300 border-b-[8px] border-b-emerald-400 bg-white text-slate-900 shadow-md'
+                ? 'bg-gradient-to-br from-red-950/90 via-red-900/80 to-amber-950/90 border-[#ffc107]/70 border-b-[#ffc107] text-white shadow-xl'
+                : 'bg-gradient-to-br from-white via-emerald-50/30 to-teal-50/40 border-emerald-300/80 border-b-emerald-400 text-slate-900 shadow-sm'
               : isNationalDayTheme
-              ? 'bg-gradient-to-br from-red-950/70 via-red-900/60 to-slate-950/80 border-2 border-red-800/60 border-b-[8px] border-b-red-950 text-white shadow-md'
-              : 'bg-gradient-to-br from-slate-50 via-slate-100/60 to-slate-100 border-2 border-slate-200 border-b-[8px] border-b-slate-300 text-slate-800'
+                ? 'bg-gradient-to-br from-red-950/70 via-red-900/60 to-slate-950/80 border-red-800/60 border-b-red-950 text-white shadow-md'
+                : 'bg-gradient-to-br from-slate-50 via-slate-100/60 to-slate-100 border-slate-200 border-b-slate-300 text-slate-800'
           }`}
         >
-          {/* Header & Status Indicator */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          {/* Header & Status Indicator + Countdown Timer */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-2 flex-wrap">
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
@@ -191,43 +361,34 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </span>
 
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
                   isNationalDayTheme
                     ? 'bg-red-900/70 text-amber-200 border border-[#ffc107]/40'
-                    : 'bg-slate-100 text-slate-700 border border-slate-200'
+                    : 'bg-white text-slate-700 border border-slate-200 shadow-xs'
                 }`}
               >
-                <CalendarRange className="w-3.5 h-3.5" />
+                <CalendarRange className="w-3.5 h-3.5 text-emerald-600" />
                 <span>{bookingWindow.targetWeek.label}</span>
               </span>
-
-              {bookingConfig?.mode && bookingConfig.mode !== 'auto' && (
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
-                  isNationalDayTheme
-                    ? 'bg-[#ffff00]/20 text-[#ffff00] border border-[#ffc107]/50'
-                    : 'bg-amber-100 text-amber-900 border border-amber-300'
-                }`}>
-                  Điều khiển thủ công
-                </span>
-              )}
             </div>
 
-            {/* Countdown Badge */}
-            <div className="flex items-center gap-1.5 text-xs font-mono font-black">
-              <Timer className={`w-3.5 h-3.5 ${bookingWindow.isOpen ? 'text-emerald-500' : 'text-amber-500'}`} />
-              <span className="opacity-75">{bookingWindow.isOpen ? 'Chốt sau:' : 'Mở sau:'}</span>
-              <span className={`px-2 py-0.5 rounded-md ${
-                isNationalDayTheme 
-                  ? 'bg-red-950 text-[#ffff00] border border-[#ffc107]/50' 
-                  : 'bg-slate-800 text-white'
-              }`}>
+            {/* Countdown Badge với hiệu ứng nhịp thở nhẹ (subtle pulse) */}
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 text-white shadow-md border border-slate-700/60 animate-[pulse_3s_ease-in-out_infinite] self-start sm:self-auto">
+              <span className="relative flex h-2 w-2">
+                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${bookingWindow.isOpen ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${bookingWindow.isOpen ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
+              </span>
+              <span className="text-[11px] font-bold text-slate-300">
+                {bookingWindow.isOpen ? 'Chốt ca sau:' : 'Mở cổng sau:'}
+              </span>
+              <span className="text-xs font-mono font-black text-emerald-400 tracking-wider">
                 {bookingWindow.formattedCountdown}
               </span>
             </div>
           </div>
 
-          {/* Title & Description */}
-          <div className="space-y-1.5 mb-4">
+          {/* Clean Content Area (Không lặp lại câu từ thừa) */}
+          <div className="space-y-1.5 mb-5">
             <h3 className={`text-base sm:text-lg font-black tracking-tight flex items-center gap-2 ${
               isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-900'
             }`}>
@@ -237,33 +398,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <p className={`text-xs sm:text-sm font-medium leading-relaxed ${
               isNationalDayTheme ? 'text-amber-100/90' : 'text-slate-600'
             }`}>
-              {bookingWindow.message}
+              {bookingWindow.isOpen 
+                ? 'Cổng đăng ký đang mở. Hãy lựa chọn các khung giờ học phù hợp nhất với bạn trước khi chốt lịch!'
+                : 'Cổng đăng ký hiện đang đóng. Bạn có thể xem trước danh sách các ca học để chuẩn bị.'}
             </p>
           </div>
 
-          {/* Lời nhắn riêng từ giáo viên nếu có */}
-          {bookingConfig?.announcement && (
-            <div className={`mb-4 p-3 rounded-2xl flex items-start gap-2.5 text-xs font-bold ${
-              isNationalDayTheme
-                ? 'bg-red-900/80 border border-[#ffc107]/50 text-amber-100'
-                : 'bg-amber-50 border border-amber-200 text-amber-900'
-            }`}>
-              <Info className={`w-4 h-4 shrink-0 mt-0.5 ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-amber-600'}`} />
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider block opacity-80">Thông báo từ Giáo viên:</span>
-                <span>{bookingConfig.announcement}</span>
-              </div>
-            </div>
-          )}
-
-          {/* Action CTA Button */}
-          <div className="flex items-center justify-between gap-3 pt-2">
-            <span className={`text-xs font-medium hidden sm:inline ${
+          {/* Action Row with 3D Button */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1 border-t border-slate-100">
+            <span className={`text-xs font-semibold ${
               isNationalDayTheme ? 'text-amber-200/80' : 'text-slate-500'
             }`}>
-              {bookingWindow.isOpen 
-                ? 'Chọn ngay ca học mong muốn trước khi hết chỗ!'
-                : 'Xem danh sách các ca học và thời gian mở cổng.'}
+              {studentBookedSlots.length > 0 
+                ? `Bạn đã đăng ký ${studentBookedSlots.length} ca học trong tuần này.`
+                : 'Chưa có ca học nào được đăng ký trong tuần.'}
             </span>
 
             <button
@@ -271,19 +419,19 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 setActivePortalTab('booking');
                 setCurrentPage(1);
               }}
-              className={`ml-auto px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer border-none shadow-md hover:-translate-y-0.5 active:translate-y-0.5 ${
+              className={`w-full sm:w-auto px-6 py-3 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all cursor-pointer shadow-md hover:-translate-y-0.5 active:translate-y-1 ${
                 bookingWindow.isOpen
                   ? isNationalDayTheme
-                    ? 'bg-[#ffff00] text-[#da251d] hover:bg-yellow-300 shadow-[0_4px_16px_rgba(255,255,0,0.3)]'
-                    : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500 shadow-emerald-600/20'
+                    ? 'bg-[#ffff00] text-[#da251d] hover:bg-yellow-300 border-2 border-[#ffc107] border-b-[6px] border-b-amber-600 active:border-b-2'
+                    : 'bg-gradient-to-b from-emerald-500 to-emerald-600 text-white border-2 border-emerald-400 border-b-[6px] border-b-emerald-800 active:border-b-2 hover:brightness-105 shadow-emerald-500/20'
                   : isNationalDayTheme
-                  ? 'bg-red-800/80 text-amber-200 hover:bg-red-700 hover:text-white border border-red-700'
-                  : 'bg-slate-800 text-white hover:bg-slate-700'
+                  ? 'bg-red-800 text-amber-200 hover:bg-red-700 border-2 border-red-700 border-b-[6px] border-b-red-950 active:border-b-2'
+                  : 'bg-slate-800 text-white hover:bg-slate-700 border-2 border-slate-700 border-b-[6px] border-b-slate-950 active:border-b-2'
               }`}
             >
-              <Sparkles className="w-4 h-4" />
-              <span>{bookingWindow.isOpen ? 'Đặt Lịch Ca Học Ngay' : 'Xem Lịch & Ca Học'}</span>
-              <ArrowRight className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>{bookingWindow.isOpen ? 'ĐẶT LỊCH CA HỌC NGAY' : 'XEM LỊCH & CA HỌC'}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </div>
@@ -349,164 +497,91 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             )}
             <button
               onClick={() => setShowWeeklyScheduleModal(true)}
-              className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer border-none outline-none flex items-center gap-1.5 ${
+              className={`p-2 rounded-xl transition-all cursor-pointer border ${
                 isNationalDayTheme 
-                  ? 'text-red-950 font-black bg-[#ffff00] hover:bg-yellow-300 shadow-xs' 
-                  : 'text-sky-600 hover:text-sky-700 bg-sky-50 hover:bg-sky-100'
+                  ? 'bg-red-900/60 hover:bg-red-800 border-[#ffc107]/40 text-[#ffff00]' 
+                  : 'bg-slate-50 hover:bg-slate-100 border-slate-200/80 text-slate-600'
               }`}
+              title="Phóng to thời khóa biểu"
             >
-              Xem chi tiết
+              <CalendarRange className="w-4 h-4" />
             </button>
           </div>
         </div>
-        {(() => {
-          const effectiveWeekStart = (scheduleWeekFilter === 'target' && targetWeekStart) ? targetWeekStart : currentWeekStart;
-          const activeSyncedEvents = (student?.syncedEvents || []).filter(e => e.weekStart === effectiveWeekStart && e.confirmed);
-          
-          // Chuyển đổi các ca học đã đặt từ Cổng Đặt Lịch thành events trên bảng
-          const activeBookedSlotsAsEvents = (studentBookedSlots || [])
-            .filter(s => {
-              const slotWeekStart = getWeekStart(new Date(s.date));
-              return slotWeekStart === effectiveWeekStart;
-            })
-            .map(s => ({
-              id: s.id,
-              summary: s.notes ? `${s.notes} (Đã đăng ký)` : 'Ca học đã đăng ký',
-              startDateTime: `${s.date}T${s.startTime}:00`,
-              endDateTime: `${s.date}T${s.endTime}:00`,
-              confirmed: true,
-              weekStart: effectiveWeekStart,
-              isBookingSlot: true
-            }));
 
-          const combinedEvents = (() => {
-            const list = [...activeSyncedEvents];
-            for (const b of activeBookedSlotsAsEvents) {
-              if (!list.some(e => e.startDateTime === b.startDateTime)) {
-                list.push(b as any);
-              }
+        {/* Lịch học các ngày trong tuần */}
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+          {(() => {
+            const startOfWeekStr = scheduleWeekFilter === 'target' && isTargetWeekAvailable
+              ? targetWeekStart
+              : currentWeekStart;
+            
+            const startOfWeek = new Date(startOfWeekStr);
+            const days = [];
+            const dayNames = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+            
+            for (let i = 0; i < 7; i++) {
+              const d = new Date(startOfWeek);
+              d.setDate(d.getDate() + i);
+              const dateStr = d.toISOString().split('T')[0];
+              const isToday = new Date().toISOString().split('T')[0] === dateStr;
+              
+              // Tìm ca học từ lớp học chính thức
+              const hasClass = classes?.some(c => c.date === dateStr);
+              // Hoặc ca học đã đăng ký trong tuần
+              const hasBookedSlot = studentBookedSlots.some(s => s.date === dateStr);
+              const hasSession = hasClass || hasBookedSlot;
+              
+              days.push(
+                <div 
+                  key={i} 
+                  className={`flex flex-col items-center py-2.5 px-1 rounded-2xl transition-all border text-center relative ${
+                    isToday
+                      ? isNationalDayTheme
+                        ? 'bg-[#ffff00] text-red-950 border-[#ffc107] font-black shadow-md scale-[1.03]'
+                        : 'bg-gradient-to-b from-sky-500 to-indigo-600 text-white border-sky-400 font-bold shadow-md scale-[1.03]'
+                      : hasSession
+                        ? isNationalDayTheme
+                          ? 'bg-red-900/80 border-[#ffc107]/50 text-white font-bold'
+                          : 'bg-sky-50 border-sky-200 text-sky-900 font-bold'
+                        : isNationalDayTheme
+                          ? 'bg-red-950/40 border-red-900/30 text-amber-200/60'
+                          : 'bg-slate-50/60 border-slate-100 text-slate-500'
+                  }`}
+                >
+                  <span className="text-[10px] font-black uppercase tracking-wider">{dayNames[i]}</span>
+                  <span className="text-sm font-black mt-0.5">{d.getDate()}</span>
+                  {hasSession && (
+                    <span className={`w-1.5 h-1.5 rounded-full mt-1 ${
+                      isToday ? (isNationalDayTheme ? 'bg-red-950' : 'bg-white') : (isNationalDayTheme ? 'bg-[#ffff00]' : 'bg-sky-500')
+                    }`} />
+                  )}
+                </div>
+              );
             }
-            return list.sort((a, b) => new Date(a.startDateTime).getTime() - new Date(b.startDateTime).getTime());
-          })();
-
-          const formatEventDateTime = (startDateTimeStr: string) => {
-            if (!startDateTimeStr) return { dayName: 'Lịch học', dateStr: '', timeStr: '' };
-            const d = new Date(startDateTimeStr);
-            const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-            const dayName = days[d.getDay()];
-            const dateStr = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
-            const timeStr = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-            return { dayName, dateStr, timeStr };
-          };
-
-          if (combinedEvents.length === 0) {
-            const isViewingNextWeek = scheduleWeekFilter === 'target' && isTargetWeekAvailable;
-            return (
-              <div className={`p-4 text-center rounded-2xl border border-dashed flex flex-col items-center justify-center ${
-                isNationalDayTheme 
-                  ? 'bg-red-900/40 border-red-700/50 text-amber-100/90' 
-                  : 'bg-slate-50 border-slate-200 text-slate-500'
-              }`}>
-                <p className="text-xs font-bold">
-                  {isViewingNextWeek
-                    ? `Chưa có lịch học nào được chốt cho Tuần ${bookingWindow?.targetWeek?.weekNumber || 'sau'}`
-                    : 'Chưa có lịch học nào được chốt tuần này'}
-                </p>
-                <p className={`text-[10px] mt-1 leading-relaxed ${isNationalDayTheme ? 'text-amber-200/70' : 'text-slate-400'}`}>
-                  {isViewingNextWeek && bookingWindow?.isOpen
-                    ? 'Cổng đăng ký ca học tuần sau đang mở! Hãy chọn ca học bạn mong muốn để giáo viên xác nhận và chốt lịch.'
-                    : 'Lịch học được sắp xếp và xác nhận bởi giáo viên sẽ hiển thị tự động tại đây.'}
-                </p>
-                {isViewingNextWeek && bookingWindow?.isOpen && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActivePortalTab('booking');
-                      setCurrentPage(1);
-                    }}
-                    className={`mt-2.5 px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
-                      isNationalDayTheme
-                        ? 'bg-[#ffff00] text-[#da251d] hover:bg-yellow-300'
-                        : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-600/20'
-                    }`}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Đăng ký ca học Tuần {bookingWindow?.targetWeek?.weekNumber || 'sau'} ngay</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            );
-          }
-
-          return (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {combinedEvents.map((event) => {
-                const { dayName, dateStr, timeStr } = formatEventDateTime(event.startDateTime);
-                return (
-                  <div 
-                    key={event.id}
-                    className={`rounded-2xl p-4 flex items-center justify-between gap-3 transition-all ${
-                      isNationalDayTheme 
-                        ? 'bg-red-900/60 border-2 border-[#ffc107]/50 hover:border-[#ffc107] text-white shadow-md' 
-                        : 'bg-emerald-50/20 border-2 border-emerald-100/50 hover:border-emerald-200 hover:shadow-xs'
-                    }`}
-                  >
-                    <div className="min-w-0 flex items-center gap-3">
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                        isNationalDayTheme ? 'bg-[#ffff00]/20 text-[#ffff00]' : 'bg-emerald-100/80 text-emerald-600'
-                      }`}>
-                        <ShieldCheck className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={`font-extrabold text-sm ${isNationalDayTheme ? 'text-white' : 'text-slate-800'}`}>{dayName}</span>
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                            isNationalDayTheme ? 'text-[#ffff00] bg-red-950/80 border border-[#ffc107]/40' : 'text-slate-400 bg-slate-100'
-                          }`}>{dateStr}</span>
-                        </div>
-                        <p className={`text-xs font-medium truncate mt-1 ${isNationalDayTheme ? 'text-amber-100/80' : 'text-slate-500'}`}>{event.summary}</p>
-                      </div>
-                    </div>
-                    <div className="shrink-0 flex flex-col items-end">
-                      <span className={`font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg border ${
-                        isNationalDayTheme 
-                          ? 'text-[#ffff00] bg-red-950/90 border-[#ffc107]/60' 
-                          : 'text-[#154398] bg-blue-50/80 border-blue-100/50'
-                      }`}>
-                        {timeStr}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })()}
+            return days;
+          })()}
+        </div>
       </div>
 
-      {/* D. SEARCH BOX */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center pt-5 mt-2">
-        <div className="md:col-span-12 relative w-full">
-          <div className={`absolute inset-y-0 left-4 flex items-center pointer-events-none ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-400'}`}>
-            <Search className="w-4 h-4 stroke-[2.5]" />
-          </div>
+      {/* C. SEARCH BAR */}
+      <div className="relative">
+        <div className="relative flex items-center">
+          <Search className={`w-4 h-4 absolute left-4 pointer-events-none ${isNationalDayTheme ? 'text-amber-200' : 'text-slate-400'}`} />
           <input
             type="text"
-            placeholder="Tìm kiếm chủ đề, bài tập..."
+            placeholder="Tìm kiếm buổi học, chủ đề, bài tập..."
             value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
-            className={
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className={`w-full pl-11 pr-14 py-3 rounded-2xl text-xs sm:text-sm font-semibold transition-all outline-none border ${
               isNationalDayTheme
-                ? "w-full pl-11 pr-12 py-3 bg-red-950/80 text-white placeholder-amber-200/70 border-2 border-[#ffc107]/60 border-b-4 border-b-[#ffc107]/90 focus:border-[#ffff00] rounded-[24px] text-sm font-bold transition-all outline-none shadow-lg backdrop-blur-md"
-                : "w-full pl-11 pr-12 py-3 bg-white border-2 border-slate-200 border-b-4 border-b-slate-300 focus:border-[#3D8BFF] focus:border-b-[#3D8BFF] text-[#1B2745] rounded-[24px] text-sm font-bold transition-all placeholder-slate-400 outline-none shadow-sm"
-            }
+                ? 'bg-red-950/80 border-[#ffc107]/40 text-white placeholder-amber-200/50 focus:border-[#ffc107]'
+                : 'bg-white border-slate-200 text-slate-800 placeholder-slate-400 focus:border-sky-400 focus:ring-2 focus:ring-sky-100'
+            }`}
           />
           {searchQuery && (
-            <button 
+            <button
+              type="button"
               onClick={() => setSearchQuery('')}
               className={`absolute right-3 top-1/2 -translate-y-1/2 font-bold text-[10px] px-2.5 py-1 rounded-full border-none uppercase tracking-wider cursor-pointer ${
                 isNationalDayTheme ? 'bg-[#ffff00] text-red-950 hover:bg-yellow-300' : 'text-slate-400 hover:text-slate-600 bg-slate-100/80 hover:bg-slate-200'
@@ -518,42 +593,148 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
       </div>
 
-      {/* E. ACTION BUTTONS */}
-      <div className="grid grid-cols-2 gap-4 mt-6">
-        <button
-          onClick={() => {
-            setActivePortalTab('history');
-            setCurrentPage(1);
-          }}
-          className={
-            isNationalDayTheme
-              ? "bg-gradient-to-r from-red-800 via-red-700 to-amber-700 text-white border-2 border-[#ffc107] border-b-[6px] border-b-amber-600 shadow-xl hover:brightness-110 active:translate-y-1 active:border-b-2 px-4 py-5 rounded-[28px] font-black uppercase tracking-wider text-xs sm:text-sm transition-all duration-200 flex flex-col items-center justify-center gap-3 cursor-pointer"
-              : "bg-gradient-to-b from-[#3D8BFF] to-[#2563EB] text-white border-2 border-[#3D8BFF] border-b-[6px] border-b-blue-800 shadow-md hover:-translate-y-1 hover:shadow-lg active:translate-y-1 active:border-b-2 px-4 py-5 rounded-[28px] font-black uppercase tracking-wider text-xs sm:text-sm transition-all duration-200 flex flex-col items-center justify-center gap-3 cursor-pointer"
-          }
-        >
-          <BookOpen className={`w-8 h-8 stroke-[2.5] ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-sky-100'}`} />
-          <span>Lịch sử học tập</span>
-        </button>
-        
-        <button
+      {/* D. BENTO GRID ACTION CARDS (Thay thế 2 nút to đơn điệu bằng Bento tương tác) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+        {/* Bento Card 1: Bài Tập Về Nhà */}
+        <div
           onClick={() => {
             setActivePortalTab('homework');
             setCurrentPage(1);
           }}
-          className={
+          className={`rounded-[28px] p-5 sm:p-6 border-2 border-b-[6px] shadow-sm transition-all duration-200 cursor-pointer flex flex-col justify-between gap-4 group relative overflow-hidden ${
             isNationalDayTheme
-              ? "bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-red-950 font-black border-2 border-[#ffff00] border-b-[6px] border-b-amber-600 shadow-xl hover:brightness-110 active:translate-y-1 active:border-b-2 px-4 py-5 rounded-[28px] uppercase tracking-wider text-xs sm:text-sm transition-all duration-200 flex flex-col items-center justify-center gap-3 relative cursor-pointer"
-              : "bg-white text-[#1B2745] border-2 border-slate-200 border-b-[6px] border-b-slate-300 shadow-md hover:border-sky-300 hover:border-b-sky-400 hover:-translate-y-1 hover:shadow-lg active:translate-y-1 active:border-b-2 px-4 py-5 rounded-[28px] font-black uppercase tracking-wider text-xs sm:text-sm transition-all duration-200 flex flex-col items-center justify-center gap-3 relative cursor-pointer"
-          }
+              ? 'bg-gradient-to-br from-red-950/90 via-red-900/80 to-amber-950/80 border-[#ffc107]/60 border-b-[#ffc107] text-white hover:brightness-105 active:translate-y-1 active:border-b-2'
+              : 'bg-white border-slate-200 border-b-slate-300 hover:border-indigo-300 hover:border-b-indigo-500 hover:shadow-md active:translate-y-1 active:border-b-2'
+          }`}
         >
-          <FileText className={`w-8 h-8 stroke-[2.5] ${isNationalDayTheme ? 'text-red-950' : 'text-[#3D8BFF]'}`} />
-          <span>Bài tập về nhà</span>
-          {homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length > 0 && (
-            <span className="absolute -top-2 -right-2 w-7 h-7 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center text-[11px] font-black text-white animate-bounce shadow-md">
-              {homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length}
+          <div className="flex items-start justify-between gap-3">
+            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border shadow-xs transition-transform group-hover:scale-105 ${
+              isNationalDayTheme
+                ? 'bg-[#ffff00]/20 border-[#ffc107]/50 text-[#ffff00]'
+                : 'bg-indigo-50 border-indigo-100 text-indigo-600'
+            }`}>
+              <Target className="w-6 h-6 stroke-[2.2]" />
+            </div>
+
+            {pendingHomeworkCount > 0 ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-rose-500 text-white shadow-xs animate-bounce">
+                <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+                <span>{pendingHomeworkCount} bài cần làm</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Hoàn tất 100%</span>
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <h4 className={`text-lg font-black tracking-tight transition-colors ${
+              isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-900 group-hover:text-indigo-600'
+            }`}>
+              Bài Tập Về Nhà
+            </h4>
+            <p className={`text-xs font-medium leading-relaxed ${
+              isNationalDayTheme ? 'text-amber-100/90' : 'text-slate-500'
+            }`}>
+              {pendingHomeworkCount > 0 
+                ? 'Rèn luyện và củng cố kiến thức đã học qua các bài tập và quiz trắc nghiệm.'
+                : 'Tuyệt vời! Bạn không còn bài tập nào còn nợ. Tiếp tục phát huy nhé!'}
+            </p>
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+              pendingHomeworkCount > 0 
+                ? isNationalDayTheme 
+                  ? 'bg-red-900/60 text-amber-200 border border-[#ffc107]/40' 
+                  : 'bg-rose-50 text-rose-700 border border-rose-100'
+                : isNationalDayTheme
+                  ? 'bg-red-900/60 text-amber-200 border border-[#ffc107]/40'
+                  : 'bg-slate-100 text-slate-600'
+            }`}>
+              <Clock className="w-3.5 h-3.5" />
+              <span>Hạn nộp: {formattedDeadline}</span>
             </span>
-          )}
-        </button>
+
+            <span className={`text-xs font-black flex items-center gap-1 group-hover:gap-2 transition-all ${
+              isNationalDayTheme ? 'text-[#ffff00]' : 'text-indigo-600'
+            }`}>
+              Làm bài ngay <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </div>
+        </div>
+
+        {/* Bento Card 2: Hành Trình Học Tập */}
+        <div
+          onClick={() => {
+            setActivePortalTab('history');
+            setCurrentPage(1);
+          }}
+          className={`rounded-[28px] p-5 sm:p-6 border-2 border-b-[6px] shadow-sm transition-all duration-200 cursor-pointer flex flex-col justify-between gap-4 group relative overflow-hidden ${
+            isNationalDayTheme
+              ? 'bg-gradient-to-br from-red-950/90 via-red-900/80 to-amber-950/80 border-[#ffc107]/60 border-b-[#ffc107] text-white hover:brightness-105 active:translate-y-1 active:border-b-2'
+              : 'bg-white border-slate-200 border-b-slate-300 hover:border-sky-300 hover:border-b-sky-500 hover:shadow-md active:translate-y-1 active:border-b-2'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border shadow-xs transition-transform group-hover:scale-105 ${
+              isNationalDayTheme
+                ? 'bg-[#ffff00]/20 border-[#ffc107]/50 text-[#ffff00]'
+                : 'bg-sky-50 border-sky-100 text-sky-600'
+            }`}>
+              <BookOpen className="w-6 h-6 stroke-[2.2]" />
+            </div>
+
+            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black ${
+              isNationalDayTheme
+                ? 'bg-red-900 text-amber-200 border border-[#ffc107]/40'
+                : 'bg-sky-50 text-sky-700 border border-sky-200'
+            }`}>
+              <span>🚀 Đồng hành bền bỉ</span>
+            </span>
+          </div>
+
+          <div className="space-y-1">
+            <h4 className={`text-lg font-black tracking-tight transition-colors ${
+              isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-900 group-hover:text-sky-600'
+            }`}>
+              Hành Trình Học Tập
+            </h4>
+            
+            <div className="flex items-baseline gap-2 pt-1">
+              <span className={`text-3xl font-black tracking-tight font-display ${
+                isNationalDayTheme ? 'text-white' : 'text-slate-900'
+              }`}>
+                {totalSessionsCount}
+              </span>
+              <span className={`text-xs font-extrabold uppercase tracking-wider ${
+                isNationalDayTheme ? 'text-amber-200/90' : 'text-slate-500'
+              }`}>
+                buổi đã cùng giáo viên
+              </span>
+            </div>
+            
+            <p className={`text-xs font-medium leading-relaxed pt-0.5 ${
+              isNationalDayTheme ? 'text-amber-100/90' : 'text-slate-500'
+            }`}>
+              Ghi dấu từng cột mốc nỗ lực, nhận xét chi tiết và tiến bộ qua từng buổi học.
+            </p>
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-slate-400">
+              Chi tiết các buổi học
+            </span>
+
+            <span className={`text-xs font-black flex items-center gap-1 group-hover:gap-2 transition-all ${
+              isNationalDayTheme ? 'text-[#ffff00]' : 'text-sky-600'
+            }`}>
+              Xem nhật ký <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </div>
+        </div>
       </div>
 
       {/* G. SYNCHRONIZED STUDENT INFO CARD */}
