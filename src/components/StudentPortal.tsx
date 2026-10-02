@@ -242,9 +242,11 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     return 'home';
   };
 
+  const studentTabOrder: PortalTabType[] = ['home', 'booking', 'history', 'homework', 'payment', 'profile'];
   const initialPortalTab = useMemo(() => parsePortalTabFromUrl(), []);
   const [activePortalTab, setActivePortalTabState] = useState<PortalTabType>(initialPortalTab);
   const [visitedPortalTabs, setVisitedPortalTabs] = useState<Set<string>>(() => new Set([initialPortalTab]));
+  const [portalDirection, setPortalDirection] = useState<number>(1);
 
   const getPortalBasePath = useCallback(() => {
     if (typeof window === 'undefined') return `/shared/${tutorId}/${studentId}`;
@@ -269,6 +271,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     setActivePortalTabState((prev) => {
       const targetTab = typeof newTab === 'function' ? newTab(prev) : newTab;
       if (targetTab === prev) return prev;
+
+      const prevIdx = studentTabOrder.indexOf(prev);
+      const newIdx = studentTabOrder.indexOf(targetTab);
+      if (prevIdx !== -1 && newIdx !== -1) {
+        setPortalDirection(newIdx >= prevIdx ? 1 : -1);
+      }
 
       setVisitedPortalTabs((prevSet) => {
         if (prevSet.has(targetTab)) return prevSet;
@@ -321,6 +329,91 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       window.removeEventListener('popstate', handlePopState);
     };
   }, [getPortalBasePath, student?.name]);
+
+  // Touch swipe gesture navigation for Student Portal
+  const studentTouchStartRef = useRef<{ x: number; y: number; time: number; valid: boolean }>({ x: 0, y: 0, time: 0, valid: false });
+
+  const handleStudentTouchStart = (e: React.TouchEvent) => {
+    // Disable swiping if quiz is open, submitting homework, modal open, or multi-touch
+    if (
+      selectedHomeworkId !== null || 
+      activeHomeworkFormType !== null || 
+      isThemeSettingsOpen || 
+      showStudentDetailsModal ||
+      showWeeklyScheduleModal ||
+      e.touches.length !== 1
+    ) {
+      studentTouchStartRef.current.valid = false;
+      return;
+    }
+
+    const touch = e.touches[0];
+    const target = touch.target as HTMLElement | null;
+
+    // Check if target is inside an interactive element, input, button, slider or horizontal scroll container
+    let curr = target;
+    while (curr && curr !== document.body) {
+      if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(curr.tagName)) {
+        studentTouchStartRef.current.valid = false;
+        return;
+      }
+      if (curr.getAttribute('role') === 'dialog' || curr.getAttribute('role') === 'slider') {
+        studentTouchStartRef.current.valid = false;
+        return;
+      }
+      if (curr.dataset?.noSwipe || curr.classList.contains('no-swipe')) {
+        studentTouchStartRef.current.valid = false;
+        return;
+      }
+      if (curr.scrollWidth > curr.clientWidth + 8 && (getComputedStyle(curr).overflowX === 'auto' || getComputedStyle(curr).overflowX === 'scroll')) {
+        studentTouchStartRef.current.valid = false;
+        return;
+      }
+      curr = curr.parentElement;
+    }
+
+    studentTouchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      time: Date.now(),
+      valid: true
+    };
+  };
+
+  const handleStudentTouchEnd = (e: React.TouchEvent) => {
+    if (!studentTouchStartRef.current.valid) return;
+    studentTouchStartRef.current.valid = false;
+
+    if (e.changedTouches.length === 0) return;
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - studentTouchStartRef.current.x;
+    const deltaY = touch.clientY - studentTouchStartRef.current.y;
+    const deltaTime = Date.now() - studentTouchStartRef.current.time;
+
+    // Criteria: |deltaX| > 65px and |deltaX| > |deltaY| * 1.5, within 800ms
+    if (deltaTime <= 800 && Math.abs(deltaX) > 65 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
+      const currentIndex = studentTabOrder.indexOf(activePortalTab);
+      if (currentIndex === -1) return;
+
+      if (deltaX < -65) {
+        // Swipe Left: Next Tab
+        if (currentIndex < studentTabOrder.length - 1) {
+          const nextTab = studentTabOrder[currentIndex + 1];
+          setActivePortalTab(nextTab);
+          setCurrentPage(1);
+          if (nextTab === 'payment') setShowFee(true);
+        }
+      } else if (deltaX > 65) {
+        // Swipe Right: Previous Tab
+        if (currentIndex > 0) {
+          const prevTab = studentTabOrder[currentIndex - 1];
+          setActivePortalTab(prevTab);
+          setCurrentPage(1);
+          if (prevTab === 'payment') setShowFee(true);
+        }
+      }
+    }
+  };
 
   // Theme Settings state for Student Portal (Bắt buộc trở về Theme Standard Tiêu Chuẩn)
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
@@ -1689,7 +1782,11 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   };
 
   return (
-    <div style={{ fontFamily: "'Nunito', sans-serif" }} className={`min-h-screen pb-28 sm:pb-16 selection:bg-[#3D8BFF]/20 relative transition-colors duration-300 ${
+    <div 
+      onTouchStart={handleStudentTouchStart}
+      onTouchEnd={handleStudentTouchEnd}
+      style={{ fontFamily: "'Nunito', sans-serif" }} 
+      className={`min-h-screen pb-28 sm:pb-16 selection:bg-[#3D8BFF]/20 relative transition-colors duration-300 ${
       isNationalDayActive 
         ? 'bg-[#da251d] text-white' 
         : 'bg-[#F7FAFF] bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-sky-50/40 via-[#F7FAFF] to-[#F7FAFF] text-[#1B2745]'
@@ -1865,9 +1962,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       {visitedPortalTabs.has('home') && (
         <div className={activePortalTab === 'home' ? "block relative z-10" : "hidden"}>
           <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: activePortalTab === 'home' ? 1 : 0, y: activePortalTab === 'home' ? 0 : 8 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
+            initial={false}
+            animate={{ 
+              opacity: activePortalTab === 'home' ? 1 : 0, 
+              x: activePortalTab === 'home' ? 0 : (portalDirection > 0 ? -20 : 20) 
+            }}
+            transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
             className="w-full"
           >
             <DashboardTab
@@ -1909,9 +2009,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         {visitedPortalTabs.has('booking') && (
           <div className={activePortalTab === 'booking' ? "block" : "hidden"}>
             <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: activePortalTab === 'booking' ? 1 : 0, y: activePortalTab === 'booking' ? 0 : 8 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
+              initial={false}
+              animate={{ 
+                opacity: activePortalTab === 'booking' ? 1 : 0, 
+                x: activePortalTab === 'booking' ? 0 : (portalDirection > 0 ? -20 : 20) 
+              }}
+              transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
               className="w-full"
             >
               <StudentBooking
@@ -1929,9 +2032,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         {visitedPortalTabs.has('history') && (
           <div className={activePortalTab === 'history' ? "block" : "hidden"}>
             <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: activePortalTab === 'history' ? 1 : 0, y: activePortalTab === 'history' ? 0 : 8 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
+              initial={false}
+              animate={{ 
+                opacity: activePortalTab === 'history' ? 1 : 0, 
+                x: activePortalTab === 'history' ? 0 : (portalDirection > 0 ? -20 : 20) 
+              }}
+              transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
               className="w-full"
             >
               <HistoryTab
@@ -1956,9 +2062,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         {visitedPortalTabs.has('homework') && (
           <div className={activePortalTab === 'homework' ? "block" : "hidden"}>
             <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: activePortalTab === 'homework' ? 1 : 0, y: activePortalTab === 'homework' ? 0 : 8 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
+              initial={false}
+              animate={{ 
+                opacity: activePortalTab === 'homework' ? 1 : 0, 
+                x: activePortalTab === 'homework' ? 0 : (portalDirection > 0 ? -20 : 20) 
+              }}
+              transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
               className="w-full"
             >
               <HomeworkTab
@@ -2004,9 +2113,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         {visitedPortalTabs.has('payment') && (
           <div className={activePortalTab === 'payment' ? "block" : "hidden"}>
             <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: activePortalTab === 'payment' ? 1 : 0, y: activePortalTab === 'payment' ? 0 : 8 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
+              initial={false}
+              animate={{ 
+                opacity: activePortalTab === 'payment' ? 1 : 0, 
+                x: activePortalTab === 'payment' ? 0 : (portalDirection > 0 ? -20 : 20) 
+              }}
+              transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
               className="w-full"
             >
               <PaymentTab
@@ -2037,9 +2149,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         {visitedPortalTabs.has('profile') && (
           <div className={activePortalTab === 'profile' ? "block" : "hidden"}>
             <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: activePortalTab === 'profile' ? 1 : 0, y: activePortalTab === 'profile' ? 0 : 8 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
+              initial={false}
+              animate={{ 
+                opacity: activePortalTab === 'profile' ? 1 : 0, 
+                x: activePortalTab === 'profile' ? 0 : (portalDirection > 0 ? -20 : 20) 
+              }}
+              transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
               className="w-full"
             >
             <ProfileTab
@@ -2841,40 +2956,40 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             {[
               { 
                 id: 'home', icon: Home, label: 'Trang chủ', 
-                activePill: isNationalDayActive ? 'bg-[#ffff00]/95 text-[#da251d] border border-[#ffc107] shadow-lg shadow-yellow-500/40 ring-1 ring-amber-400/20' : 'bg-sky-100/90 text-sky-600 border border-sky-200/50 shadow-lg shadow-sky-500/30 ring-1 ring-sky-400/20',
+                activePill: isNationalDayActive ? 'bg-[#ffff00]/95 text-[#da251d] border border-[#ffc107] shadow-lg shadow-yellow-500/40 ring-1 ring-amber-400/20' : 'bg-sky-50 text-sky-600 border border-sky-200 shadow-lg shadow-sky-500/20 ring-1 ring-sky-400/20',
                 activeIconColor: isNationalDayActive ? 'text-[#da251d]' : 'text-sky-600',
-                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-sky-500'
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'booking', icon: CalendarCheck, label: 'Đặt lịch', 
-                activePill: isNationalDayActive ? 'bg-amber-400/95 text-red-950 border border-amber-300 shadow-lg shadow-amber-500/40 ring-1 ring-amber-400/20' : 'bg-teal-100/90 text-teal-700 border border-teal-200/50 shadow-lg shadow-teal-500/30 ring-1 ring-teal-400/20',
-                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-teal-700',
-                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-teal-500'
+                activePill: isNationalDayActive ? 'bg-amber-400/95 text-red-950 border border-amber-300 shadow-lg shadow-amber-500/40 ring-1 ring-amber-400/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-lg shadow-emerald-500/20 ring-1 ring-emerald-400/20',
+                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-emerald-600',
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'history', icon: BookOpen, label: 'Lịch sử', 
-                activePill: isNationalDayActive ? 'bg-amber-300/95 text-red-950 border border-amber-200 shadow-lg shadow-amber-500/40 ring-1 ring-amber-400/20' : 'bg-amber-100/90 text-amber-700 border border-amber-200/50 shadow-lg shadow-amber-500/30 ring-1 ring-amber-400/20',
-                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-amber-700',
-                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-amber-500'
+                activePill: isNationalDayActive ? 'bg-amber-300/95 text-red-950 border border-amber-200 shadow-lg shadow-amber-500/40 ring-1 ring-amber-400/20' : 'bg-teal-50 text-teal-600 border border-teal-200 shadow-lg shadow-teal-500/20 ring-1 ring-teal-400/20',
+                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-teal-600',
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'homework', icon: Target, label: 'Bài tập', 
                 badge: homeworkSessions.filter(c => !c.studentSubmission && !c.studentQuizSubmission).length,
-                activePill: isNationalDayActive ? 'bg-yellow-300/95 text-red-950 border border-yellow-200 shadow-lg shadow-yellow-500/40 ring-1 ring-yellow-400/20' : 'bg-indigo-100/90 text-indigo-700 border border-indigo-200/50 shadow-lg shadow-indigo-500/30 ring-1 ring-indigo-400/20',
-                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-indigo-700',
-                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-indigo-500'
+                activePill: isNationalDayActive ? 'bg-yellow-300/95 text-red-950 border border-yellow-200 shadow-lg shadow-yellow-500/40 ring-1 ring-yellow-400/20' : 'bg-amber-50 text-amber-600 border border-amber-200 shadow-lg shadow-amber-500/20 ring-1 ring-amber-400/20',
+                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-amber-600',
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'payment', icon: Gem, label: 'Thanh toán', 
-                activePill: isNationalDayActive ? 'bg-emerald-400/95 text-red-950 border border-emerald-300 shadow-lg shadow-emerald-500/40 ring-1 ring-emerald-400/20' : 'bg-emerald-100/90 text-emerald-700 border border-emerald-200/50 shadow-lg shadow-emerald-500/30 ring-1 ring-emerald-400/20',
-                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-emerald-700',
-                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-emerald-500'
+                activePill: isNationalDayActive ? 'bg-emerald-400/95 text-red-950 border border-emerald-300 shadow-lg shadow-emerald-500/40 ring-1 ring-emerald-400/20' : 'bg-rose-50 text-rose-500 border border-rose-200 shadow-lg shadow-rose-500/20 ring-1 ring-rose-400/20',
+                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-rose-500',
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'profile', icon: User, label: 'Hồ sơ', 
-                activePill: isNationalDayActive ? 'bg-rose-300/95 text-red-950 border border-rose-200 shadow-lg shadow-rose-500/40 ring-1 ring-rose-400/20' : 'bg-rose-100/90 text-rose-700 border border-rose-200/50 shadow-lg shadow-rose-500/30 ring-1 ring-rose-400/20',
-                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-rose-700',
-                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-rose-500'
+                activePill: isNationalDayActive ? 'bg-rose-300/95 text-red-950 border border-rose-200 shadow-lg shadow-rose-500/40 ring-1 ring-rose-400/20' : 'bg-purple-50 text-purple-600 border border-purple-200 shadow-lg shadow-purple-500/20 ring-1 ring-purple-400/20',
+                activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-purple-600',
+                inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-slate-600'
               }
             ].map(tab => {
               const isActive = activePortalTab === tab.id;
@@ -2924,12 +3039,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.31.2</span>
+          <span>Version v1.31.3</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.31.2" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.31.3" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

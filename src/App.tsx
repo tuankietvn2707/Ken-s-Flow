@@ -351,6 +351,86 @@ export default function App() {
   const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
   const [isAppUpdateModalOpen, setIsAppUpdateModalOpen] = useState(false);
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
+
+  // Touch swipe gesture navigation for mobile
+  const touchStartRef = useRef<{ x: number; y: number; time: number; valid: boolean }>({ x: 0, y: 0, time: 0, valid: false });
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    // If any modal is active or multi-touch, ignore swipe
+    if (
+      isGlobalHistoryOpen || 
+      isArchiveModalOpen || 
+      isHomeworkArchiveModalOpen || 
+      isNotificationSettingsOpen || 
+      isAppUpdateModalOpen || 
+      isThemeSettingsOpen ||
+      e.touches.length !== 1
+    ) {
+      touchStartRef.current.valid = false;
+      return;
+    }
+
+    const touch = e.touches[0];
+    const target = touch.target as HTMLElement | null;
+
+    // Check if target is inside an interactive element, input, button, slider or horizontal scroll container
+    let curr = target;
+    while (curr && curr !== document.body) {
+      if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(curr.tagName)) {
+        touchStartRef.current.valid = false;
+        return;
+      }
+      if (curr.getAttribute('role') === 'dialog' || curr.getAttribute('role') === 'slider') {
+        touchStartRef.current.valid = false;
+        return;
+      }
+      if (curr.dataset?.noSwipe || curr.classList.contains('no-swipe')) {
+        touchStartRef.current.valid = false;
+        return;
+      }
+      if (curr.scrollWidth > curr.clientWidth + 8 && (getComputedStyle(curr).overflowX === 'auto' || getComputedStyle(curr).overflowX === 'scroll')) {
+        touchStartRef.current.valid = false;
+        return;
+      }
+      curr = curr.parentElement;
+    }
+
+    touchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      time: Date.now(),
+      valid: true
+    };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current.valid) return;
+    touchStartRef.current.valid = false;
+
+    if (e.changedTouches.length === 0) return;
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - touchStartRef.current.x;
+    const deltaY = touch.clientY - touchStartRef.current.y;
+    const deltaTime = Date.now() - touchStartRef.current.time;
+
+    // Criteria: |deltaX| > 65px and |deltaX| > |deltaY| * 1.5, within 800ms
+    if (deltaTime <= 800 && Math.abs(deltaX) > 65 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
+      const currentIndex = tabOrder.indexOf(activeTab);
+      if (currentIndex === -1) return;
+
+      if (deltaX < -65) {
+        // Swipe Left: Next Tab
+        if (currentIndex < tabOrder.length - 1) {
+          setActiveTab(tabOrder[currentIndex + 1]);
+        }
+      } else if (deltaX > 65) {
+        // Swipe Right: Previous Tab
+        if (currentIndex > 0) {
+          setActiveTab(tabOrder[currentIndex - 1]);
+        }
+      }
+    }
+  };
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(() => {
     try {
       const saved = localStorage.getItem('tutorflow_theme_settings');
@@ -1962,51 +2042,51 @@ export default function App() {
             const tabsList = [
               { 
                 id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, 
-                activePill: 'bg-rose-100/90 text-rose-600 border border-rose-200/50 shadow-lg shadow-rose-500/30 ring-1 ring-rose-400/20',
-                activeIconColor: 'text-rose-600',
-                inactiveColor: 'text-slate-400 hover:text-rose-500'
+                activePill: 'bg-sky-50 text-sky-600 border border-sky-200 shadow-lg shadow-sky-500/20 ring-1 ring-sky-400/20',
+                activeIconColor: 'text-sky-600',
+                inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'students', label: 'Students', icon: Users, 
-                activePill: 'bg-amber-100/90 text-amber-700 border border-amber-200/50 shadow-lg shadow-amber-500/30 ring-1 ring-amber-400/20',
-                activeIconColor: 'text-amber-700',
-                inactiveColor: 'text-slate-400 hover:text-amber-500'
+                activePill: 'bg-purple-50 text-purple-600 border border-purple-200 shadow-lg shadow-purple-500/20 ring-1 ring-purple-400/20',
+                activeIconColor: 'text-purple-600',
+                inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'classes', label: 'Classes & Services', icon: BookOpen, 
-                activePill: 'bg-emerald-100/90 text-emerald-700 border border-emerald-200/50 shadow-lg shadow-emerald-500/30 ring-1 ring-emerald-400/20',
-                activeIconColor: 'text-emerald-700',
-                inactiveColor: 'text-slate-400 hover:text-emerald-500'
+                activePill: 'bg-teal-50 text-teal-600 border border-teal-200 shadow-lg shadow-teal-500/20 ring-1 ring-teal-400/20',
+                activeIconColor: 'text-teal-600',
+                inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'homework', label: 'Homework', icon: FileText, 
-                activePill: 'bg-sky-100/90 text-sky-600 border border-sky-200/50 shadow-lg shadow-sky-500/30 ring-1 ring-sky-400/20',
-                activeIconColor: 'text-sky-600',
-                inactiveColor: 'text-slate-400 hover:text-sky-500'
+                activePill: 'bg-amber-50 text-amber-600 border border-amber-200 shadow-lg shadow-amber-500/20 ring-1 ring-amber-400/20',
+                activeIconColor: 'text-amber-600',
+                inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'booking', label: 'Bookings', icon: CalendarCheck, 
-                activePill: 'bg-teal-100/90 text-teal-700 border border-teal-200/50 shadow-lg shadow-teal-500/30 ring-1 ring-teal-400/20',
-                activeIconColor: 'text-teal-700',
-                inactiveColor: 'text-slate-400 hover:text-teal-500'
+                activePill: 'bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-lg shadow-emerald-500/20 ring-1 ring-emerald-400/20',
+                activeIconColor: 'text-emerald-600',
+                inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'finances', label: 'Finances', icon: DongSign, 
-                activePill: 'bg-indigo-100/90 text-indigo-600 border border-indigo-200/50 shadow-lg shadow-indigo-500/30 ring-1 ring-indigo-400/20',
+                activePill: 'bg-indigo-50 text-indigo-600 border border-indigo-200 shadow-lg shadow-indigo-500/20 ring-1 ring-indigo-400/20',
                 activeIconColor: 'text-indigo-600',
-                inactiveColor: 'text-slate-400 hover:text-indigo-500'
+                inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'salary', label: 'Salary', icon: Banknote, 
-                activePill: 'bg-purple-100/90 text-purple-700 border border-purple-200/50 shadow-lg shadow-purple-500/30 ring-1 ring-purple-400/20',
-                activeIconColor: 'text-purple-700',
-                inactiveColor: 'text-slate-400 hover:text-purple-500'
+                activePill: 'bg-violet-50 text-violet-600 border border-violet-200 shadow-lg shadow-violet-500/20 ring-1 ring-violet-400/20',
+                activeIconColor: 'text-violet-600',
+                inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'personal_finance', label: 'Income/Expense', icon: Wallet, 
-                activePill: 'bg-pink-100/90 text-pink-600 border border-pink-200/50 shadow-lg shadow-pink-500/30 ring-1 ring-pink-400/20',
-                activeIconColor: 'text-pink-600',
-                inactiveColor: 'text-slate-400 hover:text-pink-500'
+                activePill: 'bg-rose-50 text-rose-500 border border-rose-200 shadow-lg shadow-rose-500/20 ring-1 ring-rose-400/20',
+                activeIconColor: 'text-rose-500',
+                inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
             ];
 
@@ -2043,7 +2123,11 @@ export default function App() {
         </div>
       </nav>
 
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(6.5rem+env(safe-area-inset-top,0px))] sm:pt-[calc(7.5rem+env(safe-area-inset-top,0px))] pb-28">
+      <main 
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(6.5rem+env(safe-area-inset-top,0px))] sm:pt-[calc(7.5rem+env(safe-area-inset-top,0px))] pb-28 select-text"
+      >
         {loadingData ? (
           <div className="py-10">
             <div className="max-w-4xl mx-auto space-y-6">
@@ -2069,11 +2153,15 @@ export default function App() {
             {visitedTabs.has('dashboard') && (
               <motion.div
                 initial={false}
-                animate={{ opacity: activeTab === 'dashboard' ? 1 : 0, display: activeTab === 'dashboard' ? 'block' : 'none' }}
+                animate={{ 
+                  opacity: activeTab === 'dashboard' ? 1 : 0, 
+                  x: activeTab === 'dashboard' ? 0 : (direction > 0 ? -20 : 20),
+                  display: activeTab === 'dashboard' ? 'block' : 'none' 
+                }}
                 transition={{ 
-                  duration: 0.25, 
-                  ease: "easeInOut",
-                  display: { delay: activeTab === 'dashboard' ? 0 : 0.25 }
+                  duration: 0.2, 
+                  ease: [0.25, 1, 0.5, 1],
+                  display: { delay: activeTab === 'dashboard' ? 0 : 0.2 }
                 }}
                 className="w-full [grid-area:1/1/2/2]"
               >
@@ -2097,11 +2185,15 @@ export default function App() {
             {visitedTabs.has('students') && (
               <motion.div
                 initial={false}
-                animate={{ opacity: activeTab === 'students' ? 1 : 0, display: activeTab === 'students' ? 'block' : 'none' }}
+                animate={{ 
+                  opacity: activeTab === 'students' ? 1 : 0, 
+                  x: activeTab === 'students' ? 0 : (direction > 0 ? -20 : 20),
+                  display: activeTab === 'students' ? 'block' : 'none' 
+                }}
                 transition={{ 
-                  duration: 0.25, 
-                  ease: "easeInOut",
-                  display: { delay: activeTab === 'students' ? 0 : 0.25 }
+                  duration: 0.2, 
+                  ease: [0.25, 1, 0.5, 1],
+                  display: { delay: activeTab === 'students' ? 0 : 0.2 }
                 }}
                 className="w-full [grid-area:1/1/2/2]"
               >
@@ -2129,11 +2221,15 @@ export default function App() {
             {visitedTabs.has('classes') && (
               <motion.div
                 initial={false}
-                animate={{ opacity: activeTab === 'classes' ? 1 : 0, display: activeTab === 'classes' ? 'block' : 'none' }}
+                animate={{ 
+                  opacity: activeTab === 'classes' ? 1 : 0, 
+                  x: activeTab === 'classes' ? 0 : (direction > 0 ? -20 : 20),
+                  display: activeTab === 'classes' ? 'block' : 'none' 
+                }}
                 transition={{ 
-                  duration: 0.25, 
-                  ease: "easeInOut",
-                  display: { delay: activeTab === 'classes' ? 0 : 0.25 }
+                  duration: 0.2, 
+                  ease: [0.25, 1, 0.5, 1],
+                  display: { delay: activeTab === 'classes' ? 0 : 0.2 }
                 }}
                 className="w-full [grid-area:1/1/2/2]"
               >
@@ -2160,11 +2256,15 @@ export default function App() {
             {visitedTabs.has('homework') && (
               <motion.div
                 initial={false}
-                animate={{ opacity: activeTab === 'homework' ? 1 : 0, display: activeTab === 'homework' ? 'block' : 'none' }}
+                animate={{ 
+                  opacity: activeTab === 'homework' ? 1 : 0, 
+                  x: activeTab === 'homework' ? 0 : (direction > 0 ? -20 : 20),
+                  display: activeTab === 'homework' ? 'block' : 'none' 
+                }}
                 transition={{ 
-                  duration: 0.25, 
-                  ease: "easeInOut",
-                  display: { delay: activeTab === 'homework' ? 0 : 0.25 }
+                  duration: 0.2, 
+                  ease: [0.25, 1, 0.5, 1],
+                  display: { delay: activeTab === 'homework' ? 0 : 0.2 }
                 }}
                 className="w-full [grid-area:1/1/2/2]"
               >
@@ -2188,11 +2288,15 @@ export default function App() {
             {visitedTabs.has('booking') && (
               <motion.div
                 initial={false}
-                animate={{ opacity: activeTab === 'booking' ? 1 : 0, display: activeTab === 'booking' ? 'block' : 'none' }}
+                animate={{ 
+                  opacity: activeTab === 'booking' ? 1 : 0, 
+                  x: activeTab === 'booking' ? 0 : (direction > 0 ? -20 : 20),
+                  display: activeTab === 'booking' ? 'block' : 'none' 
+                }}
                 transition={{ 
-                  duration: 0.25, 
-                  ease: "easeInOut",
-                  display: { delay: activeTab === 'booking' ? 0 : 0.25 }
+                  duration: 0.2, 
+                  ease: [0.25, 1, 0.5, 1],
+                  display: { delay: activeTab === 'booking' ? 0 : 0.2 }
                 }}
                 className="w-full [grid-area:1/1/2/2]"
               >
@@ -2210,11 +2314,15 @@ export default function App() {
             {visitedTabs.has('finances') && (
               <motion.div
                 initial={false}
-                animate={{ opacity: activeTab === 'finances' ? 1 : 0, display: activeTab === 'finances' ? 'block' : 'none' }}
+                animate={{ 
+                  opacity: activeTab === 'finances' ? 1 : 0, 
+                  x: activeTab === 'finances' ? 0 : (direction > 0 ? -20 : 20),
+                  display: activeTab === 'finances' ? 'block' : 'none' 
+                }}
                 transition={{ 
-                  duration: 0.25, 
-                  ease: "easeInOut",
-                  display: { delay: activeTab === 'finances' ? 0 : 0.25 }
+                  duration: 0.2, 
+                  ease: [0.25, 1, 0.5, 1],
+                  display: { delay: activeTab === 'finances' ? 0 : 0.2 }
                 }}
                 className="w-full [grid-area:1/1/2/2]"
               >
@@ -2236,11 +2344,15 @@ export default function App() {
             {visitedTabs.has('salary') && (
               <motion.div
                 initial={false}
-                animate={{ opacity: activeTab === 'salary' ? 1 : 0, display: activeTab === 'salary' ? 'block' : 'none' }}
+                animate={{ 
+                  opacity: activeTab === 'salary' ? 1 : 0, 
+                  x: activeTab === 'salary' ? 0 : (direction > 0 ? -20 : 20),
+                  display: activeTab === 'salary' ? 'block' : 'none' 
+                }}
                 transition={{ 
-                  duration: 0.25, 
-                  ease: "easeInOut",
-                  display: { delay: activeTab === 'salary' ? 0 : 0.25 }
+                  duration: 0.2, 
+                  ease: [0.25, 1, 0.5, 1],
+                  display: { delay: activeTab === 'salary' ? 0 : 0.2 }
                 }}
                 className="w-full [grid-area:1/1/2/2]"
               >
@@ -2262,11 +2374,15 @@ export default function App() {
             {visitedTabs.has('personal_finance') && (
               <motion.div
                 initial={false}
-                animate={{ opacity: activeTab === 'personal_finance' ? 1 : 0, display: activeTab === 'personal_finance' ? 'block' : 'none' }}
+                animate={{ 
+                  opacity: activeTab === 'personal_finance' ? 1 : 0, 
+                  x: activeTab === 'personal_finance' ? 0 : (direction > 0 ? -20 : 20),
+                  display: activeTab === 'personal_finance' ? 'block' : 'none' 
+                }}
                 transition={{ 
-                  duration: 0.25, 
-                  ease: "easeInOut",
-                  display: { delay: activeTab === 'personal_finance' ? 0 : 0.25 }
+                  duration: 0.2, 
+                  ease: [0.25, 1, 0.5, 1],
+                  display: { delay: activeTab === 'personal_finance' ? 0 : 0.2 }
                 }}
                 className="w-full [grid-area:1/1/2/2]"
               >
@@ -2315,7 +2431,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.31.2</span>
+            <span>Version v1.31.3</span>
           </div>
         </footer>
       </main>
