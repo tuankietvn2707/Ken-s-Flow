@@ -773,7 +773,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                   {isActive && (
                     <motion.div
                       layoutId="activeClientTabPill"
-                      className="absolute inset-0 bg-sky-50 rounded-full border border-sky-100/50 shadow-xs"
+                      className="absolute inset-0 bg-sky-50 rounded-full border border-sky-100/50"
                       transition={{ type: "spring", stiffness: 380, damping: 30 }}
                     />
                   )}
@@ -1432,7 +1432,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.31.3</span>
+          <span>Version v1.31.6</span>
         </div>
       </footer>
 
@@ -1688,7 +1688,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
           <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.31.3</span>
+            <span>Version v1.31.6</span>
           </div>
         </footer>
 
@@ -1819,7 +1819,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.31.3</span>
+          <span>Version v1.31.6</span>
         </div>
       </footer>
 

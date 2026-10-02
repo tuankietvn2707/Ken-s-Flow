@@ -14,7 +14,7 @@ export const TabButton = React.memo(function TabButton({ active, onClick, icon, 
       {active && (
         <motion.div
           layoutId="activeTabPill"
-          className="absolute inset-0 bg-gradient-to-r from-sky-50 to-indigo-50 rounded-xl border border-sky-200/60 shadow-[0_2px_12px_rgba(14,165,233,0.12)]"
+          className="absolute inset-0 bg-gradient-to-r from-sky-50 to-indigo-50 rounded-xl border border-sky-200/60"
           transition={{ type: 'spring', stiffness: 380, damping: 30 }}
         />
       )}
@@ -39,7 +39,7 @@ export const MobileTabButton = React.memo(function MobileTabButton({ active, onC
       {active && (
         <motion.div
           layoutId="activeMobileTabPill"
-          className="absolute inset-0 bg-gradient-to-r from-sky-50 to-indigo-50 rounded-xl border border-sky-200/60 shadow-[0_2px_12px_rgba(14,165,233,0.12)]"
+          className="absolute inset-0 bg-gradient-to-r from-sky-50 to-indigo-50 rounded-xl border border-sky-200/60"
           transition={{ type: 'spring', stiffness: 380, damping: 30 }}
         />
       )}

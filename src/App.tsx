@@ -1948,7 +1948,7 @@ export default function App() {
                         {isActive && (
                           <motion.div
                             layoutId="activeTabPill"
-                            className="absolute inset-0 bg-gradient-to-r from-sky-50 to-indigo-50 rounded-full border border-sky-200/50 shadow-[0_2px_12px_rgba(14,165,233,0.08)]"
+                            className="absolute inset-0 bg-gradient-to-r from-sky-50 to-indigo-50 rounded-full border border-sky-200/50"
                             transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                           />
                         )}
@@ -2028,63 +2028,59 @@ export default function App() {
         
       </nav>
 
-      {/* Floating Capsule Liquid Glass Dock (Mobile) */}
+      {/* Floating Capsule Dock (Mobile) */}
       <nav 
         aria-label="Teacher Mobile Navigation"
-        className="sm:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-3 right-3 max-w-md mx-auto z-50 pointer-events-auto backdrop-blur-2xl backdrop-saturate-[1.8] backdrop-contrast-105 backdrop-brightness-105 bg-white/50 dark:bg-slate-900/50 border border-white/60 dark:border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.1),0_2px_8px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-white/30 dark:ring-white/10 rounded-full px-2 py-1.5 transition-all"
-        style={{
-          backdropFilter: 'blur(24px) saturate(180%) contrast(105%) brightness(105%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(180%) contrast(105%) brightness(105%)',
-        }}
+        className="sm:hidden fixed bottom-[calc(0.85rem+env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 sm:left-4 sm:right-4 max-w-md mx-auto z-50 pointer-events-auto backdrop-blur-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-white/10 shadow-lg shadow-slate-900/5 rounded-full px-2 py-1.5 transition-all"
       >
-        <div className="flex items-center justify-between gap-1 overflow-x-auto no-scrollbar scroll-smooth w-full">
+        <div className="flex items-center justify-between gap-1 w-full py-0.5 px-0.5">
           {(() => {
             const tabsList = [
               { 
                 id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, 
-                activePill: 'bg-sky-50 text-sky-600 border border-sky-200 shadow-lg shadow-sky-500/20 ring-1 ring-sky-400/20',
+                activePill: 'bg-sky-50 text-sky-600 border border-sky-200',
                 activeIconColor: 'text-sky-600',
                 inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'students', label: 'Students', icon: Users, 
-                activePill: 'bg-purple-50 text-purple-600 border border-purple-200 shadow-lg shadow-purple-500/20 ring-1 ring-purple-400/20',
+                activePill: 'bg-purple-50 text-purple-600 border border-purple-200',
                 activeIconColor: 'text-purple-600',
                 inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'classes', label: 'Classes & Services', icon: BookOpen, 
-                activePill: 'bg-teal-50 text-teal-600 border border-teal-200 shadow-lg shadow-teal-500/20 ring-1 ring-teal-400/20',
+                activePill: 'bg-teal-50 text-teal-600 border border-teal-200',
                 activeIconColor: 'text-teal-600',
                 inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'homework', label: 'Homework', icon: FileText, 
-                activePill: 'bg-amber-50 text-amber-600 border border-amber-200 shadow-lg shadow-amber-500/20 ring-1 ring-amber-400/20',
+                activePill: 'bg-amber-50 text-amber-600 border border-amber-200',
                 activeIconColor: 'text-amber-600',
                 inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'booking', label: 'Bookings', icon: CalendarCheck, 
-                activePill: 'bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-lg shadow-emerald-500/20 ring-1 ring-emerald-400/20',
+                activePill: 'bg-emerald-50 text-emerald-600 border border-emerald-200',
                 activeIconColor: 'text-emerald-600',
                 inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'finances', label: 'Finances', icon: DongSign, 
-                activePill: 'bg-indigo-50 text-indigo-600 border border-indigo-200 shadow-lg shadow-indigo-500/20 ring-1 ring-indigo-400/20',
+                activePill: 'bg-indigo-50 text-indigo-600 border border-indigo-200',
                 activeIconColor: 'text-indigo-600',
                 inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'salary', label: 'Salary', icon: Banknote, 
-                activePill: 'bg-violet-50 text-violet-600 border border-violet-200 shadow-lg shadow-violet-500/20 ring-1 ring-violet-400/20',
+                activePill: 'bg-violet-50 text-violet-600 border border-violet-200',
                 activeIconColor: 'text-violet-600',
                 inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
               { 
                 id: 'personal_finance', label: 'Income/Expense', icon: Wallet, 
-                activePill: 'bg-rose-50 text-rose-500 border border-rose-200 shadow-lg shadow-rose-500/20 ring-1 ring-rose-400/20',
+                activePill: 'bg-rose-50 text-rose-500 border border-rose-200',
                 activeIconColor: 'text-rose-500',
                 inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
@@ -2097,11 +2093,11 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className="relative flex items-center justify-center flex-1 min-w-[38px] h-10 rounded-full transition-all duration-200 outline-none cursor-pointer p-1"
+                  className="relative flex items-center justify-center flex-1 max-w-[42px] min-w-0 aspect-square rounded-full transition-all duration-200 outline-none cursor-pointer"
                   title={tab.label}
                   aria-label={tab.label}
                 >
-                  {/* Sliding active pill indicator with ambient glow */}
+                  {/* Sliding active pill indicator (clean, no glow) */}
                   {isActive && (
                     <motion.div
                       layoutId="activeTeacherMobilePill"
@@ -2114,7 +2110,7 @@ export default function App() {
                   <span className={`relative z-10 flex items-center justify-center transition-colors duration-200 ${
                     isActive ? tab.activeIconColor : tab.inactiveColor
                   }`}>
-                    <tab.icon className="w-5 h-5 shrink-0" strokeWidth={isActive ? 2.5 : 1.8} />
+                    <tab.icon className="w-5 h-5 shrink-0" strokeWidth={isActive ? 2.2 : 1.8} />
                   </span>
                 </button>
               );
@@ -2431,7 +2427,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.31.3</span>
+            <span>Version v1.31.6</span>
           </div>
         </footer>
       </main>
