@@ -4,6 +4,7 @@ import { Bell, Check, BellOff, Trash2, Smartphone, X, Settings, BellRing, Info }
 import { collection, query, orderBy, limit, onSnapshot, doc, writeBatch, deleteDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { useSystemNotifications } from '../../hooks/useSystemNotifications';
+import { triggerSuccessToast } from '../ui/WaterDropletToast';
 
 export function StudentNotificationBell({ tutorId, studentId, onNavigateToHomework }: { tutorId: string, studentId: string, onNavigateToHomework?: (classId: string) => void }) {
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -143,9 +144,14 @@ export function StudentNotificationBell({ tutorId, studentId, onNavigateToHomewo
                         onClick={async () => {
                           const res = await requestPermission();
                           if (res === 'denied') {
-                            alert('Vui lòng bật quyền thông báo trong cài đặt trình duyệt của bạn.');
+                            triggerSuccessToast('Vui lòng bật quyền thông báo trong cài đặt trình duyệt của bạn.', {
+                              title: 'Cài đặt thông báo'
+                            });
                           } else if (res === 'granted') {
                             sendTestNotification();
+                            triggerSuccessToast('Đã gửi thông báo thử nghiệm thành công!', {
+                              title: 'Thông báo thử nghiệm'
+                            });
                           }
                         }}
                         className="w-full mt-3 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-bold rounded-xl transition-colors cursor-pointer border-none"

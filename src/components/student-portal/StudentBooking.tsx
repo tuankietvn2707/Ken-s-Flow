@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import confetti from 'canvas-confetti';
+import { triggerSuccessToast } from '../ui/WaterDropletToast';
 import {
   TimeSlot,
   BookingSystemConfig,
@@ -93,8 +94,12 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
   const [calendarViewMode, setCalendarViewMode] = useState<'day-grouped' | 'week-board'>('day-grouped');
 
   // Thông báo phản hồi
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const setSuccessMessage = useCallback((msg: string | null) => {
+    if (msg) {
+      triggerSuccessToast(msg, { title: 'Lịch học' });
+    }
+  }, []);
 
   // Bộ lọc
   const [filterMode, setFilterMode] = useState<'all' | 'available' | 'my_slots'>('all');
@@ -192,14 +197,7 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
     return () => unsubscribe();
   }, [tutorId]);
 
-  // Tự động đóng thông báo sau 4 giây
-  useEffect(() => {
-    if (successMessage) {
-      const t = setTimeout(() => setSuccessMessage(null), 4000);
-      return () => clearTimeout(t);
-    }
-  }, [successMessage]);
-
+  // Tự động đóng thông báo lỗi sau 6 giây
   useEffect(() => {
     if (errorMessage) {
       const t = setTimeout(() => setErrorMessage(null), 6000);
@@ -434,6 +432,10 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
       } catch (e) {}
 
       setSuccessMessage(res.message);
+      triggerSuccessToast(res.message || 'Bạn đã đặt lịch học thành công!', {
+        title: 'Đặt lịch thành công',
+        subText: `${formatVietnameseDate(slot.date)} • ${slot.startTime} - ${slot.endTime}`
+      });
     } catch (err: any) {
       console.error('[StudentBooking] Lỗi khi đăng ký:', err);
       soundEffects.playWrong();
@@ -465,6 +467,9 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
       );
       soundEffects.playSuccess();
       setSuccessMessage(res.message);
+      triggerSuccessToast(res.message || 'Đã hủy lịch học thành công!', {
+        title: 'Hủy lịch thành công'
+      });
       setConfirmCancelSlot(null);
     } catch (err: any) {
       console.error('[StudentBooking] Lỗi khi hủy đăng ký:', err);
@@ -544,30 +549,8 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
         </div>
       </div>
 
-      {/* Alert Thông báo Thành công / Thất bại */}
+      {/* Alert Thông báo Thất bại (nếu có lỗi) */}
       <AnimatePresence>
-        {successMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-emerald-900 flex items-center justify-between gap-3 shadow-sm"
-          >
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                <Check className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <span className="text-xs sm:text-sm font-bold">{successMessage}</span>
-            </div>
-            <button
-              onClick={() => setSuccessMessage(null)}
-              className="text-emerald-700 hover:text-emerald-900 p-1.5 rounded-lg hover:bg-emerald-100 transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </motion.div>
-        )}
-
         {errorMessage && (
           <motion.div
             initial={{ opacity: 0, y: -8 }}

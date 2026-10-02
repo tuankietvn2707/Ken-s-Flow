@@ -4,6 +4,7 @@ import { DefaultAvatar } from '../ui/DefaultAvatar';
 import { Student } from '../../types';
 import { NotificationPermissionState } from '../../hooks/useSystemNotifications';
 import { CurriculumTracker } from '../curriculum/CurriculumTracker';
+import { triggerSuccessToast } from '../ui/WaterDropletToast';
 
 interface ProfileTabProps {
   student: Student | null;
@@ -255,9 +256,13 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               const res = await requestSysPermission();
               if (res === 'granted') {
                 sendSysTestNotification();
-                alert('Cấp quyền thành công! Đã gửi thông báo thử nghiệm. Bạn có thể kiểm tra Cài đặt của iPhone ngay bây giờ!');
+                triggerSuccessToast('Cấp quyền thành công! Đã gửi thông báo thử nghiệm.', {
+                  title: 'Thông báo hệ thống'
+                });
               } else {
-                alert('Chưa bật được thông báo. Vui lòng kiểm tra quyền cài đặt trình duyệt hoặc hệ thống.');
+                triggerSuccessToast('Chưa bật được thông báo. Vui lòng kiểm tra cài đặt trình duyệt.', {
+                  title: 'Cài đặt thông báo'
+                });
               }
             }}
             className={

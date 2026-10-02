@@ -70,25 +70,26 @@ export function UserMenu({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute right-0 mt-2 w-72 bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden z-50 origin-top-right"
+            className="absolute right-0 mt-2 w-76 sm:w-80 bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden z-50 origin-top-right select-none"
           >
+            {/* User Profile Header */}
             <div className="p-4 bg-slate-50/50 border-b border-slate-100 flex items-center gap-3">
               {user?.photoURL && !imgError ? (
                 <img 
                   src={user.photoURL} 
                   alt={user.displayName || 'Avatar'} 
-                  className="w-10 h-10 rounded-full object-cover border border-slate-200" 
+                  className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0" 
                   onError={() => setImgError(true)}
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-white font-bold flex items-center justify-center border border-slate-200">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-white font-bold flex items-center justify-center border border-slate-200 shrink-0">
                   {firstLetter}
                 </div>
               )}
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Account</p>
-                <p className="text-sm font-bold text-sky-900 truncate" title={user?.email || ''}>
+                <p className="text-sm font-bold text-sky-900 truncate" title={user?.displayName || user?.email?.split('@')[0]}>
                   {user?.displayName || user?.email?.split('@')[0]}
                 </p>
                 <p className="text-xs text-slate-500 truncate" title={user?.email || ''}>
@@ -97,127 +98,159 @@ export function UserMenu({
               </div>
             </div>
 
+            {/* Menu Items List */}
             <div className="p-2 space-y-1">
+              {/* Activity History */}
               <button
                 onClick={() => {
                   setIsOpen(false);
                   onViewHistory();
                 }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-sky-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left"
               >
-                <div className="p-1.5 bg-slate-100 rounded-lg text-slate-500"><History className="w-4 h-4" /></div>
-                Activity History
+                <div className="w-9 h-9 rounded-xl bg-slate-100/80 text-slate-600 flex items-center justify-center shrink-0">
+                  <History className="w-[18px] h-[18px] stroke-[2]" />
+                </div>
+                <span>Activity History</span>
               </button>
+
+              {/* Class Archive */}
               {onOpenArchive && (
                 <button
                   onClick={() => {
                     setIsOpen(false);
                     onOpenArchive();
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-sky-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                  className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left"
                 >
-                  <div className="p-1.5 bg-indigo-100 rounded-lg text-indigo-500"><Archive className="w-4 h-4" /></div>
-                  Class Archive
+                  <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <Archive className="w-[18px] h-[18px] stroke-[2]" />
+                  </div>
+                  <span>Class Archive</span>
                 </button>
               )}
 
+              {/* Homework Archive */}
               {onOpenHomeworkArchive && (
                 <button
                   onClick={() => {
                     setIsOpen(false);
                     onOpenHomeworkArchive();
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-amber-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                  className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left"
                 >
-                  <div className="p-1.5 bg-amber-100 rounded-lg text-amber-600"><BookOpen className="w-4 h-4" /></div>
-                  Homework Archive
+                  <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <BookOpen className="w-[18px] h-[18px] stroke-[2]" />
+                  </div>
+                  <span>Homework Archive</span>
                 </button>
               )}
               
+              {/* App Install Guide */}
               {onShowInstallGuide && (
                 <button
                   onClick={() => {
                     setIsOpen(false);
                     onShowInstallGuide();
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-sky-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                  className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left"
                 >
-                  <div className="p-1.5 bg-slate-100 rounded-lg text-slate-500"><Smartphone className="w-4 h-4" /></div>
-                  App Install Guide
+                  <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
+                    <Smartphone className="w-[18px] h-[18px] stroke-[2]" />
+                  </div>
+                  <span>App Install Guide</span>
                 </button>
               )}
 
+              {/* Notification Settings */}
               {onOpenNotificationSettings && (
                 <button
                   onClick={() => {
                     setIsOpen(false);
                     onOpenNotificationSettings();
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-sky-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                  className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left"
                 >
-                  <div className="p-1.5 bg-slate-100 rounded-lg text-slate-500"><Bell className="w-4 h-4" /></div>
-                  Notification Settings
+                  <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <Bell className="w-[18px] h-[18px] stroke-[2]" />
+                  </div>
+                  <span>Notification Settings</span>
                 </button>
               )}
 
+              {/* Sound Effects Settings */}
               {onOpenSoundSettings && (
                 <button
                   onClick={() => {
                     setIsOpen(false);
                     onOpenSoundSettings();
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-sky-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                  className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left"
                 >
-                  <div className="p-1.5 bg-amber-100 rounded-lg text-amber-600"><Volume2 className="w-4 h-4" /></div>
-                  Sound Effects Settings
+                  <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Volume2 className="w-[18px] h-[18px] stroke-[2]" />
+                  </div>
+                  <span>Sound Effects Settings</span>
                 </button>
               )}
 
+              {/* Theme Store & Settings */}
               {onOpenThemeSettings && (
                 <button
                   onClick={() => {
                     setIsOpen(false);
                     onOpenThemeSettings();
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-red-50 hover:text-red-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                  className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left"
                 >
-                  <div className="p-1.5 bg-red-100 rounded-lg text-red-600"><Palette className="w-4 h-4" /></div>
-                  Theme Store & Settings
+                  <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                    <Palette className="w-[18px] h-[18px] stroke-[2]" />
+                  </div>
+                  <span>Theme Store & Settings</span>
                 </button>
               )}
 
+              {/* App Update Announcement */}
               {onOpenAppUpdate && (
                 <button
                   onClick={() => {
                     setIsOpen(false);
                     onOpenAppUpdate();
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-bold text-sky-700 hover:bg-sky-50 hover:text-sky-800 rounded-xl transition-colors cursor-pointer border-none bg-sky-50/60 my-0.5"
+                  className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left"
                 >
-                  <div className="p-1.5 bg-gradient-to-br from-sky-400 to-indigo-500 rounded-lg text-white shadow-xs"><Rocket className="w-4 h-4" /></div>
-                  App Update Announcement
+                  <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                    <Rocket className="w-[18px] h-[18px] stroke-[2]" />
+                  </div>
+                  <span>App Update Announcement</span>
                 </button>
               )}
 
+              {/* Set Password */}
               <button
                 onClick={() => {
                   setIsOpen(false);
                   setShowPasswordModal(true);
                 }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-sky-600 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left"
               >
-                <div className="p-1.5 bg-slate-100 rounded-lg text-slate-500"><Lock className="w-4 h-4" /></div>
-                Set Password (Email Login)
+                <div className="w-9 h-9 rounded-xl bg-slate-100/80 text-slate-600 flex items-center justify-center shrink-0">
+                  <Lock className="w-[18px] h-[18px] stroke-[2]" />
+                </div>
+                <span>Set Password (Email Login)</span>
               </button>
             </div>
 
+            {/* Logout Section */}
             <div className="p-2 border-t border-slate-100">
               <button
                 onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-bold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer border-none bg-transparent"
+                className="w-full flex items-center gap-3 px-3 py-2 text-sm font-bold text-rose-600 hover:bg-rose-50/80 hover:text-rose-700 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left"
               >
-                <div className="p-1.5 bg-rose-100 rounded-lg text-rose-500"><LogOut className="w-4 h-4" /></div>
-                Log Out
+                <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
+                  <LogOut className="w-[18px] h-[18px] stroke-[2]" />
+                </div>
+                <span>Log Out</span>
               </button>
             </div>
           </motion.div>

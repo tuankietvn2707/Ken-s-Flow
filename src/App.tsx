@@ -4,7 +4,7 @@ import { UserMenu } from "./components/layout/UserMenu";
 import Onboarding from "./components/Onboarding";
 import { TabButton, MobileTabButton } from "./components/ui/TabButton";
 import { DongSign } from "./components/ui/DongSign";
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Student, StudentGroup, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip, parseDateSafe } from './types';
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles, Volume2, VolumeX, CalendarCheck } from 'lucide-react';
 import { soundEffects } from './utils/soundEffects';
@@ -12,6 +12,7 @@ import { auth, db, setCachedAccessToken } from './firebase';
 import { onAuthStateChanged, signOut, User, updatePassword } from 'firebase/auth';
 import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, orderBy, addDoc, getDocsFromCache, getDocFromCache } from 'firebase/firestore';
 import { Toaster, toast } from 'sonner';
+import { WaterDropletToastContainer, triggerSuccessToast } from './components/ui/WaterDropletToast';
 import { motion, AnimatePresence } from 'motion/react';
 import { useSystemNotifications } from './hooks/useSystemNotifications';
 
@@ -63,6 +64,50 @@ const createStudentNotification = async (tutorId: string, studentId: string, tit
   }
 };
 
+
+export const TAB_ROUTES: Record<string, string> = {
+  dashboard: '/',
+  students: '/students',
+  classes: '/classes',
+  homework: '/homework',
+  booking: '/booking',
+  finances: '/finances',
+  salary: '/salary',
+  personal_finance: '/personal-finance',
+};
+
+export const ROUTE_TO_TAB: Record<string, string> = {
+  '/': 'dashboard',
+  '/dashboard': 'dashboard',
+  '/students': 'students',
+  '/classes': 'classes',
+  '/classes-services': 'classes',
+  '/homework': 'homework',
+  '/booking': 'booking',
+  '/bookings': 'booking',
+  '/finances': 'finances',
+  '/finance': 'finances',
+  '/salary': 'salary',
+  '/personal-finance': 'personal_finance',
+  '/personal_finance': 'personal_finance',
+  '/income-expense': 'personal_finance',
+};
+
+export const TAB_TITLES: Record<string, string> = {
+  dashboard: 'TutorFlow - Modern Tutoring Management',
+  students: 'Học viên | TutorFlow',
+  classes: 'Lớp học & Dịch vụ | TutorFlow',
+  homework: 'Bài tập về nhà | TutorFlow',
+  booking: 'Lịch đặt hẹn | TutorFlow',
+  finances: 'Quản lý tài chính | TutorFlow',
+  salary: 'Bảng lương | TutorFlow',
+  personal_finance: 'Thu chi cá nhân | TutorFlow',
+};
+
+export const getTabFromPathname = (pathname: string): string => {
+  const cleanPath = pathname.replace(/\/+$/, '') || '/';
+  return ROUTE_TO_TAB[cleanPath] || 'dashboard';
+};
 
 const tabOrder = ['dashboard', 'students', 'classes', 'homework', 'booking', 'finances', 'salary', 'personal_finance'];
 
@@ -174,14 +219,21 @@ export default function App() {
     }
   };
   
-  const [activeTab, setActiveTabState] = useState('dashboard');
-  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(new Set(['dashboard']));
+  const initialTab = useMemo(() => {
+    if (typeof window === 'undefined') return 'dashboard';
+    return getTabFromPathname(window.location.pathname);
+  }, []);
+
+  const [activeTab, setActiveTabState] = useState(initialTab);
+  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set([initialTab]));
   const [direction, setDirection] = useState(1); // 1 = forward, -1 = backward
 
-  const setActiveTab = useCallback((newTab: string | ((prev: string) => string)) => {
+  const setActiveTab = useCallback((newTab: string | ((prev: string) => string), pushHistory = true) => {
     soundEffects.playTab();
     setActiveTabState((prevActive) => {
       const resolvedTab = typeof newTab === 'function' ? newTab(prevActive) : newTab;
+      if (resolvedTab === prevActive) return prevActive;
+
       const prevIdx = tabOrder.indexOf(prevActive);
       const newIdx = tabOrder.indexOf(resolvedTab);
       
@@ -195,9 +247,66 @@ export default function App() {
         newSet.add(resolvedTab);
         return newSet;
       });
+
+      // Synchronize URL with HTML5 History API
+      if (pushHistory && typeof window !== 'undefined') {
+        const targetPath = TAB_ROUTES[resolvedTab] || '/';
+        const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+        if (currentPath !== targetPath) {
+          window.history.pushState({ tab: resolvedTab }, '', targetPath + window.location.search);
+        }
+        if (TAB_TITLES[resolvedTab]) {
+          document.title = TAB_TITLES[resolvedTab];
+        }
+      }
       
       return resolvedTab;
     });
+  }, []);
+
+  // Listen to popstate event (browser Back / Forward buttons) and sync initial URL
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    // Set initial title and replace state
+    const currentTab = getTabFromPathname(window.location.pathname);
+    const targetPath = TAB_ROUTES[currentTab] || '/';
+    window.history.replaceState({ tab: currentTab }, '', targetPath + window.location.search);
+    if (TAB_TITLES[currentTab]) {
+      document.title = TAB_TITLES[currentTab];
+    }
+
+    const handlePopState = (e: PopStateEvent) => {
+      const targetTab = e.state?.tab || getTabFromPathname(window.location.pathname);
+      
+      setActiveTabState((prevActive) => {
+        if (prevActive === targetTab) return prevActive;
+
+        const prevIdx = tabOrder.indexOf(prevActive);
+        const newIdx = tabOrder.indexOf(targetTab);
+        if (prevIdx !== -1 && newIdx !== -1) {
+          setDirection(newIdx >= prevIdx ? 1 : -1);
+        }
+
+        setVisitedTabs(prev => {
+          if (prev.has(targetTab)) return prev;
+          const newSet = new Set(prev);
+          newSet.add(targetTab);
+          return newSet;
+        });
+
+        if (TAB_TITLES[targetTab]) {
+          document.title = TAB_TITLES[targetTab];
+        }
+
+        return targetTab;
+      });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
   }, []);
 
   const [hoveredTabId, setHoveredTabId] = useState<string | null>(null);
@@ -1058,7 +1167,6 @@ export default function App() {
 
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
       setClasses(prev => [cleanCls, ...prev]);
-      toast.success('Class added successfully');
     } catch (error) {
       console.error("Error adding class:", error);
       toast.error('An error occurred while adding class');
@@ -1251,8 +1359,6 @@ export default function App() {
           );
         }
       }
-
-      toast.success('Class updated successfully');
     } catch (error) {
       console.error("Error updating class:", error);
       toast.error('An error occurred while updating class');
@@ -1265,7 +1371,7 @@ export default function App() {
     try {
       await deleteDoc(doc(db, `users/${user.uid}/classes`, id));
       setClasses(prev => prev.filter(c => c.id !== id));
-      toast.success('Class deleted');
+      triggerSuccessToast('Đã xóa buổi học thành công', { title: 'Xóa buổi học' });
     } catch (error) {
       console.error("Error deleting class:", error);
       toast.error('An error occurred while deleting class');
@@ -1306,7 +1412,10 @@ export default function App() {
       await batch.commit();
       setClasses(prev => prev.map(c => targetClassIds.includes(c.id) ? { ...c, isPaid: true, paymentBatchId: batchId } : c));
       setFinanceHistory(prev => [newHistoryRecord, ...prev].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
-      toast.success('Payment confirmed');
+      triggerSuccessToast(`Đã xác nhận thu học phí thành công cho ${studentName}!`, {
+        title: 'Thanh toán hoàn tất',
+        subText: `${studentName} • ${unpaidSessions} buổi học`
+      });
     } catch (error) {
       console.error("Error marking classes as paid:", error);
       toast.error('An error occurred while confirming payment');
@@ -1336,7 +1445,7 @@ export default function App() {
       ));
       
       setFinanceHistory(prev => prev.filter(h => h.id !== batchIdStr));
-      toast.success('Transaction history deleted and related payment reversed');
+      triggerSuccessToast('Đã xóa bản ghi thanh toán và hoàn tác trạng thái buổi học!', { title: 'Hoàn tác thanh toán' });
     } catch (error) {
       console.error("Error deleting finance history:", error);
       toast.error('An error occurred while deleting transaction history');
@@ -1371,7 +1480,7 @@ export default function App() {
       ));
       
       setFinanceHistory(prev => prev.filter(h => h.id !== latestBatchId.toString()));
-      toast.success('Last payment reversed');
+      triggerSuccessToast('Đã hoàn tác khoản thanh toán gần nhất thành công!', { title: 'Hoàn tác học phí' });
     } catch (error) {
       console.error("Error undoing payment:", error);
       toast.error('An error occurred while reversing payment');
@@ -1667,6 +1776,7 @@ export default function App() {
             : 'bg-slate-50'
       }`}>
       <Toaster position="top-center" richColors theme="light" />
+      <WaterDropletToastContainer />
 
       {/* Global Theme Backgrounds */}
       {themeSettings.activeThemeId === 'national-day' && (
@@ -2176,7 +2286,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.29.9</span>
+            <span>Version v1.30.8</span>
           </div>
         </footer>
       </main>

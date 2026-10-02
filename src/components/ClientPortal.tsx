@@ -1,7 +1,7 @@
 interface Props { tutorId: string; studentId: string; }
 import { ClientNotificationBell } from "./student-portal/ClientNotificationBell";
 import { DefaultAvatar } from "./ui/DefaultAvatar";
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { db } from '../firebase';
 import { useSystemNotifications } from '../hooks/useSystemNotifications';
 import { doc, collection, getDocs, query, where, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy, updateDoc } from 'firebase/firestore';
@@ -15,6 +15,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { toast } from 'sonner';
+import { WaterDropletToastContainer, triggerSuccessToast } from './ui/WaterDropletToast';
 import { downloadBase64File, resolveChunkedQuizzes } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
 
@@ -110,24 +111,106 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   const [loading, setLoading] = useState<boolean>(() => !student);
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [activePortalTab, setActivePortalTab] = useState<'history' | 'payment'>('history');
-  const [visitedPortalTabs, setVisitedPortalTabs] = useState<Set<string>>(new Set(['history']));
-  const isInitialPortalTabMount = useRef(true);
-  const { permission: sysPermission, requestPermission: requestSysPermission, sendTestNotification: sendSysTestNotification } = useSystemNotifications();
+  type ClientTabType = 'history' | 'payment';
+
+  const parseClientTabFromUrl = (): ClientTabType => {
+    if (typeof window === 'undefined') return 'history';
+
+    // 1. Check query param ?tab=
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab')?.toLowerCase();
+    if (tabParam) {
+      if (['payment', 'pay', 'thanh-toan', 'chi-phi', 'bill', 'invoice'].includes(tabParam)) return 'payment';
+      if (['history', 'sessions', 'classes', 'lich-su', 'dich-vu'].includes(tabParam)) return 'history';
+    }
+
+    // 2. Check path sub-segments: e.g. /shared/:tutorId/:studentId/:tab
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    if (pathParts.length >= 4) {
+      const subSegment = pathParts[3].toLowerCase();
+      if (['payment', 'pay', 'thanh-toan', 'chi-phi', 'bill', 'invoice'].includes(subSegment)) return 'payment';
+      if (['history', 'sessions', 'classes', 'lich-su', 'dich-vu'].includes(subSegment)) return 'history';
+    }
+
+    return 'history';
+  };
+
+  const initialClientTab = useMemo(() => parseClientTabFromUrl(), []);
+  const [activePortalTab, setActivePortalTabState] = useState<ClientTabType>(initialClientTab);
+  const [visitedPortalTabs, setVisitedPortalTabs] = useState<Set<string>>(() => new Set([initialClientTab]));
+
+  const getClientBasePath = useCallback(() => {
+    if (typeof window === 'undefined') return `/shared/${tutorId}/${studentId}`;
+    const parts = window.location.pathname.split('/').filter(Boolean);
+    if (parts.length >= 3) {
+      return `/${parts[0]}/${parts[1]}/${parts[2]}`;
+    }
+    return `/shared/${tutorId}/${studentId}`;
+  }, [tutorId, studentId]);
+
+  const CLIENT_TAB_TITLES: Record<ClientTabType, string> = {
+    history: 'Lịch sử dịch vụ | Cổng Khách Hàng',
+    payment: 'Thanh toán & Chi phí | Cổng Khách Hàng',
+  };
+
+  const setActivePortalTab = useCallback((newTab: ClientTabType | ((prev: ClientTabType) => ClientTabType), pushHistory = true) => {
+    soundEffects.playTab();
+    setActivePortalTabState((prev) => {
+      const targetTab = typeof newTab === 'function' ? newTab(prev) : newTab;
+      if (targetTab === prev) return prev;
+
+      setVisitedPortalTabs((prevSet) => {
+        if (prevSet.has(targetTab)) return prevSet;
+        const nextSet = new Set(prevSet);
+        nextSet.add(targetTab);
+        return nextSet;
+      });
+
+      if (pushHistory && typeof window !== 'undefined') {
+        const basePath = getClientBasePath();
+        const targetPath = targetTab === 'history' ? basePath : `${basePath}/${targetTab}`;
+        const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+        if (currentPath !== targetPath) {
+          window.history.pushState({ clientTab: targetTab }, '', targetPath + window.location.search);
+        }
+        const clientSuffix = student?.name ? ` - ${student.name}` : '';
+        document.title = (CLIENT_TAB_TITLES[targetTab] || 'Cổng Khách Hàng') + clientSuffix;
+      }
+
+      return targetTab;
+    });
+  }, [getClientBasePath, student?.name]);
 
   useEffect(() => {
-    if (isInitialPortalTabMount.current) {
-      isInitialPortalTabMount.current = false;
-    } else {
-      soundEffects.playTab();
-    }
-    setVisitedPortalTabs((prev) => {
-      if (prev.has(activePortalTab)) return prev;
-      const newSet = new Set(prev);
-      newSet.add(activePortalTab);
-      return newSet;
-    });
-  }, [activePortalTab]);
+    if (typeof window === 'undefined') return;
+
+    const currentTab = parseClientTabFromUrl();
+    const basePath = getClientBasePath();
+    const targetPath = currentTab === 'history' ? basePath : `${basePath}/${currentTab}`;
+    window.history.replaceState({ clientTab: currentTab }, '', targetPath + window.location.search);
+    const clientSuffix = student?.name ? ` - ${student.name}` : '';
+    document.title = (CLIENT_TAB_TITLES[currentTab] || 'Cổng Khách Hàng') + clientSuffix;
+
+    const handlePopState = (e: PopStateEvent) => {
+      const targetTab = (e.state?.clientTab as ClientTabType) || parseClientTabFromUrl();
+      setActivePortalTabState(targetTab);
+      setVisitedPortalTabs((prev) => {
+        if (prev.has(targetTab)) return prev;
+        const nextSet = new Set(prev);
+        nextSet.add(targetTab);
+        return nextSet;
+      });
+      const cSuffix = student?.name ? ` - ${student.name}` : '';
+      document.title = (CLIENT_TAB_TITLES[targetTab] || 'Cổng Khách Hàng') + cSuffix;
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [getClientBasePath, student?.name]);
+
+  const { permission: sysPermission, requestPermission: requestSysPermission, sendTestNotification: sendSysTestNotification } = useSystemNotifications();
 
   const [showScrollTop, setShowScrollTop] = useState(false);
   
@@ -590,6 +673,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] pb-16 font-sans selection:bg-sky-100 text-slate-800">
+      <WaterDropletToastContainer />
       {/* 1. TUTORFLOW MODERN HEADER */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-40 px-4 py-3 shadow-xs pt-safe">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -1348,7 +1432,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.29.9</span>
+          <span>Version v1.30.8</span>
         </div>
       </footer>
 
@@ -1442,9 +1526,13 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
                         const res = await requestSysPermission();
                         if (res === 'granted') {
                           sendSysTestNotification();
-                          alert('Cấp quyền thành công! Đã gửi thông báo thử nghiệm. Bạn có thể kiểm tra Cài đặt của iPhone ngay bây giờ!');
+                          triggerSuccessToast('Cấp quyền thành công! Đã gửi thông báo thử nghiệm.', {
+                            title: 'Thông báo hệ thống'
+                          });
                         } else {
-                          alert('Chưa bật được thông báo. Vui lòng kiểm tra quyền cài đặt trình duyệt hoặc hệ thống.');
+                          triggerSuccessToast('Chưa bật được thông báo. Vui lòng kiểm tra cài đặt trình duyệt.', {
+                            title: 'Cài đặt thông báo'
+                          });
                         }
                       }}
                       className="flex-1 py-2.5 px-4 bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-xs rounded-xl transition-all shadow-xs cursor-pointer border-none text-center"
@@ -1600,7 +1688,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
           <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.29.9</span>
+            <span>Version v1.30.8</span>
           </div>
         </footer>
 
@@ -1731,7 +1819,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.29.9</span>
+          <span>Version v1.30.8</span>
         </div>
       </footer>
 

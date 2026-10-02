@@ -34,6 +34,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { triggerSuccessToast } from '../ui/WaterDropletToast';
 import {
   TimeSlot,
   SlotPreset,
@@ -99,7 +100,13 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsgState] = useState<string | null>(null);
+  const setSuccessMsg = (msg: string | null) => {
+    setSuccessMsgState(msg);
+    if (msg) {
+      triggerSuccessToast(msg, { title: 'Lịch đặt hẹn' });
+    }
+  };
 
   // Tabs & Views: 'list' | 'create-batch' | 'create-single' | 'customize-presets'
   const [activeTab, setActiveTab] = useState<'list' | 'create-batch' | 'create-single' | 'customize-presets'>('list');
@@ -960,19 +967,7 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, tutorNa
         </div>
       </div>
 
-      {/* Thông báo Alert */}
-      {successMsg && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 border-b-4 border-b-emerald-400 text-emerald-900 flex items-center justify-between gap-3 shadow-sm animate-in fade-in duration-200">
-          <div className="flex items-center gap-2.5 font-bold text-sm">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>{successMsg}</span>
-          </div>
-          <button onClick={() => setSuccessMsg(null)} className="text-emerald-600 hover:text-emerald-800 p-1">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
+      {/* Thông báo Alert Lỗi (nếu có) */}
       {errorMsg && (
         <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 border-b-4 border-b-rose-400 text-rose-900 flex items-center justify-between gap-3 shadow-sm animate-in fade-in duration-200">
           <div className="flex items-center gap-2.5 font-bold text-sm">

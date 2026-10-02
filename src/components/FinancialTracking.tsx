@@ -13,6 +13,7 @@ import { ThemeSettings } from './ThemeSettingsModal';
 import { db, auth } from '../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { toast } from 'sonner';
+import { triggerSuccessToast } from './ui/WaterDropletToast';
 
 const POPULAR_BANKS = [
   { id: 'mbbank', name: 'MB Bank (Ngân hàng Quân Đội)' },
@@ -212,6 +213,9 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
         enabled,
       });
       toast.success('Tuition payment settings saved successfully!');
+      triggerSuccessToast('Đã lưu cấu hình thông tin thanh toán học phí thành công!', {
+        title: 'Cài đặt thanh toán'
+      });
     } catch (err: any) {
       console.error('Error saving payment settings:', err);
       toast.error('Error saving settings: ' + (err?.message || 'Unknown error'));

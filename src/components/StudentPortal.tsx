@@ -2,7 +2,7 @@ interface Props { tutorId: string; studentId: string; }
 import { StudentNotificationBell } from "./student-portal/StudentNotificationBell";
 import { SparkleIcon } from './SparkleIcon';
 import { DefaultAvatar } from "./ui/DefaultAvatar";
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { db } from '../firebase';
 import { doc, getDoc, collection, getDocs, query, where, updateDoc, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy } from 'firebase/firestore';
 import { Student, ClassSession, PaymentSettings, formatVND } from '../types';
@@ -23,6 +23,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Button } from './ui/Button';
 import { type ClassValue, clsx } from "clsx"
 import { toast } from 'sonner';
+import { WaterDropletToastContainer } from './ui/WaterDropletToast';
 import { downloadBase64File, resolveChunkedQuizzes } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
 import ClientPortal from './ClientPortal';
@@ -209,9 +210,117 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [loading, setLoading] = useState<boolean>(() => !student);
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [activePortalTab, setActivePortalTab] = useState<'home' | 'booking' | 'history' | 'homework' | 'payment' | 'profile'>('home');
-  const [visitedPortalTabs, setVisitedPortalTabs] = useState<Set<string>>(new Set(['home']));
-  const isInitialPortalTabMount = useRef(true);
+  type PortalTabType = 'home' | 'booking' | 'history' | 'homework' | 'payment' | 'profile';
+
+  const parsePortalTabFromUrl = (): PortalTabType => {
+    if (typeof window === 'undefined') return 'home';
+
+    // 1. Check query param ?tab=
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab')?.toLowerCase();
+    if (tabParam) {
+      if (['booking', 'bookings', 'dat-lich'].includes(tabParam)) return 'booking';
+      if (['history', 'classes', 'sessions', 'lich-su'].includes(tabParam)) return 'history';
+      if (['homework', 'assignments', 'bai-tap'].includes(tabParam)) return 'homework';
+      if (['payment', 'payments', 'tuition', 'thanh-toan', 'hoc-phi'].includes(tabParam)) return 'payment';
+      if (['profile', 'account', 'ho-so'].includes(tabParam)) return 'profile';
+      if (['home', 'dashboard', 'trang-chu'].includes(tabParam)) return 'home';
+    }
+
+    // 2. Check path sub-segments: e.g. /shared/:tutorId/:studentId/:tab
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    if (pathParts.length >= 4) {
+      const subSegment = pathParts[3].toLowerCase();
+      if (['booking', 'bookings', 'dat-lich'].includes(subSegment)) return 'booking';
+      if (['history', 'classes', 'sessions', 'lich-su'].includes(subSegment)) return 'history';
+      if (['homework', 'assignments', 'bai-tap'].includes(subSegment)) return 'homework';
+      if (['payment', 'payments', 'tuition', 'thanh-toan', 'hoc-phi'].includes(subSegment)) return 'payment';
+      if (['profile', 'account', 'ho-so'].includes(subSegment)) return 'profile';
+      if (['home', 'dashboard', 'trang-chu'].includes(subSegment)) return 'home';
+    }
+
+    return 'home';
+  };
+
+  const initialPortalTab = useMemo(() => parsePortalTabFromUrl(), []);
+  const [activePortalTab, setActivePortalTabState] = useState<PortalTabType>(initialPortalTab);
+  const [visitedPortalTabs, setVisitedPortalTabs] = useState<Set<string>>(() => new Set([initialPortalTab]));
+
+  const getPortalBasePath = useCallback(() => {
+    if (typeof window === 'undefined') return `/shared/${tutorId}/${studentId}`;
+    const parts = window.location.pathname.split('/').filter(Boolean);
+    if (parts.length >= 3) {
+      return `/${parts[0]}/${parts[1]}/${parts[2]}`;
+    }
+    return `/shared/${tutorId}/${studentId}`;
+  }, [tutorId, studentId]);
+
+  const PORTAL_TAB_TITLES: Record<PortalTabType, string> = {
+    home: 'Trang chủ | Cổng Học Viên',
+    booking: 'Đặt lịch học | Cổng Học Viên',
+    history: 'Lịch sử buổi học | Cổng Học Viên',
+    homework: 'Bài tập về nhà | Cổng Học Viên',
+    payment: 'Học phí & Thanh toán | Cổng Học Viên',
+    profile: 'Hồ sơ cá nhân | Cổng Học Viên',
+  };
+
+  const setActivePortalTab = useCallback((newTab: PortalTabType | ((prev: PortalTabType) => PortalTabType), pushHistory = true) => {
+    soundEffects.playTab();
+    setActivePortalTabState((prev) => {
+      const targetTab = typeof newTab === 'function' ? newTab(prev) : newTab;
+      if (targetTab === prev) return prev;
+
+      setVisitedPortalTabs((prevSet) => {
+        if (prevSet.has(targetTab)) return prevSet;
+        const nextSet = new Set(prevSet);
+        nextSet.add(targetTab);
+        return nextSet;
+      });
+
+      if (pushHistory && typeof window !== 'undefined') {
+        const basePath = getPortalBasePath();
+        const targetPath = targetTab === 'home' ? basePath : `${basePath}/${targetTab}`;
+        const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+        if (currentPath !== targetPath) {
+          window.history.pushState({ portalTab: targetTab }, '', targetPath + window.location.search);
+        }
+        const studentSuffix = student?.name ? ` - ${student.name}` : '';
+        document.title = (PORTAL_TAB_TITLES[targetTab] || 'Cổng Học Viên') + studentSuffix;
+      }
+
+      return targetTab;
+    });
+  }, [getPortalBasePath, student?.name]);
+
+  // Sync initial URL and listen to popstate (browser back/forward)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const currentTab = parsePortalTabFromUrl();
+    const basePath = getPortalBasePath();
+    const targetPath = currentTab === 'home' ? basePath : `${basePath}/${currentTab}`;
+    window.history.replaceState({ portalTab: currentTab }, '', targetPath + window.location.search);
+    const studentSuffix = student?.name ? ` - ${student.name}` : '';
+    document.title = (PORTAL_TAB_TITLES[currentTab] || 'Cổng Học Viên') + studentSuffix;
+
+    const handlePopState = (e: PopStateEvent) => {
+      const targetTab = (e.state?.portalTab as PortalTabType) || parsePortalTabFromUrl();
+      setActivePortalTabState(targetTab);
+      setVisitedPortalTabs((prev) => {
+        if (prev.has(targetTab)) return prev;
+        const nextSet = new Set(prev);
+        nextSet.add(targetTab);
+        return nextSet;
+      });
+      const sSuffix = student?.name ? ` - ${student.name}` : '';
+      document.title = (PORTAL_TAB_TITLES[targetTab] || 'Cổng Học Viên') + sSuffix;
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [getPortalBasePath, student?.name]);
 
   // Theme Settings state for Student Portal (Bắt buộc trở về Theme Standard Tiêu Chuẩn)
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
@@ -263,19 +372,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     themeSettings.customChristmasMusicData
   ]);
 
-  useEffect(() => {
-    if (isInitialPortalTabMount.current) {
-      isInitialPortalTabMount.current = false;
-    } else {
-      soundEffects.playTab();
-    }
-    setVisitedPortalTabs((prev) => {
-      if (prev.has(activePortalTab)) return prev;
-      const newSet = new Set(prev);
-      newSet.add(activePortalTab);
-      return newSet;
-    });
-  }, [activePortalTab]);
+
 
   const [hoveredTabId, setHoveredTabId] = useState<string | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -1597,6 +1694,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         ? 'bg-[#da251d] text-white' 
         : 'bg-[#F7FAFF] bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-sky-50/40 via-[#F7FAFF] to-[#F7FAFF] text-[#1B2745]'
     }`}>
+      <WaterDropletToastContainer />
       {/* Global Theme Backgrounds for National Day */}
       {isNationalDayActive && (
         <>
@@ -2768,12 +2866,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.29.9</span>
+          <span>Version v1.30.8</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.29.9" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.30.8" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

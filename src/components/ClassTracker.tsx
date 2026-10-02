@@ -4,6 +4,7 @@ import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCir
 import { db, auth } from '../firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
+import { triggerSuccessToast } from './ui/WaterDropletToast';
 import { downloadBase64File, safeAtob, formatFileSize, calculateQuizSize } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { createPortal } from 'react-dom';
@@ -332,6 +333,10 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
         await updateClass(payload, (progress) => {
           setUploadProgress(progress);
         });
+        closeForm();
+        triggerSuccessToast('Đã lưu thay đổi thành công!', {
+          subText: formData.topic || 'Buổi học'
+        });
       } else {
         if (isGroup && targetGroup) {
           if (!targetGroup.studentIds || targetGroup.studentIds.length === 0) {
@@ -364,7 +369,10 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
             };
             await addClass(studentPayload, i === 0 ? (progress) => setUploadProgress(progress) : undefined);
           }
-          toast.success(`Đã ghi nhận buổi học cho ${targetGroup.studentIds.length} học viên nhóm "${targetGroup.name}"!`);
+          closeForm();
+          triggerSuccessToast('Đã ghi nhận buổi học thành công!', {
+            subText: `Nhóm ${targetGroup.name} (${targetGroup.studentIds.length} học viên)`
+          });
         } else {
           const payload: any = {
             id: crypto.randomUUID(),
@@ -390,13 +398,16 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
           await addClass(payload, (progress) => {
             setUploadProgress(progress);
           });
+          closeForm();
+          triggerSuccessToast('Đã ghi nhận buổi học thành công!', {
+            subText: `${formData.topic || 'Buổi học'} • ${getStudentName(formData.studentId)}`
+          });
         }
       }
-      closeForm();
       soundEffects.playSuccess();
     } catch (error) {
       console.error("Error saving class:", error);
-      alert("An error occurred while saving. Please check your network and try again.");
+      toast.error("Đã xảy ra lỗi khi lưu buổi học. Vui lòng kiểm tra mạng và thử lại.");
     } finally {
       setIsSubmitting(false);
       setUploadProgress(null);
@@ -457,31 +468,33 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
 
   const closeForm = () => {
     setIsFormOpen(false);
-    setEditingId(null);
-    setFormError('');
-    setIsStudentPickerOpen(false);
-    setStudentSearchQuery('');
-    setStudentCategoryFilter('all');
-    setIsTimePickerExpanded(false);
-    setFormData({
-      studentId: '',
-      type: 'class',
-      date: new Date().toISOString().split('T')[0],
-      time: '',
-      topic: '',
-      duration: '1',
-      examPrice: '',
-      strengths: '',
-      weaknesses: '',
-      mistakes: '',
-      remedies: '',
-      nextLessonPrep: ''
-    });
-    setHomeworkFile(null);
-    setHasHomeworkFile(false);
-    setHasHomeworkQuiz(false);
-    setQuizQuestions([]);
-    setUploadProgress(null);
+    setTimeout(() => {
+      setEditingId(null);
+      setFormError('');
+      setIsStudentPickerOpen(false);
+      setStudentSearchQuery('');
+      setStudentCategoryFilter('all');
+      setIsTimePickerExpanded(false);
+      setFormData({
+        studentId: '',
+        type: 'class',
+        date: new Date().toISOString().split('T')[0],
+        time: '',
+        topic: '',
+        duration: '1',
+        examPrice: '',
+        strengths: '',
+        weaknesses: '',
+        mistakes: '',
+        remedies: '',
+        nextLessonPrep: ''
+      });
+      setHomeworkFile(null);
+      setHasHomeworkFile(false);
+      setHasHomeworkQuiz(false);
+      setQuizQuestions([]);
+      setUploadProgress(null);
+    }, 250);
   };
 
   const getStudentName = (id: string, cls?: ClassSession) => {
@@ -764,23 +777,30 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
       {createPortal(
         <AnimatePresence>
           {isFormOpen && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+            <motion.div
+              key="class-session-form-modal-wrapper"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+            >
             {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+              className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
               onClick={closeForm}
             />
             
             {/* Modal Content */}
             <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }} 
-              animate={{ opacity: 1, scale: 1, y: 0 }} 
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ type: "spring", duration: 0.5, bounce: 0.15 }}
+              initial={{ opacity: 0, scale: 0.95 }} 
+              animate={{ opacity: 1, scale: 1.0 }} 
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
               className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-2xl rounded-[32px] overflow-hidden p-6 sm:p-8 relative w-full max-w-4xl z-10 max-h-[85vh] overflow-y-auto flex flex-col"
             >
               <Button 
@@ -2057,7 +2077,7 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
               </form>
             </div>
           </motion.div>
-        </div>
+        </motion.div>
       )}
       </AnimatePresence>,
       document.body
@@ -2260,56 +2280,58 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
                     whileHover={{ y: -3, transition: { duration: 0.2 } }}
-                    className="group bg-white hover:bg-sky-50/20 border-2 border-slate-100 hover:border-sky-300 rounded-[24px] p-4 sm:p-5 shadow-xs hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer relative"
+                    className="group bg-white hover:bg-sky-50/20 border-2 border-slate-100 hover:border-sky-300 rounded-[24px] p-4 sm:p-5 shadow-xs hover:shadow-md transition-all cursor-pointer relative grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[140px_230px_1fr_130px_105px_90px] xl:grid-cols-[145px_250px_1fr_140px_110px_90px] items-center gap-3.5 lg:gap-4"
                     onClick={() => editClass(cls)}
                   >
-                    {/* Left: Date badge, Time slot & Student info */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-5 flex-1 min-w-0">
-                      {/* Apple-style Calendar Card Badge */}
-                      <div className="flex sm:flex-col items-center sm:items-start gap-2 sm:gap-1 shrink-0 min-w-[120px]">
-                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 border border-slate-200/80 group-hover:border-sky-200 group-hover:bg-sky-50/50 transition-colors">
-                          <span className="text-[11px] font-black uppercase tracking-wider text-sky-700">
-                            {dateInfo.dayOfWeek}
-                          </span>
-                          <span className="text-xs font-extrabold text-slate-800">
-                            {dateInfo.dateDisplay}
-                          </span>
-                        </div>
-                        {cls.time && (
-                          <div className="flex items-center gap-1 text-[11px] font-bold text-sky-700 bg-sky-50/70 border border-sky-100/80 px-2 py-0.5 rounded-lg whitespace-nowrap">
-                            <Clock className="w-3 h-3 text-sky-500" />
-                            <span>{calculateTimeRange(cls.time, cls.duration)}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Student / Group Pill */}
-                      <div className="shrink-0 flex items-center gap-1.5">
-                        <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-white/60 shadow-2xs ${getStudentColor(cls.studentId)}`}>
-                          <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70"></span>
-                          <span>{getStudentName(cls.studentId, cls)}</span>
+                    {/* Cột 1: Thời gian (Thứ, ngày, khung giờ) - Cố định độ rộng */}
+                    <div className="order-1 col-span-1 lg:order-none lg:w-[140px] xl:w-[145px] shrink-0 min-w-0 flex flex-col items-start gap-1">
+                      <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 border border-slate-200/80 group-hover:border-sky-200 group-hover:bg-sky-50/50 transition-colors shrink-0">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-sky-700">
+                          {dateInfo.dayOfWeek}
                         </span>
-                        {isGroup && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10.5px] font-black bg-amber-50 text-amber-800 border border-amber-200/80">
-                            <Users className="w-3 h-3 text-amber-600" />
-                            Nhóm
-                          </span>
-                        )}
+                        <span className="text-xs font-extrabold text-slate-800">
+                          {dateInfo.dateDisplay}
+                        </span>
                       </div>
+                      {cls.time && (
+                        <div className="flex items-center gap-1 text-[11px] font-bold text-sky-700 bg-sky-50/70 border border-sky-100/80 px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0">
+                          <Clock className="w-3 h-3 text-sky-500" />
+                          <span>{calculateTimeRange(cls.time, cls.duration)}</span>
+                        </div>
+                      )}
+                    </div>
 
-                      {/* Topic Name & Attachments */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex flex-col gap-1 w-full">
-                          <p className="text-[14.5px] font-extrabold text-slate-800 leading-snug group-hover:text-sky-950 transition-colors">
-                            {cls.type === 'exam_solve' && (
-                              <span className="inline-block mr-1.5 px-2 py-0.5 bg-violet-100 text-violet-700 text-[10px] rounded-lg font-black uppercase tracking-wider">
-                                Giải đề
-                              </span>
-                            )}
-                            {cls.topic}
-                          </p>
+                    {/* Cột 2: Học viên + nhãn nhóm (giới hạn độ rộng, truncate mượt mà, không lấn sang cột khác) */}
+                    <div className="order-3 sm:order-2 col-span-2 sm:col-span-2 lg:order-none lg:col-span-1 lg:w-[230px] xl:w-[250px] shrink-0 min-w-0 flex items-center gap-1.5 overflow-hidden">
+                      <span 
+                        className={`min-w-0 shrink max-w-full inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-white/60 shadow-2xs overflow-hidden ${getStudentColor(cls.studentId)}`}
+                        title={getStudentName(cls.studentId, cls)}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70 shrink-0"></span>
+                        <span className="truncate">{getStudentName(cls.studentId, cls)}</span>
+                      </span>
+                      {isGroup && (
+                        <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10.5px] font-black bg-amber-50 text-amber-800 border border-amber-200/80">
+                          <Users className="w-3 h-3 text-amber-600" />
+                          Nhóm
+                        </span>
+                      )}
+                    </div>
 
-                          {/* Homework & Attachments indicators */}
+                    {/* Cột 3: Nội dung/Tiêu đề bài học (chiếm trọn flex-1 / 1fr, không bao giờ bị bóp nghẹt) */}
+                    <div className="order-4 sm:order-3 col-span-2 sm:col-span-3 lg:order-none lg:col-span-1 flex-1 min-w-0">
+                      <div className="flex flex-col gap-1 w-full">
+                        <p className="text-[14.5px] font-extrabold text-slate-800 leading-snug group-hover:text-sky-950 transition-colors break-words">
+                          {cls.type === 'exam_solve' && (
+                            <span className="inline-block mr-1.5 px-2 py-0.5 bg-violet-100 text-violet-700 text-[10px] rounded-lg font-black uppercase tracking-wider">
+                              Giải đề
+                            </span>
+                          )}
+                          {cls.topic}
+                        </p>
+
+                        {/* Homework & Attachments indicators */}
+                        {((cls.homeworkQuiz && cls.homeworkQuiz.length > 0) || cls.homeworkFile) && (
                           <div className="flex flex-wrap gap-1.5 mt-0.5">
                             {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && (
                               <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 font-bold rounded-lg bg-purple-50 text-purple-700 border border-purple-100">
@@ -2322,73 +2344,70 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
                               </span>
                             )}
                           </div>
-                        </div>
+                        )}
                       </div>
                     </div>
 
-                    {/* Right part: Duration / Price, Payment status & Apple action buttons */}
-                    <div 
-                      className="flex items-center justify-between md:justify-end gap-5 border-t md:border-t-0 border-slate-100 pt-3 md:pt-0 shrink-0"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {/* Duration / Price block */}
-                      <div className="text-left md:text-right min-w-[110px]">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                          Thời lượng / Học phí
-                        </span>
-                        <span className="text-sm font-black text-slate-900 font-mono">
-                          {cls.type === 'exam_solve' ? (
-                            <span className="text-violet-700 font-extrabold">
-                              {formatVND((cls.examPrice || 0) * cls.duration)}
-                            </span>
-                          ) : (
-                            <span className="text-slate-800">
-                              {cls.duration} <span className="text-xs text-slate-500 font-medium">buổi</span>
-                            </span>
-                          )}
-                        </span>
-                      </div>
-
-                      {/* Payment Status Badge */}
-                      <div className="min-w-[90px]">
-                        {cls.isPaid ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            Đã thu
+                    {/* Cột 4: Thời lượng / Học phí (cố định và thẳng hàng trên mọi card) */}
+                    <div className="order-5 sm:order-4 col-span-1 lg:order-none lg:w-[130px] xl:w-[140px] shrink-0 text-left lg:text-right min-w-0">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Thời lượng / Học phí
+                      </span>
+                      <span className="text-sm font-black text-slate-900 font-mono">
+                        {cls.type === 'exam_solve' ? (
+                          <span className="text-violet-700 font-extrabold">
+                            {formatVND((cls.examPrice || 0) * cls.duration)}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-black bg-amber-50 text-amber-800 border border-amber-200/80">
-                            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                            Chưa thu
+                          <span className="text-slate-800">
+                            {cls.duration} <span className="text-xs text-slate-500 font-medium">buổi</span>
                           </span>
                         )}
-                      </div>
+                      </span>
+                    </div>
 
-                      {/* Apple-styled Action Buttons (min-height 44px hit container) */}
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            editClass(cls);
-                          }} 
-                          className="h-10 w-10 text-slate-600 hover:text-sky-700 hover:bg-sky-50 bg-slate-50 hover:border-sky-200 border border-slate-200/80 rounded-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-2xs"
-                          title="Chỉnh sửa buổi học"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(cls.id);
-                          }} 
-                          className="h-10 w-10 text-rose-500 hover:text-rose-700 hover:bg-rose-50 bg-slate-50 hover:border-rose-200 border border-slate-200/80 rounded-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-2xs"
-                          title="Xoá buổi học"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                    {/* Cột 5: Trạng thái thanh toán (Tag/Badge Chưa thu / Đã thu gióng thẳng hàng) */}
+                    <div className="order-6 sm:order-5 col-span-1 lg:order-none lg:w-[105px] xl:w-[110px] shrink-0 flex items-center justify-end sm:justify-start lg:justify-center min-w-0">
+                      {cls.isPaid ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          Đã thu
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-black bg-amber-50 text-amber-800 border border-amber-200/80 whitespace-nowrap">
+                          <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+                          Chưa thu
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Cột 6: Actions (Sửa / Xóa nằm sát mép phải) */}
+                    <div 
+                      className="order-2 sm:order-6 col-span-1 lg:order-none lg:w-[90px] shrink-0 flex items-center justify-end gap-1.5 min-w-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          editClass(cls);
+                        }} 
+                        className="h-10 w-10 text-slate-600 hover:text-sky-700 hover:bg-sky-50 bg-slate-50 hover:border-sky-200 border border-slate-200/80 rounded-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-2xs"
+                        title="Chỉnh sửa buổi học"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(cls.id);
+                        }} 
+                        className="h-10 w-10 text-rose-500 hover:text-rose-700 hover:bg-rose-50 bg-slate-50 hover:border-rose-200 border border-slate-200/80 rounded-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-2xs"
+                        title="Xoá buổi học"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </motion.div>
                 );

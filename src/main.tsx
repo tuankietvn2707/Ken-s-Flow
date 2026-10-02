@@ -11,18 +11,18 @@ const path = window.location.pathname;
 const search = window.location.search;
 const urlParams = new URLSearchParams(search);
 
-const isSharedPath = path.startsWith('/shared/');
+const isPortalPath = /^\/(shared|student|client|portal)\/[^/]+\/[^/]+/i.test(path);
 const isPrivacyPath = path === '/privacy';
 const isTermsPath = path === '/terms';
 
 let tutorId = urlParams.get('tutorId') || urlParams.get('tutor') || urlParams.get('uid') || '';
-let studentId = '';
+let studentId = urlParams.get('studentId') || urlParams.get('student') || urlParams.get('sid') || '';
 
-if (isSharedPath) {
-  const parts = path.split('/');
-  if (parts.length >= 4) {
-    tutorId = parts[2];
-    studentId = parts[3];
+if (/^\/(shared|student|client|portal)\//i.test(path)) {
+  const parts = path.split('/').filter(Boolean);
+  if (parts.length >= 3) {
+    tutorId = parts[1];
+    studentId = parts[2];
     
     // Dynamically update the manifest for the student portal so "Add to Home Screen" uses the portal URL
     const manifestEl = document.querySelector('link[rel="manifest"]');
@@ -68,7 +68,7 @@ if (typeof navigator !== 'undefined' && navigator.vibrate) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      {isSharedPath && tutorId && studentId ? (
+      {(isPortalPath || (tutorId && studentId)) && tutorId && studentId ? (
         <StudentPortal tutorId={tutorId} studentId={studentId} />
       ) : isPrivacyPath ? (
         <PrivacyPolicy />

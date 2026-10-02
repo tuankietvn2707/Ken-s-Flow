@@ -518,3 +518,13 @@ svg {
   transform: scale(0.97) translateZ(0);
 }
 
+/* Hide legacy Sonner success toast rectangles in favor of the Water Droplet Morphing toast */
+[data-sonner-toast][data-type="success"],
+[data-sonner-toaster] [data-type="success"],
+[data-sonner-toast]:has([data-icon="success"]),
+[data-sonner-toast]:has(svg.lucide-check) {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
