@@ -29,21 +29,23 @@ const SalaryTracker = React.lazy(() => import('./components/SalaryTracker'));
 const PersonalFinance = React.lazy(() => import('./components/PersonalFinance'));
 
 import Login from './components/Login';
-import LandingPage from './components/LandingPage';
+const LandingPage = React.lazy(() => import('./components/LandingPage'));
 
 import { Button } from './components/ui/Button';
 import { Input } from './components/ui/Input';
 import { Modal } from './components/ui/Modal';
-import FinanceHistory from './components/FinanceHistory';
-import NotificationSettingsModal from './components/NotificationSettingsModal';
-import { SoundSettingsModal } from './components/SoundSettingsModal';
-import { ThemeSettingsModal, ThemeSettings } from './components/ThemeSettingsModal';
-import { AppUpdateModal } from './components/AppUpdateModal';
-import { PwaWidgetGuideModal } from './components/PwaWidgetGuideModal';
-import Fireworks from './components/dashboard/Fireworks';
-import Snowfall from './components/dashboard/Snowfall';
-import ChristmasAtmosphere from './components/dashboard/ChristmasAtmosphere';
-import ChristmasMusicFloatingWidget from './components/dashboard/ChristmasMusicFloatingWidget';
+import type { ThemeSettings } from './components/ThemeSettingsModal';
+
+const FinanceHistory = React.lazy(() => import('./components/FinanceHistory'));
+const NotificationSettingsModal = React.lazy(() => import('./components/NotificationSettingsModal'));
+const SoundSettingsModal = React.lazy(() => import('./components/SoundSettingsModal').then(m => ({ default: m.SoundSettingsModal })));
+const ThemeSettingsModal = React.lazy(() => import('./components/ThemeSettingsModal').then(m => ({ default: m.ThemeSettingsModal })));
+const AppUpdateModal = React.lazy(() => import('./components/AppUpdateModal').then(m => ({ default: m.AppUpdateModal })));
+const PwaWidgetGuideModal = React.lazy(() => import('./components/PwaWidgetGuideModal').then(m => ({ default: m.PwaWidgetGuideModal })));
+const Fireworks = React.lazy(() => import('./components/dashboard/Fireworks'));
+const Snowfall = React.lazy(() => import('./components/dashboard/Snowfall'));
+const ChristmasAtmosphere = React.lazy(() => import('./components/dashboard/ChristmasAtmosphere'));
+const ChristmasMusicFloatingWidget = React.lazy(() => import('./components/dashboard/ChristmasMusicFloatingWidget'));
 import { christmasMusic } from './utils/christmasMusic';
 import { SharpStar } from './components/dashboard/NationalDayThemeBanner';
 
@@ -136,25 +138,37 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let timer: any = null;
     if (document.fonts && document.fonts.ready) {
+      // Đặt timeout 350ms tối đa để tránh font từ Google Fonts làm treo giao diện
+      timer = setTimeout(() => setFontLoaded(true), 350);
       document.fonts.ready
-        .then(() => setFontLoaded(true))
-        .catch(() => setFontLoaded(true));
+        .then(() => {
+          if (timer) clearTimeout(timer);
+          setFontLoaded(true);
+        })
+        .catch(() => {
+          if (timer) clearTimeout(timer);
+          setFontLoaded(true);
+        });
     } else {
       setFontLoaded(true);
     }
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
   }, []);
   
   useEffect(() => {
-    // Thiết lập thời gian tối thiểu 2 giây
+    // Tối ưu hóa: Giảm thời gian chờ tối thiểu của splash xuống 300ms để logo hiển thị mượt mà không gây chậm
     minTimerRef.current = setTimeout(() => {
       setMinTimeElapsed(true);
-    }, 2000);
+    }, 300);
 
-    // Thiết lập thời gian tối đa 4 giây (fallback)
+    // Thời gian tối đa giải phóng splash (fallback 1200ms thay vì 4000ms)
     maxTimerRef.current = setTimeout(() => {
       setShowSplash(false);
-    }, 4000);
+    }, 1200);
 
     return () => {
       if (minTimerRef.current) clearTimeout(minTimerRef.current);
@@ -466,11 +480,11 @@ export default function App() {
   const hideLoading = () => setIsProcessing(false);
 
   useEffect(() => {
-    // Dự phòng 4.5 giây để tránh ứng dụng bị kẹt màn hình tải vô hạn trên mobile webview/webview cũ
+    // Dự phòng 2 giây để tránh ứng dụng bị kẹt màn hình tải vô hạn trên mobile webview/webview cũ
     const authTimeout = setTimeout(() => {
       console.warn("Firebase Auth listener timed out. Forcing loadingAuth to false.");
       setLoadingAuth(false);
-    }, 4500);
+    }, 2000);
 
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       clearTimeout(authTimeout);
@@ -806,6 +820,7 @@ export default function App() {
         // Cache hydrated! Let user interact with the dashboard immediately without skeleton
         setLoadingData(false);
         hasLoadedFromCache = true;
+        setShowSplash(false);
       }
     } catch (cacheErr) {
       console.log('Cache hydration skipped:', cacheErr);
@@ -1741,7 +1756,15 @@ export default function App() {
     if (isLoggingIn) {
       return <Login onBackToHome={() => setIsLoggingIn(false)} />;
     }
-    return <LandingPage onStartLogin={() => setIsLoggingIn(true)} />;
+    return (
+      <React.Suspense fallback={
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+          <div className="w-10 h-10 border-2 border-sky-500 border-t-transparent rounded-full animate-spin"></div>
+        </div>
+      }>
+        <LandingPage onStartLogin={() => setIsLoggingIn(true)} />
+      </React.Suspense>
+    );
   }
 
   if (showOnboarding) {
@@ -1866,13 +1889,17 @@ export default function App() {
               <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-30 animate-pulse will-change-[opacity]" style={{ animationDuration: '4s' }} />
             </div>
           </div>
-          {themeSettings.enableFireworks === true && <Fireworks zIndex={40} />}
+          {themeSettings.enableFireworks === true && (
+            <React.Suspense fallback={null}>
+              <Fireworks zIndex={40} />
+            </React.Suspense>
+          )}
         </>
       )}
 
       {/* Christmas Snowfall & Atmosphere overlay */}
       {themeSettings.activeThemeId === 'christmas' && (
-        <>
+        <React.Suspense fallback={null}>
           <ChristmasAtmosphere 
             subStyle={themeSettings.christmasSubStyle || 'forest-pine'} 
           />
@@ -1886,7 +1913,7 @@ export default function App() {
               onOpenSettings={() => setIsThemeSettingsOpen(true)}
             />
           )}
-        </>
+        </React.Suspense>
       )}
 
       <nav className="bg-white/85  border-b border-slate-200/50 fixed w-full top-0 z-50 shadow-xs transition-all pt-safe">
@@ -2411,27 +2438,35 @@ export default function App() {
         )}
 
         {/* Theme Settings & Storage Modal */}
-        <ThemeSettingsModal 
-          isOpen={isThemeSettingsOpen} 
-          onClose={() => setIsThemeSettingsOpen(false)} 
-          themeSettings={themeSettings} 
-          setThemeSettings={setThemeSettings} 
-        />
+        {isThemeSettingsOpen && (
+          <React.Suspense fallback={null}>
+            <ThemeSettingsModal 
+              isOpen={isThemeSettingsOpen} 
+              onClose={() => setIsThemeSettingsOpen(false)} 
+              themeSettings={themeSettings} 
+              setThemeSettings={setThemeSettings} 
+            />
+          </React.Suspense>
+        )}
 
         {/* Apple & Desktop Widget Guide Modal */}
-        <PwaWidgetGuideModal 
-          isOpen={showInstallGuide} 
-          onClose={() => setShowInstallGuide(false)} 
-          students={students} 
-          classes={classes} 
-        />
+        {showInstallGuide && (
+          <React.Suspense fallback={null}>
+            <PwaWidgetGuideModal 
+              isOpen={showInstallGuide} 
+              onClose={() => setShowInstallGuide(false)} 
+              students={students} 
+              classes={classes} 
+            />
+          </React.Suspense>
+        )}
 
         {/* Version Footer */}
         <footer className="mt-16 pt-6 border-t border-slate-100/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.31.7</span>
+            <span>Version v1.31.8</span>
           </div>
         </footer>
       </main>
@@ -2446,7 +2481,9 @@ export default function App() {
       >
         <div className="mb-4">
           {financeHistory.length > 0 ? (
-            <FinanceHistory financeHistory={financeHistory} deleteFinanceHistory={deleteFinanceHistory} />
+            <React.Suspense fallback={<div className="p-8 text-center text-slate-400">Loading history...</div>}>
+              <FinanceHistory financeHistory={financeHistory} deleteFinanceHistory={deleteFinanceHistory} />
+            </React.Suspense>
           ) : (
             <div className="text-center py-20 bg-sky-50/50 rounded-[32px] border border-sky-100/50 shadow-inner">
               <History className="w-16 h-16 text-sky-200 mx-auto mb-4" />
@@ -2457,21 +2494,31 @@ export default function App() {
         </div>
       </Modal>
 
-      <NotificationSettingsModal
-        isOpen={isNotificationSettingsOpen}
-        onClose={() => setIsNotificationSettingsOpen(false)}
-        onSendImmediateTest={sendImmediateExpenseReminder}
-      />
+      {isNotificationSettingsOpen && (
+        <React.Suspense fallback={null}>
+          <NotificationSettingsModal
+            isOpen={isNotificationSettingsOpen}
+            onClose={() => setIsNotificationSettingsOpen(false)}
+            onSendImmediateTest={sendImmediateExpenseReminder}
+          />
+        </React.Suspense>
+      )}
 
-      <AppUpdateModal
-        isOpen={isAppUpdateModalOpen}
-        onClose={() => setIsAppUpdateModalOpen(false)}
-        tutorId={user?.uid}
-      />
+      {isAppUpdateModalOpen && (
+        <React.Suspense fallback={null}>
+          <AppUpdateModal
+            isOpen={isAppUpdateModalOpen}
+            onClose={() => setIsAppUpdateModalOpen(false)}
+            tutorId={user?.uid}
+          />
+        </React.Suspense>
+      )}
 
       <AnimatePresence>
         {isSoundSettingsOpen && (
-          <SoundSettingsModal onClose={() => setIsSoundSettingsOpen(false)} />
+          <React.Suspense fallback={null}>
+            <SoundSettingsModal onClose={() => setIsSoundSettingsOpen(false)} />
+          </React.Suspense>
         )}
       </AnimatePresence>
 
