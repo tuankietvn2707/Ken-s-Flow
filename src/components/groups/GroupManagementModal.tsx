@@ -103,11 +103,12 @@ export const GroupManagementModal: React.FC<GroupManagementModalProps> = ({
     setIsSubmitting(true);
     try {
       const now = new Date().toISOString();
+      const sanitizedStudentIds = Array.from(new Set(selectedStudentIds.filter(Boolean)));
       if (editingGroupId) {
         const updated: StudentGroup = {
           id: editingGroupId,
           name: groupName.trim(),
-          studentIds: selectedStudentIds,
+          studentIds: sanitizedStudentIds,
           color: groupColor,
           notes: groupNotes.trim(),
           createdAt: groups.find(g => g.id === editingGroupId)?.createdAt || now,
@@ -119,7 +120,7 @@ export const GroupManagementModal: React.FC<GroupManagementModalProps> = ({
         const newGroup: StudentGroup = {
           id: `group_${Date.now()}`,
           name: groupName.trim(),
-          studentIds: selectedStudentIds,
+          studentIds: sanitizedStudentIds,
           color: groupColor,
           notes: groupNotes.trim(),
           createdAt: now,

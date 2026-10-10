@@ -598,13 +598,20 @@ export default function GoogleCalendarSync({ students = [], groups = [], classes
     const timeStr = event.start.dateTime ? dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
     
     if (group) {
-      if (!group.studentIds || group.studentIds.length === 0) {
+      const uniqueStudentIds = Array.from(new Set((group.studentIds || []).filter(Boolean)));
+      if (uniqueStudentIds.length === 0) {
         toast.error('Nhóm này chưa có học viên nào!');
+        return;
+      }
+      const alreadyRecorded = classes?.some(c => c.groupId === group.id && c.date === isoDate && (!c.time || c.time === timeStr));
+      if (alreadyRecorded) {
+        toast.error('Buổi học nhóm này dường như đã được ghi nhận trên hệ thống rồi!');
         return;
       }
       try {
         const groupSessionId = `gs_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-        for (const mId of group.studentIds) {
+        const nowIso = new Date().toISOString();
+        for (const mId of uniqueStudentIds) {
           await addClass({
             id: crypto.randomUUID(),
             studentId: mId,
@@ -616,10 +623,11 @@ export default function GoogleCalendarSync({ students = [], groups = [], classes
             time: timeStr,
             topic: recordTopic,
             duration: recordDuration,
-            isPaid: false
+            isPaid: false,
+            createdAt: nowIso
           });
         }
-        toast.success(`Đã ghi nhận buổi học cho ${group.studentIds.length} học viên nhóm "${group.name}"!`);
+        toast.success(`Đã ghi nhận buổi học cho ${uniqueStudentIds.length} học viên nhóm "${group.name}"!`);
         setRecordingEvent(null);
       } catch (e) {
         toast.error('Có lỗi xảy ra khi ghi nhận cho nhóm!');

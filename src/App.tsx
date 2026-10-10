@@ -853,10 +853,46 @@ export default function App() {
       }
       const studentsData = studentsSnap.docs.map(doc => doc.data() as Student);
       let classesData = classesSnap.docs.map(doc => doc.data() as ClassSession);
-      const groupsData = groupsSnap.docs.map(doc => doc.data() as StudentGroup);
+      const groupsData = groupsSnap.docs.map(doc => {
+        const g = doc.data() as StudentGroup;
+        return {
+          ...g,
+          studentIds: Array.from(new Set((g.studentIds || []).filter(Boolean)))
+        };
+      });
       
       // Resolve chunked quizzes
       classesData = await resolveChunkedQuizzes(classesData, uid, db, getDocs, collection);
+
+      // Auto-healing: Dọn dẹp bất kỳ buổi học nhóm nào bị ghi nhận trùng lặp cho cùng một học viên
+      const seenGroupSessionKeys = new Set<string>();
+      const duplicateClassIds: string[] = [];
+      const sanitizedClassesData: ClassSession[] = [];
+
+      for (const cls of classesData) {
+        if (cls.groupSessionId && cls.studentId && !cls.isPaid) {
+          const sessionKey = `${cls.groupSessionId}_${cls.studentId}`;
+          if (seenGroupSessionKeys.has(sessionKey)) {
+            duplicateClassIds.push(cls.id);
+            continue;
+          }
+          seenGroupSessionKeys.add(sessionKey);
+        }
+        sanitizedClassesData.push(cls);
+      }
+
+      if (duplicateClassIds.length > 0) {
+        classesData = sanitizedClassesData;
+        try {
+          const cleanupBatch = writeBatch(db);
+          duplicateClassIds.forEach(dupId => {
+            cleanupBatch.delete(doc(db, `users/${uid}/classes`, dupId));
+          });
+          cleanupBatch.commit().then(() => {
+            toast.info(`Đã tự động dọn dẹp ${duplicateClassIds.length} buổi học nhóm bị ghi nhận trùng, số tiền học phí đã được chuẩn hóa!`);
+          }).catch(err => console.error("Error auto-cleaning duplicate classes:", err));
+        } catch (e) {}
+      }
 
       const transactionsData = transactionsSnap.docs.map(doc => doc.data() as Transaction);
       const historyData = historySnap.docs.map(doc => doc.data() as FinanceHistoryRecord);
@@ -2466,7 +2502,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.31.8</span>
+            <span>Version v1.31.9</span>
           </div>
         </footer>
       </main>

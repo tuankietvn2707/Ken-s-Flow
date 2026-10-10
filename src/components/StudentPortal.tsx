@@ -5,7 +5,7 @@ import { DefaultAvatar } from "./ui/DefaultAvatar";
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { db } from '../firebase';
 import { doc, getDoc, collection, getDocs, query, where, updateDoc, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy } from 'firebase/firestore';
-import { Student, ClassSession, PaymentSettings, formatVND } from '../types';
+import { Student, ClassSession, PaymentSettings, formatVND, compareClassesDescending } from '../types';
 import { 
   BookOpen, Target, Gem, Shield, Calendar, CalendarCheck, CheckCircle2, XCircle, AlertCircle, TrendingUp, 
   Wallet, ChevronLeft, ChevronRight, Paperclip, FileText, Upload, 
@@ -968,8 +968,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           id: data.id || doc.id
         };
       });
-      // Sort descending by date
-      classesData.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      // Sort descending by date & time
+      classesData.sort(compareClassesDescending);
       
       // Resolve chunked quizzes
       classesData = await resolveChunkedQuizzes(classesData, tutorId, db, getDocs, collection);
@@ -1145,7 +1145,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const weeklyEventsCount = weeklyEvents.length;
   const confirmedWeeklyEventsCount = confirmedWeeklyEvents.length;
 
-  const sortedClasses = [...classes].filter(c => !c.isSupplementary).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const sortedClasses = [...classes].filter(c => !c.isSupplementary).sort(compareClassesDescending);
   const unpaidClassesCount = classes.filter(c => !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
   
   const unpaidTotal = classes.filter(c => !c.isPaid).reduce((sum, c) => {
@@ -3035,12 +3035,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.31.8</span>
+          <span>Version v1.31.9</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.31.8" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.31.9" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

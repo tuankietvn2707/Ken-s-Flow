@@ -185,6 +185,7 @@ export interface ClassSession {
   isHomeworkArchived?: boolean;
   isHomeworkActive?: boolean;
   homeworkArchivedAt?: string;
+  createdAt?: string;
 }
 
 export interface QuizQuestion {
@@ -214,20 +215,93 @@ export const parseDateSafe = (dateStr?: string): Date => {
     const parts = dateStr.split('/');
     if (parts.length === 3) {
       const [day, month, year] = parts;
-      // Convert to YYYY-MM-DD for standard parsing
-      return new Date(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}T00:00:00`);
+      return new Date(parseInt(year, 10), parseInt(month, 10) - 1, parseInt(day, 10));
     }
   }
   
-  // Handle standard formats (YYYY-MM-DD, ISO, etc.)
-  const parsed = new Date(dateStr);
-  
-  // If Safari fails to parse YYYY-MM-DD without time, try adding time
-  if (isNaN(parsed.getTime()) && dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
-    return new Date(`${dateStr}T00:00:00`);
+  // Handle standard YYYY-MM-DD
+  if (dateStr.includes('-')) {
+    const cleanDate = dateStr.split('T')[0];
+    const parts = cleanDate.split('-');
+    if (parts.length === 3) {
+      const [year, month, day] = parts;
+      return new Date(parseInt(year, 10), parseInt(month, 10) - 1, parseInt(day, 10));
+    }
   }
   
-  return parsed;
+  return new Date(dateStr);
+};
+
+export const getClassTimestamp = (cls: { date?: string; time?: string; createdAt?: string }): number => {
+  if (!cls || !cls.date) return 0;
+  
+  let year = 1970;
+  let month = 1;
+  let day = 1;
+
+  const dateStr = cls.date.trim();
+
+  if (dateStr.includes('/')) {
+    const parts = dateStr.split('/');
+    if (parts.length === 3) {
+      day = parseInt(parts[0], 10) || 1;
+      month = parseInt(parts[1], 10) || 1;
+      year = parseInt(parts[2], 10) || 1970;
+    }
+  } else if (dateStr.includes('-')) {
+    const cleanDate = dateStr.split('T')[0];
+    const parts = cleanDate.split('-');
+    if (parts.length === 3) {
+      year = parseInt(parts[0], 10) || 1970;
+      month = parseInt(parts[1], 10) || 1;
+      day = parseInt(parts[2], 10) || 1;
+    }
+  } else {
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      year = d.getFullYear();
+      month = d.getMonth() + 1;
+      day = d.getDate();
+    }
+  }
+
+  let hours = 0;
+  let minutes = 0;
+  let seconds = 0;
+
+  if (cls.time && typeof cls.time === 'string' && cls.time.includes(':')) {
+    const timeParts = cls.time.trim().split(':');
+    hours = parseInt(timeParts[0], 10) || 0;
+    minutes = parseInt(timeParts[1], 10) || 0;
+    seconds = parseInt(timeParts[2], 10) || 0;
+  } else if (dateStr.includes('T')) {
+    const timePart = dateStr.split('T')[1];
+    if (timePart) {
+      const parts = timePart.split(':');
+      hours = parseInt(parts[0], 10) || 0;
+      minutes = parseInt(parts[1], 10) || 0;
+    }
+  }
+
+  return new Date(year, month - 1, day, hours, minutes, seconds).getTime();
+};
+
+export const compareClassesDescending = (a: ClassSession, b: ClassSession): number => {
+  const timeA = getClassTimestamp(a);
+  const timeB = getClassTimestamp(b);
+  if (timeB !== timeA) {
+    return timeB - timeA;
+  }
+  // Tie-breaker 1: createdAt
+  if (a.createdAt && b.createdAt) {
+    const createdA = new Date(a.createdAt).getTime();
+    const createdB = new Date(b.createdAt).getTime();
+    if (!isNaN(createdA) && !isNaN(createdB) && createdB !== createdA) {
+      return createdB - createdA;
+    }
+  }
+  // Tie-breaker 2: id
+  return (b.id || '').localeCompare(a.id || '');
 };
 
 export type TransactionType = 'income' | 'expense';

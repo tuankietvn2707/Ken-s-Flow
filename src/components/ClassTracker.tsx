@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Student, StudentGroup, ClassSession, parseDateSafe, QuizQuestion, formatVND } from '../types';
+import { Student, StudentGroup, ClassSession, parseDateSafe, QuizQuestion, formatVND, compareClassesDescending } from '../types';
 import { Plus, X, Edit2, Trash2, AlertTriangle, Calendar, CheckCircle2, AlertCircle, Upload, FileText, Paperclip, HelpCircle, Check, List, Sparkles, Download, Banknote, Archive, Users, Layers, Search, Clock, ChevronDown, ChevronUp, Sun, Moon, Sunset, RotateCcw, User, ArrowRight, CheckCheck } from 'lucide-react';
 import { db, auth } from '../firebase';
 import { collection, getDocs } from 'firebase/firestore';
@@ -308,45 +308,91 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
       const targetGroup = isGroup ? (groups || []).find(g => g.id === groupId) : undefined;
 
       if (editingId) {
-        const payload: any = {
-          ...classes.find(c => c.id === editingId)!,
-          studentId: isGroup ? (targetGroup?.studentIds[0] || formData.studentId) : formData.studentId,
-          groupId: isGroup ? targetGroup?.id : undefined,
-          groupName: isGroup ? targetGroup?.name : undefined,
-          type: formData.type || 'class',
-          examPrice: formData.type === 'exam_solve' ? Number(formData.examPrice.toString().replace(/,/g, '')) : undefined,
-          date: formData.date,
-          time: formData.time,
-          topic: formData.topic,
-          duration: formData.type === 'exam_solve' ? 1 : Number(formData.duration),
-          strengths: formData.strengths,
-          weaknesses: formData.weaknesses,
-          mistakes: formData.mistakes,
-          remedies: formData.remedies,
-          nextLessonPrep: formData.nextLessonPrep,
-          homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
-          homeworkQuiz: isClientForForm ? null : (hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null),
-        };
-        if (hasHomeworkFile && homeworkFile && homeworkFile.data && homeworkFile.data.startsWith('data:')) {
-          setUploadProgress(0);
+        const existingCls = classes.find(c => c.id === editingId);
+        if (!existingCls) {
+          setIsSubmitting(false);
+          return;
         }
-        await updateClass(payload, (progress) => {
-          setUploadProgress(progress);
-        });
-        closeForm();
-        triggerSuccessToast('Đã lưu thay đổi thành công!', {
-          subText: formData.topic || 'Buổi học'
-        });
+
+        if (existingCls.groupSessionId) {
+          // Buổi học theo nhóm: Cập nhật thông tin chung cho tất cả thành viên trong buổi nhóm đó
+          // TUYỆT ĐỐI GIỮ NGUYÊN studentId riêng của từng học viên, không được gán đè học viên đầu tiên
+          const linked = classes.filter(c => c.groupSessionId === existingCls.groupSessionId);
+          for (let i = 0; i < linked.length; i++) {
+            const item = linked[i];
+            const payload: any = {
+              ...item,
+              studentId: item.studentId, // Giữ nguyên học viên này
+              groupId: targetGroup ? targetGroup.id : item.groupId,
+              groupName: targetGroup ? targetGroup.name : item.groupName,
+              type: 'class',
+              date: formData.date,
+              time: formData.time,
+              topic: formData.topic,
+              duration: Number(formData.duration),
+              strengths: formData.strengths,
+              weaknesses: formData.weaknesses,
+              mistakes: formData.mistakes,
+              remedies: formData.remedies,
+              nextLessonPrep: formData.nextLessonPrep,
+              homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
+              homeworkQuiz: hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null,
+            };
+            await updateClass(payload, i === 0 ? (progress) => setUploadProgress(progress) : undefined);
+          }
+          closeForm();
+          triggerSuccessToast('Đã lưu thay đổi cho cả nhóm thành công!', {
+            subText: `${formData.topic || 'Buổi học'} • ${existingCls.groupName || 'Nhóm'} (${linked.length} học viên)`
+          });
+        } else {
+          // Buổi học đơn lẻ: Giữ nguyên studentId của buổi học trừ khi chuyển đổi có chủ đích
+          const finalStudentId = isGroup
+            ? (targetGroup?.studentIds?.includes(existingCls.studentId) ? existingCls.studentId : (targetGroup?.studentIds?.[0] || existingCls.studentId))
+            : formData.studentId;
+
+          const payload: any = {
+            ...existingCls,
+            studentId: finalStudentId,
+            groupId: isGroup ? targetGroup?.id : undefined,
+            groupName: isGroup ? targetGroup?.name : undefined,
+            type: formData.type || 'class',
+            examPrice: formData.type === 'exam_solve' ? Number(formData.examPrice.toString().replace(/,/g, '')) : undefined,
+            date: formData.date,
+            time: formData.time,
+            topic: formData.topic,
+            duration: formData.type === 'exam_solve' ? 1 : Number(formData.duration),
+            strengths: formData.strengths,
+            weaknesses: formData.weaknesses,
+            mistakes: formData.mistakes,
+            remedies: formData.remedies,
+            nextLessonPrep: formData.nextLessonPrep,
+            homeworkFile: hasHomeworkFile ? (homeworkFile || null) : null,
+            homeworkQuiz: isClientForForm ? null : (hasHomeworkQuiz && quizQuestions.length > 0 ? quizQuestions : null),
+          };
+          if (hasHomeworkFile && homeworkFile && homeworkFile.data && homeworkFile.data.startsWith('data:')) {
+            setUploadProgress(0);
+          }
+          await updateClass(payload, (progress) => {
+            setUploadProgress(progress);
+          });
+          closeForm();
+          triggerSuccessToast('Đã lưu thay đổi thành công!', {
+            subText: formData.topic || 'Buổi học'
+          });
+        }
       } else {
         if (isGroup && targetGroup) {
-          if (!targetGroup.studentIds || targetGroup.studentIds.length === 0) {
+          // LỌC TRÙNG LẶP HỌC VIÊN TRONG NHÓM: Đảm bảo 100% không có học viên nào bị ghi nhận 2 lần
+          const uniqueMemberIds = Array.from(new Set((targetGroup.studentIds || []).filter(Boolean)));
+          if (uniqueMemberIds.length === 0) {
             setFormError('Nhóm học này chưa có học viên nào. Vui lòng thêm học viên vào nhóm trước.');
             setIsSubmitting(false);
             return;
           }
           const groupSessionId = `gs_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-          for (let i = 0; i < targetGroup.studentIds.length; i++) {
-            const mId = targetGroup.studentIds[i];
+          const nowIso = new Date().toISOString();
+          for (let i = 0; i < uniqueMemberIds.length; i++) {
+            const mId = uniqueMemberIds[i];
             const studentPayload: any = {
               id: crypto.randomUUID(),
               studentId: mId,
@@ -359,6 +405,7 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
               topic: formData.topic,
               duration: Number(formData.duration),
               isPaid: false,
+              createdAt: nowIso,
               strengths: formData.strengths,
               weaknesses: formData.weaknesses,
               mistakes: formData.mistakes,
@@ -371,9 +418,10 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
           }
           closeForm();
           triggerSuccessToast('Đã ghi nhận buổi học thành công!', {
-            subText: `Nhóm ${targetGroup.name} (${targetGroup.studentIds.length} học viên)`
+            subText: `Nhóm ${targetGroup.name} (${uniqueMemberIds.length} học viên)`
           });
         } else {
+          const nowIso = new Date().toISOString();
           const payload: any = {
             id: crypto.randomUUID(),
             studentId: formData.studentId,
@@ -384,6 +432,7 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
             topic: formData.topic,
             duration: formData.type === 'exam_solve' ? 1 : Number(formData.duration),
             isPaid: false,
+            createdAt: nowIso,
             strengths: formData.strengths,
             weaknesses: formData.weaknesses,
             mistakes: formData.mistakes,
@@ -563,11 +612,7 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
         
         return true;
       })
-      .sort((a, b) => {
-        const dateA = parseDateSafe(a.date).getTime();
-        const dateB = parseDateSafe(b.date).getTime();
-        return dateB - dateA;
-      });
+      .sort((a, b) => compareClassesDescending(a, b));
   }, [classes, filterMonth, filterYear, statusFilter, searchQuery, students]);
 
   const [currentPage, setCurrentPage] = useState(1);
