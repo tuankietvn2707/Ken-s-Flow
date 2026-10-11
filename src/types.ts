@@ -244,17 +244,29 @@ export const getClassTimestamp = (cls: { date?: string; time?: string; createdAt
   if (dateStr.includes('/')) {
     const parts = dateStr.split('/');
     if (parts.length === 3) {
-      day = parseInt(parts[0], 10) || 1;
-      month = parseInt(parts[1], 10) || 1;
-      year = parseInt(parts[2], 10) || 1970;
+      if (parseInt(parts[0], 10) > 1000) {
+        year = parseInt(parts[0], 10) || 1970;
+        month = parseInt(parts[1], 10) || 1;
+        day = parseInt(parts[2], 10) || 1;
+      } else {
+        day = parseInt(parts[0], 10) || 1;
+        month = parseInt(parts[1], 10) || 1;
+        year = parseInt(parts[2], 10) || 1970;
+      }
     }
   } else if (dateStr.includes('-')) {
     const cleanDate = dateStr.split('T')[0];
     const parts = cleanDate.split('-');
     if (parts.length === 3) {
-      year = parseInt(parts[0], 10) || 1970;
-      month = parseInt(parts[1], 10) || 1;
-      day = parseInt(parts[2], 10) || 1;
+      if (parseInt(parts[0], 10) > 1000) {
+        year = parseInt(parts[0], 10) || 1970;
+        month = parseInt(parts[1], 10) || 1;
+        day = parseInt(parts[2], 10) || 1;
+      } else {
+        day = parseInt(parts[0], 10) || 1;
+        month = parseInt(parts[1], 10) || 1;
+        year = parseInt(parts[2], 10) || 1970;
+      }
     }
   } else {
     const d = new Date(dateStr);
@@ -269,11 +281,21 @@ export const getClassTimestamp = (cls: { date?: string; time?: string; createdAt
   let minutes = 0;
   let seconds = 0;
 
-  if (cls.time && typeof cls.time === 'string' && cls.time.includes(':')) {
-    const timeParts = cls.time.trim().split(':');
-    hours = parseInt(timeParts[0], 10) || 0;
-    minutes = parseInt(timeParts[1], 10) || 0;
-    seconds = parseInt(timeParts[2], 10) || 0;
+  if (cls.time && typeof cls.time === 'string') {
+    const rawTime = cls.time.trim();
+    const isPM = /pm|ch/i.test(rawTime);
+    const isAM = /am|sa/i.test(rawTime);
+    
+    // Extract first time pattern e.g. "14:30" or "14h30" or "2:30 PM" or "18:00 - 19:30"
+    const match = rawTime.match(/(\d{1,2})(?:[:hH](\d{1,2}))?/);
+    if (match) {
+      let h = parseInt(match[1], 10);
+      const m = match[2] ? parseInt(match[2], 10) : 0;
+      if (isPM && h < 12) h += 12;
+      if (isAM && h === 12) h = 0;
+      hours = Math.min(23, Math.max(0, h));
+      minutes = Math.min(59, Math.max(0, m));
+    }
   } else if (dateStr.includes('T')) {
     const timePart = dateStr.split('T')[1];
     if (timePart) {

@@ -42,6 +42,7 @@ const SoundSettingsModal = React.lazy(() => import('./components/SoundSettingsMo
 const ThemeSettingsModal = React.lazy(() => import('./components/ThemeSettingsModal').then(m => ({ default: m.ThemeSettingsModal })));
 const AppUpdateModal = React.lazy(() => import('./components/AppUpdateModal').then(m => ({ default: m.AppUpdateModal })));
 const PwaWidgetGuideModal = React.lazy(() => import('./components/PwaWidgetGuideModal').then(m => ({ default: m.PwaWidgetGuideModal })));
+const ExportDataModal = React.lazy(() => import('./components/ExportDataModal').then(m => ({ default: m.ExportDataModal })));
 const Fireworks = React.lazy(() => import('./components/dashboard/Fireworks'));
 const Snowfall = React.lazy(() => import('./components/dashboard/Snowfall'));
 const ChristmasAtmosphere = React.lazy(() => import('./components/dashboard/ChristmasAtmosphere'));
@@ -365,6 +366,7 @@ export default function App() {
   const [isNotificationSettingsOpen, setIsNotificationSettingsOpen] = useState(false);
   const [isAppUpdateModalOpen, setIsAppUpdateModalOpen] = useState(false);
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
+  const [isExportDataModalOpen, setIsExportDataModalOpen] = useState(false);
 
   // Touch swipe gesture navigation for mobile
   const touchStartRef = useRef<{ x: number; y: number; time: number; valid: boolean }>({ x: 0, y: 0, time: 0, valid: false });
@@ -2088,6 +2090,7 @@ export default function App() {
                 onOpenSoundSettings={() => setIsSoundSettingsOpen(true)}
                 onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
                 onOpenAppUpdate={() => setIsAppUpdateModalOpen(true)}
+                onOpenExportData={() => setIsExportDataModalOpen(true)}
               />
             </div>
           </div>
@@ -2481,6 +2484,7 @@ export default function App() {
               onClose={() => setIsThemeSettingsOpen(false)} 
               themeSettings={themeSettings} 
               setThemeSettings={setThemeSettings} 
+              onExportData={() => setIsExportDataModalOpen(true)}
             />
           </React.Suspense>
         )}
@@ -2502,7 +2506,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.31.9</span>
+            <span>Version v1.32.0</span>
           </div>
         </footer>
       </main>
@@ -2557,6 +2561,25 @@ export default function App() {
           </React.Suspense>
         )}
       </AnimatePresence>
+
+      {/* Export Account Data to Excel Modal */}
+      {isExportDataModalOpen && (
+        <React.Suspense fallback={null}>
+          <ExportDataModal
+            isOpen={isExportDataModalOpen}
+            onClose={() => setIsExportDataModalOpen(false)}
+            user={user}
+            students={students}
+            classes={classes}
+            groups={groups}
+            transactions={transactions}
+            financeHistory={financeHistory}
+            salarySlips={salarySlips}
+            goals={goals}
+            initialBalance={initialBalance}
+          />
+        </React.Suspense>
+      )}
 
 
       {/* Global Loading Overlay */}

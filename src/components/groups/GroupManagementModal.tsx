@@ -76,11 +76,15 @@ export const GroupManagementModal: React.FC<GroupManagementModalProps> = ({
   };
 
   const toggleStudentSelection = (studentId: string) => {
-    setSelectedStudentIds(prev =>
-      prev.includes(studentId)
-        ? prev.filter(id => id !== studentId)
-        : [...prev, studentId]
-    );
+    setSelectedStudentIds(prev => {
+      const set = new Set(prev);
+      if (set.has(studentId)) {
+        set.delete(studentId);
+      } else {
+        set.add(studentId);
+      }
+      return Array.from(set);
+    });
   };
 
   // Tính tổng học phí 1 buổi của các thành viên đang được chọn
@@ -332,7 +336,11 @@ export const GroupManagementModal: React.FC<GroupManagementModalProps> = ({
                           <input
                             type="checkbox"
                             checked={isSelected}
-                            onChange={() => {}} // handled by parent onClick
+                            onChange={(e) => {
+                              e.stopPropagation();
+                              toggleStudentSelection(s.id);
+                            }}
+                            onClick={(e) => e.stopPropagation()}
                             className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer shrink-0"
                           />
                           <div className="min-w-0">

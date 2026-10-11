@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Palette, Sparkles, Check, ToggleLeft, ToggleRight, FolderHeart, Star, ShieldCheck, Sun, Layers, ArrowRight, Snowflake, Trees, Gift, Music, Volume2, VolumeX, Play, Pause, Upload, Trash2 } from 'lucide-react';
+import { X, Palette, Sparkles, Check, ToggleLeft, ToggleRight, FolderHeart, Star, ShieldCheck, Sun, Layers, ArrowRight, Snowflake, Trees, Gift, Music, Volume2, VolumeX, Play, Pause, Upload, Trash2, FileSpreadsheet, Download } from 'lucide-react';
 import { SharpStar } from './dashboard/NationalDayThemeBanner';
 import { ThemeSettings, NationalDaySubStyle, ChristmasSubStyle } from '../types/theme';
 import { christmasMusic, BuiltInTrackId } from '../utils/christmasMusic';
@@ -16,6 +16,7 @@ interface ThemeSettingsModalProps {
   setThemeSettings: React.Dispatch<React.SetStateAction<ThemeSettings>>;
   studentName?: string;
   onNavigateToProfile?: () => void;
+  onExportData?: () => void;
 }
 
 export function ThemeSettingsModal({
@@ -24,7 +25,8 @@ export function ThemeSettingsModal({
   themeSettings,
   setThemeSettings,
   studentName,
-  onNavigateToProfile
+  onNavigateToProfile,
+  onExportData
 }: ThemeSettingsModalProps) {
   const [activeTab, setActiveTab] = useState<'settings' | 'storage'>('settings');
 
@@ -1036,6 +1038,44 @@ export function ThemeSettingsModal({
                     </div>
                   </div>
                 </div>
+
+                {/* Account Data Backup & Excel Export Card */}
+                {onExportData && (
+                  <div className="p-5 rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50/80 via-teal-50/30 to-white shadow-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-start gap-3.5">
+                        <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-600/30">
+                          <FileSpreadsheet className="w-5 h-5 stroke-[2.2]" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-extrabold text-sm text-slate-900 tracking-tight">
+                              Sao Lưu & Xuất Dữ Liệu Excel
+                            </h4>
+                            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                              .xlsx
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
+                            Xuất toàn bộ thông tin học viên, nhật ký buổi học, doanh thu, công nợ và sổ thu chi ra file Excel đa trang tính để backup và theo dõi ngoại tuyến.
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onExportData();
+                        }}
+                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm shadow-emerald-600/20 shrink-0 cursor-pointer border-none"
+                      >
+                        <Download className="w-4 h-4 stroke-[2.5]" />
+                        <span>Xuất File Excel Ngay</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

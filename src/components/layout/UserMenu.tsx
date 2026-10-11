@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { History, Smartphone, Bell, Lock, LogOut, Volume2, Palette, Archive, Rocket, BookOpen } from 'lucide-react';
+import { History, Smartphone, Bell, Lock, LogOut, Volume2, Palette, Archive, Rocket, BookOpen, FileSpreadsheet } from 'lucide-react';
 import { SetPasswordModal } from '../auth/SetPasswordModal';
 
 export function UserMenu({ 
@@ -13,7 +13,8 @@ export function UserMenu({
   onOpenThemeSettings,
   onOpenArchive,
   onOpenHomeworkArchive,
-  onOpenAppUpdate
+  onOpenAppUpdate,
+  onOpenExportData
 }: { 
   user: any, 
   handleLogout: () => void, 
@@ -24,7 +25,8 @@ export function UserMenu({
   onOpenThemeSettings?: () => void,
   onOpenArchive?: () => void,
   onOpenHomeworkArchive?: () => void,
-  onOpenAppUpdate?: () => void
+  onOpenAppUpdate?: () => void,
+  onOpenExportData?: () => void
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -223,6 +225,25 @@ export function UserMenu({
                     <Rocket className="w-[18px] h-[18px] stroke-[2]" />
                   </div>
                   <span>App Update Announcement</span>
+                </button>
+              )}
+
+              {/* Export All Data to Excel (Backup) */}
+              {onOpenExportData && (
+                <button
+                  onClick={() => {
+                    setIsOpen(false);
+                    onOpenExportData();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left group"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-2xs">
+                    <FileSpreadsheet className="w-[18px] h-[18px] stroke-[2.2]" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-slate-800 font-bold group-hover:text-emerald-800">Xuất dữ liệu Excel (Backup)</span>
+                    <span className="block text-[10px] text-slate-400 font-medium">Toàn bộ học viên, lớp học, thu chi...</span>
+                  </div>
                 </button>
               )}
 
