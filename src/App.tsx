@@ -2502,7 +2502,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.31.9</span>
+            <span>Version v1.32.0</span>
           </div>
         </footer>
       </main>
