@@ -138,7 +138,13 @@ export interface ClassSession {
     name: string;
     type: string;
     size: number;
-    data: string; // Base64 Data URL
+    data: string; // Base64 Data URL, 'chunked', or versioned reference
+    formatVersion?: number;
+    provider?: 'inline' | 'chunked' | 'storage' | 'external_url';
+    storagePath?: string;
+    url?: string;
+    checksum?: string;
+    uploadId?: string;
   };
   homeworkDownloaded?: boolean;
   homeworkDownloadedAt?: string;
@@ -149,6 +155,7 @@ export interface ClassSession {
     score: string;
     isDraft?: boolean;
     isForceSubmitted?: boolean;
+    revision?: number;
     essayGrades?: {
       [questionId: string]: {
         isCorrect: boolean;
@@ -163,7 +170,14 @@ export interface ClassSession {
       name: string;
       type: string;
       size: number;
-      data: string; // Base64 Data URL
+      data: string; // Base64 Data URL, 'chunked', or versioned reference
+      // Giai đoạn 2C.2B: Versioned Storage Ready Fields
+      formatVersion?: number;
+      provider?: 'inline' | 'chunked' | 'storage' | 'external_url';
+      storagePath?: string;
+      url?: string;
+      checksum?: string;
+      uploadId?: string;
     };
     audio?: {
       name: string;
@@ -173,6 +187,7 @@ export interface ClassSession {
     submittedAt?: string;
     isDraft?: boolean;
     isForceSubmitted?: boolean;
+    revision?: number;
   };
   teacherFeedback?: {
     comment?: string;
@@ -416,6 +431,14 @@ export interface CustomBillData {
   date?: string;
   studentId?: string;
   createdAt?: string;
+}
+
+export interface DuplicateSessionCandidateGroup {
+  sessionKey: string;
+  groupSessionId: string;
+  studentId: string;
+  activeSession: ClassSession; // Document được dùng trong tính toán hiện tại
+  hiddenSessions: ClassSession[]; // Document bị lọc khỏi React state
 }
 
 // Re-export self-service booking types

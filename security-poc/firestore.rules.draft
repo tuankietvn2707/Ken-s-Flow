@@ -1,0 +1,294 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // 1. HELPER FUNCTIONS & AUTH CONTEXT
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Gia sư: UID người dùng khớp với userId quản lý tài nguyên
+    function isTutor(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Học viên hợp lệ: Kiểm tra toàn bộ token claims
+    function isStudent(userId, sId) {
+      return isAuthenticated()
+        && request.auth.token.role == 'student'
+        && request.auth.token.tutorId == userId
+        && request.auth.token.studentId == sId;
+    }
+
+    // Kiểm tra chủ sở hữu buổi học (ClassSession)
+    function isClassOwner(userId, classData) {
+      return isAuthenticated()
+        && request.auth.token.role == 'student'
+        && request.auth.token.tutorId == userId
+        && classData != null
+        && classData.studentId == request.auth.token.studentId;
+    }
+
+    // KIỂM TRA SESSION REVOCATION: Bắt buộc áp dụng cho TẤT CẢ đường READ và WRITE
+    // Đối chiếu sessionVersion từ Claims với sessionVersion trên server doc
+    function isSessionActive(userId, sId) {
+      let studentDoc = get(/databases/$(database)/documents/users/$(userId)/students/$(sId));
+      return studentDoc != null
+        && studentDoc.data != null
+        && studentDoc.data.status == 'active'
+        && (!('sessionVersion' in studentDoc.data) || studentDoc.data.sessionVersion == request.auth.token.sessionVersion);
+    }
+
+    // =========================================================================
+    // 2. GLOBAL DEFAULT DENY
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // 3. SYSTEM NOTIFICATIONS & ANNOUNCEMENTS (READ-ONLY)
+    // =========================================================================
+    match /system/{document=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // =========================================================================
+    // 4. TOP-LEVEL TIME SLOTS & BOOKING (Chống tranh chấp & Field Tampering)
+    // =========================================================================
+    match /time_slots/{slotId} {
+      // Đọc công khai các khung giờ để học viên xem lịch trống
+      allow read: if true;
+
+      // Gia sư quản trị khung giờ của chính mình
+      allow create: if isAuthenticated() && request.resource.data.tutorId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.tutorId == request.auth.uid;
+
+      // Cập nhật slot (Đặt lịch / Hủy lịch): Khóa cứng bằng Allowlist
+      allow update: if isAuthenticated() && (
+        // Gia sư sở hữu slot
+        (resource.data.tutorId == request.auth.uid)
+        ||
+        // Học viên đặt lịch (Khóa field allowlist, chống chiếm slot người khác, kiểm tra sessionActive)
+        (
+          request.auth.token.role == 'student'
+          && resource.data.tutorId == request.auth.token.tutorId
+          && isSessionActive(request.auth.token.tutorId, request.auth.token.studentId)
+          && resource.data.status == 'available'
+          && request.resource.data.status == 'booked'
+          && request.resource.data.bookedByStudentId == request.auth.token.studentId
+          // STRICT FIELD ALLOWLIST: Chỉ cho phép đổi status, bookedByStudentId, bookedAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'bookedByStudentId', 'bookedAt'])
+          && request.resource.data.tutorId == resource.data.tutorId
+          && request.resource.data.startTime == resource.data.startTime
+          && request.resource.data.endTime == resource.data.endTime
+        )
+        ||
+        // Học viên hủy slot mà chính mình đã đặt
+        (
+          request.auth.token.role == 'student'
+          && resource.data.tutorId == request.auth.token.tutorId
+          && isSessionActive(request.auth.token.tutorId, request.auth.token.studentId)
+          && resource.data.status == 'booked'
+          && resource.data.bookedByStudentId == request.auth.token.studentId
+          && request.resource.data.status == 'available'
+          && request.resource.data.bookedByStudentId == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'bookedByStudentId', 'cancelledAt'])
+          && request.resource.data.tutorId == resource.data.tutorId
+          && request.resource.data.startTime == resource.data.startTime
+          && request.resource.data.endTime == resource.data.endTime
+        )
+      );
+    }
+
+    match /booking_configs/{configId} {
+      allow read: if true;
+      allow write: if isAuthenticated() && (
+        (resource != null && resource.data.tutorId == request.auth.uid) ||
+        (resource == null && request.resource.data.tutorId == request.auth.uid)
+      );
+    }
+
+    // =========================================================================
+    // 5. USER ISOLATED SPACE (/users/{userId})
+    // =========================================================================
+    match /users/{userId} {
+      // Gia sư chính chủ sở hữu toàn quyền CRUD trên không gian của mình
+      allow read, write: if isTutor(userId);
+
+      // --- CÀI ĐẶT THANH TOÁN (Settings) ---
+      match /settings/{document=**} {
+        // Chỉ cho phép đọc nếu là gia sư hoặc học viên có phiên hoạt động của đúng gia sư đó
+        allow read: if isTutor(userId) || (
+          isAuthenticated()
+          && request.auth.token.role == 'student'
+          && request.auth.token.tutorId == userId
+          && isSessionActive(userId, request.auth.token.studentId)
+        );
+        allow write: if isTutor(userId);
+      }
+
+      // --- THÔNG BÁO CHO GIA SƯ (Tutor Notifications) ---
+      match /notifications/{notifId} {
+        allow read, update, delete: if isTutor(userId);
+        // Học viên chỉ được tạo thông báo có kiểm soát và sessionActive
+        allow create: if isStudent(userId, request.resource.data.studentId)
+          && isSessionActive(userId, request.auth.token.studentId)
+          && request.resource.data.type in ['homework_submit', 'homework_draft', 'booking_created', 'booking_cancelled']
+          && !('amount' in request.resource.data)
+          && !('isPaid' in request.resource.data);
+      }
+
+      // --- THÔNG BÁO RIÊNG CỦA HỌC VIÊN ---
+      match /students/{studentId}/notifications/{notifId} {
+        allow read: if isTutor(userId) || (isStudent(userId, studentId) && isSessionActive(userId, studentId));
+        allow create, delete: if isTutor(userId);
+        allow update: if isStudent(userId, studentId)
+          && isSessionActive(userId, studentId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']);
+      }
+
+      // --- HỒ SƠ HỌC VIÊN (Students) ---
+      match /students/{studentId} {
+        allow create, delete: if isTutor(userId);
+        allow read: if isTutor(userId) || (isStudent(userId, studentId) && isSessionActive(userId, studentId));
+        allow update: if isTutor(userId);
+
+        // Học viên cập nhật hồ sơ: ÁP DỤNG STRICT ALLOWLIST & SESSION ACTIVE
+        allow update: if isStudent(userId, studentId)
+          && isSessionActive(userId, studentId)
+          // CHẶN TỰ CẤP XP, GEMS, PHỤ KIỆN, NHIỆM VỤ:
+          // Chỉ cho phép cập nhật trang phục đang mặc (activeAccessory), linh vật (selectedMascot), avatar, sự kiện đồng bộ
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'selectedMascot', 'activeAccessory', 'avatar', 'syncedEvents'
+          ])
+          // Khóa cứng toàn bộ tài chính, gamification inventory và security fields
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.fee == resource.data.fee
+          && request.resource.data.feeCycle == resource.data.feeCycle
+          && request.resource.data.notes == resource.data.notes
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.status == resource.data.status
+          && (!('xp' in resource.data) || request.resource.data.xp == resource.data.xp)
+          && (!('gems' in resource.data) || request.resource.data.gems == resource.data.gems)
+          && (!('unlockedAccessories' in resource.data) || request.resource.data.unlockedAccessories == resource.data.unlockedAccessories)
+          && (!('claimedQuests' in resource.data) || request.resource.data.claimedQuests == resource.data.claimedQuests)
+          && (!('sessionVersion' in resource.data) || request.resource.data.sessionVersion == resource.data.sessionVersion)
+          && (!('portalTokenHash' in resource.data) || request.resource.data.portalTokenHash == resource.data.portalTokenHash);
+      }
+
+      // --- LỚP HỌC & BÀI TẬP (Classes) ---
+      match /classes/{classId} {
+        allow create, delete: if isTutor(userId);
+
+        // GET: Đòi hỏi là chủ sở hữu VÀ có sessionActive
+        allow get: if isTutor(userId) || (
+          isClassOwner(userId, resource.data) &&
+          isSessionActive(userId, resource.data.studentId)
+        );
+
+        // LIST (Query): Học viên chỉ được query khi filter khớp studentId và sessionActive
+        allow list: if isTutor(userId) || (
+          isAuthenticated()
+          && request.auth.token.role == 'student'
+          && request.auth.token.tutorId == userId
+          && resource.data.studentId == request.auth.token.studentId
+          && isSessionActive(userId, request.auth.token.studentId)
+        );
+
+        allow update: if isTutor(userId);
+
+        // Học viên cập nhật bài nộp / lưu nháp / rút bài:
+        allow update: if isClassOwner(userId, resource.data)
+          && isSessionActive(userId, resource.data.studentId)
+          // 1. Chỉ cho phép các trường bài nộp và trạng thái tải đề
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'studentSubmission', 'studentQuizSubmission', 'homeworkDownloaded', 'homeworkDownloadedAt'
+          ])
+          // 2. Khóa bất biến toàn bộ trường metadata buổi học và tài chính
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.studentId == resource.data.studentId
+          && request.resource.data.isPaid == resource.data.isPaid
+          && request.resource.data.date == resource.data.date
+          && request.resource.data.topic == resource.data.topic
+          && (!('teacherFeedback' in resource.data) || request.resource.data.teacherFeedback == resource.data.teacherFeedback)
+          && (!('homework' in resource.data) || request.resource.data.homework == resource.data.homework)
+          && (!('homeworkFile' in resource.data) || request.resource.data.homeworkFile == resource.data.homeworkFile)
+          && (!('homeworkQuiz' in resource.data) || request.resource.data.homeworkQuiz == resource.data.homeworkQuiz)
+          // 3. Bảo vệ tính toàn vẹn của Revision trong studentSubmission
+          && (
+            !('studentSubmission' in request.resource.data) ||
+            request.resource.data.studentSubmission == null ||
+            (
+              request.resource.data.studentSubmission.revision is int &&
+              request.resource.data.studentSubmission.revision >= 0 &&
+              (
+                !('studentSubmission' in resource.data) ||
+                resource.data.studentSubmission == null ||
+                !('revision' in resource.data.studentSubmission) ||
+                (
+                  // Revision chỉ được phép giữ nguyên hoặc tăng đúng 1 (chống tăng tùy tiện)
+                  request.resource.data.studentSubmission.revision == resource.data.studentSubmission.revision ||
+                  request.resource.data.studentSubmission.revision == resource.data.studentSubmission.revision + 1
+                )
+              )
+            )
+          )
+          // 4. CHẶN GIAN LẬN ĐIỂM SỐ TRẮC NGHIỆM (Quiz Score Protection):
+          // Học viên KHÔNG ĐƯỢC TỰ GÁN ĐIỂM (score) khi nộp hoặc làm bài nháp
+          && (
+            !('studentQuizSubmission' in request.resource.data) ||
+            request.resource.data.studentQuizSubmission == null ||
+            (
+              // Nếu document cũ đã có score do hệ thống hoặc gia sư chấm, cấm thay đổi
+              (!('studentQuizSubmission' in resource.data) ||
+               resource.data.studentQuizSubmission == null ||
+               resource.data.studentQuizSubmission.score == request.resource.data.studentQuizSubmission.score)
+              &&
+              // Khi tạo mới hoặc nộp quiz từ client, score không được tự ý sửa khác cũ
+              (!('score' in request.resource.data.studentQuizSubmission) ||
+               (resource.data.studentQuizSubmission != null && request.resource.data.studentQuizSubmission.score == resource.data.studentQuizSubmission.score))
+            )
+          );
+
+        // Subcollections: Đề bài Chunks do gia sư giao
+        match /chunks/{chunkId} {
+          allow read: if isTutor(userId) || (
+            isClassOwner(userId, get(/databases/$(database)/documents/users/$(userId)/classes/$(classId)).data) &&
+            isSessionActive(userId, get(/databases/$(database)/documents/users/$(userId)/classes/$(classId)).data.studentId)
+          );
+          allow write: if isTutor(userId);
+        }
+
+        match /quizChunks/{chunkId} {
+          allow read: if isTutor(userId) || (
+            isClassOwner(userId, get(/databases/$(database)/documents/users/$(userId)/classes/$(classId)).data) &&
+            isSessionActive(userId, get(/databases/$(database)/documents/users/$(userId)/classes/$(classId)).data.studentId)
+          );
+          allow write: if isTutor(userId);
+        }
+
+        // Subcollection Student Chunks Legacy: KHÓA GHI HOÀN TOÀN
+        match /studentChunks/{chunkId} {
+          allow read: if isTutor(userId) || (
+            isClassOwner(userId, get(/databases/$(database)/documents/users/$(userId)/classes/$(classId)).data) &&
+            isSessionActive(userId, get(/databases/$(database)/documents/users/$(userId)/classes/$(classId)).data.studentId)
+          );
+          // KHÓA TUYỆT ĐỐI: Học viên không được thêm, sửa, xóa
+          allow write: if isTutor(userId);
+        }
+      }
+
+      // --- CÁC SUBCOLLECTIONS NỘI BỘ GIA SƯ (Chỉ Gia Sư Có Quyền) ---
+      match /groups/{document=**} { allow read, write: if isTutor(userId); }
+      match /transactions/{document=**} { allow read, write: if isTutor(userId); }
+      match /financeHistory/{document=**} { allow read, write: if isTutor(userId); }
+      match /salarySlips/{document=**} { allow read, write: if isTutor(userId); }
+      match /goals/{document=**} { allow read, write: if isTutor(userId); }
+    }
+  }
+}

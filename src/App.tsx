@@ -1,11 +1,11 @@
-import { resolveChunkedQuizzes } from './lib/utils';
+import { resolveChunkedQuizzes, filterDuplicateGroupSessions } from './lib/utils';
 import { NotificationMenu } from "./components/layout/NotificationMenu";
 import { UserMenu } from "./components/layout/UserMenu";
 import Onboarding from "./components/Onboarding";
 import { TabButton, MobileTabButton } from "./components/ui/TabButton";
 import { DongSign } from "./components/ui/DongSign";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Student, StudentGroup, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip, parseDateSafe } from './types';
+import { Student, StudentGroup, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip, parseDateSafe, DuplicateSessionCandidateGroup } from './types';
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles, Volume2, VolumeX, CalendarCheck } from 'lucide-react';
 import { soundEffects } from './utils/soundEffects';
 import { auth, db, setCachedAccessToken } from './firebase';
@@ -43,6 +43,7 @@ const ThemeSettingsModal = React.lazy(() => import('./components/ThemeSettingsMo
 const AppUpdateModal = React.lazy(() => import('./components/AppUpdateModal').then(m => ({ default: m.AppUpdateModal })));
 const PwaWidgetGuideModal = React.lazy(() => import('./components/PwaWidgetGuideModal').then(m => ({ default: m.PwaWidgetGuideModal })));
 const ExportDataModal = React.lazy(() => import('./components/ExportDataModal').then(m => ({ default: m.ExportDataModal })));
+const DuplicateSessionsAuditModal = React.lazy(() => import('./components/DuplicateSessionsAuditModal').then(m => ({ default: m.DuplicateSessionsAuditModal })));
 const Fireworks = React.lazy(() => import('./components/dashboard/Fireworks'));
 const Snowfall = React.lazy(() => import('./components/dashboard/Snowfall'));
 const ChristmasAtmosphere = React.lazy(() => import('./components/dashboard/ChristmasAtmosphere'));
@@ -367,6 +368,8 @@ export default function App() {
   const [isAppUpdateModalOpen, setIsAppUpdateModalOpen] = useState(false);
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
   const [isExportDataModalOpen, setIsExportDataModalOpen] = useState(false);
+  const [isDuplicateAuditModalOpen, setIsDuplicateAuditModalOpen] = useState(false);
+  const [duplicateCandidateGroups, setDuplicateCandidateGroups] = useState<DuplicateSessionCandidateGroup[]>([]);
 
   // Touch swipe gesture navigation for mobile
   const touchStartRef = useRef<{ x: number; y: number; time: number; valid: boolean }>({ x: 0, y: 0, time: 0, valid: false });
@@ -476,6 +479,10 @@ export default function App() {
     themeSettings.customChristmasMusicData
   ]);
   const [loadingData, setLoadingData] = useState(false);
+  const [dataSyncNotice, setDataSyncNotice] = useState<{
+    type: 'network_offline' | 'permission_denied' | 'cache_only';
+    message: string;
+  } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
   const showLoading = () => setIsProcessing(true);
@@ -513,6 +520,7 @@ export default function App() {
       setStudents([]);
       setClasses([]);
       setGroups([]);
+      setDuplicateCandidateGroups([]);
     }
   }, [user]);
 
@@ -753,28 +761,135 @@ export default function App() {
     }
   };
 
-  const safeGetDocs = async (queryRef: any) => {
+  // Safe Firestore read result types to distinguish real empty collections from network/permission errors
+  type SafeFetchStatus = 'SERVER_SUCCESS' | 'SERVER_EMPTY' | 'CACHE_FALLBACK' | 'NETWORK_ERROR' | 'PERMISSION_DENIED';
+
+  interface SafeFetchResult<T> {
+    status: SafeFetchStatus;
+    docs: any[];
+    empty: boolean;
+    size: number;
+    rawSnapshot?: T | null;
+    error?: any;
+    fromCache: boolean;
+  }
+
+  interface SafeDocResult {
+    status: SafeFetchStatus;
+    exists: () => boolean;
+    data: () => any;
+    rawDoc?: any;
+    error?: any;
+    fromCache: boolean;
+  }
+
+  const safeGetDocs = async (queryRef: any): Promise<SafeFetchResult<any>> => {
     try {
-      return await getDocs(queryRef);
-    } catch (err: any) {
+      const snap = await getDocs(queryRef);
+      const isFromCache = snap.metadata?.fromCache ?? false;
+      const isEmpty = snap.empty;
+      
+      let status: SafeFetchStatus = 'SERVER_SUCCESS';
+      if (isFromCache) {
+        status = 'CACHE_FALLBACK';
+      } else if (isEmpty) {
+        status = 'SERVER_EMPTY';
+      }
+
+      return {
+        status,
+        docs: snap.docs,
+        empty: snap.empty,
+        size: snap.size,
+        rawSnapshot: snap,
+        fromCache: isFromCache
+      };
+    } catch (networkErr: any) {
+      const errCode = networkErr?.code || '';
+      const errMsg = networkErr?.message || '';
+      console.warn("safeGetDocs network read failed:", errCode, errMsg);
+
+      // Try cache fallback
       try {
-        return await getDocsFromCache(queryRef);
+        const cacheSnap = await getDocsFromCache(queryRef);
+        return {
+          status: 'CACHE_FALLBACK',
+          docs: cacheSnap.docs,
+          empty: cacheSnap.empty,
+          size: cacheSnap.size,
+          rawSnapshot: cacheSnap,
+          fromCache: true
+        };
       } catch (cacheErr) {
-        console.warn("Could not get docs from network or cache, falling back to empty snapshot:", err?.message);
-        return { docs: [], empty: true, size: 0 } as any;
+        console.warn("safeGetDocs cache read also failed:", cacheErr);
+        
+        let errorStatus: SafeFetchStatus = 'NETWORK_ERROR';
+        if (errCode === 'permission-denied' || errMsg.includes('permission-denied') || errMsg.includes('Missing or insufficient permissions')) {
+          errorStatus = 'PERMISSION_DENIED';
+        }
+
+        // Return error status with empty: false to PREVENT assuming database is empty
+        return {
+          status: errorStatus,
+          docs: [],
+          empty: false,
+          size: 0,
+          rawSnapshot: null,
+          error: networkErr,
+          fromCache: false
+        };
       }
     }
   };
 
-  const safeGetDoc = async (docRef: any) => {
+  const safeGetDoc = async (docRef: any): Promise<SafeDocResult> => {
     try {
-      return await getDoc(docRef);
-    } catch (err: any) {
+      const snap = await getDoc(docRef);
+      const isFromCache = snap.metadata?.fromCache ?? false;
+      let status: SafeFetchStatus = 'SERVER_SUCCESS';
+      if (isFromCache) {
+        status = 'CACHE_FALLBACK';
+      } else if (!snap.exists()) {
+        status = 'SERVER_EMPTY';
+      }
+
+      return {
+        status,
+        exists: () => snap.exists(),
+        data: () => snap.data(),
+        rawDoc: snap,
+        fromCache: isFromCache
+      };
+    } catch (networkErr: any) {
+      const errCode = networkErr?.code || '';
+      const errMsg = networkErr?.message || '';
+      console.warn("safeGetDoc network read failed:", errCode, errMsg);
+
       try {
-        return await getDocFromCache(docRef);
+        const cacheSnap = await getDocFromCache(docRef);
+        return {
+          status: 'CACHE_FALLBACK',
+          exists: () => cacheSnap.exists(),
+          data: () => cacheSnap.data(),
+          rawDoc: cacheSnap,
+          fromCache: true
+        };
       } catch (cacheErr) {
-        console.warn("Could not get doc from network or cache, falling back to empty doc:", err?.message);
-        return { exists: () => false, data: () => undefined } as any;
+        console.warn("safeGetDoc cache read also failed:", cacheErr);
+
+        let errorStatus: SafeFetchStatus = 'NETWORK_ERROR';
+        if (errCode === 'permission-denied' || errMsg.includes('permission-denied') || errMsg.includes('Missing or insufficient permissions')) {
+          errorStatus = 'PERMISSION_DENIED';
+        }
+
+        return {
+          status: errorStatus,
+          exists: () => false,
+          data: () => undefined,
+          rawDoc: null,
+          error: networkErr,
+          fromCache: false
+        };
       }
     }
   };
@@ -809,13 +924,19 @@ export default function App() {
           setDisplayName(cachedProfile.data().displayName || '');
           setShowOnboarding(false);
         }
-        setStudents(cachedStudents.docs.map(d => d.data() as Student));
-        setClasses(cachedClasses.docs.map(d => d.data() as ClassSession));
-        if (cachedGroups) setGroups(cachedGroups.docs.map(d => d.data() as StudentGroup));
-        if (cachedTx) setTransactions(cachedTx.docs.map(d => d.data() as Transaction));
-        if (cachedHistory) setFinanceHistory(cachedHistory.docs.map(d => d.data() as FinanceHistoryRecord));
-        if (cachedGoals) setGoals(cachedGoals.docs.map(d => d.data() as Goal));
-        if (cachedSalary) setSalarySlips(cachedSalary.docs.map(d => d.data() as SalarySlip));
+        setStudents(cachedStudents.docs.map(d => ({ ...d.data(), id: d.data().id || d.id } as Student)));
+        
+        // Fast Cache Hydration: Chuẩn hóa và lọc buổi học nhóm trùng lặp ngay từ cache để công nợ và số dư đồng nhất ngay khi mở app
+        const rawCachedClasses = cachedClasses.docs.map(d => ({ ...d.data(), id: d.data().id || d.id } as ClassSession));
+        const { sanitizedClasses: cachedSanitizedClasses, duplicateCandidateGroups: cachedCandidateGroups } = filterDuplicateGroupSessions(rawCachedClasses);
+        setClasses(cachedSanitizedClasses);
+        setDuplicateCandidateGroups(cachedCandidateGroups);
+
+        if (cachedGroups) setGroups(cachedGroups.docs.map(d => ({ ...d.data(), id: d.data().id || d.id } as StudentGroup)));
+        if (cachedTx) setTransactions(cachedTx.docs.map(d => ({ ...d.data(), id: d.data().id || d.id } as Transaction)));
+        if (cachedHistory) setFinanceHistory(cachedHistory.docs.map(d => ({ ...d.data(), id: d.data().id || d.id } as FinanceHistoryRecord)));
+        if (cachedGoals) setGoals(cachedGoals.docs.map(d => ({ ...d.data(), id: d.data().id || d.id } as Goal)));
+        if (cachedSalary) setSalarySlips(cachedSalary.docs.map(d => ({ ...d.data(), id: d.data().id || d.id } as SalarySlip)));
         if (cachedSettings && cachedSettings.exists()) {
           setInitialBalance(cachedSettings.data().initialBalance || { cash: 0, banking: 0 });
         }
@@ -847,16 +968,51 @@ export default function App() {
       ]);
       console.log('Successfully fetched all data snaps');
       
-      if (profileSnap.exists()) {
-        setDisplayName(profileSnap.data().displayName || '');
-        setShowOnboarding(false);
+      // Safety check: Detect any fetch failures
+      const allSnaps = [studentsSnap, classesSnap, groupsSnap, transactionsSnap, historySnap, goalsSnap, salarySlipsSnap];
+      const hasPermissionDenied = allSnaps.some(s => s.status === 'PERMISSION_DENIED') || settingsSnap.status === 'PERMISSION_DENIED' || profileSnap.status === 'PERMISSION_DENIED';
+      const hasNetworkError = allSnaps.some(s => s.status === 'NETWORK_ERROR') || settingsSnap.status === 'NETWORK_ERROR' || profileSnap.status === 'NETWORK_ERROR';
+      const isAnyFromCacheOnly = allSnaps.some(s => s.status === 'CACHE_FALLBACK') || settingsSnap.status === 'CACHE_FALLBACK' || profileSnap.status === 'CACHE_FALLBACK';
+
+      if (hasPermissionDenied) {
+        console.warn("Firestore fetch encountered PERMISSION_DENIED. Aborting state overwrite & migrations.");
+        setDataSyncNotice({
+          type: 'permission_denied',
+          message: 'Quyền truy cập Firestore bị từ chối hoặc phiên đăng nhập đã hết hạn. Dữ liệu của bạn được bảo vệ an toàn.'
+        });
+        toast.error('Không thể tải dữ liệu: Quyền truy cập bị từ chối.');
+        return;
+      }
+
+      if (hasNetworkError && studentsSnap.docs.length === 0 && classesSnap.docs.length === 0 && transactionsSnap.docs.length === 0) {
+        console.warn("Firestore fetch encountered NETWORK_ERROR without cached docs. Preserving local state.");
+        setDataSyncNotice({
+          type: 'network_offline',
+          message: 'Không thể kết nối máy chủ Firestore và không tìm thấy bản ghi ngoại tuyến. Vui lòng kiểm tra đường truyền.'
+        });
+        toast.error('Lỗi kết nối máy chủ. Dữ liệu không bị xóa hoặc ghi đè.');
+        return;
+      }
+
+      if (isAnyFromCacheOnly) {
+        setDataSyncNotice({
+          type: 'cache_only',
+          message: 'Đang hiển thị dữ liệu lưu trong bộ nhớ đệm thiết bị (Chế độ ngoại tuyến). Sẽ tự động đồng bộ khi có mạng.'
+        });
       } else {
+        setDataSyncNotice(null);
+      }
+      
+      if (profileSnap.exists()) {
+        setDisplayName(profileSnap.data()?.displayName || '');
+        setShowOnboarding(false);
+      } else if (profileSnap.status === 'SERVER_EMPTY') {
         setShowOnboarding(true);
       }
-      const studentsData = studentsSnap.docs.map(doc => doc.data() as Student);
-      let classesData = classesSnap.docs.map(doc => doc.data() as ClassSession);
+      const studentsData = studentsSnap.docs.map(doc => ({ ...doc.data(), id: doc.data().id || doc.id } as Student));
+      let classesData = classesSnap.docs.map(doc => ({ ...doc.data(), id: doc.data().id || doc.id } as ClassSession));
       const groupsData = groupsSnap.docs.map(doc => {
-        const g = doc.data() as StudentGroup;
+        const g = { ...doc.data(), id: doc.data().id || doc.id } as StudentGroup;
         return {
           ...g,
           studentIds: Array.from(new Set((g.studentIds || []).filter(Boolean)))
@@ -866,35 +1022,15 @@ export default function App() {
       // Resolve chunked quizzes
       classesData = await resolveChunkedQuizzes(classesData, uid, db, getDocs, collection);
 
-      // Auto-healing: Dọn dẹp bất kỳ buổi học nhóm nào bị ghi nhận trùng lặp cho cùng một học viên
-      const seenGroupSessionKeys = new Set<string>();
-      const duplicateClassIds: string[] = [];
-      const sanitizedClassesData: ClassSession[] = [];
-
-      for (const cls of classesData) {
-        if (cls.groupSessionId && cls.studentId && !cls.isPaid) {
-          const sessionKey = `${cls.groupSessionId}_${cls.studentId}`;
-          if (seenGroupSessionKeys.has(sessionKey)) {
-            duplicateClassIds.push(cls.id);
-            continue;
-          }
-          seenGroupSessionKeys.add(sessionKey);
-        }
-        sanitizedClassesData.push(cls);
+      // [GIAI ĐOẠN 2B.3]: Đồng nhất lọc buổi học nhóm nghi ngờ trùng lặp qua helper dùng chung
+      // Duy trì sanitizedClasses trong bộ nhớ React để bảo toàn 100% tính toán công nợ và số dư
+      // Tuyệt đối không xóa document Firestore thật.
+      const { sanitizedClasses, duplicateCandidateIds, duplicateCandidateGroups: detectedGroups } = filterDuplicateGroupSessions(classesData);
+      if (duplicateCandidateIds.length > 0) {
+        classesData = sanitizedClasses;
+        console.log(`[Safe Duplicate Handling] Identified ${duplicateCandidateIds.length} potential duplicate session(s). Preserving Firestore documents safely without deletion.`);
       }
-
-      if (duplicateClassIds.length > 0) {
-        classesData = sanitizedClassesData;
-        try {
-          const cleanupBatch = writeBatch(db);
-          duplicateClassIds.forEach(dupId => {
-            cleanupBatch.delete(doc(db, `users/${uid}/classes`, dupId));
-          });
-          cleanupBatch.commit().then(() => {
-            toast.info(`Đã tự động dọn dẹp ${duplicateClassIds.length} buổi học nhóm bị ghi nhận trùng, số tiền học phí đã được chuẩn hóa!`);
-          }).catch(err => console.error("Error auto-cleaning duplicate classes:", err));
-        } catch (e) {}
-      }
+      setDuplicateCandidateGroups(detectedGroups);
 
       const transactionsData = transactionsSnap.docs.map(doc => doc.data() as Transaction);
       const historyData = historySnap.docs.map(doc => doc.data() as FinanceHistoryRecord);
@@ -902,149 +1038,41 @@ export default function App() {
       const salarySlipsData = salarySlipsSnap.docs.map(doc => doc.data() as SalarySlip);
       const settingsData = settingsSnap.exists() ? settingsSnap.data() : { initialBalance: { cash: 0, banking: 0 } };
       
-      setStudents(studentsData);
-      setClasses(classesData);
-      setGroups(groupsData);
-      try {
-        localStorage.setItem('tutorflow_groups', JSON.stringify(groupsData));
-      } catch (e) {}
-      setTransactions(transactionsData);
-      setFinanceHistory(historyData);
-      setGoals(goalsData);
-      setSalarySlips(salarySlipsData);
-      setInitialBalance(settingsData.initialBalance || { cash: 0, banking: 0 });
-
-      // Migration logic from localStorage to Firestore
-      try {
-        let madeChanges = false;
-        const batch = writeBatch(db);
-
-        if (studentsData.length === 0) {
-          const localStudents = localStorage.getItem('tutorflow_students');
-          if (localStudents) {
-            const items = JSON.parse(localStudents) as Student[];
-            if (Array.isArray(items) && items.length > 0) {
-              items.forEach(item => {
-                batch.set(doc(db, `users/${uid}/students`, item.id), item);
-              });
-              setStudents(items);
-              madeChanges = true;
-            }
-          }
-        }
-
-        if (classesData.length === 0) {
-          const localClasses = localStorage.getItem('tutorflow_classes');
-          if (localClasses) {
-            const items = JSON.parse(localClasses) as ClassSession[];
-            if (Array.isArray(items) && items.length > 0) {
-              items.forEach(item => {
-                batch.set(doc(db, `users/${uid}/classes`, item.id), item);
-              });
-              setClasses(items);
-              madeChanges = true;
-            }
-          }
-        }
-
-        if (groupsData.length === 0) {
-          const localGroups = localStorage.getItem('tutorflow_groups');
-          if (localGroups) {
-            try {
-              const items = JSON.parse(localGroups) as StudentGroup[];
-              if (Array.isArray(items) && items.length > 0) {
-                items.forEach(item => {
-                  batch.set(doc(db, `users/${uid}/groups`, item.id), item);
-                });
-                setGroups(items);
-                madeChanges = true;
-              }
-            } catch (e) {}
-          }
-        }
-
-        if (historyData.length === 0) {
-          const localHistory = localStorage.getItem('tutorflow_finance_history') || localStorage.getItem('pf_finance_history');
-          if (localHistory) {
-            const items = JSON.parse(localHistory) as FinanceHistoryRecord[];
-            if (Array.isArray(items) && items.length > 0) {
-              items.forEach(item => {
-                batch.set(doc(db, `users/${uid}/financeHistory`, item.id), item);
-              });
-              setFinanceHistory(items);
-              madeChanges = true;
-            }
-          }
-        }
-
-        if (salarySlipsData.length === 0) {
-          const localSlips = localStorage.getItem('tutorflow_salary_slips');
-          if (localSlips) {
-            const items = JSON.parse(localSlips) as SalarySlip[];
-            if (Array.isArray(items) && items.length > 0) {
-              items.forEach(item => {
-                batch.set(doc(db, `users/${uid}/salarySlips`, item.id), item);
-              });
-              setSalarySlips(items);
-              madeChanges = true;
-            }
-          }
-        }
-
-        if (transactionsData.length === 0) {
-          const localTxs = localStorage.getItem('tutorflow_transactions') || localStorage.getItem('pf_transactions') || localStorage.getItem('transactions');
-          if (localTxs) {
-            const txs = JSON.parse(localTxs) as Transaction[];
-            if (Array.isArray(txs) && txs.length > 0) {
-              txs.forEach(tx => {
-                batch.set(doc(db, `users/${uid}/transactions`, tx.id), tx);
-              });
-              setTransactions(txs);
-              madeChanges = true;
-            }
-          }
-        }
-
-        if (goalsData.length === 0) {
-          const localGoals = localStorage.getItem('tutorflow_goals') || localStorage.getItem('pf_goals') || localStorage.getItem('goals');
-          if (localGoals) {
-            const gs = JSON.parse(localGoals) as Goal[];
-            if (Array.isArray(gs) && gs.length > 0) {
-              gs.forEach(g => {
-                batch.set(doc(db, `users/${uid}/goals`, g.id), g);
-              });
-              setGoals(gs);
-              madeChanges = true;
-            }
-          }
-        }
-
-        if (!settingsSnap.exists() || typeof settingsSnap.data().initialBalance === 'number') {
-          const localBalance = localStorage.getItem('tutorflow_initial_balance') || localStorage.getItem('pf_initial_balance') || localStorage.getItem('initial_balance');
-          let balanceVal = 0;
-          if (localBalance) {
-            const num = Number(localBalance);
-            if (!isNaN(num)) balanceVal = num;
-          } else if (settingsSnap.exists() && typeof settingsSnap.data().initialBalance === 'number') {
-            balanceVal = settingsSnap.data().initialBalance;
-          }
-          
-          if (balanceVal !== 0 || !settingsSnap.exists()) {
-            batch.set(doc(db, `users/${uid}/settings/finance`), { 
-              initialBalance: { cash: balanceVal, banking: 0 } 
-            });
-            setInitialBalance({ cash: balanceVal, banking: 0 });
-            madeChanges = true;
-          }
-        }
-
-        if (madeChanges) {
-          await batch.commit();
-          console.log("Successfully migrated local data to Firestore.");
-        }
-      } catch (migrateError) {
-        console.error("Error during migration:", migrateError);
+      // Only update local UI states if we got legitimate data or confirmed empty from server
+      if (studentsSnap.status === 'SERVER_SUCCESS' || studentsSnap.status === 'SERVER_EMPTY' || studentsData.length > 0) {
+        setStudents(studentsData);
       }
+      if (classesSnap.status === 'SERVER_SUCCESS' || classesSnap.status === 'SERVER_EMPTY' || classesData.length > 0) {
+        setClasses(classesData);
+      }
+      if (groupsSnap.status === 'SERVER_SUCCESS' || groupsSnap.status === 'SERVER_EMPTY' || groupsData.length > 0) {
+        setGroups(groupsData);
+        try {
+          localStorage.setItem('tutorflow_groups', JSON.stringify(groupsData));
+        } catch (e) {}
+      }
+      if (transactionsSnap.status === 'SERVER_SUCCESS' || transactionsSnap.status === 'SERVER_EMPTY' || transactionsData.length > 0) {
+        setTransactions(transactionsData);
+      }
+      if (historySnap.status === 'SERVER_SUCCESS' || historySnap.status === 'SERVER_EMPTY' || historyData.length > 0) {
+        setFinanceHistory(historyData);
+      }
+      if (goalsSnap.status === 'SERVER_SUCCESS' || goalsSnap.status === 'SERVER_EMPTY' || goalsData.length > 0) {
+        setGoals(goalsData);
+      }
+      if (salarySlipsSnap.status === 'SERVER_SUCCESS' || salarySlipsSnap.status === 'SERVER_EMPTY' || salarySlipsData.length > 0) {
+        setSalarySlips(salarySlipsData);
+      }
+      if (settingsSnap.status === 'SERVER_SUCCESS' || settingsSnap.status === 'CACHE_FALLBACK') {
+        setInitialBalance(settingsData.initialBalance || { cash: 0, banking: 0 });
+      }
+
+      // [GIAI ĐOẠN 2A - DATA SAFETY]: CHẶN TOÀN BỘ TỰ ĐỘNG MIGRATION KHI MỞ APP
+      // Tự động migration từ localStorage khi mở ứng dụng tiềm ẩn nguy cơ cao ghi đè dữ liệu mới
+      // hoặc phục hồi dữ liệu cũ nếu kết quả đọc mạng không trọn vẹn.
+      // Dữ liệu trong localStorage, IndexedDB và Cache luôn được bảo toàn nguyên vẹn 100%.
+      // Nếu sau này người dùng chủ động muốn nhập dữ liệu cũ từ bộ nhớ máy, chức năng sẽ được xác nhận riêng.
+      console.log("[Data Safety] Automatic background migration from localStorage is safely disabled to protect server data integrity.");
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -2194,6 +2222,56 @@ export default function App() {
         onTouchEnd={handleTouchEnd}
         className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(6.5rem+env(safe-area-inset-top,0px))] sm:pt-[calc(7.5rem+env(safe-area-inset-top,0px))] pb-28 select-text"
       >
+        {dataSyncNotice && (
+          <div className={`mb-6 p-4 rounded-xl border flex items-start justify-between gap-3 text-sm transition-all shadow-sm ${
+            dataSyncNotice.type === 'permission_denied'
+              ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-200'
+              : dataSyncNotice.type === 'network_offline'
+              ? 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200'
+              : 'bg-sky-50 border-sky-200 text-sky-800 dark:bg-sky-950/40 dark:border-sky-800 dark:text-sky-200'
+          }`}>
+            <div className="flex items-center gap-2.5">
+              <span className={`w-2 h-2 rounded-full shrink-0 ${
+                dataSyncNotice.type === 'permission_denied' ? 'bg-rose-500' :
+                dataSyncNotice.type === 'network_offline' ? 'bg-amber-500' : 'bg-sky-500'
+              }`} />
+              <p className="font-medium leading-relaxed">{dataSyncNotice.message}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDataSyncNotice(null)}
+              className="text-xs opacity-60 hover:opacity-100 hover:underline shrink-0 font-semibold px-2 py-1 rounded"
+            >
+              Đóng
+            </button>
+          </div>
+        )}
+
+        {/* Banner kiểm tra các buổi học nghi ngờ trùng lặp (chỉ hiển thị cho giáo viên khi đăng nhập) */}
+        {duplicateCandidateGroups.length > 0 && (
+          <div className="mb-6 p-4 rounded-xl border border-amber-200 bg-amber-50/90 dark:bg-amber-950/40 dark:border-amber-800 text-amber-900 dark:text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm shadow-sm transition-all">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
+              <div>
+                <p className="font-semibold">
+                  Phát hiện {duplicateCandidateGroups.length} nhóm buổi học nghi ngờ trùng lặp ({duplicateCandidateGroups.reduce((a, b) => a + b.hiddenSessions.length, 0)} bản ghi phụ)
+                </p>
+                <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
+                  Dữ liệu gốc được bảo toàn nguyên vẹn trên Cloud Firestore. Bản ghi đầu tiên đang được dùng trong tính toán công nợ.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsDuplicateAuditModalOpen(true)}
+              className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs shadow-sm transition-all shrink-0 self-start sm:self-auto cursor-pointer"
+            >
+              Kiểm tra & Đối chiếu
+            </button>
+          </div>
+        )}
+
         {loadingData ? (
           <div className="py-10">
             <div className="max-w-4xl mx-auto space-y-6">
@@ -2506,7 +2584,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.32.0</span>
+            <span>Version v1.32.7</span>
           </div>
         </footer>
       </main>
@@ -2582,7 +2660,17 @@ export default function App() {
       )}
 
 
-      {/* Global Loading Overlay */}
+      {/* Duplicate Sessions Audit Modal for Teacher */}
+      {isDuplicateAuditModalOpen && (
+        <React.Suspense fallback={null}>
+          <DuplicateSessionsAuditModal
+            isOpen={isDuplicateAuditModalOpen}
+            onClose={() => setIsDuplicateAuditModalOpen(false)}
+            groups={duplicateCandidateGroups}
+            students={students}
+          />
+        </React.Suspense>
+      )}
       {isProcessing && (
         <div id="loading-overlay" className="fixed inset-0 z-[120] flex items-center justify-center bg-sky-900/20 ">
           <div className="flex flex-col items-center bg-white/80 backdrop-blur-xl p-8 rounded-3xl shadow-2xl border border-white/60 ">

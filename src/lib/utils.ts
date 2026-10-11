@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
+import { ClassSession, DuplicateSessionCandidateGroup } from '../types'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -151,5 +152,55 @@ export function downloadBase64File(base64DataUrl: string, fileName: string) {
     link.click();
     document.body.removeChild(link);
   }
+}
+
+/**
+ * Chuẩn hóa và lọc các buổi học nhóm nghi ngờ trùng lặp (cùng groupSessionId, studentId và chưa thanh toán).
+ * - Giữ bản ghi đầu tiên (activeSession) để hiển thị và tính toán công nợ.
+ * - Các bản ghi trùng lặp kế tiếp được chuyển vào hiddenSessions để đối chiếu trong modal kiểm tra.
+ * - Tuyệt đối không xóa bất kỳ document nào trên Cloud Firestore.
+ */
+export function filterDuplicateGroupSessions(classesList: ClassSession[]): {
+  sanitizedClasses: ClassSession[];
+  duplicateCandidateIds: string[];
+  duplicateCandidateGroups: DuplicateSessionCandidateGroup[];
+} {
+  const seenGroupSessionKeys = new Set<string>();
+  const duplicateCandidateIds: string[] = [];
+  const sanitizedClasses: ClassSession[] = [];
+  const duplicateGroupsMap = new Map<string, DuplicateSessionCandidateGroup>();
+
+  for (const cls of classesList) {
+    if (cls.groupSessionId && cls.studentId && !cls.isPaid) {
+      const sessionKey = `${cls.groupSessionId}_${cls.studentId}`;
+      if (seenGroupSessionKeys.has(sessionKey)) {
+        duplicateCandidateIds.push(cls.id);
+        const existingGroup = duplicateGroupsMap.get(sessionKey);
+        if (existingGroup) {
+          existingGroup.hiddenSessions.push(cls);
+        }
+        continue;
+      }
+      seenGroupSessionKeys.add(sessionKey);
+      duplicateGroupsMap.set(sessionKey, {
+        sessionKey,
+        groupSessionId: cls.groupSessionId,
+        studentId: cls.studentId,
+        activeSession: cls,
+        hiddenSessions: []
+      });
+    }
+    sanitizedClasses.push(cls);
+  }
+
+  const candidateGroups = duplicateCandidateIds.length > 0
+    ? Array.from(duplicateGroupsMap.values()).filter(g => g.hiddenSessions.length > 0)
+    : [];
+
+  return {
+    sanitizedClasses: duplicateCandidateIds.length > 0 ? sanitizedClasses : classesList,
+    duplicateCandidateIds,
+    duplicateCandidateGroups: candidateGroups
+  };
 }
 

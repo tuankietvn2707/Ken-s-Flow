@@ -4,7 +4,7 @@ import { SparkleIcon } from './SparkleIcon';
 import { DefaultAvatar } from "./ui/DefaultAvatar";
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { db } from '../firebase';
-import { doc, getDoc, collection, getDocs, query, where, updateDoc, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy } from 'firebase/firestore';
+import { doc, getDoc, collection, getDocs, query, where, updateDoc, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy, runTransaction } from 'firebase/firestore';
 import { Student, ClassSession, PaymentSettings, formatVND, compareClassesDescending } from '../types';
 import { 
   BookOpen, Target, Gem, Shield, Calendar, CalendarCheck, CheckCircle2, XCircle, AlertCircle, TrendingUp, 
@@ -25,6 +25,7 @@ import { type ClassValue, clsx } from "clsx"
 import { toast } from 'sonner';
 import { WaterDropletToastContainer } from './ui/WaterDropletToast';
 import { downloadBase64File, resolveChunkedQuizzes } from '../lib/utils';
+import { downloadUnifiedFile } from '../lib/fileReader';
 import { soundEffects } from '../utils/soundEffects';
 import ClientPortal from './ClientPortal';
 import { DashboardTab } from './student-portal/DashboardTab';
@@ -799,6 +800,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isSavingRef = useRef(false);
+  const originalExistingFileRef = useRef<{ name: string, type: string, size: number, data: string } | null>(null);
+  const originalExistingAudioRef = useRef<{ name: string, size: number, data: string } | null>(null);
+  // GIAI ĐOẠN 2C.2A.3 & 2C.2A.4: Race Condition & Revision Lifecycle Protections (React & Firestore levels)
+  const isSubmittingMapRef = useRef<{ [classId: string]: boolean }>({});
+  const autoSaveEpochMapRef = useRef<{ [classId: string]: number }>({});
+  const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const currentBaseRevisionRef = useRef<{ [classId: string]: number }>({});
+  const pendingAutoSaveMapRef = useRef<{ [classId: string]: boolean }>({});
 
   // Keyboard navigation for active portal tabs (disabled when actively working on homework or quiz)
   useEffect(() => {
@@ -1018,55 +1027,267 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     };
   }, [tutorId, studentId]);
 
-  const handleAutoSaveDraft = async (cls: ClassSession, currentText: string, currentQuizAnswers: any) => {
-    if (isSavingRef.current) return;
-    isSavingRef.current = true;
-    try {
-      const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
-      
-      if (cls.homeworkQuiz && cls.homeworkQuiz.length > 0) {
-        // Quiz auto-save
-        const quizSubmission = {
-          answers: currentQuizAnswers,
-          submittedAt: new Date().toISOString(),
-          score: 'Bản nháp',
-          isDraft: true
-        };
-        
-        await updateDoc(classRef, {
-          studentQuizSubmission: quizSubmission
-        });
-
-        setClasses(prev => prev.map(c => c.id === cls.id ? {
-          ...c,
-          studentQuizSubmission: quizSubmission
-        } : c));
-      } else {
-        // Traditional auto-save
-        const submission = {
-          text: currentText.trim(),
-          submittedAt: new Date().toISOString(),
-          isDraft: true,
-          file: answerFile,
-          audio: answerAudio
-        };
-
-        await updateDoc(classRef, {
-          studentSubmission: submission
-        });
-
-        setClasses(prev => prev.map(c => c.id === cls.id ? {
-          ...c,
-          studentSubmission: submission
-        } : c));
+  const sanitizeForFirestore = (data: any): any => {
+    if (data === undefined) return null;
+    if (data === null || typeof data !== 'object') return data;
+    if (Array.isArray(data)) {
+      return data.map(item => sanitizeForFirestore(item)).filter(item => item !== undefined);
+    }
+    const sanitized: Record<string, any> = {};
+    for (const [key, value] of Object.entries(data)) {
+      if (value !== undefined) {
+        sanitized[key] = sanitizeForFirestore(value);
       }
-      setAutoSaveStatus('saved');
-      setTimeout(() => setAutoSaveStatus('idle'), 3000);
+    }
+    return sanitized;
+  };
+
+  const handleAutoSaveDraft = async (
+    cls: ClassSession,
+    currentText: string,
+    currentQuizAnswers: any,
+    callingEpoch?: number,
+    baseRevision?: number
+  ) => {
+    const classId = cls.id;
+    // 1. React-Level Guards
+    // Tuyệt đối không auto-save nếu buổi học này đang trong tiến trình nộp chính thức
+    if (isSubmittingMapRef.current[classId]) {
+      return;
+    }
+    // Epoch guard: nếu epoch đã thay đổi (người dùng chuyển bài hoặc vừa bấm nộp), hủy callback
+    if (callingEpoch !== undefined && autoSaveEpochMapRef.current[classId] !== callingEpoch) {
+      return;
+    }
+    if (isSavingRef.current) {
+      pendingAutoSaveMapRef.current[classId] = true;
+      return;
+    }
+    isSavingRef.current = true;
+
+    try {
+      const classRef = doc(db, `users/${tutorId}/classes`, classId);
+      const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
+
+      // Xác định expectedRevision dựa trên baseRevision truyền vào hoặc ref đã ghi nhận
+      const expectedRevision = baseRevision !== undefined 
+        ? baseRevision 
+        : (currentBaseRevisionRef.current[classId] ?? (
+            isQuiz 
+              ? (cls.studentQuizSubmission?.revision ?? 0) 
+              : (cls.studentSubmission?.revision ?? 0)
+          ));
+
+      let transactionResult: {
+        status: 'saved' | 'aborted_already_submitted' | 'aborted_not_found' | 'aborted_revision_conflict' | 'skipped_audio_too_large';
+        updatedData?: any;
+        newRevision?: number;
+      } = { status: 'saved' };
+
+      // 2. Firestore-Level Protection (runTransaction)
+      // Sử dụng transaction nguyên tử để đọc document buổi học hiện tại từ server trước khi ghi
+      await runTransaction(db, async (transaction) => {
+        const classSnap = await transaction.get(classRef);
+        if (!classSnap.exists()) {
+          transactionResult = { status: 'aborted_not_found' };
+          return;
+        }
+
+        const serverData = classSnap.data() as ClassSession;
+
+        if (isQuiz) {
+          const serverQuiz = serverData.studentQuizSubmission;
+          // Quy tắc H: Kiểm tra bài nộp legacy và official
+          // Nếu isDraft === false hoặc (submittedAt và isDraft !== true) -> Đã nộp chính thức!
+          const isQuizOfficiallySubmitted = !!(
+            serverQuiz &&
+            (serverQuiz.isDraft === false || (serverQuiz.submittedAt && serverQuiz.isDraft !== true))
+          );
+
+          if (isQuizOfficiallySubmitted) {
+            transactionResult = { status: 'aborted_already_submitted' };
+            return; // Dừng transaction, không ghi đè bản nháp lên bài chính thức
+          }
+
+          // GIAI ĐOẠN 2C.2A.4: Kiểm tra Submission Revision
+          const currentServerRevision = typeof serverQuiz?.revision === 'number' && serverQuiz.revision >= 0
+            ? serverQuiz.revision
+            : 0;
+
+          if (currentServerRevision !== expectedRevision) {
+            // Revision mismatch! Một auto-save mới hơn, hoặc nộp/rút bài đã commit trên máy chủ
+            transactionResult = { status: 'aborted_revision_conflict' };
+            return;
+          }
+
+          const nextRevision = currentServerRevision + 1;
+
+          const safeAnswers = Object.fromEntries(
+            Object.entries(currentQuizAnswers || {}).filter(([_, v]) => v !== undefined)
+          );
+
+          const mergedQuizSubmission = {
+            ...(serverQuiz || {}),
+            answers: safeAnswers,
+            submittedAt: new Date().toISOString(),
+            score: 'Bản nháp',
+            isDraft: true,
+            revision: nextRevision
+          };
+
+          transaction.update(classRef, {
+            studentQuizSubmission: sanitizeForFirestore(mergedQuizSubmission)
+          });
+          transactionResult = { status: 'saved', updatedData: mergedQuizSubmission, newRevision: nextRevision };
+        } else {
+          const serverSub = serverData.studentSubmission;
+          // Quy tắc H: Kiểm tra bài nộp legacy và official
+          const isSubOfficiallySubmitted = !!(
+            serverSub &&
+            (serverSub.isDraft === false || (serverSub.submittedAt && serverSub.isDraft !== true))
+          );
+
+          if (isSubOfficiallySubmitted) {
+            transactionResult = { status: 'aborted_already_submitted' };
+            return; // Dừng transaction, bảo toàn 100% bài chính thức
+          }
+
+          // GIAI ĐOẠN 2C.2A.4: Kiểm tra Submission Revision
+          const currentServerRevision = typeof serverSub?.revision === 'number' && serverSub.revision >= 0
+            ? serverSub.revision
+            : 0;
+
+          if (currentServerRevision !== expectedRevision) {
+            // Revision mismatch! Một auto-save mới hơn, hoặc nộp/rút bài đã commit trên máy chủ
+            transactionResult = { status: 'aborted_revision_conflict' };
+            return;
+          }
+
+          const nextRevision = currentServerRevision + 1;
+
+          const MAX_SAFE_AUDIO_BASE64_LENGTH = 650000;
+          const isAudioTooLarge = !!(answerAudio && answerAudio.data && answerAudio.data.length > MAX_SAFE_AUDIO_BASE64_LENGTH);
+
+          // Quy tắc J: Ưu tiên file và audio đọc hợp lệ trong transaction (serverSub)
+          const serverFile = serverSub?.file || null;
+          const localStoredFile = originalExistingFileRef.current;
+          let safeFileToSave: any = serverFile || localStoredFile || null;
+
+          if (answerFile) {
+            if ((serverFile && answerFile.name === serverFile.name && answerFile.size === serverFile.size) ||
+                (localStoredFile && answerFile.name === localStoredFile.name && answerFile.size === localStoredFile.size)) {
+              safeFileToSave = serverFile || localStoredFile;
+            } else if (answerFile.data === 'chunked') {
+              safeFileToSave = serverFile || answerFile;
+            } else if (!answerFile.data?.startsWith('data:')) {
+              safeFileToSave = serverFile || answerFile;
+            } else {
+              // File mới dạng Base64 -> Giữ file đã lưu an toàn từ server, không lưu inline Base64 mới vào doc
+              safeFileToSave = serverFile || localStoredFile;
+            }
+          }
+
+          // Quy tắc J: Ưu tiên audio đọc từ server nếu audio mới bị quá giới hạn
+          const serverAudio = serverSub?.audio || null;
+          const localStoredAudio = originalExistingAudioRef.current;
+          let safeAudioToSave: any = null;
+
+          if (isAudioTooLarge) {
+            safeAudioToSave = serverAudio || localStoredAudio || null;
+          } else if (answerAudio) {
+            safeAudioToSave = answerAudio;
+          } else {
+            safeAudioToSave = null;
+          }
+
+          // Quy tắc I & K: Không xóa trường khác ngoài payload cần cập nhật
+          const mergedSubmission = {
+            ...(serverSub || {}),
+            text: currentText.trim(),
+            submittedAt: new Date().toISOString(),
+            isDraft: true,
+            revision: nextRevision,
+            file: safeFileToSave,
+            audio: safeAudioToSave
+          };
+
+          transaction.update(classRef, {
+            studentSubmission: sanitizeForFirestore(mergedSubmission)
+          });
+          transactionResult = {
+            status: isAudioTooLarge ? 'skipped_audio_too_large' : 'saved',
+            updatedData: mergedSubmission,
+            newRevision: nextRevision
+          };
+        }
+      });
+
+      // Quy tắc G: Side effects (setState, toast) chạy sau khi transaction đã commit
+      // Kiểm tra lại React guard sau transaction
+      if (isSubmittingMapRef.current[classId] ||
+          (callingEpoch !== undefined && autoSaveEpochMapRef.current[classId] !== callingEpoch)) {
+        return;
+      }
+
+      if (transactionResult.status === 'aborted_already_submitted') {
+        // Máy chủ xác nhận bài đã nộp chính thức -> Không hạ cấp state local
+        setAutoSaveStatus('idle');
+        return;
+      }
+
+      if (transactionResult.status === 'aborted_revision_conflict') {
+        // Xung đột phiên bản: Bản nháp này cũ hơn bản nháp hoặc trạng thái trên server
+        // KHÔNG xóa văn bản đang nhập của học sinh, thông báo trạng thái
+        console.warn(`[AutoSave] Revision conflict on class ${classId}: expected revision ${expectedRevision}`);
+        setAutoSaveStatus('error');
+        setFileError('Có sự thay đổi mới hơn trên hệ thống. Dữ liệu văn bản bạn vừa nhập vẫn được giữ nguyên.');
+        return;
+      }
+
+      if (transactionResult.status === 'saved' || transactionResult.status === 'skipped_audio_too_large') {
+        // Cập nhật currentBaseRevisionRef
+        if (transactionResult.newRevision !== undefined) {
+          currentBaseRevisionRef.current[classId] = transactionResult.newRevision;
+        }
+
+        setClasses(prev => prev.map(c => {
+          if (c.id !== classId) return c;
+          if (isQuiz) {
+            return { ...c, studentQuizSubmission: transactionResult.updatedData };
+          } else {
+            return { ...c, studentSubmission: transactionResult.updatedData };
+          }
+        }));
+
+        if (transactionResult.status === 'skipped_audio_too_large') {
+          setAutoSaveStatus('error');
+          setFileError('Bản nháp văn bản đã được cập nhật, nhưng tệp ghi âm chưa thể tự động lưu vì kích thước quá dài (>1-2 phút). Vui lòng thu âm ngắn hơn.');
+        } else {
+          setAutoSaveStatus('saved');
+          setTimeout(() => {
+            setAutoSaveStatus(prev => prev === 'saved' ? 'idle' : prev);
+          }, 3000);
+        }
+      }
     } catch (err) {
-      console.error('Error auto-saving draft:', err);
+      console.error('Error auto-saving draft via transaction:', err);
+      // Quy tắc L: Nếu transaction thất bại khi offline, giữ nội dung đang nhập, không báo "Đã lưu"
       setAutoSaveStatus('error');
     } finally {
       isSavingRef.current = false;
+      // Nếu có thay đổi mới dồn toa trong lúc đang lưu, kích hoạt lại một chu kỳ lưu
+      if (pendingAutoSaveMapRef.current[classId]) {
+        pendingAutoSaveMapRef.current[classId] = false;
+        // Kiểm tra điều kiện trước khi trigger lại
+        if (!isSubmittingMapRef.current[classId] && selectedHomeworkId === classId) {
+          const latestCls = classes.find(c => c.id === classId);
+          if (latestCls) {
+            const currentEpoch = autoSaveEpochMapRef.current[classId] || 0;
+            const latestBaseRev = currentBaseRevisionRef.current[classId];
+            handleAutoSaveDraft(latestCls, answerText, quizAnswers, currentEpoch, latestBaseRev);
+          }
+        }
+      }
     }
   };
 
@@ -1088,8 +1309,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       setAutoSaveStatus('idle');
       return;
     }
-    const cls = classes.find(c => c.id === selectedHomeworkId);
+    const currentClassId = selectedHomeworkId;
+    const cls = classes.find(c => c.id === currentClassId);
     if (!cls) return;
+
+    // React-level check: Không kích hoạt auto-save nếu bài tập đang được submit
+    if (isSubmittingMapRef.current[currentClassId]) {
+      return;
+    }
 
     const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
     if (isQuiz) {
@@ -1102,11 +1329,29 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     if (isQuiz && Object.keys(quizAnswers).length === 0) return;
 
     setAutoSaveStatus('saving');
-    const timer = setTimeout(() => {
-      handleAutoSaveDraft(cls, answerText, quizAnswers);
+
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+    }
+
+    const scheduledEpoch = autoSaveEpochMapRef.current[currentClassId] || 0;
+    const scheduledBaseRev = currentBaseRevisionRef.current[currentClassId];
+
+    autoSaveTimerRef.current = setTimeout(() => {
+      // Re-verify guards before firing callback
+      if (isSubmittingMapRef.current[currentClassId]) return;
+      if (autoSaveEpochMapRef.current[currentClassId] !== scheduledEpoch) return;
+      if (selectedHomeworkId !== currentClassId) return;
+
+      handleAutoSaveDraft(cls, answerText, quizAnswers, scheduledEpoch, scheduledBaseRev);
     }, 2000);
 
-    return () => clearTimeout(timer);
+    return () => {
+      if (autoSaveTimerRef.current) {
+        clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+    };
   }, [answerText, quizAnswers, selectedHomeworkId, answerFile, answerAudio]);
 
   if (loading) {
@@ -1304,103 +1549,66 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && !cls.studentQuizSubmission
   ).length;
 
-  // Download tracking
+  // Download tracking with Unified File Reader (Giai đoạn 2C.2B)
   const handleDownloadHomework = async (cls: ClassSession) => {
     if (!cls.homeworkFile) return;
 
     setDownloadingFileId(cls.id);
     setDownloadProgress(0);
+    const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
 
-    if (cls.homeworkFile.data === 'chunked') {
-      const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
-      let progress = 0;
-      let interval: any = null;
-      interval = setInterval(() => {
-        progress += Math.floor(Math.random() * 15) + 5;
-        if (progress > 95) progress = 95;
-        setDownloadProgress(progress);
-        toast.loading(`Đang tải tệp về: ${progress}%`, { id: toastId });
-      }, 150);
+    try {
+      const result = await downloadUnifiedFile(
+        db,
+        tutorId,
+        cls.id,
+        cls.homeworkFile,
+        'chunks',
+        (percent) => {
+          setDownloadProgress(percent);
+          toast.loading(`Đang tải tệp về: ${percent}%`, { id: toastId });
+        }
+      );
 
-      try {
-        const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/chunks`);
-        const snapshot = await getDocs(chunksRef);
-        if (interval) clearInterval(interval);
-        
-        setDownloadProgress(98);
-        toast.loading(`Đang xử lý tệp: 98%`, { id: toastId });
-        
-        let sortedChunks = snapshot.docs.map(d => d.data());
-        sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
-        
-        const fullBase64 = sortedChunks.map(c => c.data).join('');
-        
-        setDownloadProgress(100);
-        downloadBase64File(fullBase64, cls.homeworkFile.name);
-        
-        toast.dismiss(toastId);
-        toast.success('Tải tệp xuống thành công!');
-      } catch (error) {
-        if (interval) clearInterval(interval);
-        console.error("Error downloading chunked file:", error);
-        toast.dismiss(toastId);
-        toast.error('Lỗi khi tải tệp. Vui lòng thử lại.');
-      } finally {
-        if (interval) clearInterval(interval);
-        setTimeout(() => {
-          setDownloadingFileId(null);
-          setDownloadProgress(0);
-        }, 500);
+      toast.dismiss(toastId);
+      if (result.success) {
+        if (result.warning) {
+          toast.success('Tải tệp xuống thành công!');
+          console.warn('[UnifiedFileReader]', result.warning);
+        } else {
+          toast.success('Tải tệp xuống thành công!');
+        }
+      } else {
+        toast.error(result.error?.message || 'Lỗi khi tải tệp.');
       }
-    } else {
-      const toastId = toast.loading('Đang chuẩn bị tải tệp về...');
-      
-      try {
-        downloadBase64File(cls.homeworkFile!.data, cls.homeworkFile!.name);
-        toast.dismiss(toastId);
-        toast.success('Tải tệp xuống thành công!');
-      } catch (error) {
-        console.error("Error doing direct download:", error);
-        toast.dismiss(toastId);
-        toast.error('Lỗi khi tải tệp.');
-      } finally {
+    } catch (error) {
+      console.error("Error downloading homework file via UnifiedFileReader:", error);
+      toast.dismiss(toastId);
+      toast.error('Lỗi khi tải tệp. Vui lòng thử lại.');
+    } finally {
+      setTimeout(() => {
         setDownloadingFileId(null);
         setDownloadProgress(0);
-      }
+      }, 500);
     }
   };
 
-  // Answer File Upload Handler
-  const handleFileChange = (file: File) => {
-    setFileError('');
-    
-    // Limit file size to 50MB due to Firestore document limits
-    const MAX_SIZE = 50 * 1024 * 1024;
-    if (file.size > MAX_SIZE) {
-      setFileError('File vượt quá giới hạn 50MB. Vui lòng tải lên file nhỏ hơn.');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setAnswerFile({
-          name: file.name,
-          type: file.type,
-          size: file.size,
-          data: reader.result
-        });
-      } else {
-        setFileError('Đọc file thất bại. Vui lòng thử lại.');
-      }
-    };
-    reader.onerror = () => {
-      setFileError('Đọc file thất bại. Vui lòng thử lại.');
-    };
-    reader.readAsDataURL(file);
+  // Answer File Upload Handler (Giai đoạn 2C.2A.1)
+  const handleFileChange = (_file: File) => {
+    // Ngăn chặn nạp file mới vào state và tạm dừng chức năng để bảo vệ tuyệt đối các chunk cũ
+    setFileError('Chức năng tải lên tệp mới đang tạm dừng để nâng cấp hệ thống lưu trữ đa phiên bản an toàn (Versioned Storage). Quý học viên vui lòng trình bày lời giải qua ô văn bản hoặc ghi âm trực tiếp.');
+    toast.error('Chức năng tải tệp mới đang tạm dừng để nâng cấp bảo vệ dữ liệu.');
   };
 
   const handleSelectHomeworkForSubmission = (cls: ClassSession, type: 'file' | 'quiz') => {
+    // Clear any pending auto-save timer when selecting homework
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    // Advance epoch so previous pending auto-saves for this or other classes cannot fire
+    autoSaveEpochMapRef.current[cls.id] = (autoSaveEpochMapRef.current[cls.id] || 0) + 1;
+
     setSelectedHomeworkId(cls.id);
     setActiveHomeworkFormType(type);
     if (type === 'quiz' && cls.homeworkQuiz) {
@@ -1416,10 +1624,24 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         }
       });
       setQuizAnswers(initial);
+      originalExistingFileRef.current = null;
+      originalExistingAudioRef.current = null;
+      // Khởi tạo baseRevision cho chu kỳ làm quiz (mặc định 0 nếu legacy)
+      currentBaseRevisionRef.current[cls.id] = typeof cls.studentQuizSubmission?.revision === 'number' && cls.studentQuizSubmission.revision >= 0
+        ? cls.studentQuizSubmission.revision
+        : 0;
     } else {
       setAnswerText(cls.studentSubmission?.text || '');
-      setAnswerFile(cls.studentSubmission?.file || null);
-      setAnswerAudio(cls.studentSubmission?.audio || null);
+      const existingFile = cls.studentSubmission?.file || null;
+      originalExistingFileRef.current = existingFile;
+      setAnswerFile(existingFile);
+      const existingAudio = cls.studentSubmission?.audio || null;
+      originalExistingAudioRef.current = existingAudio;
+      setAnswerAudio(existingAudio);
+      // Khởi tạo baseRevision cho chu kỳ làm bài tự luận (mặc định 0 nếu legacy)
+      currentBaseRevisionRef.current[cls.id] = typeof cls.studentSubmission?.revision === 'number' && cls.studentSubmission.revision >= 0
+        ? cls.studentSubmission.revision
+        : 0;
     }
     setFileError('');
   };
@@ -1446,155 +1668,176 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     }
   };
 
-  const sanitizeForFirestore = (data: any): any => {
-    if (data === undefined) return null;
-    if (data === null || typeof data !== 'object') return data;
-    if (Array.isArray(data)) {
-      return data.map(item => sanitizeForFirestore(item)).filter(item => item !== undefined);
-    }
-    const sanitized: Record<string, any> = {};
-    for (const [key, value] of Object.entries(data)) {
-      if (value !== undefined) {
-        sanitized[key] = sanitizeForFirestore(value);
-      }
-    }
-    return sanitized;
-  };
-
   const handleSubmitAnswer = async (cls: ClassSession, isDraft: boolean = false) => {
-    if (!isDraft && !answerText.trim() && !answerFile && !answerAudio) {
+    const existingStoredFile = originalExistingFileRef.current || cls.studentSubmission?.file || null;
+    const hasExistingFile = !!existingStoredFile;
+    if (!isDraft && !answerText.trim() && !answerFile && !answerAudio && !hasExistingFile) {
       setFileError('Vui lòng điền câu trả lời, ghi âm hoặc đính kèm file bài làm.');
       return;
     }
 
+    // SAFETY GUARD 1 (Giai đoạn 2C.2A.2 - Legacy File Submission Compatibility):
+    const isExistingFileMatch = !!(
+      answerFile &&
+      existingStoredFile &&
+      answerFile.name === existingStoredFile.name &&
+      answerFile.size === existingStoredFile.size &&
+      (
+        answerFile.data === existingStoredFile.data ||
+        answerFile.type === existingStoredFile.type
+      )
+    );
+
+    const isNewFileUpload = !!(
+      answerFile &&
+      !isExistingFileMatch &&
+      (
+        (answerFile.data && answerFile.data.startsWith('data:')) ||
+        (answerFile as any).isNewUpload === true
+      )
+    );
+
+    if (isNewFileUpload) {
+      setFileError('Chức năng tải lên tệp mới đang tạm dừng để nâng cấp bảo vệ dữ liệu (Giai đoạn 2C.2A.2). Vui lòng gửi bài làm bằng văn bản hoặc ghi âm trực tiếp.');
+      toast.error('Chức năng đính kèm tệp mới đang tạm dừng để nâng cấp an toàn. Dữ liệu chưa lưu được giữ nguyên.');
+      return;
+    }
+
+    // SAFETY GUARD 2 (2C.2A.1 & 2C.2A.2): Giới hạn kích thước Base64 âm thanh
+    const MAX_SAFE_AUDIO_BASE64_LENGTH = 650000;
+    if (answerAudio && answerAudio.data && answerAudio.data.length > MAX_SAFE_AUDIO_BASE64_LENGTH) {
+      setFileError('Bản ghi âm vượt quá giới hạn an toàn của hệ thống (tối đa ~1-2 phút). Vui lòng thu âm ngắn hơn hoặc trình bày bằng văn bản để đảm bảo không mất dữ liệu.');
+      toast.error('Bản ghi âm quá lớn. Vui lòng ghi âm ngắn hơn.');
+      return;
+    }
+
+    // GIAI ĐOẠN 2C.2A.3: React-level race condition protection
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    isSubmittingMapRef.current[cls.id] = true;
+    autoSaveEpochMapRef.current[cls.id] = (autoSaveEpochMapRef.current[cls.id] || 0) + 1;
+
     setSubmittingAnswer(true);
+    setFileError('');
+
     try {
       const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
-      
-      const submission: any = {
-        text: answerText.trim(),
-        submittedAt: new Date().toISOString(),
-        isDraft: isDraft,
-        audio: answerAudio || null
-      };
-      
-      let toastId: any = null;
-      if (answerFile) {
-        if (answerFile.data && answerFile.data.startsWith('data:')) {
-          const dataStr = answerFile.data;
-          
-          // Large chunk size (800KB) reduces total writes while staying safely within 1MB limit
-          const chunkSize = 800000;
-          const totalChunks = Math.ceil(dataStr.length / chunkSize);
-          
-          toastId = toast.loading(`Bắt đầu xử lý tải lên... (0/${totalChunks} phần)`);
-          setUploadProgress(0);
-          
-          // Clear previous chunks if any
-          try {
-            const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/studentChunks`);
-            const snapshot = await getDocs(chunksRef);
-            if (!snapshot.empty) {
-              const batch = writeBatch(db);
-              snapshot.docs.forEach(d => batch.delete(d.ref));
-              await batch.commit();
-            }
-          } catch (e) {
-            console.warn("Could not clear previous student chunks:", e);
-          }
+      let committedSubmission: any = null;
 
-          const CHUNKS_PER_BATCH = 1;
-          const tasks = [];
-          for (let i = 0; i < totalChunks; i++) {
-            tasks.push({ index: i, data: dataStr.slice(i * chunkSize, (i + 1) * chunkSize) });
-          }
-
-          for (let i = 0; i < tasks.length; i += CHUNKS_PER_BATCH) {
-            const batchTasks = tasks.slice(i, i + CHUNKS_PER_BATCH);
-            const batch = writeBatch(db);
-            
-            batchTasks.forEach(task => {
-              const docRef = doc(db, `users/${tutorId}/classes/${cls.id}/studentChunks`, `chunk_${task.index}`);
-              batch.set(docRef, {
-                chunkIndex: task.index,
-                data: task.data
-              });
-            });
-            
-            await batch.commit();
-            
-            const processedChunks = Math.min(tasks.length, i + batchTasks.length);
-            const progress = Math.min(100, Math.round((processedChunks / totalChunks) * 100));
-            toast.loading(`Đang tải lên... ${progress}% (${processedChunks}/${totalChunks} phần)`, { id: toastId });
-          // 150ms pause to allow Firestore client outbound write stream buffers to drain
-          if (i + CHUNKS_PER_BATCH < tasks.length) {
-            await new Promise(resolve => setTimeout(resolve, 150));
-          }
-            setUploadProgress(progress);
-
-
-          }
-
-          submission.file = { ...answerFile, data: 'chunked' };
-        } else {
-          submission.file = answerFile;
+      // GIAI ĐOẠN 2C.2A.3: Firestore-level Atomic Transaction
+      // Đọc trạng thái máy chủ mới nhất và cập nhật nguyên tử, triệt tiêu mọi khả năng race condition với auto-save
+      await runTransaction(db, async (transaction) => {
+        const classSnap = await transaction.get(classRef);
+        if (!classSnap.exists()) {
+          throw new Error('Buổi học không tồn tại trên hệ thống.');
         }
-      } else {
-        // Clear previous chunks if file was removed
-        try {
-          const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/studentChunks`);
-          const snapshot = await getDocs(chunksRef);
-          if (!snapshot.empty) {
-            const batch = writeBatch(db);
-            snapshot.docs.forEach(d => batch.delete(d.ref));
-            await batch.commit();
+
+        const serverData = classSnap.data() as ClassSession;
+        const serverSub = serverData.studentSubmission;
+
+        // Ưu tiên đọc file và audio hợp lệ từ server
+        const serverFile = serverSub?.file || null;
+        const localStoredFile = originalExistingFileRef.current;
+        let preservedFile: any = null;
+
+        if (answerFile) {
+          if (isExistingFileMatch) {
+            preservedFile = serverFile || localStoredFile || answerFile;
+          } else if (answerFile.data === 'chunked') {
+            preservedFile = serverFile || answerFile;
+          } else if (localStoredFile && answerFile.name === localStoredFile.name) {
+            preservedFile = serverFile || localStoredFile;
+          } else if (serverFile && answerFile.name === serverFile.name) {
+            preservedFile = serverFile;
+          } else {
+            preservedFile = answerFile;
           }
-        } catch (e) {}
+        } else if (serverFile || localStoredFile) {
+          preservedFile = serverFile || localStoredFile;
+        }
+
+        const safeAudio = answerAudio || null;
+
+        // GIAI ĐOẠN 2C.2A.4: Submission Revision Increment
+        const currentServerRev = typeof serverSub?.revision === 'number' && serverSub.revision >= 0
+          ? serverSub.revision
+          : 0;
+        const nextRev = currentServerRev + 1;
+
+        committedSubmission = {
+          ...(serverSub || {}),
+          text: answerText.trim(),
+          submittedAt: new Date().toISOString(),
+          isDraft: isDraft,
+          revision: nextRev,
+          file: preservedFile,
+          audio: safeAudio
+        };
+
+        transaction.update(classRef, {
+          studentSubmission: sanitizeForFirestore(committedSubmission)
+        });
+      });
+
+      // GIAI ĐOẠN 2C.2A.4: Cập nhật baseRevision ref theo revision vừa commit
+      if (committedSubmission?.revision !== undefined) {
+        currentBaseRevisionRef.current[cls.id] = committedSubmission.revision;
       }
 
-      await updateDoc(classRef, {
-        studentSubmission: sanitizeForFirestore(submission)
-      });
-      
-      if (toastId) toast.dismiss(toastId);
+      // Transaction commit thành công! Thực hiện các side effects
+      await createTutorNotification(cls, isDraft ? 'homework_draft' : 'homework_submit', !!committedSubmission?.file);
 
-      // Send notification to tutor
-      await createTutorNotification(cls, isDraft ? 'homework_draft' : 'homework_submit', !!answerFile);
-
-      // Update local state
+      // Cập nhật local state
       setClasses(prev => prev.map(c => c.id === cls.id ? {
         ...c,
-        studentSubmission: submission
+        studentSubmission: committedSubmission
       } : c));
 
+      // Reset form biểu mẫu khi thành công
+      originalExistingFileRef.current = null;
+      originalExistingAudioRef.current = null;
       setSelectedHomeworkId(null);
       setActiveHomeworkFormType(null);
       setAnswerText('');
       setAnswerFile(null);
       setAnswerAudio(null);
+      setAutoSaveStatus('idle');
       toast.success(isDraft ? 'Đã lưu bản nháp thành công!' : 'Đã nộp bài thành công!');
     } catch (err: any) {
-      console.error('Error submitting answer:', err);
+      console.error('Error submitting answer via transaction:', err);
+      // Khi nộp thất bại: GIỮ NGUYÊN BIỂU MẪU và cho phép học sinh thử lại
+      isSubmittingMapRef.current[cls.id] = false;
       let errMsg = err?.message || '';
       if (!errMsg && typeof err === 'object') {
         try { errMsg = JSON.stringify(err); } catch(e) {}
       }
-      setFileError('Có lỗi xảy ra khi xử lý: ' + (errMsg || 'Vui lòng thử lại.'));
+      setFileError('Có lỗi xảy ra khi nộp bài: ' + (errMsg || 'Vui lòng thử lại. Dữ liệu bài làm của bạn vẫn được giữ nguyên.'));
+      toast.error('Nộp bài không thành công. Bài làm của bạn chưa bị mất, vui lòng thử lại.');
     } finally {
       setSubmittingAnswer(false);
+      isSubmittingMapRef.current[cls.id] = false;
       setUploadProgress(null);
     }
   };
 
   const handleSubmitQuiz = async (cls: ClassSession, isDraft: boolean = false) => {
     if (!cls.homeworkQuiz) return;
-    
+
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    isSubmittingMapRef.current[cls.id] = true;
+    autoSaveEpochMapRef.current[cls.id] = (autoSaveEpochMapRef.current[cls.id] || 0) + 1;
+
     setSubmittingAnswer(true);
     setFileError('');
+
     try {
       const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
-      
-      // Clean up undefined values which cause Firestore errors
+
       const safeAnswers = Object.fromEntries(
         Object.entries(quizAnswers).filter(([_, v]) => v !== undefined)
       );
@@ -1659,10 +1902,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           }
         });
 
-        const totalCount = cls.homeworkQuiz.length;
         let scoreStr = '';
         let commentStr = '';
-        
+
         if (gradableCount > 0) {
           scoreStr = `${correctCount}/${gradableCount}`;
           commentStr = hasEssay
@@ -1688,19 +1930,46 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         };
       }
 
-      const updateData: any = {
-        studentQuizSubmission: quizSubmission
-      };
-      if (autoFeedback) {
-        updateData.teacherFeedback = autoFeedback;
+      // GIAI ĐOẠN 2C.2A.3 & 2C.2A.4: Firestore-level Atomic Transaction cho Quiz
+      let committedQuizSub: any = null;
+      await runTransaction(db, async (transaction) => {
+        const classSnap = await transaction.get(classRef);
+        if (!classSnap.exists()) {
+          throw new Error('Buổi học không tồn tại trên hệ thống.');
+        }
+
+        const serverData = classSnap.data() as ClassSession;
+        const serverQuiz = serverData.studentQuizSubmission;
+
+        const currentServerRev = typeof serverQuiz?.revision === 'number' && serverQuiz.revision >= 0
+          ? serverQuiz.revision
+          : 0;
+        const nextRev = currentServerRev + 1;
+
+        committedQuizSub = {
+          ...(serverQuiz || {}),
+          ...quizSubmission,
+          revision: nextRev
+        };
+
+        const updateData: any = {
+          studentQuizSubmission: sanitizeForFirestore(committedQuizSub)
+        };
+        if (autoFeedback) {
+          updateData.teacherFeedback = sanitizeForFirestore(autoFeedback);
+        }
+
+        transaction.update(classRef, updateData);
+      });
+
+      // GIAI ĐOẠN 2C.2A.4: Cập nhật baseRevision ref theo revision vừa commit
+      if (committedQuizSub?.revision !== undefined) {
+        currentBaseRevisionRef.current[cls.id] = committedQuizSub.revision;
       }
 
-      await updateDoc(classRef, sanitizeForFirestore(updateData));
-
-      // Send notification to tutor
+      // Side-effects sau khi transaction thành công
       await createTutorNotification(cls, isDraft ? 'homework_draft' : 'homework_submit');
 
-      // Update local state
       setClasses(prev => prev.map(c => c.id === cls.id ? {
         ...c,
         studentQuizSubmission: quizSubmission,
@@ -1709,50 +1978,102 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
       setSelectedHomeworkId(null);
       setActiveHomeworkFormType(null);
+      setAutoSaveStatus('idle');
       toast.success(isDraft ? 'Đã lưu bản nháp thành công!' : 'Đã nộp bài thành công!');
     } catch (err: any) {
-      console.error('Error submitting quiz answers:', err);
-      setFileError('Có lỗi xảy ra khi xử lý: ' + (err?.message || 'Vui lòng thử lại. Có thể do kích thước file ghi âm quá lớn.'));
+      console.error('Error submitting quiz answers via transaction:', err);
+      isSubmittingMapRef.current[cls.id] = false;
+      setFileError('Có lỗi xảy ra khi xử lý: ' + (err?.message || 'Vui lòng thử lại. Dữ liệu trắc nghiệm của bạn vẫn được giữ nguyên.'));
+      toast.error('Nộp bài trắc nghiệm không thành công. Vui lòng thử lại.');
     } finally {
       setSubmittingAnswer(false);
+      isSubmittingMapRef.current[cls.id] = false;
     }
   };
 
   const handleWithdrawSubmission = async (cls: ClassSession, type: 'file' | 'quiz') => {
     try {
       const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
-      if (type === 'quiz' && cls.studentQuizSubmission) {
-        const updatedSubmission = {
-          ...cls.studentQuizSubmission,
-          isDraft: true,
-          score: 'Bản nháp'
-        };
-        await updateDoc(classRef, {
-          studentQuizSubmission: updatedSubmission
-        });
-        setClasses(prev => prev.map(c => c.id === cls.id ? {
-          ...c,
-          studentQuizSubmission: updatedSubmission
-        } : c));
+      if (autoSaveTimerRef.current) {
+        clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      isSubmittingMapRef.current[cls.id] = false;
+      autoSaveEpochMapRef.current[cls.id] = (autoSaveEpochMapRef.current[cls.id] || 0) + 1;
+
+      let updatedCls: ClassSession = cls;
+
+      // GIAI ĐOẠN 2C.2A.4: Sử dụng runTransaction nguyên tử để rút bài và tăng revision
+      await runTransaction(db, async (transaction) => {
+        const classSnap = await transaction.get(classRef);
+        if (!classSnap.exists()) {
+          throw new Error('Buổi học không tồn tại trên hệ thống.');
+        }
+
+        const serverData = classSnap.data() as ClassSession;
+
+        if (type === 'quiz') {
+          const serverQuiz = serverData.studentQuizSubmission;
+          if (!serverQuiz) return;
+
+          const currentRev = typeof serverQuiz.revision === 'number' && serverQuiz.revision >= 0
+            ? serverQuiz.revision
+            : 0;
+          const nextRev = currentRev + 1;
+
+          const updatedQuizSub = {
+            ...serverQuiz,
+            isDraft: true,
+            score: 'Bản nháp',
+            revision: nextRev
+          };
+
+          transaction.update(classRef, {
+            studentQuizSubmission: sanitizeForFirestore(updatedQuizSub)
+          });
+
+          updatedCls = {
+            ...serverData,
+            studentQuizSubmission: updatedQuizSub
+          };
+        } else {
+          const serverSub = serverData.studentSubmission;
+          if (!serverSub) return;
+
+          const currentRev = typeof serverSub.revision === 'number' && serverSub.revision >= 0
+            ? serverSub.revision
+            : 0;
+          const nextRev = currentRev + 1;
+
+          const updatedSub = {
+            ...serverSub,
+            isDraft: true,
+            revision: nextRev
+          };
+
+          transaction.update(classRef, {
+            studentSubmission: sanitizeForFirestore(updatedSub)
+          });
+
+          updatedCls = {
+            ...serverData,
+            studentSubmission: updatedSub
+          };
+        }
+      });
+
+      // Cập nhật local state
+      setClasses(prev => prev.map(c => c.id === cls.id ? updatedCls : c));
+
+      if (type === 'quiz') {
         toast.success('Đã rút lại bài trắc nghiệm! Bạn có thể chỉnh sửa và nộp lại.');
-        handleSelectHomeworkForSubmission(cls, 'quiz');
-      } else if (type === 'file' && cls.studentSubmission) {
-        const updatedSubmission = {
-          ...cls.studentSubmission,
-          isDraft: true
-        };
-        await updateDoc(classRef, {
-          studentSubmission: updatedSubmission
-        });
-        setClasses(prev => prev.map(c => c.id === cls.id ? {
-          ...c,
-          studentSubmission: updatedSubmission
-        } : c));
+        handleSelectHomeworkForSubmission(updatedCls, 'quiz');
+      } else {
         toast.success('Đã rút lại bài nộp tự luận! Bạn có thể chỉnh sửa và nộp lại.');
-        handleSelectHomeworkForSubmission(cls, 'file');
+        handleSelectHomeworkForSubmission(updatedCls, 'file');
       }
     } catch (err: any) {
-      console.error('Error withdrawing submission:', err);
+      console.error('Error withdrawing submission via transaction:', err);
       toast.error('Có lỗi khi rút bài nộp: ' + (err?.message || 'Vui lòng thử lại.'));
     }
   };
@@ -3035,12 +3356,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.32.0</span>
+          <span>Version v1.32.7</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.32.0" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.32.7" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

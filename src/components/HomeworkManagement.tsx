@@ -5,6 +5,7 @@ import { Volume2, BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paper
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { downloadBase64File, safeAtob, formatFileSize, calculateQuizSize } from '../lib/utils';
+import { downloadUnifiedFile } from '../lib/fileReader';
 import { Button } from './ui/Button';
 import { NumberTicker } from './ui/NumberTicker';
 import RichTextEditor from './ui/RichTextEditor';
@@ -964,60 +965,48 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                       disabled={downloadingFileId !== null}
                       onClick={async () => {
                         if (!selectedClass.homeworkFile) return;
-                        if (selectedClass.homeworkFile.data === 'chunked') {
-                          const tutorId = auth.currentUser?.uid;
-                          if (!tutorId) {
-                            toast.error('Không tìm thấy thông tin gia sư.');
-                            return;
-                          }
-                          setDownloadingFileId('homework_file');
-                          setDownloadProgress(0);
-                          const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
-                          let progress = 0;
-                          let interval: any = null;
-                          interval = setInterval(() => {
-                            progress += Math.floor(Math.random() * 15) + 5;
-                            if (progress > 95) progress = 95;
-                            setDownloadProgress(progress);
-                            toast.loading(`Đang tải tệp về: ${progress}%`, { id: toastId });
-                          }, 150);
+                        const tutorId = auth.currentUser?.uid;
+                        if (!tutorId) {
+                          toast.error('Không tìm thấy thông tin gia sư.');
+                          return;
+                        }
+                        setDownloadingFileId('homework_file');
+                        setDownloadProgress(0);
+                        const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
 
-                          try {
-                            const chunksRef = collection(db, `users/${tutorId}/classes/${selectedClass.id}/chunks`);
-                            const snapshot = await getDocs(chunksRef);
-                            if (interval) clearInterval(interval);
-                            
-                            setDownloadProgress(98);
-                            toast.loading(`Đang xử lý tệp: 98%`, { id: toastId });
-                            
-                            let sortedChunks = snapshot.docs.map(d => d.data());
-                            sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
-                            const fullBase64 = sortedChunks.map(c => c.data).join('');
-                            
-                            setDownloadProgress(100);
-                            downloadBase64File(fullBase64, selectedClass.homeworkFile.name);
-                            
-                            toast.dismiss(toastId);
-                            toast.success('Tải tệp xuống thành công!');
-                          } catch (error) {
-                            if (interval) clearInterval(interval);
-                            console.error("Error downloading chunks:", error);
-                            toast.dismiss(toastId);
-                            toast.error('Lỗi khi tải tệp.');
-                          } finally {
-                            if (interval) clearInterval(interval);
-                            setTimeout(() => {
-                              setDownloadingFileId(null);
-                              setDownloadProgress(0);
-                            }, 500);
+                        try {
+                          const result = await downloadUnifiedFile(
+                            db,
+                            tutorId,
+                            selectedClass.id,
+                            selectedClass.homeworkFile,
+                            'chunks',
+                            (percent) => {
+                              setDownloadProgress(percent);
+                              toast.loading(`Đang tải tệp về: ${percent}%`, { id: toastId });
+                            }
+                          );
+
+                          toast.dismiss(toastId);
+                          if (result.success) {
+                            if (result.warning) {
+                              toast.success('Tải tệp xuống thành công!');
+                              console.warn('[UnifiedFileReader]', result.warning);
+                            } else {
+                              toast.success('Tải tệp xuống thành công!');
+                            }
+                          } else {
+                            toast.error(result.error?.message || 'Lỗi khi tải tệp.');
                           }
-                        } else {
-                          try {
-                            downloadBase64File(selectedClass.homeworkFile.data, selectedClass.homeworkFile.name);
-                          } catch (error) {
-                            console.error("Error downloading file:", error);
-                            toast.error('Lỗi khi tải tệp.');
-                          }
+                        } catch (error) {
+                          console.error("Error downloading file via UnifiedFileReader:", error);
+                          toast.dismiss(toastId);
+                          toast.error('Lỗi khi tải tệp.');
+                        } finally {
+                          setTimeout(() => {
+                            setDownloadingFileId(null);
+                            setDownloadProgress(0);
+                          }, 500);
                         }
                       }}
                       className={`px-3.5 py-1.5 text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer relative overflow-hidden ${
@@ -1900,64 +1889,48 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                                   disabled={downloadingFileId !== null}
                                   onClick={async () => {
                                     if (selectedClass.studentSubmission?.file) {
-                                      if (selectedClass.studentSubmission.file.data === 'chunked') {
-                                        const tutorId = auth.currentUser?.uid;
-                                        if (!tutorId) {
-                                          toast.error('Không tìm thấy thông tin gia sư.');
-                                          return;
-                                        }
-                                        setDownloadingFileId('student_file');
-                                        setDownloadProgress(0);
-                                        const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
-                                        let progress = 0;
-                                        let interval: any = null;
-                                        interval = setInterval(() => {
-                                          progress += Math.floor(Math.random() * 15) + 5;
-                                          if (progress > 95) progress = 95;
-                                          setDownloadProgress(progress);
-                                          toast.loading(`Đang tải tệp về: ${progress}%`, { id: toastId });
-                                        }, 150);
+                                      const tutorId = auth.currentUser?.uid;
+                                      if (!tutorId) {
+                                        toast.error('Không tìm thấy thông tin gia sư.');
+                                        return;
+                                      }
+                                      setDownloadingFileId('student_file');
+                                      setDownloadProgress(0);
+                                      const toastId = toast.loading('Đang chuẩn bị tải tệp về: 0%');
 
-                                        try {
-                                          const chunksRef = collection(db, `users/${tutorId}/classes/${selectedClass.id}/studentChunks`);
-                                          const snapshot = await getDocs(chunksRef);
-                                          if (interval) clearInterval(interval);
-                                          
-                                          setDownloadProgress(98);
-                                          toast.loading(`Đang xử lý tệp: 98%`, { id: toastId });
-                                          
-                                          let sortedChunks = snapshot.docs.map(d => d.data());
-                                          sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
-                                          
-                                          const fullBase64 = sortedChunks.map(c => c.data).join('');
-                                          
-                                          setDownloadProgress(100);
-                                          downloadBase64File(fullBase64, selectedClass.studentSubmission.file.name);
-                                          
-                                          toast.dismiss(toastId);
-                                          toast.success('Tải tệp xuống thành công!');
-                                        } catch (error) {
-                                          if (interval) clearInterval(interval);
-                                          console.error("Error downloading chunks:", error);
-                                          toast.dismiss(toastId);
-                                          toast.error('Lỗi khi tải tệp. Vui lòng thử lại.');
-                                        } finally {
-                                          if (interval) clearInterval(interval);
-                                          setTimeout(() => {
-                                            setDownloadingFileId(null);
-                                            setDownloadProgress(0);
-                                          }, 500);
+                                      try {
+                                        const result = await downloadUnifiedFile(
+                                          db,
+                                          tutorId,
+                                          selectedClass.id,
+                                          selectedClass.studentSubmission.file,
+                                          'studentChunks',
+                                          (percent) => {
+                                            setDownloadProgress(percent);
+                                            toast.loading(`Đang tải tệp về: ${percent}%`, { id: toastId });
+                                          }
+                                        );
+
+                                        toast.dismiss(toastId);
+                                        if (result.success) {
+                                          if (result.warning) {
+                                            toast.success('Tải bài nộp thành công!');
+                                            console.warn('[UnifiedFileReader]', result.warning);
+                                          } else {
+                                            toast.success('Tải bài nộp thành công!');
+                                          }
+                                        } else {
+                                          toast.error(result.error?.message || 'Lỗi khi tải bài nộp.');
                                         }
-                                      } else {
-                                        try {
-                                          downloadBase64File(
-                                            selectedClass.studentSubmission.file.data,
-                                            selectedClass.studentSubmission.file.name
-                                          );
-                                        } catch (error) {
-                                          console.error("Error downloading student submission file:", error);
-                                          toast.error("Lỗi khi tải bài nộp.");
-                                        }
+                                      } catch (error) {
+                                        console.error("Error downloading student submission via UnifiedFileReader:", error);
+                                        toast.dismiss(toastId);
+                                        toast.error('Lỗi khi tải bài nộp.');
+                                      } finally {
+                                        setTimeout(() => {
+                                          setDownloadingFileId(null);
+                                          setDownloadProgress(0);
+                                        }, 500);
                                       }
                                     }
                                   }}
