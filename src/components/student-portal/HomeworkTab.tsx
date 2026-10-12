@@ -9,7 +9,6 @@ import { AudioRecorder } from './AudioRecorder';
 import { DuolingoQuiz } from './DuolingoQuiz';
 import { Button } from '../ui/Button';
 import RichTextEditor from '../ui/RichTextEditor';
-import { toast } from 'sonner';
 
 interface HomeworkTabProps {
   homeworkSessions: ClassSession[];
@@ -1052,15 +1051,10 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                         <div className="space-y-1.5 text-left">
                           <label className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
                             <Mic className="w-3.5 h-3.5 text-sky-500" />
-                            Ghi âm lời giải trực tiếp (Tối đa ~1-2 phút)
+                            Ghi âm lời giải trực tiếp (Tùy chọn)
                           </label>
                           <AudioRecorder
                             onAudioSave={(base64Data) => {
-                              if (base64Data.length > 650000) {
-                                setFileError('Bản ghi âm vượt quá giới hạn an toàn của hệ thống (tối đa ~1-2 phút). Vui lòng thu âm ngắn hơn hoặc dùng văn bản.');
-                              } else {
-                                setFileError('');
-                              }
                               setAnswerAudio({
                                 name: `ghi_am_${Date.now()}.webm`,
                                 size: Math.round(base64Data.length * 0.75),
@@ -1070,7 +1064,6 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                             savedAudioBase64={answerAudio?.data || ''}
                             onClearAudio={() => {
                               setAnswerAudio(null);
-                              setFileError('');
                             }}
                           />
                         </div>
@@ -1079,19 +1072,8 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                         <div className="space-y-2 text-left">
                           <label className="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
                             <Paperclip className="w-3.5 h-3.5 text-slate-400" />
-                            Tệp đính kèm lời giải
+                            Tệp đính kèm lời giải (Word, PDF, ảnh, zip... Max 50MB)
                           </label>
-
-                          {/* Thông báo nâng cấp bảo vệ dữ liệu 2C.2A.1 */}
-                          <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl text-amber-800 text-xs flex items-start gap-2.5">
-                            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                            <div className="space-y-0.5">
-                              <p className="font-bold text-amber-900">Tính năng tải lên tệp mới đang tạm dừng để nâng cấp bảo vệ dữ liệu</p>
-                              <p className="text-[11px] text-amber-700 leading-relaxed">
-                                Hệ thống đang nâng cấp cơ chế lưu trữ đa phiên bản (Versioned Storage) an toàn tuyệt đối. Tạm thời không nhận tệp đính kèm mới để tránh ghi đè dữ liệu cũ. Quý học viên vui lòng trình bày lời giải qua ô văn bản hoặc ghi âm trực tiếp. Tệp đã nộp từ trước vẫn được bảo toàn nguyên vẹn.
-                              </p>
-                            </div>
-                          </div>
 
                           {!answerFile ? (
                             <motion.div
@@ -1162,19 +1144,15 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                                   </div>
                                   <div className="flex flex-col min-w-0 text-left">
                                     <span className="text-xs font-black text-slate-800 truncate text-left">{answerFile.name}</span>
-                                    <span className="text-[10px] font-bold text-emerald-600 text-left">
-                                      {(answerFile.size / 1024).toFixed(1)} KB • Tệp đã nộp (Được bảo toàn nguyên vẹn)
+                                    <span className="text-[10px] font-bold text-slate-400 text-left">
+                                      {(answerFile.size / 1024).toFixed(1)} KB • Sẵn sàng nộp bài
                                     </span>
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      setAnswerFile(null);
-                                      toast.info('Đã ẩn tệp khỏi khung soạn thảo. Tệp gốc đã nộp trên hệ thống vẫn được lưu trữ an toàn.');
-                                    }}
-                                    title="Gỡ khỏi khung nộp bài (tệp cũ đã lưu trên hệ thống vẫn được bảo toàn nguyên vẹn)"
+                                    onClick={() => setAnswerFile(null)}
                                     className="text-slate-400 hover:text-rose-500 hover:bg-rose-50 p-2 rounded-xl transition-all cursor-pointer border-none bg-transparent"
                                   >
                                     <X className="w-4 h-4" />
