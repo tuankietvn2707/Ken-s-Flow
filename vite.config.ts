@@ -18,7 +18,7 @@ export default defineConfig(({mode}) => {
       VitePWA({
         disable: hasSingleQuote,
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg'],
+        includeAssets: ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'favicon.png', 'favicon-32x32.png', 'icon.svg'],
         workbox: {
           inlineWorkboxRuntime: true,
           maximumFileSizeToCacheInBytes: 4000000,
@@ -27,20 +27,37 @@ export default defineConfig(({mode}) => {
           name: 'TutorFlow',
           short_name: 'TutorFlow',
           description: 'A professional management tool for modern tutors.',
-          theme_color: '#ffffff',
-          background_color: '#ffffff',
+          theme_color: '#1e1b4b',
+          background_color: '#0f172a',
           display: 'standalone',
           icons: [
             {
-              src: 'icon.svg',
+              src: '/icon-192.png',
               sizes: '192x192',
-              type: 'image/svg+xml'
+              type: 'image/png',
+              purpose: 'any'
             },
             {
-              src: 'icon.svg',
+              src: '/icon-512.png',
               sizes: '512x512',
-              type: 'image/svg+xml',
-              purpose: 'any maskable'
+              type: 'image/png',
+              purpose: 'any'
+            },
+            {
+              src: '/icon-maskable.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable'
+            },
+            {
+              src: '/apple-touch-icon.png',
+              sizes: '180x180',
+              type: 'image/png'
+            },
+            {
+              src: '/icon.svg',
+              sizes: '512x512',
+              type: 'image/svg+xml'
             }
           ]
         }

@@ -26,6 +26,7 @@
     "noEmit": true
   },
   "exclude": [
-    "dist"
+    "dist",
+    "security-poc"
   ]
 }

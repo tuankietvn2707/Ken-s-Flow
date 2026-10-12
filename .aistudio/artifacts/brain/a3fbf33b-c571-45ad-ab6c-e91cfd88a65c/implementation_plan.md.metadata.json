@@ -1,0 +1,6 @@
+{
+  "summary": "Cập nhật kế hoạch: Giữ nguyên 100% logo chính thức hiện tại của TutorFlow (public/icon.svg), chuyển đổi chính xác sang các tệp ảnh PNG nhị phân đạt chuẩn Apple Touch Icon (180x180 px) và Web App Manifest để iOS Safari hiển thị đúng logo trên màn hình chính iPhone thay vì chữ T mặc định.",
+  "updatedAt": "2026-10-12T16:13:03.381332162Z",
+  "requestFeedback": true,
+  "userFacing": true
+}
