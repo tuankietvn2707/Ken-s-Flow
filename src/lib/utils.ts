@@ -75,7 +75,8 @@ export async function resolveChunkedQuizzes(
     chunkedClasses.map(async (cls) => {
       try {
         const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/quizChunks`);
-        const chunkSnap = await getDocs(chunksRef);
+        const fetchTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Quiz chunks timeout')), 2500));
+        const chunkSnap = await Promise.race([getDocs(chunksRef), fetchTimeout]) as any;
         if (!chunkSnap.empty) {
           let sortedChunks = chunkSnap.docs.map((d: any) => d.data());
           sortedChunks.sort((a: any, b: any) => a.chunkIndex - b.chunkIndex);
@@ -83,8 +84,8 @@ export async function resolveChunkedQuizzes(
           cls.homeworkQuiz = JSON.parse(fullQuizString);
         }
       } catch (e) {
-        console.error("Failed to load chunked quiz for class", cls.id, e);
-        cls.homeworkQuiz = [];
+        console.warn("Could not load chunked quiz within timeout for class", cls.id, e);
+        // Retain current homeworkQuiz stub if timed out rather than clearing
       }
     })
   );

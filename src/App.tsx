@@ -114,15 +114,70 @@ export const getTabFromPathname = (pathname: string): string => {
 
 const tabOrder = ['dashboard', 'students', 'classes', 'homework', 'booking', 'finances', 'salary', 'personal_finance'];
 
+// Bộ đệm cực nhanh (Fast Local Cache) giúp tải layout và dữ liệu tức thì (< 16ms), không bị kẹt màn hình trắng / skeleton
+export const FAST_CACHE_KEYS = {
+  students: (uid: string) => `tf_cache_${uid}_students`,
+  classes: (uid: string) => `tf_cache_${uid}_classes`,
+  groups: (uid: string) => `tf_cache_${uid}_groups`,
+  transactions: (uid: string) => `tf_cache_${uid}_transactions`,
+  financeHistory: (uid: string) => `tf_cache_${uid}_history`,
+  goals: (uid: string) => `tf_cache_${uid}_goals`,
+  salarySlips: (uid: string) => `tf_cache_${uid}_salary`,
+  settings: (uid: string) => `tf_cache_${uid}_settings`,
+  profile: (uid: string) => `tf_cache_${uid}_profile`,
+  lastUid: 'tf_last_uid',
+};
+
+export function readFastCache<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeFastCache(key: string, data: any) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+  } catch (e) {
+    // Tránh lỗi QuotaExceeded trên trình duyệt lưu lượng thấp
+  }
+}
+
+const getInitialLastUid = () => {
+  if (typeof window === 'undefined') return '';
+  return localStorage.getItem(FAST_CACHE_KEYS.lastUid) || '';
+};
+
 export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(soundEffects.isEnabled());
   const [isSoundSettingsOpen, setIsSoundSettingsOpen] = useState(false);
+
+  const initialUid = useMemo(() => getInitialLastUid(), []);
+  const initialHasCache = useMemo(() => {
+    if (!initialUid) return false;
+    const s = readFastCache<Student[]>(FAST_CACHE_KEYS.students(initialUid), []);
+    const c = readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(initialUid), []);
+    return s.length > 0 || c.length > 0;
+  }, [initialUid]);
+
   const [user, setUser] = useState<User | null>(null);
-  const [displayName, setDisplayName] = useState<string>('');
+  const [displayName, setDisplayName] = useState<string>(() => {
+    if (initialUid) {
+      const p = readFastCache<{ displayName?: string }>(FAST_CACHE_KEYS.profile(initialUid), {});
+      return p.displayName || '';
+    }
+    return '';
+  });
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [loadingAuth, setLoadingAuth] = useState(true);
-  const [showSplash, setShowSplash] = useState(true);
+  // Nếu đã có cache từ phiên trước, không hiển thị splash chặn tương tác
+  const [showSplash, setShowSplash] = useState(!initialHasCache);
   const [fontLoaded, setFontLoaded] = useState(false);
 
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
@@ -141,8 +196,8 @@ export default function App() {
   useEffect(() => {
     let timer: any = null;
     if (document.fonts && document.fonts.ready) {
-      // Đặt timeout 350ms tối đa để tránh font từ Google Fonts làm treo giao diện
-      timer = setTimeout(() => setFontLoaded(true), 350);
+      // Đặt timeout 200ms tối đa để tránh font từ Google Fonts làm treo giao diện
+      timer = setTimeout(() => setFontLoaded(true), 200);
       document.fonts.ready
         .then(() => {
           if (timer) clearTimeout(timer);
@@ -161,15 +216,15 @@ export default function App() {
   }, []);
   
   useEffect(() => {
-    // Tối ưu hóa: Giảm thời gian chờ tối thiểu của splash xuống 300ms để logo hiển thị mượt mà không gây chậm
+    // Tối ưu hóa: Thời gian tối thiểu splash cực nhanh 100ms
     minTimerRef.current = setTimeout(() => {
       setMinTimeElapsed(true);
-    }, 300);
+    }, 100);
 
-    // Thời gian tối đa giải phóng splash (fallback 1200ms thay vì 4000ms)
+    // Thời gian tối đa giải phóng splash (500ms thay vì 1200ms)
     maxTimerRef.current = setTimeout(() => {
       setShowSplash(false);
-    }, 1200);
+    }, 500);
 
     return () => {
       if (minTimerRef.current) clearTimeout(minTimerRef.current);
@@ -183,14 +238,14 @@ export default function App() {
     }
   }, [fontLoaded, loadingAuth, minTimeElapsed]);
   
-  const [students, setStudents] = useState<Student[]>([]);
-  const [classes, setClasses] = useState<ClassSession[]>([]);
-  const [groups, setGroups] = useState<StudentGroup[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [financeHistory, setFinanceHistory] = useState<FinanceHistoryRecord[]>([]);
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [salarySlips, setSalarySlips] = useState<SalarySlip[]>([]);
-  const [initialBalance, setInitialBalance] = useState<{ cash: number; banking: number }>({ cash: 0, banking: 0 });
+  const [students, setStudents] = useState<Student[]>(() => initialUid ? readFastCache<Student[]>(FAST_CACHE_KEYS.students(initialUid), []) : []);
+  const [classes, setClasses] = useState<ClassSession[]>(() => initialUid ? readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(initialUid), []) : []);
+  const [groups, setGroups] = useState<StudentGroup[]>(() => initialUid ? readFastCache<StudentGroup[]>(FAST_CACHE_KEYS.groups(initialUid), []) : []);
+  const [transactions, setTransactions] = useState<Transaction[]>(() => initialUid ? readFastCache<Transaction[]>(FAST_CACHE_KEYS.transactions(initialUid), []) : []);
+  const [financeHistory, setFinanceHistory] = useState<FinanceHistoryRecord[]>(() => initialUid ? readFastCache<FinanceHistoryRecord[]>(FAST_CACHE_KEYS.financeHistory(initialUid), []) : []);
+  const [goals, setGoals] = useState<Goal[]>(() => initialUid ? readFastCache<Goal[]>(FAST_CACHE_KEYS.goals(initialUid), []) : []);
+  const [salarySlips, setSalarySlips] = useState<SalarySlip[]>(() => initialUid ? readFastCache<SalarySlip[]>(FAST_CACHE_KEYS.salarySlips(initialUid), []) : []);
+  const [initialBalance, setInitialBalance] = useState<{ cash: number; banking: number }>(() => initialUid ? readFastCache(FAST_CACHE_KEYS.settings(initialUid), { cash: 0, banking: 0 }) : { cash: 0, banking: 0 });
   const [notifications, setNotifications] = useState<any[]>([]);
   const notificationsRef = useRef<any[]>([]);
 
@@ -475,24 +530,28 @@ export default function App() {
     themeSettings.christmasMusicTrack, 
     themeSettings.customChristmasMusicData
   ]);
-  const [loadingData, setLoadingData] = useState(false);
+  const [loadingData, setLoadingData] = useState(!initialHasCache);
   const [isProcessing, setIsProcessing] = useState(false);
 
   const showLoading = () => setIsProcessing(true);
   const hideLoading = () => setIsProcessing(false);
 
   useEffect(() => {
-    // Dự phòng 2 giây để tránh ứng dụng bị kẹt màn hình tải vô hạn trên mobile webview/webview cũ
+    // Dự phòng 1.5 giây để tránh ứng dụng bị kẹt màn hình tải vô hạn trên mobile webview/webview cũ
     const authTimeout = setTimeout(() => {
       console.warn("Firebase Auth listener timed out. Forcing loadingAuth to false.");
       setLoadingAuth(false);
-    }, 2000);
+    }, 1500);
 
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       clearTimeout(authTimeout);
       setUser(currentUser);
       if (!currentUser) {
         setCachedAccessToken(null);
+      } else {
+        try {
+          localStorage.setItem(FAST_CACHE_KEYS.lastUid, currentUser.uid);
+        } catch (e) {}
       }
       setLoadingAuth(false);
     }, (error) => {
@@ -508,6 +567,23 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
+      // Nếu bộ nhớ hiện tại chưa có dữ liệu của user này, hydrate tức thì từ fast cache
+      const cachedS = readFastCache<Student[]>(FAST_CACHE_KEYS.students(user.uid), []);
+      const cachedC = readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(user.uid), []);
+      if (cachedS.length > 0 || cachedC.length > 0) {
+        setStudents(cachedS);
+        setClasses(cachedC);
+        setGroups(readFastCache<StudentGroup[]>(FAST_CACHE_KEYS.groups(user.uid), []));
+        setTransactions(readFastCache<Transaction[]>(FAST_CACHE_KEYS.transactions(user.uid), []));
+        setFinanceHistory(readFastCache<FinanceHistoryRecord[]>(FAST_CACHE_KEYS.financeHistory(user.uid), []));
+        setGoals(readFastCache<Goal[]>(FAST_CACHE_KEYS.goals(user.uid), []));
+        setSalarySlips(readFastCache<SalarySlip[]>(FAST_CACHE_KEYS.salarySlips(user.uid), []));
+        setInitialBalance(readFastCache(FAST_CACHE_KEYS.settings(user.uid), { cash: 0, banking: 0 }));
+        const p = readFastCache<{ displayName?: string }>(FAST_CACHE_KEYS.profile(user.uid), {});
+        if (p.displayName) setDisplayName(p.displayName);
+        setLoadingData(false);
+        setShowSplash(false);
+      }
       fetchData(user.uid);
     } else {
       setStudents([]);
@@ -753,9 +829,16 @@ export default function App() {
     }
   };
 
+  const fetchWithTimeout = <T,>(promise: Promise<T>, ms = 3800): Promise<T> => {
+    return Promise.race([
+      promise,
+      new Promise<T>((_, reject) => setTimeout(() => reject(new Error('Network query timeout')), ms))
+    ]);
+  };
+
   const safeGetDocs = async (queryRef: any) => {
     try {
-      return await getDocs(queryRef);
+      return await fetchWithTimeout(getDocs(queryRef), 3800);
     } catch (err: any) {
       try {
         return await getDocsFromCache(queryRef);
@@ -768,7 +851,7 @@ export default function App() {
 
   const safeGetDoc = async (docRef: any) => {
     try {
-      return await getDoc(docRef);
+      return await fetchWithTimeout(getDoc(docRef), 3800);
     } catch (err: any) {
       try {
         return await getDocFromCache(docRef);
@@ -780,6 +863,10 @@ export default function App() {
   };
 
   const fetchData = async (uid: string) => {
+    try {
+      localStorage.setItem(FAST_CACHE_KEYS.lastUid, uid);
+    } catch (e) {}
+
     // 1. FAST PATH: Instant local cache hydration (< 50ms)
     // Renders data on screen immediately while background network query fetches remote updates
     let hasLoadedFromCache = false;
@@ -828,7 +915,7 @@ export default function App() {
       console.log('Cache hydration skipped:', cacheErr);
     }
 
-    if (!hasLoadedFromCache) {
+    if (!hasLoadedFromCache && students.length === 0 && classes.length === 0) {
       setLoadingData(true);
     }
 
@@ -913,6 +1000,25 @@ export default function App() {
       setGoals(goalsData);
       setSalarySlips(salarySlipsData);
       setInitialBalance(settingsData.initialBalance || { cash: 0, banking: 0 });
+
+      // Lưu tức thì toàn bộ dữ liệu vào Fast Cache cho các lần mở app tiếp theo
+      writeFastCache(FAST_CACHE_KEYS.students(uid), studentsData);
+      const sanitizedClasses = classesData.map(c => {
+        if (c.homeworkFile?.data && c.homeworkFile.data.length > 50000) {
+          return { ...c, homeworkFile: { ...c.homeworkFile, data: '' } };
+        }
+        return c;
+      });
+      writeFastCache(FAST_CACHE_KEYS.classes(uid), sanitizedClasses);
+      writeFastCache(FAST_CACHE_KEYS.groups(uid), groupsData);
+      writeFastCache(FAST_CACHE_KEYS.transactions(uid), transactionsData);
+      writeFastCache(FAST_CACHE_KEYS.financeHistory(uid), historyData);
+      writeFastCache(FAST_CACHE_KEYS.goals(uid), goalsData);
+      writeFastCache(FAST_CACHE_KEYS.salarySlips(uid), salarySlipsData);
+      writeFastCache(FAST_CACHE_KEYS.settings(uid), settingsData.initialBalance || { cash: 0, banking: 0 });
+      if (profileSnap.exists()) {
+        writeFastCache(FAST_CACHE_KEYS.profile(uid), profileSnap.data());
+      }
 
       // Migration logic from localStorage to Firestore
       try {
@@ -1049,11 +1155,13 @@ export default function App() {
       console.error("Error fetching data:", error);
     } finally {
       setLoadingData(false);
+      setShowSplash(false);
     }
   };
 
   const handleLogout = async () => {
     try {
+      localStorage.removeItem(FAST_CACHE_KEYS.lastUid);
       await signOut(auth);
       toast.success('Signed out successfully');
     } catch (error) {
@@ -2506,7 +2614,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.32.0</span>
+            <span>Version v1.32.1</span>
           </div>
         </footer>
       </main>

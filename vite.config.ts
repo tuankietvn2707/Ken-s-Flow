@@ -75,6 +75,12 @@ export default defineConfig(({mode}) => {
               if (id.includes('html2canvas') || id.includes('canvas-confetti')) {
                 return 'vendor-canvas';
               }
+              if (id.includes('recharts')) {
+                return 'vendor-charts';
+              }
+              if (id.includes('jspdf')) {
+                return 'vendor-pdf';
+              }
               return 'vendor-common';
             }
           }

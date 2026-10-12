@@ -427,6 +427,14 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
     };
   }, [tutorId, studentId]);
 
+  useEffect(() => {
+    // Dự phòng tối đa 2.5s để giải phóng màn hình loading nếu mạng chậm, hiển thị ngay giao diện sẵn có
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, []);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -1433,7 +1441,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.32.0</span>
+          <span>Version v1.32.1</span>
         </div>
       </footer>
 
@@ -1689,7 +1697,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
           <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.32.0</span>
+            <span>Version v1.32.1</span>
           </div>
         </footer>
 
@@ -1820,7 +1828,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.32.0</span>
+          <span>Version v1.32.1</span>
         </div>
       </footer>
 

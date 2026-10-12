@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, initializeAuth, browserPopupRedirectResolver, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence, GoogleAuthProvider, onAuthStateChanged, User } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, getFirestore } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAnalytics } from 'firebase/analytics';
 // Cấu hình Firebase của bạn
@@ -31,20 +31,17 @@ try {
 
 export const auth = authInstance;
 
-// Khởi tạo Firestore với cấu hình ổn định cao, tương thích tối đa cho iframe, PWA, Safari, Zalo WebView và tránh lỗi race condition
+// Khởi tạo Firestore với bộ nhớ đệm đa tab (persistentMultipleTabManager) giúp tải tức thì, tránh kẹt lock khi mở nhiều tab hoặc F5 tải lại trang
 let firestoreDb;
 try {
   firestoreDb = initializeFirestore(app, {
     localCache: persistentLocalCache({
-      tabManager: persistentSingleTabManager({})
+      tabManager: persistentMultipleTabManager()
     }),
-    experimentalAutoDetectLongPolling: true,
   });
 } catch (error) {
   try {
-    firestoreDb = initializeFirestore(app, {
-      experimentalAutoDetectLongPolling: true,
-    });
+    firestoreDb = initializeFirestore(app, {});
   } catch (innerError) {
     firestoreDb = getFirestore(app);
   }
