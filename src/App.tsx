@@ -9,7 +9,7 @@ import { Student, StudentGroup, ClassSession, Transaction, Goal, FinanceHistoryR
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles, Volume2, VolumeX, CalendarCheck } from 'lucide-react';
 import { soundEffects } from './utils/soundEffects';
 import { auth, db, setCachedAccessToken } from './firebase';
-import { onAuthStateChanged, signOut, User, updatePassword } from 'firebase/auth';
+import { onAuthStateChanged, signOut, User, updatePassword, updateProfile } from 'firebase/auth';
 import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, orderBy, addDoc, getDocsFromCache, getDocFromCache } from 'firebase/firestore';
 import { Toaster, toast } from 'sonner';
 import { WaterDropletToastContainer, triggerSuccessToast } from './components/ui/WaterDropletToast';
@@ -537,11 +537,11 @@ export default function App() {
   const hideLoading = () => setIsProcessing(false);
 
   useEffect(() => {
-    // Dự phòng 1.5 giây để tránh ứng dụng bị kẹt màn hình tải vô hạn trên mobile webview/webview cũ
+    // Dự phòng 6 giây để tránh ứng dụng bị kẹt màn hình tải vô hạn trên mobile webview/webview cũ
     const authTimeout = setTimeout(() => {
       console.warn("Firebase Auth listener timed out. Forcing loadingAuth to false.");
       setLoadingAuth(false);
-    }, 1500);
+    }, 6000);
 
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       clearTimeout(authTimeout);
@@ -552,6 +552,18 @@ export default function App() {
         try {
           localStorage.setItem(FAST_CACHE_KEYS.lastUid, currentUser.uid);
         } catch (e) {}
+        if (currentUser.displayName) {
+          setDisplayName(prev => prev || currentUser.displayName || '');
+          setShowOnboarding(false);
+        }
+        const cachedProf = readFastCache<{ displayName?: string }>(FAST_CACHE_KEYS.profile(currentUser.uid), {});
+        if (cachedProf.displayName) {
+          setDisplayName(prev => prev || cachedProf.displayName || '');
+          setShowOnboarding(false);
+        }
+        if (localStorage.getItem(`tutorflow_onboarded_${currentUser.uid}`) === 'true') {
+          setShowOnboarding(false);
+        }
       }
       setLoadingAuth(false);
     }, (error) => {
@@ -581,6 +593,8 @@ export default function App() {
         setInitialBalance(readFastCache(FAST_CACHE_KEYS.settings(user.uid), { cash: 0, banking: 0 }));
         const p = readFastCache<{ displayName?: string }>(FAST_CACHE_KEYS.profile(user.uid), {});
         if (p.displayName) setDisplayName(p.displayName);
+        setShowOnboarding(false);
+        try { localStorage.setItem(`tutorflow_onboarded_${user.uid}`, 'true'); } catch (e) {}
         setLoadingData(false);
         setShowSplash(false);
       }
@@ -934,12 +948,6 @@ export default function App() {
       ]);
       console.log('Successfully fetched all data snaps');
       
-      if (profileSnap.exists()) {
-        setDisplayName(profileSnap.data().displayName || '');
-        setShowOnboarding(false);
-      } else {
-        setShowOnboarding(true);
-      }
       const studentsData = studentsSnap.docs.map(doc => doc.data() as Student);
       let classesData = classesSnap.docs.map(doc => doc.data() as ClassSession);
       const groupsData = groupsSnap.docs.map(doc => {
@@ -949,6 +957,34 @@ export default function App() {
           studentIds: Array.from(new Set((g.studentIds || []).filter(Boolean)))
         };
       });
+
+      const hasExistingData = studentsData.length > 0 || classesData.length > 0 || groupsData.length > 0 || !transactionsSnap.empty || !historySnap.empty || !goalsSnap.empty || !salarySlipsSnap.empty;
+      const isLocallyOnboarded = localStorage.getItem(`tutorflow_onboarded_${uid}`) === 'true';
+      const hasExistingName = Boolean(displayName || user?.displayName);
+
+      if (profileSnap.exists()) {
+        const profileData = profileSnap.data();
+        const profileName = profileData?.displayName || '';
+        if (profileName) {
+          setDisplayName(profileName);
+        }
+        setShowOnboarding(false);
+        try { localStorage.setItem(`tutorflow_onboarded_${uid}`, 'true'); } catch (e) {}
+      } else if (hasExistingData || hasExistingName || isLocallyOnboarded) {
+        // Tài khoản đã có dữ liệu hoặc đã từng tạo thông tin từ thiết bị khác -> Tuyệt đối KHÔNG hiển thị onboarding
+        setShowOnboarding(false);
+        const fallbackName = displayName || user?.displayName || 'Giáo viên';
+        setDisplayName(fallbackName);
+        try {
+          localStorage.setItem(`tutorflow_onboarded_${uid}`, 'true');
+          writeFastCache(FAST_CACHE_KEYS.profile(uid), { displayName: fallbackName, onboarded: true });
+        } catch (e) {}
+        // Tự động đồng bộ và lưu hồ sơ lên Firestore để các thiết bị khác luôn tìm thấy profileSnap.exists()
+        setDoc(doc(db, `users/${uid}/profile/info`), { displayName: fallbackName, onboarded: true }, { merge: true }).catch(() => {});
+      } else {
+        // Chỉ người dùng thực sự mới (0 học viên, 0 buổi học, 0 giao dịch và chưa có tên) mới cần qua onboarding
+        setShowOnboarding(true);
+      }
       
       // Resolve chunked quizzes
       classesData = await resolveChunkedQuizzes(classesData, uid, db, getDocs, collection);
@@ -1868,9 +1904,16 @@ export default function App() {
   const handleSaveProfile = async (name: string) => {
     if (!user) return;
     try {
-      await setDoc(doc(db, `users/${user.uid}/profile/info`), { displayName: name });
+      await setDoc(doc(db, `users/${user.uid}/profile/info`), { displayName: name, onboarded: true }, { merge: true });
+      if (auth.currentUser && !auth.currentUser.displayName) {
+        updateProfile(auth.currentUser, { displayName: name }).catch(() => {});
+      }
       setDisplayName(name);
       setShowOnboarding(false);
+      try {
+        localStorage.setItem(`tutorflow_onboarded_${user.uid}`, 'true');
+        writeFastCache(FAST_CACHE_KEYS.profile(user.uid), { displayName: name, onboarded: true });
+      } catch (e) {}
     } catch (error) {
       console.error("Error saving profile:", error);
     }
@@ -2614,7 +2657,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.32.2</span>
+            <span>Version v1.32.3</span>
           </div>
         </footer>
       </main>
