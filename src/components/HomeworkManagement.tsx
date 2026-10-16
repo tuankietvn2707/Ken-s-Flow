@@ -3301,7 +3301,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                           topic: assignTopic,
                           isSupplementary: true,
                           isPaid: true,
-                          homeworkQuiz: processedQuiz
+                          homeworkQuiz: processedQuiz,
+                          homeworkFile: assignFile || undefined
                         });
                         
                         if (auth.currentUser) {

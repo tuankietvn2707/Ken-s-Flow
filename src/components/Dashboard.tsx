@@ -256,6 +256,29 @@ const Dashboard: React.FC<DashboardProps> = ({
     return { defaultMonthlyTarget: target, targetProgressPercent: progress };
   }, [tongTienCoTheThu, soTienThanhToan]);
 
+  // 6. Thống kê bài tập về nhà đồng bộ theo thời gian thực (được nộp từ học sinh)
+  const { totalHomeworkAssigned, pendingHomeworkReviewCount } = useMemo(() => {
+    let totalAssigned = 0;
+    let pendingReview = 0;
+
+    classes.forEach(cls => {
+      const hasHw = !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0) || (!!cls.homework && cls.homework.trim().length > 0);
+      if (!hasHw) return;
+      totalAssigned++;
+
+      const isQuizSubmitted = !!cls.studentQuizSubmission && !cls.studentQuizSubmission.isDraft;
+      const isFileSubmitted = !!cls.studentSubmission && !cls.studentSubmission.isDraft;
+      const hasTeacherFeedback = !!cls.teacherFeedback && (!!cls.teacherFeedback.comment || !!cls.teacherFeedback.grade);
+
+      // Bài tập đã được học sinh nộp nhưng giáo viên chưa chấm/nhận xét
+      if ((isQuizSubmitted || isFileSubmitted) && !hasTeacherFeedback) {
+        pendingReview++;
+      }
+    });
+
+    return { totalHomeworkAssigned: totalAssigned, pendingHomeworkReviewCount: pendingReview };
+  }, [classes]);
+
   const getGreeting = useCallback(() => {
     const hour = new Date().getHours();
     const name = displayName || 'there';
@@ -386,6 +409,8 @@ const Dashboard: React.FC<DashboardProps> = ({
             totalMonthlyIncome={totalMonthlyIncome}
             defaultMonthlyTarget={defaultMonthlyTarget}
             targetProgressPercent={targetProgressPercent}
+            totalHomeworkAssigned={totalHomeworkAssigned}
+            pendingHomeworkReviewCount={pendingHomeworkReviewCount}
             setActiveTab={setActiveTab}
             isNationalDayTheme={isNationalDayActive}
             subStyle={currentSubStyle}

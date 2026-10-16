@@ -67,7 +67,22 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [classes, setClasses] = useState<ClassSession[]>(() => {
     try {
       const cached = localStorage.getItem(`tutorflow_cache_classes_${studentId}`);
-      if (cached) return JSON.parse(cached);
+      if (cached) {
+        const parsed = JSON.parse(cached) as ClassSession[];
+        if (Array.isArray(parsed)) {
+          return parsed.map(c => {
+            if (c.homeworkQuiz && c.homeworkQuiz.length === 1 && c.homeworkQuiz[0]?.id === 'chunked_quiz') {
+              try {
+                const qCached = localStorage.getItem(`tf_cache_quiz_${c.id}`);
+                if (qCached) {
+                  return { ...c, homeworkQuiz: JSON.parse(qCached) };
+                }
+              } catch (e) {}
+            }
+            return c;
+          });
+        }
+      }
     } catch {}
     return [];
   });
@@ -1261,7 +1276,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   };
 
   // Homework list
-  const homeworkSessions = classes.filter(cls => (!!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0)) && !cls.isHomeworkDraft);
+  const homeworkSessions = classes.filter(cls => 
+    (!!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0) || (!!cls.homework && cls.homework.trim().length > 0)) && !cls.isHomeworkDraft
+  );
 
   // Filter classes for the main Schedule Table based on scheduleSearch and statusFilter
   const scheduleFilteredClasses = sortedClasses.filter(cls => {
@@ -1428,6 +1445,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       setAnswerText(cls.studentSubmission?.text || '');
       setAnswerFile(cls.studentSubmission?.file || null);
       setAnswerAudio(cls.studentSubmission?.audio || null);
+      setActivePortalTab('homework');
     }
     setFileError('');
   };
@@ -2005,6 +2023,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               bookingConfig={bookingConfig}
               bookingWindow={bookingWindow}
               studentBookedSlots={studentBookedSlots}
+              onStartHomework={handleSelectHomeworkForSubmission}
             />
           </motion.div>
         </div>
@@ -2922,7 +2941,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
       {/* Fullscreen Interactive Quiz Overlay at Root Level to avoid list-item rendering jitters */}
       <AnimatePresence>
-        {activePortalTab === 'homework' && activeHomeworkFormType === 'quiz' && selectedHomeworkId && (
+        {activeHomeworkFormType === 'quiz' && selectedHomeworkId && (
           (() => {
             const activeQuizClass = classes.find(c => c.id === selectedHomeworkId);
             if (!activeQuizClass) return null;
@@ -3043,12 +3062,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.32.3</span>
+          <span>Version v1.32.4</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.32.3" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.32.4" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

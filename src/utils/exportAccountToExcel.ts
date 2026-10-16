@@ -25,7 +25,7 @@ export function exportAccountDataToExcel(params: ExportAccountDataParams): void 
     salarySlips = [],
     goals = [],
     initialBalance = { cash: 0, banking: 0 },
-    appVersion = 'v1.32.3'
+    appVersion = 'v1.32.4'
   } = params;
 
   const now = new Date();

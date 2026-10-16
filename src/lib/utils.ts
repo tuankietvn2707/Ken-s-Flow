@@ -73,19 +73,42 @@ export async function resolveChunkedQuizzes(
 
   await Promise.all(
     chunkedClasses.map(async (cls) => {
+      const cacheKey = `tf_cache_quiz_${cls.id}`;
+      // 1. Thử đọc ngay từ bộ nhớ đệm cục bộ để hiện tức thì không cần đợi mạng
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            cls.homeworkQuiz = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+
       try {
         const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/quizChunks`);
-        const fetchTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Quiz chunks timeout')), 2500));
+        const fetchTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Quiz chunks timeout')), 8000));
         const chunkSnap = await Promise.race([getDocs(chunksRef), fetchTimeout]) as any;
         if (!chunkSnap.empty) {
           let sortedChunks = chunkSnap.docs.map((d: any) => d.data());
           sortedChunks.sort((a: any, b: any) => a.chunkIndex - b.chunkIndex);
           const fullQuizString = sortedChunks.map((c: any) => c.data).join('');
-          cls.homeworkQuiz = JSON.parse(fullQuizString);
+          const resolved = JSON.parse(fullQuizString);
+          cls.homeworkQuiz = resolved;
+          try {
+            localStorage.setItem(cacheKey, fullQuizString);
+          } catch (e) {}
         }
       } catch (e) {
         console.warn("Could not load chunked quiz within timeout for class", cls.id, e);
-        // Retain current homeworkQuiz stub if timed out rather than clearing
+        // Dự phòng đọc lại từ localStorage nếu tải mạng thất bại
+        try {
+          const fallback = localStorage.getItem(cacheKey);
+          if (fallback) {
+            cls.homeworkQuiz = JSON.parse(fallback);
+          }
+        } catch (err) {}
       }
     })
   );

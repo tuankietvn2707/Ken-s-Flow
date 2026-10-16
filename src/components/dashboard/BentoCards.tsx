@@ -1,5 +1,5 @@
 import React from 'react';
-import { Users, Calendar, ArrowUpRight, Banknote, CreditCard, Target, Snowflake, Trees, Gift, Bell } from 'lucide-react';
+import { Users, Calendar, ArrowUpRight, Banknote, CreditCard, Target, Snowflake, Trees, Gift, Bell, BookOpen, CheckCircle2, ArrowRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Student, formatVND } from '../../types';
 import { NumberTicker } from '../ui/NumberTicker';
@@ -64,6 +64,8 @@ interface BentoCardsProps {
   totalMonthlyIncome: number;
   defaultMonthlyTarget: number;
   targetProgressPercent: number;
+  totalHomeworkAssigned?: number;
+  pendingHomeworkReviewCount?: number;
   setActiveTab?: (tab: string) => void;
   subStyle?: NationalDaySubStyle;
   isNationalDayTheme?: boolean;
@@ -80,6 +82,8 @@ function BentoCards({
   totalMonthlyIncome,
   defaultMonthlyTarget,
   targetProgressPercent,
+  totalHomeworkAssigned = 0,
+  pendingHomeworkReviewCount = 0,
   setActiveTab,
   subStyle = 'classic-red',
   isNationalDayTheme = false,
@@ -697,6 +701,89 @@ function BentoCards({
               ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' 
               : 'bg-gradient-to-r from-transparent via-white/60 to-transparent'
         }`}></div>
+      </motion.div>
+
+      {/* Bento Box 6: Real-time Homework & Grading Synchronization */}
+      <motion.div 
+        variants={{ 
+          hidden: { opacity: 0, y: 24, scale: 0.97 }, 
+          visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } 
+        }}
+        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        whileTap={{ scale: 0.985 }}
+        onClick={() => setActiveTab && setActiveTab('homework')}
+        className={`md:col-span-6 bg-white overflow-hidden rounded-[28px] relative group p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 transition-colors duration-300 cursor-pointer ${cardBorderClass}`}
+      >
+        {isChristmasTheme && <SnowCapTopLeft />}
+
+        <div className={`absolute top-0 right-0 w-64 h-64 rounded-full -mr-16 -mt-16 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-2xl ${
+          isChristmasTheme
+            ? 'bg-gradient-to-br from-cyan-200/30 via-sky-200/20 to-transparent'
+            : isNationalDayTheme 
+              ? 'bg-gradient-to-br from-amber-300/30 via-red-200/20 to-transparent' 
+              : 'bg-gradient-to-br from-teal-200/30 via-indigo-200/20 to-transparent'
+        }`}></div>
+
+        <div className="relative z-10 flex items-center gap-4">
+          <div className={`p-4 rounded-2xl shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
+            isChristmasTheme
+              ? 'bg-gradient-to-br from-teal-500 to-sky-600 text-white group-hover:rotate-6 group-hover:scale-110 border-sky-300/60'
+              : isNationalDayTheme
+                ? 'bg-gradient-to-br from-amber-500 to-red-600 text-amber-100 group-hover:rotate-6 group-hover:scale-110 border-amber-300/60'
+                : 'bg-gradient-to-br from-teal-500 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 border-white/20'
+          }`}>
+            <BookOpen className="h-6 w-6 stroke-[2.2]" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className={`text-xs font-black uppercase tracking-widest font-mono transition-colors ${
+                isChristmasTheme ? 'text-teal-700' : isNationalDayTheme ? 'text-red-700' : 'text-teal-600'
+              }`}>
+                HOMEWORK SYNC & GRADING
+              </span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" title="Đồng bộ thời gian thực" />
+            </div>
+            <h4 className="text-base sm:text-lg font-black tracking-tight text-slate-800 mt-0.5 group-hover:text-teal-700 transition-colors">
+              Bài Tập Về Nhà & Chấm Điểm
+            </h4>
+            <p className="text-xs font-medium text-slate-500 mt-0.5">
+              Tự động cập nhật bài tập nộp và trắc nghiệm từ học sinh theo thời gian thực (0% độ trễ)
+            </p>
+          </div>
+        </div>
+
+        <div className="relative z-10 flex items-center gap-3 self-stretch sm:self-auto justify-between sm:justify-end flex-wrap">
+          <div className="flex items-center gap-2">
+            {pendingHomeworkReviewCount > 0 ? (
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black bg-rose-50 text-rose-700 border border-rose-200 shadow-xs animate-bounce">
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                <span>{pendingHomeworkReviewCount} bài nộp chờ chấm</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-xs">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Đã chấm xong tất cả</span>
+              </span>
+            )}
+            <span className="text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-200">
+              {totalHomeworkAssigned} bài đã giao
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className={`px-4 py-2 text-xs font-black rounded-xl transition-all flex items-center gap-1.5 cursor-pointer border shadow-xs ${
+              isChristmasTheme
+                ? 'bg-sky-500 hover:bg-sky-600 text-white border-sky-600'
+                : isNationalDayTheme
+                  ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600'
+                  : 'bg-teal-600 hover:bg-teal-700 text-white border-teal-700'
+            }`}
+          >
+            <span>Quản lý bài tập</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </motion.div>
     </motion.div>
   );

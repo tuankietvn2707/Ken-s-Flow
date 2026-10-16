@@ -5,7 +5,7 @@ import Onboarding from "./components/Onboarding";
 import { TabButton, MobileTabButton } from "./components/ui/TabButton";
 import { DongSign } from "./components/ui/DongSign";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Student, StudentGroup, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip, parseDateSafe } from './types';
+import { Student, StudentGroup, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip, parseDateSafe, compareClassesDescending } from './types';
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles, Volume2, VolumeX, CalendarCheck } from 'lucide-react';
 import { soundEffects } from './utils/soundEffects';
 import { auth, db, setCachedAccessToken } from './firebase';
@@ -629,6 +629,87 @@ export default function App() {
     return () => unsubscribe();
   }, [user]);
 
+  // Đồng bộ thời gian thực cho Lớp học & Bài tập (nhận bài tập học viên nộp, đổi trạng thái tức thì không cần F5)
+  useEffect(() => {
+    if (!user) return;
+    const classesCollection = collection(db, `users/${user.uid}/classes`);
+    const unsubClasses = onSnapshot(classesCollection, async (snapshot) => {
+      try {
+        let incomingClasses = snapshot.docs.map(doc => {
+          const d = doc.data() as ClassSession;
+          return { ...d, id: d.id || doc.id };
+        });
+        
+        if (incomingClasses.length > 0) {
+          incomingClasses.sort(compareClassesDescending);
+          incomingClasses = await resolveChunkedQuizzes(incomingClasses, user.uid, db, getDocs, collection);
+        }
+
+        setClasses(prev => {
+          if (snapshot.empty && prev.length > 0) return prev;
+          // Giữ lại nội dung quiz hoặc file phong phú trong RAM nếu bản tin snapshot có chunk stub
+          const merged = incomingClasses.map(inc => {
+            const existing = prev.find(p => p.id === inc.id);
+            if (existing && existing.homeworkQuiz && existing.homeworkQuiz.length > 1 && inc.homeworkQuiz?.length === 1 && inc.homeworkQuiz[0]?.id === 'chunked_quiz') {
+              return { ...inc, homeworkQuiz: existing.homeworkQuiz };
+            }
+            if (existing && existing.homeworkFile && existing.homeworkFile.data && existing.homeworkFile.data !== 'chunked' && inc.homeworkFile?.data === 'chunked') {
+              return { ...inc, homeworkFile: existing.homeworkFile };
+            }
+            return inc;
+          });
+          const sanitized = merged.map(c => {
+            if (c.homeworkFile?.data && c.homeworkFile.data.length > 50000) {
+              return { ...c, homeworkFile: { ...c.homeworkFile, data: '' } };
+            }
+            return c;
+          });
+          if (sanitized.length > 0) {
+            writeFastCache(FAST_CACHE_KEYS.classes(user.uid), sanitized);
+          }
+          return merged;
+        });
+      } catch (snapshotErr) {
+        console.warn("Real-time classes processing error:", snapshotErr);
+      }
+    }, (err) => {
+      console.warn("Real-time classes snapshot warning:", err);
+    });
+
+    // Đồng bộ thời gian thực cho Học viên & Nhóm học viên
+    const studentsCollection = collection(db, `users/${user.uid}/students`);
+    const unsubStudents = onSnapshot(studentsCollection, (snapshot) => {
+      if (snapshot.empty) return;
+      const incomingStudents = snapshot.docs.map(doc => doc.data() as Student);
+      setStudents(prev => {
+        if (incomingStudents.length === 0 && prev.length > 0) return prev;
+        writeFastCache(FAST_CACHE_KEYS.students(user.uid), incomingStudents);
+        return incomingStudents;
+      });
+    }, (err) => {
+      console.warn("Real-time students snapshot warning:", err);
+    });
+
+    const groupsCollection = collection(db, `users/${user.uid}/groups`);
+    const unsubGroups = onSnapshot(groupsCollection, (snapshot) => {
+      if (snapshot.empty) return;
+      const incomingGroups = snapshot.docs.map(doc => doc.data() as StudentGroup);
+      setGroups(prev => {
+        if (incomingGroups.length === 0 && prev.length > 0) return prev;
+        writeFastCache(FAST_CACHE_KEYS.groups(user.uid), incomingGroups);
+        return incomingGroups;
+      });
+    }, (err) => {
+      console.warn("Real-time groups snapshot warning:", err);
+    });
+
+    return () => {
+      unsubClasses();
+      unsubStudents();
+      unsubGroups();
+    };
+  }, [user]);
+
   const sendImmediateExpenseReminder = async () => {
     if (!user) return;
     try {
@@ -843,7 +924,7 @@ export default function App() {
     }
   };
 
-  const fetchWithTimeout = <T,>(promise: Promise<T>, ms = 3800): Promise<T> => {
+  const fetchWithTimeout = <T,>(promise: Promise<T>, ms = 12000): Promise<T> => {
     return Promise.race([
       promise,
       new Promise<T>((_, reject) => setTimeout(() => reject(new Error('Network query timeout')), ms))
@@ -852,27 +933,27 @@ export default function App() {
 
   const safeGetDocs = async (queryRef: any) => {
     try {
-      return await fetchWithTimeout(getDocs(queryRef), 3800);
+      return await fetchWithTimeout(getDocs(queryRef), 12000);
     } catch (err: any) {
       try {
-        return await getDocsFromCache(queryRef);
-      } catch (cacheErr) {
-        console.warn("Could not get docs from network or cache, falling back to empty snapshot:", err?.message);
-        return { docs: [], empty: true, size: 0 } as any;
-      }
+        const cacheSnap = await getDocsFromCache(queryRef);
+        if (cacheSnap && !cacheSnap.empty) return cacheSnap;
+      } catch (cacheErr) {}
+      console.warn("Could not get docs from network or cache, falling back to empty snapshot with error flag:", err?.message);
+      return { docs: [], empty: true, size: 0, _isFallbackError: true } as any;
     }
   };
 
   const safeGetDoc = async (docRef: any) => {
     try {
-      return await fetchWithTimeout(getDoc(docRef), 3800);
+      return await fetchWithTimeout(getDoc(docRef), 12000);
     } catch (err: any) {
       try {
-        return await getDocFromCache(docRef);
-      } catch (cacheErr) {
-        console.warn("Could not get doc from network or cache, falling back to empty doc:", err?.message);
-        return { exists: () => false, data: () => undefined } as any;
-      }
+        const cacheSnap = await getDocFromCache(docRef);
+        if (cacheSnap && cacheSnap.exists()) return cacheSnap;
+      } catch (cacheErr) {}
+      console.warn("Could not get doc from network or cache, falling back to empty doc with error flag:", err?.message);
+      return { exists: () => false, data: () => undefined, _isFallbackError: true } as any;
     }
   };
 
@@ -1025,33 +1106,78 @@ export default function App() {
       const salarySlipsData = salarySlipsSnap.docs.map(doc => doc.data() as SalarySlip);
       const settingsData = settingsSnap.exists() ? settingsSnap.data() : { initialBalance: { cash: 0, banking: 0 } };
       
-      setStudents(studentsData);
-      setClasses(classesData);
-      setGroups(groupsData);
-      try {
-        localStorage.setItem('tutorflow_groups', JSON.stringify(groupsData));
-      } catch (e) {}
-      setTransactions(transactionsData);
-      setFinanceHistory(historyData);
-      setGoals(goalsData);
-      setSalarySlips(salarySlipsData);
-      setInitialBalance(settingsData.initialBalance || { cash: 0, banking: 0 });
+      // Bảo vệ dữ liệu: Chỉ cập nhật và ghi đè khi truy vấn thành công thực tế, không ghi đè rỗng khi gặp lỗi timeout mạng
+      const isStudentsErr = (studentsSnap as any)._isFallbackError;
+      const isClassesErr = (classesSnap as any)._isFallbackError;
+      const isGroupsErr = (groupsSnap as any)._isFallbackError;
+      const isTxErr = (transactionsSnap as any)._isFallbackError;
+      const isHistoryErr = (historySnap as any)._isFallbackError;
+      const isGoalsErr = (goalsSnap as any)._isFallbackError;
+      const isSalaryErr = (salarySlipsSnap as any)._isFallbackError;
 
-      // Lưu tức thì toàn bộ dữ liệu vào Fast Cache cho các lần mở app tiếp theo
-      writeFastCache(FAST_CACHE_KEYS.students(uid), studentsData);
-      const sanitizedClasses = classesData.map(c => {
-        if (c.homeworkFile?.data && c.homeworkFile.data.length > 50000) {
-          return { ...c, homeworkFile: { ...c.homeworkFile, data: '' } };
+      if (studentsData.length > 0 || !isStudentsErr) {
+        setStudents(studentsData);
+        if (studentsData.length > 0) {
+          writeFastCache(FAST_CACHE_KEYS.students(uid), studentsData);
         }
-        return c;
-      });
-      writeFastCache(FAST_CACHE_KEYS.classes(uid), sanitizedClasses);
-      writeFastCache(FAST_CACHE_KEYS.groups(uid), groupsData);
-      writeFastCache(FAST_CACHE_KEYS.transactions(uid), transactionsData);
-      writeFastCache(FAST_CACHE_KEYS.financeHistory(uid), historyData);
-      writeFastCache(FAST_CACHE_KEYS.goals(uid), goalsData);
-      writeFastCache(FAST_CACHE_KEYS.salarySlips(uid), salarySlipsData);
-      writeFastCache(FAST_CACHE_KEYS.settings(uid), settingsData.initialBalance || { cash: 0, banking: 0 });
+      }
+
+      if (classesData.length > 0 || !isClassesErr) {
+        setClasses(classesData);
+        if (classesData.length > 0) {
+          const sanitizedClasses = classesData.map(c => {
+            if (c.homeworkFile?.data && c.homeworkFile.data.length > 50000) {
+              return { ...c, homeworkFile: { ...c.homeworkFile, data: '' } };
+            }
+            return c;
+          });
+          writeFastCache(FAST_CACHE_KEYS.classes(uid), sanitizedClasses);
+        }
+      }
+
+      if (groupsData.length > 0 || !isGroupsErr) {
+        setGroups(groupsData);
+        try {
+          localStorage.setItem('tutorflow_groups', JSON.stringify(groupsData));
+        } catch (e) {}
+        if (groupsData.length > 0) {
+          writeFastCache(FAST_CACHE_KEYS.groups(uid), groupsData);
+        }
+      }
+
+      if (transactionsData.length > 0 || !isTxErr) {
+        setTransactions(transactionsData);
+        if (transactionsData.length > 0) {
+          writeFastCache(FAST_CACHE_KEYS.transactions(uid), transactionsData);
+        }
+      }
+
+      if (historyData.length > 0 || !isHistoryErr) {
+        setFinanceHistory(historyData);
+        if (historyData.length > 0) {
+          writeFastCache(FAST_CACHE_KEYS.financeHistory(uid), historyData);
+        }
+      }
+
+      if (goalsData.length > 0 || !isGoalsErr) {
+        setGoals(goalsData);
+        if (goalsData.length > 0) {
+          writeFastCache(FAST_CACHE_KEYS.goals(uid), goalsData);
+        }
+      }
+
+      if (salarySlipsData.length > 0 || !isSalaryErr) {
+        setSalarySlips(salarySlipsData);
+        if (salarySlipsData.length > 0) {
+          writeFastCache(FAST_CACHE_KEYS.salarySlips(uid), salarySlipsData);
+        }
+      }
+
+      if (settingsSnap.exists() || !(settingsSnap as any)._isFallbackError) {
+        setInitialBalance(settingsData.initialBalance || { cash: 0, banking: 0 });
+        writeFastCache(FAST_CACHE_KEYS.settings(uid), settingsData.initialBalance || { cash: 0, banking: 0 });
+      }
+
       if (profileSnap.exists()) {
         writeFastCache(FAST_CACHE_KEYS.profile(uid), profileSnap.data());
       }
@@ -1231,7 +1357,11 @@ export default function App() {
     try {
       const cleanStudent = deepClean(student);
       await setDoc(doc(db, `users/${user.uid}/students`, student.id), cleanStudent);
-      setStudents(prev => [...prev, student]);
+      setStudents(prev => {
+        const next = [...prev, student];
+        writeFastCache(FAST_CACHE_KEYS.students(user.uid), next);
+        return next;
+      });
       toast.success('Student added successfully');
     } catch (error) {
       console.error("Error adding student:", error);
@@ -1244,7 +1374,11 @@ export default function App() {
     try {
       const cleanStudent = deepClean(student);
       await setDoc(doc(db, `users/${user.uid}/students`, student.id), cleanStudent);
-      setStudents(prev => prev.map(s => s.id === student.id ? student : s));
+      setStudents(prev => {
+        const next = prev.map(s => s.id === student.id ? student : s);
+        writeFastCache(FAST_CACHE_KEYS.students(user.uid), next);
+        return next;
+      });
       if (!quiet) {
         toast.success('Student updated successfully');
       }
@@ -1260,7 +1394,11 @@ export default function App() {
     if (!user) return;
     try {
       await deleteDoc(doc(db, `users/${user.uid}/students`, id));
-      setStudents(prev => prev.filter(s => s.id !== id));
+      setStudents(prev => {
+        const next = prev.filter(s => s.id !== id);
+        writeFastCache(FAST_CACHE_KEYS.students(user.uid), next);
+        return next;
+      });
       toast.success('Student deleted');
     } catch (error) {
       console.error("Error deleting student:", error);
@@ -1443,7 +1581,18 @@ export default function App() {
       }
 
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
-      setClasses(prev => [cleanCls, ...prev]);
+      const memoryCls = { ...cleanCls, homeworkQuiz: cls.homeworkQuiz, homeworkFile: cls.homeworkFile };
+      setClasses(prev => {
+        const next = [memoryCls, ...prev];
+        const sanitized = next.map(c => {
+          if (c.homeworkFile?.data && c.homeworkFile.data.length > 50000) {
+            return { ...c, homeworkFile: { ...c.homeworkFile, data: '' } };
+          }
+          return c;
+        });
+        writeFastCache(FAST_CACHE_KEYS.classes(user.uid), sanitized);
+        return next;
+      });
     } catch (error) {
       console.error("Error adding class:", error);
       toast.error('An error occurred while adding class');
@@ -1599,7 +1748,18 @@ export default function App() {
       }
 
       await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
-      setClasses(prev => prev.map(c => c.id === cls.id ? cleanCls : c));
+      const memoryCls = { ...cleanCls, homeworkQuiz: cls.homeworkQuiz, homeworkFile: cls.homeworkFile };
+      setClasses(prev => {
+        const next = prev.map(c => c.id === cls.id ? memoryCls : c);
+        const sanitized = next.map(c => {
+          if (c.homeworkFile?.data && c.homeworkFile.data.length > 50000) {
+            return { ...c, homeworkFile: { ...c.homeworkFile, data: '' } };
+          }
+          return c;
+        });
+        writeFastCache(FAST_CACHE_KEYS.classes(user.uid), sanitized);
+        return next;
+      });
 
       // Trigger student notifications if homework is updated or feedback is added
       if (prevCls) {
@@ -1647,7 +1807,11 @@ export default function App() {
     if (!user) return;
     try {
       await deleteDoc(doc(db, `users/${user.uid}/classes`, id));
-      setClasses(prev => prev.filter(c => c.id !== id));
+      setClasses(prev => {
+        const next = prev.filter(c => c.id !== id);
+        writeFastCache(FAST_CACHE_KEYS.classes(user.uid), next);
+        return next;
+      });
       triggerSuccessToast('Đã xóa buổi học thành công', { title: 'Xóa buổi học' });
     } catch (error) {
       console.error("Error deleting class:", error);
@@ -2657,7 +2821,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.32.3</span>
+            <span>Version v1.32.4</span>
           </div>
         </footer>
       </main>
