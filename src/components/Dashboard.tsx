@@ -497,6 +497,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           classes={classes} 
           updateStudent={updateStudent} 
           isNationalDayTheme={isNationalDayActive}
+          isChristmasTheme={isChristmasActive}
         />
       </div>
     </Profiler>

@@ -1843,7 +1843,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
           <div className="flex items-center gap-3 tabular-nums">
             <span>© 2026 TutorFlow</span>
             <span aria-hidden="true">·</span>
-            <span className="font-extrabold text-indigo-600">Version v1.32.8</span>
+            <span className="font-extrabold text-indigo-600">Version v1.32.9</span>
           </div>
         </div>
       </footer>
