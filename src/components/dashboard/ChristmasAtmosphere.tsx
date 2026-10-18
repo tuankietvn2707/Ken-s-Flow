@@ -20,37 +20,17 @@ export const ChristmasAtmosphere: React.FC<ChristmasAtmosphereProps> = ({
   const isFestiveRed = subStyle === 'festive-red';
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none" aria-hidden="true">
-      {/* 1. Ambient Glow Aura top corners */}
-      <div 
-        className={`absolute -top-32 -left-32 w-96 h-96 rounded-full blur-3xl opacity-30 transition-colors duration-700 ${
-          isSnowBlue
-            ? 'bg-sky-400'
-            : isFestiveRed
-            ? 'bg-rose-500'
-            : 'bg-emerald-500'
-        }`} 
-      />
-      <div 
-        className={`absolute -top-32 -right-32 w-96 h-96 rounded-full blur-3xl opacity-30 transition-colors duration-700 ${
-          isSnowBlue
-            ? 'bg-blue-400'
-            : isFestiveRed
-            ? 'bg-amber-400'
-            : 'bg-teal-400'
-        }`} 
-      />
-      
-      {/* 2. Cozy subtle warm bottom glow */}
-      <div 
-        className={`absolute -bottom-40 left-1/2 -translate-x-1/2 w-[700px] h-80 rounded-full blur-3xl opacity-20 pointer-events-none ${
-          isSnowBlue
-            ? 'bg-sky-200'
-            : isFestiveRed
-            ? 'bg-amber-200'
-            : 'bg-emerald-200'
-        }`} 
-      />
+    <div
+      style={{
+        background: isSnowBlue
+          ? 'radial-gradient(circle at 8% 8%, rgba(56, 189, 248, 0.16), transparent 35%), radial-gradient(circle at 92% 8%, rgba(96, 165, 250, 0.16), transparent 35%)'
+          : isFestiveRed
+          ? 'radial-gradient(circle at 8% 8%, rgba(244, 63, 94, 0.15), transparent 35%), radial-gradient(circle at 92% 8%, rgba(251, 191, 36, 0.15), transparent 35%)'
+          : 'radial-gradient(circle at 8% 8%, rgba(16, 185, 129, 0.15), transparent 35%), radial-gradient(circle at 92% 8%, rgba(45, 212, 191, 0.15), transparent 35%)'
+      }}
+      className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none"
+      aria-hidden="true"
+    >
 
       {/* 3. Top Decorative Pine Garland Banner / Corner Swags */}
       {/* Top Left Pine Branch Swag with Baubles */}

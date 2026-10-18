@@ -2233,7 +2233,7 @@ export default function App() {
         <>
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#da251d]">
             <div className="absolute inset-0 flex items-center justify-center">
-              <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-30 animate-pulse will-change-[opacity]" style={{ animationDuration: '4s' }} />
+              <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-25" />
             </div>
           </div>
           {themeSettings.enableFireworks === true && (
@@ -2251,7 +2251,7 @@ export default function App() {
             subStyle={themeSettings.christmasSubStyle || 'forest-pine'} 
           />
           {themeSettings.enableSnowfall !== false && (
-            <Snowfall zIndex={40} density={45} />
+            <Snowfall zIndex={40} density={24} />
           )}
           {themeSettings.enableChristmasMusic !== false && (
             <ChristmasMusicFloatingWidget
@@ -2263,7 +2263,7 @@ export default function App() {
         </React.Suspense>
       )}
 
-      <nav className="bg-white/85  border-b border-slate-200/50 fixed w-full top-0 z-50 shadow-xs transition-all pt-safe">
+      <nav className="bg-white/90 border-b border-slate-200/50 fixed w-full top-0 z-50 shadow-xs transition-all pt-safe">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center h-16 relative w-full">
             <div className="flex-1 flex items-center justify-start">
@@ -2287,7 +2287,7 @@ export default function App() {
               className="flex-shrink-0 hidden sm:flex items-center justify-center pointer-events-auto z-20"
             >
               <div 
-                className="flex items-center bg-white/80 backdrop-blur-md border border-slate-200/50 rounded-full shadow-sm p-1.5 gap-1 lg:gap-1.5 transition-all duration-300"
+                className="flex items-center bg-white/90 border border-slate-200/50 rounded-full shadow-sm p-1.5 gap-1 lg:gap-1.5 transition-all duration-300"
               >
                 {(() => {
                   const tabsList = [
@@ -2357,7 +2357,7 @@ export default function App() {
                 title={soundEnabled ? "Tắt âm thanh" : "Bật âm thanh"}
               >
                 {soundEnabled ? (
-                  <Volume2 className="w-5 h-5 animate-pulse-once" />
+                  <Volume2 className="w-5 h-5" />
                 ) : (
                   <VolumeX className="w-5 h-5" />
                 )}
@@ -2407,7 +2407,7 @@ export default function App() {
       {/* Floating Capsule Dock (Mobile) */}
       <nav 
         aria-label="Teacher Mobile Navigation"
-        className="sm:hidden fixed bottom-[calc(0.85rem+env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 sm:left-4 sm:right-4 max-w-md mx-auto z-50 pointer-events-auto backdrop-blur-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-white/10 shadow-lg shadow-slate-900/5 rounded-full px-2 py-1.5 transition-all"
+        className="sm:hidden fixed bottom-[calc(0.85rem+env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 sm:left-4 sm:right-4 max-w-md mx-auto z-50 pointer-events-auto bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-white/10 shadow-lg shadow-slate-900/5 rounded-full px-2 py-1.5 transition-all"
       >
         <div className="flex items-center justify-between gap-1 w-full py-0.5 px-0.5">
           {(() => {
@@ -2514,158 +2514,89 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div className="relative overflow-hidden w-full grid" style={{ gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateRows: '1fr' }}>
-            {/* Dashboard Tab */}
-            {visitedTabs.has('dashboard') && (
-              <motion.div
-                initial={false}
-                animate={{ 
-                  opacity: activeTab === 'dashboard' ? 1 : 0, 
-                  x: activeTab === 'dashboard' ? 0 : (direction > 0 ? -20 : 20),
-                  display: activeTab === 'dashboard' ? 'block' : 'none' 
-                }}
-                transition={{ 
-                  duration: 0.2, 
-                  ease: [0.25, 1, 0.5, 1],
-                  display: { delay: activeTab === 'dashboard' ? 0 : 0.2 }
-                }}
-                className="w-full [grid-area:1/1/2/2]"
-              >
-                  <Dashboard 
+          <div className="relative w-full">
+            {/* Render ONLY the active tab to eliminate background DOM/CPU/GPU overhead */}
+            {activeTab === 'dashboard' && (
+              <div className="w-full animate-fade-in">
+                <Dashboard 
+                  students={students} 
+                  groups={groups}
+                  classes={classes} 
+                  salarySlips={salarySlips} 
+                  setActiveTab={setActiveTab} 
+                  displayName={displayName} 
+                  addClass={addClass} 
+                  updateStudent={updateStudent}
+                  themeSettings={themeSettings}
+                  setThemeSettings={setThemeSettings}
+                  onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                />
+              </div>
+            )}
+
+            {activeTab === 'students' && (
+              <div className="w-full animate-fade-in">
+                <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                  <StudentManagement 
                     students={students} 
                     groups={groups}
+                    addGroup={addGroup}
+                    updateGroup={updateGroup}
+                    deleteGroup={deleteGroup}
+                    addStudent={addStudent} 
+                    updateStudent={updateStudent} 
+                    deleteStudent={deleteStudent} 
                     classes={classes} 
-                    salarySlips={salarySlips} 
-                    setActiveTab={setActiveTab} 
-                    displayName={displayName} 
-                    addClass={addClass} 
-                    updateStudent={updateStudent}
+                    markClassesAsPaid={markClassesAsPaid} 
                     themeSettings={themeSettings}
                     setThemeSettings={setThemeSettings}
                     onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
                   />
-                </motion.div>
+                </React.Suspense>
+              </div>
             )}
 
-            {/* Students Tab */}
-            {visitedTabs.has('students') && (
-              <motion.div
-                initial={false}
-                animate={{ 
-                  opacity: activeTab === 'students' ? 1 : 0, 
-                  x: activeTab === 'students' ? 0 : (direction > 0 ? -20 : 20),
-                  display: activeTab === 'students' ? 'block' : 'none' 
-                }}
-                transition={{ 
-                  duration: 0.2, 
-                  ease: [0.25, 1, 0.5, 1],
-                  display: { delay: activeTab === 'students' ? 0 : 0.2 }
-                }}
-                className="w-full [grid-area:1/1/2/2]"
-              >
-                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <StudentManagement 
-                      students={students} 
-                      groups={groups}
-                      addGroup={addGroup}
-                      updateGroup={updateGroup}
-                      deleteGroup={deleteGroup}
-                      addStudent={addStudent} 
-                      updateStudent={updateStudent} 
-                      deleteStudent={deleteStudent} 
-                      classes={classes} 
-                      markClassesAsPaid={markClassesAsPaid} 
-                      themeSettings={themeSettings}
-                      setThemeSettings={setThemeSettings}
-                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
-                    />
-                  </React.Suspense>
-                </motion.div>
+            {activeTab === 'classes' && (
+              <div className="w-full animate-fade-in">
+                <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                  <ClassTracker
+                    students={students}
+                    groups={groups}
+                    classes={activeClasses}
+                    archivedClasses={archivedClasses}
+                    isArchiveModalOpen={isArchiveModalOpen}
+                    onCloseArchiveModal={() => setIsArchiveModalOpen(false)} 
+                    addClass={addClass} 
+                    updateClass={updateClass} 
+                    deleteClass={deleteClass} 
+                    themeSettings={themeSettings}
+                    setThemeSettings={setThemeSettings}
+                    onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                  />
+                </React.Suspense>
+              </div>
             )}
 
-            {/* Classes Tab */}
-            {visitedTabs.has('classes') && (
-              <motion.div
-                initial={false}
-                animate={{ 
-                  opacity: activeTab === 'classes' ? 1 : 0, 
-                  x: activeTab === 'classes' ? 0 : (direction > 0 ? -20 : 20),
-                  display: activeTab === 'classes' ? 'block' : 'none' 
-                }}
-                transition={{ 
-                  duration: 0.2, 
-                  ease: [0.25, 1, 0.5, 1],
-                  display: { delay: activeTab === 'classes' ? 0 : 0.2 }
-                }}
-                className="w-full [grid-area:1/1/2/2]"
-              >
-                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <ClassTracker
-                      students={students}
-                      groups={groups}
-                      classes={activeClasses}
-                      archivedClasses={archivedClasses}
-                      isArchiveModalOpen={isArchiveModalOpen}
-                      onCloseArchiveModal={() => setIsArchiveModalOpen(false)} 
-                      addClass={addClass} 
-                      updateClass={updateClass} 
-                      deleteClass={deleteClass} 
-                      themeSettings={themeSettings}
-                      setThemeSettings={setThemeSettings}
-                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
-                    />
-                  </React.Suspense>
-                </motion.div>
+            {activeTab === 'homework' && (
+              <div className="w-full animate-fade-in">
+                <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                  <HomeworkManagement 
+                    students={students} 
+                    classes={classes} 
+                    updateClass={updateClass} 
+                    addClass={addClass} 
+                    themeSettings={themeSettings}
+                    setThemeSettings={setThemeSettings}
+                    onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                    isHomeworkArchiveModalOpen={isHomeworkArchiveModalOpen}
+                    onCloseHomeworkArchiveModal={() => setIsHomeworkArchiveModalOpen(false)}
+                  />
+                </React.Suspense>
+              </div>
             )}
 
-            {/* Homework Tab */}
-            {visitedTabs.has('homework') && (
-              <motion.div
-                initial={false}
-                animate={{ 
-                  opacity: activeTab === 'homework' ? 1 : 0, 
-                  x: activeTab === 'homework' ? 0 : (direction > 0 ? -20 : 20),
-                  display: activeTab === 'homework' ? 'block' : 'none' 
-                }}
-                transition={{ 
-                  duration: 0.2, 
-                  ease: [0.25, 1, 0.5, 1],
-                  display: { delay: activeTab === 'homework' ? 0 : 0.2 }
-                }}
-                className="w-full [grid-area:1/1/2/2]"
-              >
-                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <HomeworkManagement 
-                      students={students} 
-                      classes={classes} 
-                      updateClass={updateClass} 
-                      addClass={addClass} 
-                      themeSettings={themeSettings}
-                      setThemeSettings={setThemeSettings}
-                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
-                      isHomeworkArchiveModalOpen={isHomeworkArchiveModalOpen}
-                      onCloseHomeworkArchiveModal={() => setIsHomeworkArchiveModalOpen(false)}
-                    />
-                  </React.Suspense>
-                </motion.div>
-            )}
-
-            {/* Booking Tab */}
-            {visitedTabs.has('booking') && (
-              <motion.div
-                initial={false}
-                animate={{ 
-                  opacity: activeTab === 'booking' ? 1 : 0, 
-                  x: activeTab === 'booking' ? 0 : (direction > 0 ? -20 : 20),
-                  display: activeTab === 'booking' ? 'block' : 'none' 
-                }}
-                transition={{ 
-                  duration: 0.2, 
-                  ease: [0.25, 1, 0.5, 1],
-                  display: { delay: activeTab === 'booking' ? 0 : 0.2 }
-                }}
-                className="w-full [grid-area:1/1/2/2]"
-              >
+            {activeTab === 'booking' && (
+              <div className="w-full animate-fade-in">
                 <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
                   <BookingManager 
                     tutorId={user?.uid || ''} 
@@ -2673,69 +2604,40 @@ export default function App() {
                     students={students}
                   />
                 </React.Suspense>
-              </motion.div>
+              </div>
             )}
 
-            {/* Finances Tab */}
-            {visitedTabs.has('finances') && (
-              <motion.div
-                initial={false}
-                animate={{ 
-                  opacity: activeTab === 'finances' ? 1 : 0, 
-                  x: activeTab === 'finances' ? 0 : (direction > 0 ? -20 : 20),
-                  display: activeTab === 'finances' ? 'block' : 'none' 
-                }}
-                transition={{ 
-                  duration: 0.2, 
-                  ease: [0.25, 1, 0.5, 1],
-                  display: { delay: activeTab === 'finances' ? 0 : 0.2 }
-                }}
-                className="w-full [grid-area:1/1/2/2]"
-              >
-                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <FinancialTracking 
-                      students={students} 
-                      classes={classes} 
-                      markClassesAsPaid={markClassesAsPaid} 
-                      undoLastPayment={undoLastPayment} 
-                      themeSettings={themeSettings}
-                      setThemeSettings={setThemeSettings}
-                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
-                    />
-                  </React.Suspense>
-                </motion.div>
+            {activeTab === 'finances' && (
+              <div className="w-full animate-fade-in">
+                <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                  <FinancialTracking 
+                    students={students} 
+                    classes={classes} 
+                    markClassesAsPaid={markClassesAsPaid} 
+                    undoLastPayment={undoLastPayment} 
+                    themeSettings={themeSettings}
+                    setThemeSettings={setThemeSettings}
+                    onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                  />
+                </React.Suspense>
+              </div>
             )}
 
-            {/* Salary Tab */}
-            {visitedTabs.has('salary') && (
-              <motion.div
-                initial={false}
-                animate={{ 
-                  opacity: activeTab === 'salary' ? 1 : 0, 
-                  x: activeTab === 'salary' ? 0 : (direction > 0 ? -20 : 20),
-                  display: activeTab === 'salary' ? 'block' : 'none' 
-                }}
-                transition={{ 
-                  duration: 0.2, 
-                  ease: [0.25, 1, 0.5, 1],
-                  display: { delay: activeTab === 'salary' ? 0 : 0.2 }
-                }}
-                className="w-full [grid-area:1/1/2/2]"
-              >
-                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <SalaryTracker 
-                      salarySlips={salarySlips} 
-                      addSalarySlip={addSalarySlip} 
-                      updateSalarySlip={updateSalarySlip} 
-                      deleteSalarySlip={deleteSalarySlip} 
-                      themeSettings={themeSettings}
-                      setThemeSettings={setThemeSettings}
-                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
-                    />
-                  </React.Suspense>
-                </motion.div>
+            {activeTab === 'salary' && (
+              <div className="w-full animate-fade-in">
+                <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
+                  <SalaryTracker 
+                    salarySlips={salarySlips} 
+                    addSalarySlip={addSalarySlip} 
+                    updateSalarySlip={updateSalarySlip} 
+                    deleteSalarySlip={deleteSalarySlip} 
+                    themeSettings={themeSettings}
+                    setThemeSettings={setThemeSettings}
+                    onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+                  />
+                </React.Suspense>
+              </div>
             )}
-
           </div>
         )}
 
@@ -2768,8 +2670,8 @@ export default function App() {
         <footer className="mt-16 pt-6 border-t border-slate-100/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.32.7</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span>Version v1.32.8</span>
           </div>
         </footer>
       </main>

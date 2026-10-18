@@ -110,13 +110,13 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [currentBookingTime, setCurrentBookingTime] = useState<Date>(new Date());
 
   useEffect(() => {
-    // Chỉ cập nhật thời gian khi màn hình/tab đang hoạt động để tiết kiệm pin & CPU cho thiết bị
+    // Chỉ cập nhật thời gian mỗi 60 giây khi màn hình/tab đang hoạt động để tiết kiệm pin & CPU tối đa
     const updateTime = () => {
       if (!document.hidden) {
         setCurrentBookingTime(new Date());
       }
     };
-    const timer = setInterval(updateTime, 5000);
+    const timer = setInterval(updateTime, 60000);
     const handleVisibility = () => {
       if (!document.hidden) {
         setCurrentBookingTime(new Date());
@@ -178,6 +178,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
   useEffect(() => {
     const timer = setInterval(() => {
+      if (document.hidden) return;
       if (qrSecondsRef.current <= 1) {
         setIsQrExpired(true);
         clearInterval(timer);
@@ -1823,7 +1824,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <>
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#da251d]">
             <div className="absolute inset-0 flex items-center justify-center">
-              <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-30 animate-pulse" style={{ animationDuration: '4s' }} />
+              <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-25" />
             </div>
           </div>
           {themeSettings.enableFireworks !== false && <Fireworks zIndex={1} />}
@@ -1837,7 +1838,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             subStyle={themeSettings.christmasSubStyle || 'forest-pine'} 
           />
           {themeSettings.enableSnowfall !== false && (
-            <Snowfall zIndex={40} density={40} />
+            <Snowfall zIndex={40} density={24} />
           )}
           {themeSettings.enableChristmasMusic !== false && (
             <ChristmasMusicFloatingWidget
@@ -1984,48 +1985,38 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         </div>
       </header>
 
-      {/* HOME TAB CONTENT */}
-      {visitedPortalTabs.has('home') && (
-        <div className={activePortalTab === 'home' ? "block relative z-10" : "hidden"}>
-          <motion.div
-            initial={false}
-            animate={{ 
-              opacity: activePortalTab === 'home' ? 1 : 0, 
-              x: activePortalTab === 'home' ? 0 : (portalDirection > 0 ? -20 : 20) 
+      {/* HOME TAB CONTENT (Render only when active to save CPU/GPU) */}
+      {activePortalTab === 'home' && (
+        <div className="block relative z-10 animate-fade-in">
+          <DashboardTab
+            student={student}
+            studentId={studentId}
+            studentFullName={studentFullName}
+            setShowWeeklyScheduleModal={setShowWeeklyScheduleModal}
+            getWeekStart={getWeekStart}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            setCurrentPage={setCurrentPage}
+            setActivePortalTab={setActivePortalTab}
+            homeworkSessions={homeworkSessions}
+            classes={classes}
+            formatVND={formatVND}
+            isNationalDayTheme={isNationalDayActive}
+            subStyle={themeSettings.subStyle}
+            onChangeSubStyle={(style) => {
+              setThemeSettings(prev => ({
+                ...prev,
+                subStyle: style,
+                isNationalDayEnabled: true,
+                activeThemeId: 'national-day'
+              }));
             }}
-            transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
-            className="w-full"
-          >
-            <DashboardTab
-              student={student}
-              studentId={studentId}
-              studentFullName={studentFullName}
-              setShowWeeklyScheduleModal={setShowWeeklyScheduleModal}
-              getWeekStart={getWeekStart}
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              setCurrentPage={setCurrentPage}
-              setActivePortalTab={setActivePortalTab}
-              homeworkSessions={homeworkSessions}
-              classes={classes}
-              formatVND={formatVND}
-              isNationalDayTheme={isNationalDayActive}
-              subStyle={themeSettings.subStyle}
-              onChangeSubStyle={(style) => {
-                setThemeSettings(prev => ({
-                  ...prev,
-                  subStyle: style,
-                  isNationalDayEnabled: true,
-                  activeThemeId: 'national-day'
-                }));
-              }}
-              onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
-              bookingConfig={bookingConfig}
-              bookingWindow={bookingWindow}
-              studentBookedSlots={studentBookedSlots}
-              onStartHomework={handleSelectHomeworkForSubmission}
-            />
-          </motion.div>
+            onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
+            bookingConfig={bookingConfig}
+            bookingWindow={bookingWindow}
+            studentBookedSlots={studentBookedSlots}
+            onStartHomework={handleSelectHomeworkForSubmission}
+          />
         </div>
       )}
 
@@ -2033,157 +2024,108 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         {/* Tab Content Area */}
 
         {/* Booking Tab (Self-Service Slot Booking) */}
-        {visitedPortalTabs.has('booking') && (
-          <div className={activePortalTab === 'booking' ? "block" : "hidden"}>
-            <motion.div
-              initial={false}
-              animate={{ 
-                opacity: activePortalTab === 'booking' ? 1 : 0, 
-                x: activePortalTab === 'booking' ? 0 : (portalDirection > 0 ? -20 : 20) 
-              }}
-              transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
-              className="w-full"
-            >
-              <StudentBooking
-                tutorId={tutorId}
-                studentId={studentId}
-                studentName={studentFullName}
-                studentAliases={studentAliases}
-                studentColor={student?.customColor || student?.color}
-              />
-            </motion.div>
+        {activePortalTab === 'booking' && (
+          <div className="w-full animate-fade-in">
+            <StudentBooking
+              tutorId={tutorId}
+              studentId={studentId}
+              studentName={studentFullName}
+              studentAliases={studentAliases}
+              studentColor={student?.customColor || student?.color}
+            />
           </div>
         )}
 
         {/* History Tab (Study History Timeline) */}
-        {visitedPortalTabs.has('history') && (
-          <div className={activePortalTab === 'history' ? "block" : "hidden"}>
-            <motion.div
-              initial={false}
-              animate={{ 
-                opacity: activePortalTab === 'history' ? 1 : 0, 
-                x: activePortalTab === 'history' ? 0 : (portalDirection > 0 ? -20 : 20) 
-              }}
-              transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
-              className="w-full"
-            >
-              <HistoryTab
-                filteredClasses={filteredClasses}
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
-                setCurrentPage={setCurrentPage}
-                paginatedClasses={paginatedClasses}
-                sortedClasses={sortedClasses}
-                student={student}
-                showFee={showFee}
-                downloadingFileId={downloadingFileId}
-                handleDownloadHomework={handleDownloadHomework}
-                setActivePortalTab={setActivePortalTab}
-                setSelectedHomeworkId={setSelectedHomeworkId}
-              />
-            </motion.div>
+        {activePortalTab === 'history' && (
+          <div className="w-full animate-fade-in">
+            <HistoryTab
+              filteredClasses={filteredClasses}
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              setCurrentPage={setCurrentPage}
+              paginatedClasses={paginatedClasses}
+              sortedClasses={sortedClasses}
+              student={student}
+              showFee={showFee}
+              downloadingFileId={downloadingFileId}
+              handleDownloadHomework={handleDownloadHomework}
+              setActivePortalTab={setActivePortalTab}
+              setSelectedHomeworkId={setSelectedHomeworkId}
+            />
           </div>
         )}
 
         {/* Homework Tab */}
-        {visitedPortalTabs.has('homework') && (
-          <div className={activePortalTab === 'homework' ? "block" : "hidden"}>
-            <motion.div
-              initial={false}
-              animate={{ 
-                opacity: activePortalTab === 'homework' ? 1 : 0, 
-                x: activePortalTab === 'homework' ? 0 : (portalDirection > 0 ? -20 : 20) 
-              }}
-              transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
-              className="w-full"
-            >
-              <HomeworkTab
-                homeworkSessions={homeworkSessions}
-                paginatedHomework={paginatedHomework}
-                selectedHomeworkId={selectedHomeworkId}
-                setSelectedHomeworkId={setSelectedHomeworkId}
-                activeHomeworkFormType={activeHomeworkFormType}
-                setActiveHomeworkFormType={setActiveHomeworkFormType}
-                answerText={answerText}
-                setAnswerText={setAnswerText}
-                answerFile={answerFile}
-                setAnswerFile={setAnswerFile}
-                answerAudio={answerAudio}
-                setAnswerAudio={setAnswerAudio}
-                isDragging={isDragging}
-                setIsDragging={setIsDragging}
-                quizAnswers={quizAnswers}
-                setQuizAnswers={setQuizAnswers}
-                fileError={fileError}
-                setFileError={setFileError}
-                submittingAnswer={submittingAnswer}
-                uploadProgress={uploadProgress}
-                autoSaveStatus={autoSaveStatus}
-                downloadingFileId={downloadingFileId}
-                downloadProgress={downloadProgress}
-                handleDownloadHomework={handleDownloadHomework}
-                handleSelectHomeworkForSubmission={handleSelectHomeworkForSubmission}
-                handleSubmitQuiz={handleSubmitQuiz}
-                handleSubmitAnswer={handleSubmitAnswer}
-                handleWithdrawSubmission={handleWithdrawSubmission}
-                handleFileChange={handleFileChange}
-                fileInputRef={fileInputRef}
-                expandedHomeworkIds={expandedHomeworkIds}
-                setExpandedHomeworkIds={setExpandedHomeworkIds}
-                isNationalDayTheme={isNationalDayActive}
-              />
-            </motion.div>
+        {activePortalTab === 'homework' && (
+          <div className="w-full animate-fade-in">
+            <HomeworkTab
+              homeworkSessions={homeworkSessions}
+              paginatedHomework={paginatedHomework}
+              selectedHomeworkId={selectedHomeworkId}
+              setSelectedHomeworkId={setSelectedHomeworkId}
+              activeHomeworkFormType={activeHomeworkFormType}
+              setActiveHomeworkFormType={setActiveHomeworkFormType}
+              answerText={answerText}
+              setAnswerText={setAnswerText}
+              answerFile={answerFile}
+              setAnswerFile={setAnswerFile}
+              answerAudio={answerAudio}
+              setAnswerAudio={setAnswerAudio}
+              isDragging={isDragging}
+              setIsDragging={setIsDragging}
+              quizAnswers={quizAnswers}
+              setQuizAnswers={setQuizAnswers}
+              fileError={fileError}
+              setFileError={setFileError}
+              submittingAnswer={submittingAnswer}
+              uploadProgress={uploadProgress}
+              autoSaveStatus={autoSaveStatus}
+              downloadingFileId={downloadingFileId}
+              downloadProgress={downloadProgress}
+              handleDownloadHomework={handleDownloadHomework}
+              handleSelectHomeworkForSubmission={handleSelectHomeworkForSubmission}
+              handleSubmitQuiz={handleSubmitQuiz}
+              handleSubmitAnswer={handleSubmitAnswer}
+              handleWithdrawSubmission={handleWithdrawSubmission}
+              handleFileChange={handleFileChange}
+              fileInputRef={fileInputRef}
+              expandedHomeworkIds={expandedHomeworkIds}
+              setExpandedHomeworkIds={setExpandedHomeworkIds}
+              isNationalDayTheme={isNationalDayActive}
+            />
           </div>
         )}
 
         {/* Payment Tab */}
-        {visitedPortalTabs.has('payment') && (
-          <div className={activePortalTab === 'payment' ? "block" : "hidden"}>
-            <motion.div
-              initial={false}
-              animate={{ 
-                opacity: activePortalTab === 'payment' ? 1 : 0, 
-                x: activePortalTab === 'payment' ? 0 : (portalDirection > 0 ? -20 : 20) 
-              }}
-              transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
-              className="w-full"
-            >
-              <PaymentTab
-                paymentSettings={paymentSettings}
-                student={student}
-                showFee={showFee}
-                setShowFee={setShowFee}
-                unpaidTotal={unpaidTotal}
-                getVietQrBankId={getVietQrBankId}
-                getTransferNote={getTransferNote}
-                setZoomedQr={setZoomedQr}
-                downloadQrCode={downloadQrCode}
-                pendingNotification={pendingNotification}
-                handleConfirmPayment={handleConfirmPayment}
-                submittingPayment={submittingPayment}
-                qrNonce={qrNonce}
-                isExpired={isQrExpired}
-                isRefreshing={isQrRefreshing}
-                secondsRemaining={qrSecondsRef.current} /* not used reactively anymore */
-                handleRefreshQr={handleRefreshQr}
-                isNationalDayTheme={isNationalDayActive}
-              />
-            </motion.div>
+        {activePortalTab === 'payment' && (
+          <div className="w-full animate-fade-in">
+            <PaymentTab
+              paymentSettings={paymentSettings}
+              student={student}
+              showFee={showFee}
+              setShowFee={setShowFee}
+              unpaidTotal={unpaidTotal}
+              getVietQrBankId={getVietQrBankId}
+              getTransferNote={getTransferNote}
+              setZoomedQr={setZoomedQr}
+              downloadQrCode={downloadQrCode}
+              pendingNotification={pendingNotification}
+              handleConfirmPayment={handleConfirmPayment}
+              submittingPayment={submittingPayment}
+              qrNonce={qrNonce}
+              isExpired={isQrExpired}
+              isRefreshing={isQrRefreshing}
+              secondsRemaining={qrSecondsRef.current}
+              handleRefreshQr={handleRefreshQr}
+              isNationalDayTheme={isNationalDayActive}
+            />
           </div>
         )}
 
         {/* Profile Tab */}
-        {visitedPortalTabs.has('profile') && (
-          <div className={activePortalTab === 'profile' ? "block" : "hidden"}>
-            <motion.div
-              initial={false}
-              animate={{ 
-                opacity: activePortalTab === 'profile' ? 1 : 0, 
-                x: activePortalTab === 'profile' ? 0 : (portalDirection > 0 ? -20 : 20) 
-              }}
-              transition={{ duration: 0.2, ease: [0.25, 1, 0.5, 1] }}
-              className="w-full"
-            >
+        {activePortalTab === 'profile' && (
+          <div className="w-full animate-fade-in">
             <ProfileTab
               student={student}
               studentFullName={studentFullName}
@@ -2195,8 +2137,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               onUpdateStudent={handleUpdateStudentFromPortal}
               isNationalDayTheme={isNationalDayActive}
             />
-
-            </motion.div>
           </div>
         )}
 
@@ -3061,13 +3001,13 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       <footer className="max-w-7xl mx-auto mt-16 pt-8 pb-12 border-t border-slate-200/50 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.32.7</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span>Version v1.32.8</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.32.7" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.32.8" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

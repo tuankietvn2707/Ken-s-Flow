@@ -96,15 +96,27 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
   const floatParallaxX = useSpring(useTransform(mouseX, [-0.5, 0.5], [-18, 18]), { stiffness: 120, damping: 20 });
   const floatParallaxY = useSpring(useTransform(mouseY, [-0.5, 0.5], [-14, 14]), { stiffness: 120, damping: 20 });
 
+  const rafMouseRef = useRef<number | null>(null);
+
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (rafMouseRef.current !== null) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const xPos = (e.clientX - rect.left) / rect.width - 0.5;
-    const yPos = (e.clientY - rect.top) / rect.height - 0.5;
-    mouseX.set(xPos);
-    mouseY.set(yPos);
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    rafMouseRef.current = requestAnimationFrame(() => {
+      const xPos = (clientX - rect.left) / rect.width - 0.5;
+      const yPos = (clientY - rect.top) / rect.height - 0.5;
+      mouseX.set(xPos);
+      mouseY.set(yPos);
+      rafMouseRef.current = null;
+    });
   };
 
   const handleHeroMouseLeave = () => {
+    if (rafMouseRef.current !== null) {
+      cancelAnimationFrame(rafMouseRef.current);
+      rafMouseRef.current = null;
+    }
     mouseX.set(0);
     mouseY.set(0);
   };
@@ -233,27 +245,15 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
         className="fixed top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-sky-400 via-indigo-500 to-fuchsia-500 origin-left z-[60]"
       />
 
-      {/* Ethereal Floating Aurora Background Mesh */}
+      {/* Zero-CPU Static Radial Aurora Background Mesh (No continuous blur repainting) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden -z-10"
-      >
-        <motion.div
-          animate={{ x: [0, 40, -20, 0], y: [0, -35, 25, 0], scale: [1, 1.08, 0.95, 1] }}
-          transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute -top-32 -left-24 w-[550px] h-[550px] rounded-full bg-gradient-to-br from-sky-300/30 via-indigo-300/25 to-transparent blur-3xl"
-        />
-        <motion.div
-          animate={{ x: [0, -45, 30, 0], y: [0, 40, -25, 0], scale: [1, 0.94, 1.06, 1] }}
-          transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute top-1/4 -right-32 w-[620px] h-[620px] rounded-full bg-gradient-to-bl from-violet-300/25 via-fuchsia-200/20 to-sky-200/25 blur-3xl"
-        />
-        <motion.div
-          animate={{ x: [0, 30, -30, 0], y: [0, -25, 35, 0] }}
-          transition={{ duration: 20, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute bottom-10 left-1/3 w-[520px] h-[520px] rounded-full bg-gradient-to-tr from-emerald-200/25 via-teal-200/20 to-indigo-200/20 blur-3xl"
-        />
-      </div>
+        style={{
+          background:
+            'radial-gradient(circle at 12% 14%, rgba(56, 189, 248, 0.18), transparent 42%), radial-gradient(circle at 88% 24%, rgba(168, 85, 247, 0.15), transparent 45%), radial-gradient(circle at 42% 85%, rgba(16, 185, 129, 0.14), transparent 42%)'
+        }}
+        className="pointer-events-none fixed inset-0 -z-10"
+      />
 
       {/* Top Navigation Bar — Strict 3-Zone Contract with Crystal Glass */}
       <header className="sticky top-0 z-50 bg-white/75 backdrop-blur-2xl border-b border-indigo-100/80 px-6 py-3.5 shadow-[0_4px_30px_rgba(79,70,229,0.04)] transition-all">
@@ -374,14 +374,12 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
             <GraduationCap className="w-8 h-8 text-sky-500" />
           </motion.div>
 
-          <motion.div
+          <div
             aria-hidden="true"
-            animate={{ y: [-12, 12, -12], rotate: [-6, 6, -6] }}
-            transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-            className="hidden lg:flex pointer-events-none absolute top-24 right-8 w-16 h-16 rounded-2xl bg-gradient-to-br from-white/90 to-violet-100/70 backdrop-blur-xl border border-white shadow-[0_20px_50px_rgba(139,92,246,0.18)] items-center justify-center"
+            className="hidden lg:flex pointer-events-none absolute top-24 right-8 w-16 h-16 rounded-2xl bg-gradient-to-br from-white/95 to-violet-100/80 border border-white shadow-[0_20px_50px_rgba(139,92,246,0.18)] items-center justify-center -rotate-6"
           >
             <Zap className="w-8 h-8 text-violet-500" />
-          </motion.div>
+          </div>
 
           {/* Centered Luminous Keynote Typography */}
           <div className="max-w-4xl mx-auto text-center space-y-6">
@@ -398,7 +396,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
               <span aria-hidden="true" className="text-indigo-300">·</span>
               <span className="text-sky-600">Đồng bộ đám mây thời gian thực</span>
               <span aria-hidden="true" className="text-indigo-300">·</span>
-              <span className="text-violet-600 tabular-nums">Phiên bản v1.32.7</span>
+              <span className="text-violet-600 tabular-nums">Phiên bản v1.32.8</span>
             </motion.div>
 
             {/* Vivid Multi-Tone Gradient Headline */}
@@ -471,11 +469,15 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
               }}
               className="relative mx-auto max-w-5xl"
             >
-              {/* LAYER -1 (translateZ -40px): Vivid Aurora Backlight Glow */}
+              {/* LAYER -1 (translateZ -40px): Vivid Aurora Backlight Glow (Zero-blur radial gradient) */}
               <div
                 aria-hidden="true"
-                style={{ transform: 'translateZ(-40px)' }}
-                className="absolute -inset-4 rounded-[40px] bg-gradient-to-r from-sky-400/35 via-indigo-500/35 to-fuchsia-500/35 blur-2xl -z-10"
+                style={{
+                  transform: 'translateZ(-40px)',
+                  background:
+                    'radial-gradient(ellipse at center, rgba(56, 189, 248, 0.28) 0%, rgba(99, 102, 241, 0.22) 45%, transparent 72%)'
+                }}
+                className="absolute -inset-8 rounded-[48px] -z-10 pointer-events-none"
               />
 
               {/* LAYER 0 (translateZ 0px): Main Crystal Titanium Studio Frame */}
@@ -711,11 +713,9 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
               </div>
 
               {/* LAYER +1 (translateZ +55px): Floating 3D Satellite Card Top-Right */}
-              <motion.div
-                animate={{ y: [-6, 6, -6] }}
-                transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
+              <div
                 style={{ transform: 'translateZ(55px)' }}
-                className="hidden md:flex absolute -top-6 -right-6 bg-white/95 backdrop-blur-xl rounded-2xl border border-emerald-200 shadow-[0_20px_50px_rgba(16,185,129,0.22)] p-3.5 items-center gap-3 z-30"
+                className="hidden md:flex absolute -top-6 -right-6 bg-white/95 rounded-2xl border border-emerald-200 shadow-[0_20px_50px_rgba(16,185,129,0.22)] p-3.5 items-center gap-3 z-30"
               >
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/25">
                   <QrCode className="w-5 h-5" />
@@ -724,14 +724,12 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
                   <div className="text-xs font-black text-emerald-600 tabular-nums">+1.650.000đ · VietQR</div>
                   <div className="text-[11px] font-bold text-indigo-950">Phụ huynh Minh An vừa thanh toán</div>
                 </div>
-              </motion.div>
+              </div>
 
               {/* LAYER +2 (translateZ +70px): Floating 3D Satellite Card Bottom-Left */}
-              <motion.div
-                animate={{ y: [6, -6, 6] }}
-                transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+              <div
                 style={{ transform: 'translateZ(70px)' }}
-                className="hidden md:flex absolute -bottom-6 -left-6 bg-white/95 backdrop-blur-xl rounded-2xl border border-indigo-200 shadow-[0_20px_50px_rgba(79,70,229,0.22)] p-3.5 items-center gap-3 z-30"
+                className="hidden md:flex absolute -bottom-6 -left-6 bg-white/95 rounded-2xl border border-indigo-200 shadow-[0_20px_50px_rgba(79,70,229,0.22)] p-3.5 items-center gap-3 z-30"
               >
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/25">
                   <Award className="w-5 h-5" />
@@ -742,7 +740,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
                   </div>
                   <div className="text-[11px] font-bold text-indigo-900/75">Đã gửi lời giải chi tiết tới học sinh</div>
                 </div>
-              </motion.div>
+              </div>
             </motion.div>
           </div>
 
@@ -830,10 +828,10 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={activeChapter}
-                    initial={{ opacity: 0, y: 28, filter: 'blur(6px)' }}
-                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                    exit={{ opacity: 0, y: -28, filter: 'blur(6px)' }}
-                    transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -20 }}
+                    transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
                     <div className={`text-xs sm:text-sm font-extrabold bg-gradient-to-r ${currentStory.gradientText} bg-clip-text text-transparent`}>
@@ -1304,7 +1302,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
                         : 'text-indigo-900/70 hover:text-indigo-950'
                     }`}
                   >
-                    Với TutorFlow v1.32.7
+                    Với TutorFlow v1.32.8
                   </button>
                   <button
                     type="button"
@@ -1845,7 +1843,7 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
           <div className="flex items-center gap-3 tabular-nums">
             <span>© 2026 TutorFlow</span>
             <span aria-hidden="true">·</span>
-            <span className="font-extrabold text-indigo-600">Version v1.32.7</span>
+            <span className="font-extrabold text-indigo-600">Version v1.32.8</span>
           </div>
         </div>
       </footer>

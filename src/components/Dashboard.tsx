@@ -290,12 +290,18 @@ const Dashboard: React.FC<DashboardProps> = ({
   return (
     <Profiler id="DashboardView" onRender={onProfilerRender}>
       <div className="space-y-8 pb-10 relative z-0 px-1 sm:px-2 pt-1">
-        {/* Background Ambient Glows depending on theme */}
+        {/* Background Ambient Glows depending on theme (Zero-CPU radial gradient) */}
         {isChristmasActive && (
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-sky-400/20 via-cyan-300/15 to-transparent rounded-full pointer-events-none -z-10 blur-3xl"></div>
+          <div
+            style={{ background: 'radial-gradient(ellipse at top, rgba(56, 189, 248, 0.16), transparent 65%)' }}
+            className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[900px] h-[380px] pointer-events-none -z-10"
+          />
         )}
         {!isNationalDayActive && !isChristmasActive && (
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-sky-400/15 via-indigo-400/10 to-transparent rounded-full pointer-events-none -z-10 blur-3xl"></div>
+          <div
+            style={{ background: 'radial-gradient(ellipse at top, rgba(56, 189, 248, 0.12), rgba(99, 102, 241, 0.06) 45%, transparent 70%)' }}
+            className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[900px] h-[380px] pointer-events-none -z-10"
+          />
         )}
 
         {/* Christmas Theme Header Banner */}
@@ -326,7 +332,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 animate={{ scale: 1, opacity: 1 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100/90 border border-sky-300 text-sky-900 text-xs font-black shadow-xs mb-1"
               >
-                <Snowflake className="w-3.5 h-3.5 text-sky-600 animate-spin" style={{ animationDuration: '6s' }} />
+                <Snowflake className="w-3.5 h-3.5 text-sky-600" />
                 <span>❄️ Giáng Sinh 2026 - Xanh Tuyết Trắng</span>
               </motion.div>
             ) : isNationalDayActive ? (
@@ -363,7 +369,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               }`}
             >
               <span>{getGreeting()}</span>
-              {isChristmasActive && <Snowflake className="w-7 h-7 text-sky-600 inline-block animate-spin" style={{ animationDuration: '10s' }} />}
+              {isChristmasActive && <Snowflake className="w-7 h-7 text-sky-600 inline-block" />}
             </motion.h1>
 
             <motion.p

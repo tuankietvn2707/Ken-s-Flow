@@ -205,19 +205,15 @@ body::before {
   color: transparent;
   -webkit-background-clip: text;
   background-clip: text;
-  will-change: transform;
-  transform: translateZ(0);
 }
 
-/* Glassmorphism Classes (Refined with Hardware Acceleration) */
+/* Glassmorphism Classes */
 .glass {
   background: rgba(255, 255, 255, 0.75);
   backdrop-filter: blur(10px) saturate(160%);
   -webkit-backdrop-filter: blur(10px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.3);
   box-shadow: 0 8px 32px rgba(14, 165, 233, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.3);
-  will-change: transform;
-  transform: translateZ(0);
 }
 
 /* Premium Glass Active Tab */
@@ -227,8 +223,6 @@ body::before {
   -webkit-backdrop-filter: blur(8px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.4);
   box-shadow: 0 4px 16px rgba(14, 165, 233, 0.1), inset 0 1px 1px rgba(255, 255, 255, 0.4);
-  will-change: transform;
-  transform: translateZ(0);
 }
 
 /* Apple Liquid Glass Utility */
@@ -238,16 +232,6 @@ body::before {
   -webkit-backdrop-filter: blur(12px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 16px 40px rgba(14, 165, 233, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.35);
-  will-change: transform;
-  transform: translateZ(0);
-}
-
-/* Hardware acceleration for backdrop blur utilities */
-.backdrop-blur-xs, .backdrop-blur-sm, .backdrop-blur-md, .backdrop-blur-lg, .backdrop-blur-xl, .backdrop-blur-2xl, .backdrop-blur-3xl {
-  will-change: backdrop-filter, transform;
-  transform: translateZ(0);
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
 }
 
 .liquid-glass-apple-grain {
