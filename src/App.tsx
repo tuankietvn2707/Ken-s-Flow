@@ -26,7 +26,6 @@ const HomeworkManagement = React.lazy(() => import('./components/HomeworkManagem
 const BookingManager = React.lazy(() => import('./components/dashboard/BookingManager'));
 const FinancialTracking = React.lazy(() => import('./components/FinancialTracking'));
 const SalaryTracker = React.lazy(() => import('./components/SalaryTracker'));
-const PersonalFinance = React.lazy(() => import('./components/PersonalFinance'));
 
 import Login from './components/Login';
 const LandingPage = React.lazy(() => import('./components/LandingPage'));
@@ -76,7 +75,6 @@ export const TAB_ROUTES: Record<string, string> = {
   booking: '/booking',
   finances: '/finances',
   salary: '/salary',
-  personal_finance: '/personal-finance',
 };
 
 export const ROUTE_TO_TAB: Record<string, string> = {
@@ -91,9 +89,6 @@ export const ROUTE_TO_TAB: Record<string, string> = {
   '/finances': 'finances',
   '/finance': 'finances',
   '/salary': 'salary',
-  '/personal-finance': 'personal_finance',
-  '/personal_finance': 'personal_finance',
-  '/income-expense': 'personal_finance',
 };
 
 export const TAB_TITLES: Record<string, string> = {
@@ -104,7 +99,6 @@ export const TAB_TITLES: Record<string, string> = {
   booking: 'Lịch đặt hẹn | TutorFlow',
   finances: 'Quản lý tài chính | TutorFlow',
   salary: 'Bảng lương | TutorFlow',
-  personal_finance: 'Thu chi cá nhân | TutorFlow',
 };
 
 export const getTabFromPathname = (pathname: string): string => {
@@ -112,7 +106,7 @@ export const getTabFromPathname = (pathname: string): string => {
   return ROUTE_TO_TAB[cleanPath] || 'dashboard';
 };
 
-const tabOrder = ['dashboard', 'students', 'classes', 'homework', 'booking', 'finances', 'salary', 'personal_finance'];
+const tabOrder = ['dashboard', 'students', 'classes', 'homework', 'booking', 'finances', 'salary'];
 
 // Bộ đệm cực nhanh (Fast Local Cache) giúp tải layout và dữ liệu tức thì (< 16ms), không bị kẹt màn hình trắng / skeleton
 export const FAST_CACHE_KEYS = {
@@ -2304,7 +2298,6 @@ export default function App() {
                     { id: 'booking', label: 'Bookings', icon: CalendarCheck },
                     { id: 'finances', label: 'Finances', icon: DongSign },
                     { id: 'salary', label: 'Salary', icon: Banknote },
-                    { id: 'personal_finance', label: 'Income/Expense', icon: Wallet },
                   ];
 
                   return tabsList.map((tab) => {
@@ -2383,9 +2376,7 @@ export default function App() {
                   if (!n.read) {
                     await markNotificationAsRead(n.id);
                   }
-                  if (n.route === 'personal_finance' || n.type === 'expense_reminder') {
-                    setActiveTab('personal_finance');
-                  } else if (n.type?.startsWith('booking_') || n.route === 'booking') {
+                  if (n.type?.startsWith('booking_') || n.route === 'booking') {
                     setActiveTab('booking');
                   } else if (n.type === 'homework_submit' || n.type === 'homework_draft') {
                     setActiveTab('homework');
@@ -2461,12 +2452,6 @@ export default function App() {
                 id: 'salary', label: 'Salary', icon: Banknote, 
                 activePill: 'bg-violet-50 text-violet-600 border border-violet-200',
                 activeIconColor: 'text-violet-600',
-                inactiveColor: 'text-slate-400 hover:text-slate-600'
-              },
-              { 
-                id: 'personal_finance', label: 'Income/Expense', icon: Wallet, 
-                activePill: 'bg-rose-50 text-rose-500 border border-rose-200',
-                activeIconColor: 'text-rose-500',
                 inactiveColor: 'text-slate-400 hover:text-slate-600'
               },
             ];
@@ -2751,43 +2736,6 @@ export default function App() {
                 </motion.div>
             )}
 
-            {/* Personal Finance Tab */}
-            {visitedTabs.has('personal_finance') && (
-              <motion.div
-                initial={false}
-                animate={{ 
-                  opacity: activeTab === 'personal_finance' ? 1 : 0, 
-                  x: activeTab === 'personal_finance' ? 0 : (direction > 0 ? -20 : 20),
-                  display: activeTab === 'personal_finance' ? 'block' : 'none' 
-                }}
-                transition={{ 
-                  duration: 0.2, 
-                  ease: [0.25, 1, 0.5, 1],
-                  display: { delay: activeTab === 'personal_finance' ? 0 : 0.2 }
-                }}
-                className="w-full [grid-area:1/1/2/2]"
-              >
-                  <React.Suspense fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}>
-                    <PersonalFinance 
-                      transactions={transactions}
-                      financeHistory={financeHistory}
-                      goals={goals}
-                      initialBalance={initialBalance}
-                      addTransaction={addTransaction}
-                      deleteTransaction={deleteTransaction}
-                      addGoal={addGoal}
-                      updateGoal={updateGoal}
-                      deleteGoal={deleteGoal}
-                      updateInitialBalance={updateInitialBalance}
-                      consolidateAndResetBalance={consolidateAndResetBalance}
-                      deleteFinanceHistory={deleteFinanceHistory}
-                      themeSettings={themeSettings}
-                      setThemeSettings={setThemeSettings}
-                      onOpenThemeSettings={() => setIsThemeSettingsOpen(true)}
-                    />
-                  </React.Suspense>
-                </motion.div>
-            )}
           </div>
         )}
 
@@ -2821,7 +2769,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Version v1.32.4</span>
+            <span>Version v1.32.7</span>
           </div>
         </footer>
       </main>

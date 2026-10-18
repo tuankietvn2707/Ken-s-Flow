@@ -1,1122 +1,1777 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  ArrowRight, Users, CheckSquare, DollarSign, Calendar, Laptop, 
-  BarChart3, Box, ShieldCheck, QrCode, Smartphone, 
-  Activity, Menu, X, GraduationCap, Sparkles, CheckCircle2, 
-  Star, Clock, Zap, TrendingUp, ChevronDown, ChevronUp, 
-  Lock, RefreshCw, Layers, Award, Flame, BellRing, PieChart,
-  HelpCircle, ChevronRight, Check
+import React, { useState, useRef } from 'react';
+import {
+  ArrowRight, Users, CheckSquare, DollarSign, Calendar,
+  QrCode, Smartphone, Menu, X, GraduationCap, CheckCircle2,
+  Zap, TrendingUp, ChevronDown, Flame, ChevronRight, Check,
+  Sparkles, Award, Layers, ShieldCheck, BarChart3
 } from 'lucide-react';
-import { motion, AnimatePresence, useScroll, useTransform, useSpring } from 'motion/react';
+import {
+  motion,
+  AnimatePresence,
+  useScroll,
+  useTransform,
+  useSpring,
+  useMotionValue,
+  useMotionValueEvent
+} from 'motion/react';
 
 interface LandingPageProps {
   onStartLogin: () => void;
 }
 
+const STORY_CHAPTERS = [
+  {
+    id: 0,
+    index: '01',
+    kicker: 'Điểm danh 1 chạm & Chuỗi chuyên cần',
+    title: 'Chốt sĩ số nhẹ tựa một chạm. Nuôi dưỡng cảm hứng học tập mỗi ngày.',
+    highlight: 'Chuỗi Streak tự động',
+    description:
+      'Không còn sổ giấy hay bảng tính khô khan. Mỗi lần chạm tự động ghi nhận trạng thái Có mặt, Nghỉ phép hoặc Vắng mặt, đồng thời thắp sáng chuỗi ngày đi học liên tiếp (Streak) tạo động lực cho học sinh.',
+    metricValue: '1.2 giây',
+    metricLabel: 'Hoàn tất điểm danh cả lớp 20 học sinh và đồng bộ tức thì',
+    gradientText: 'from-emerald-600 via-teal-500 to-sky-500',
+    accentBg: 'from-emerald-500/20 via-teal-400/15 to-sky-400/20',
+    badgeGradient: 'from-emerald-500 to-teal-500',
+    glowColor: 'rgba(16, 185, 129, 0.22)'
+  },
+  {
+    id: 1,
+    index: '02',
+    kicker: 'Khảo thí & Bài tập tương tác',
+    title: 'Giao bài tập về nhà và chấm điểm trắc nghiệm siêu tốc trong 0.18 giây.',
+    highlight: 'Trả lời giải tức thì',
+    description:
+      'Học sinh mở Trang chủ là thấy ngay danh sách câu hỏi bài tập trực quan. Ngay khi nộp bài, hệ thống tự động chấm điểm, phân tích câu sai kèm lời giải chi tiết và đồng bộ thẳng về bảng tổng quan.',
+    metricValue: '0.18 giây',
+    metricLabel: 'Tốc độ chấm bài và hiển thị đáp án chi tiết sau khi nộp',
+    gradientText: 'from-indigo-600 via-violet-600 to-fuchsia-500',
+    accentBg: 'from-indigo-500/20 via-violet-500/15 to-fuchsia-400/20',
+    badgeGradient: 'from-indigo-600 to-violet-600',
+    glowColor: 'rgba(99, 102, 241, 0.24)'
+  },
+  {
+    id: 2,
+    index: '03',
+    kicker: 'Đối soát tài chính VietQR Napas247',
+    title: 'Tính học phí chuẩn xác từng buổi. Quét mã thanh toán trong 3 giây.',
+    highlight: 'Tự động trừ buổi nghỉ phép',
+    description:
+      'Hệ thống tự động tổng hợp số buổi học thực tế trong kỳ, khấu trừ chính xác các buổi nghỉ có phép và khởi tạo mã VietQR chuẩn Napas247. Phụ huynh quét mã bằng mọi ứng dụng ngân hàng mà không cần nhập tay.',
+    metricValue: '100%',
+    metricLabel: 'Tự động điền chính xác số tiền và nội dung chuyển khoản',
+    gradientText: 'from-sky-600 via-blue-600 to-indigo-600',
+    accentBg: 'from-sky-500/20 via-blue-500/15 to-indigo-500/20',
+    badgeGradient: 'from-sky-500 to-indigo-600',
+    glowColor: 'rgba(14, 165, 233, 0.24)'
+  },
+  {
+    id: 3,
+    index: '04',
+    kicker: 'Cổng Phụ huynh & Google Calendar 2 chiều',
+    title: 'Kết nối phụ huynh minh bạch. Đồng bộ lịch dạy đa thiết bị 24/7.',
+    highlight: 'Không cần cài đặt phức tạp',
+    description:
+      'Phụ huynh theo dõi lộ trình học tập, nhận xét từng buổi và lịch đóng học phí qua liên kết riêng biệt. Toàn bộ ca dạy được đồng bộ hai chiều với Google Calendar và nhắc lịch trước 30 phút.',
+    metricValue: '24/7',
+    metricLabel: 'Đồng bộ thời gian thực giữa Máy tính, iPad và Điện thoại',
+    gradientText: 'from-amber-500 via-orange-500 to-rose-500',
+    accentBg: 'from-amber-400/20 via-orange-400/15 to-rose-400/20',
+    badgeGradient: 'from-amber-500 to-rose-500',
+    glowColor: 'rgba(245, 158, 11, 0.22)'
+  }
+];
+
 export default function LandingPage({ onStartLogin }: LandingPageProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeTool, setActiveTool] = useState<number>(1);
-  const [isAutoPlay, setIsAutoPlay] = useState<boolean>(true);
 
-  // Interactive Attendance Demo State
+  // Hero 3D Interactive Mode
+  const [heroScreenMode, setHeroScreenMode] = useState<'overview' | 'quiz' | 'vietqr'>('overview');
+
+  // Interactive 3D Mouse Tilt for Hero Hardware Stage
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const tiltX = useSpring(useTransform(mouseY, [-0.5, 0.5], [9, -9]), { stiffness: 150, damping: 22 });
+  const tiltY = useSpring(useTransform(mouseX, [-0.5, 0.5], [-12, 12]), { stiffness: 150, damping: 22 });
+  const floatParallaxX = useSpring(useTransform(mouseX, [-0.5, 0.5], [-18, 18]), { stiffness: 120, damping: 20 });
+  const floatParallaxY = useSpring(useTransform(mouseY, [-0.5, 0.5], [-14, 14]), { stiffness: 120, damping: 20 });
+
+  const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xPos = (e.clientX - rect.left) / rect.width - 0.5;
+    const yPos = (e.clientY - rect.top) / rect.height - 0.5;
+    mouseX.set(xPos);
+    mouseY.set(yPos);
+  };
+
+  const handleHeroMouseLeave = () => {
+    mouseX.set(0);
+    mouseY.set(0);
+  };
+
+  // Sticky Apple Scrollytelling state
+  const storyContainerRef = useRef<HTMLDivElement>(null);
+  const [activeChapter, setActiveChapter] = useState<number>(0);
+
+  // Interactive Sandbox state
+  const [activeSandboxTab, setActiveSandboxTab] = useState<number>(0);
   const [demoAttendance, setDemoAttendance] = useState([
-    { id: 1, name: 'Nguyễn Minh An', status: 'present', streak: 12, avatar: '👨‍🎓' },
-    { id: 2, name: 'Trần Gia Hân', status: 'present', streak: 8, avatar: '👩‍🎓' },
-    { id: 3, name: 'Lê Hoàng Nam', status: 'excused', streak: 5, avatar: '🧑‍🎓' },
-    { id: 4, name: 'Phạm Quỳnh Chi', status: 'present', streak: 15, avatar: '👧' },
+    { id: 1, name: 'Nguyễn Minh An', grade: 'Lớp 12A1', status: 'present', streak: 14, initials: 'MA', color: 'from-indigo-500 to-sky-500' },
+    { id: 2, name: 'Trần Gia Hân', grade: 'Lớp 12A1', status: 'present', streak: 11, initials: 'GH', color: 'from-emerald-500 to-teal-500' },
+    { id: 3, name: 'Lê Hoàng Nam', grade: 'Lớp 12A2', status: 'excused', streak: 6, initials: 'HN', color: 'from-amber-500 to-orange-500' },
+    { id: 4, name: 'Phạm Quỳnh Chi', grade: 'Lớp 12A1', status: 'present', streak: 19, initials: 'QC', color: 'from-violet-500 to-fuchsia-500' }
   ]);
+  const [selectedAnswer, setSelectedAnswer] = useState<number>(0);
+  const [deductExcusedInDemo, setDeductExcusedInDemo] = useState<boolean>(true);
+  const [selectedBank, setSelectedBank] = useState<'VCB' | 'TCB' | 'MB' | 'ACB'>('VCB');
+  const [comparisonMode, setComparisonMode] = useState<'after' | 'before'>('after');
 
-  // Interactive Quiz Demo State
-  const [selectedAnswer, setSelectedAnswer] = useState<number | null>(1);
-  const [quizChecked, setQuizChecked] = useState<boolean>(true);
-
-  // ROI Calculator State
-  const [studentCount, setStudentCount] = useState<number>(25);
+  // ROI Calculator state
+  const [studentCount, setStudentCount] = useState<number>(30);
   const [tuitionPerStudent, setTuitionPerStudent] = useState<number>(1500000);
-  const [classesPerWeek, setClassesPerWeek] = useState<number>(4);
+  const [classesPerWeek, setClassesPerWeek] = useState<number>(6);
 
-  // FAQ Accordion State
+  // FAQ state
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const showcaseRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: showcaseRef,
-    offset: ['start end', 'end start']
+  // Global page scroll progress
+  const { scrollYProgress: pageScrollProgress } = useScroll();
+  const smoothPageProgress = useSpring(pageScrollProgress, { stiffness: 120, damping: 28, mass: 0.3 });
+
+  // Hero 3D scroll unfolding
+  const heroRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress: heroScrollProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start']
+  });
+  const smoothHeroScroll = useSpring(heroScrollProgress, { stiffness: 90, damping: 24 });
+  const scrollRotateX = useTransform(smoothHeroScroll, [0, 0.45, 1], [16, 0, -8]);
+  const heroScale = useTransform(smoothHeroScroll, [0, 0.45, 1], [0.94, 1.01, 0.96]);
+  const heroTranslateY = useTransform(smoothHeroScroll, [0, 0.5, 1], [24, 0, -35]);
+  const heroGlareX = useTransform(smoothHeroScroll, [0, 0.65], ['-30%', '130%']);
+
+  // Apple Sticky Scrollytelling progress
+  const { scrollYProgress: storyScrollProgress } = useScroll({
+    target: storyContainerRef,
+    offset: ['start start', 'end end']
   });
 
-  const smoothProgress = useSpring(scrollYProgress, { stiffness: 100, damping: 24 });
-  const rotateX = useTransform(smoothProgress, [0, 0.5, 1], [12, 0, -8]);
-  const rotateY = useTransform(smoothProgress, [0, 0.5, 1], [-12, 0, 12]);
-  const scale = useTransform(smoothProgress, [0, 0.5, 1], [0.96, 1, 0.96]);
+  useMotionValueEvent(storyScrollProgress, 'change', (latest) => {
+    if (latest < 0.25) {
+      if (activeChapter !== 0) setActiveChapter(0);
+    } else if (latest < 0.5) {
+      if (activeChapter !== 1) setActiveChapter(1);
+    } else if (latest < 0.75) {
+      if (activeChapter !== 2) setActiveChapter(2);
+    } else {
+      if (activeChapter !== 3) setActiveChapter(3);
+    }
+  });
 
-  useEffect(() => {
-    if (!isAutoPlay) return;
-    const interval = setInterval(() => {
-      if (document.hidden) return;
-      setActiveTool((prev) => (prev % 4) + 1);
-    }, 6000);
-    return () => clearInterval(interval);
-  }, [isAutoPlay]);
+  const jumpToChapter = (chapterIndex: number) => {
+    setActiveChapter(chapterIndex);
+    if (!storyContainerRef.current) return;
+    const rect = storyContainerRef.current.getBoundingClientRect();
+    const absoluteTop = window.scrollY + rect.top;
+    const scrollableDistance = storyContainerRef.current.offsetHeight - window.innerHeight;
+    const targetScroll = absoluteTop + (scrollableDistance * (chapterIndex + 0.12)) / 4;
+    window.scrollTo({ top: targetScroll, behavior: 'smooth' });
+  };
 
   const formatVND = (amount: number) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
   };
 
-  const savedHours = Math.round(studentCount * 0.9 + classesPerWeek * 3.2);
+  const savedHours = Math.round(studentCount * 0.85 + classesPerWeek * 2.8);
   const monthlyRevenue = studentCount * tuitionPerStudent;
+  const demoFinalTuition = deductExcusedInDemo ? 1650000 : 1800000;
 
   const toggleAttendanceStatus = (id: number) => {
-    setDemoAttendance(prev => prev.map(item => {
-      if (item.id === id) {
-        const nextStatus = item.status === 'present' ? 'absent' : item.status === 'absent' ? 'excused' : 'present';
-        return { ...item, status: nextStatus };
-      }
-      return item;
-    }));
+    setDemoAttendance((prev) =>
+      prev.map((item) => {
+        if (item.id === id) {
+          const nextStatus =
+            item.status === 'present' ? 'absent' : item.status === 'absent' ? 'excused' : 'present';
+          const nextStreak =
+            nextStatus === 'present' ? item.streak + 1 : Math.max(0, item.streak - 1);
+          return { ...item, status: nextStatus, streak: nextStreak };
+        }
+        return item;
+      })
+    );
   };
+
+  const currentStory = STORY_CHAPTERS[activeChapter];
 
   const faqs = [
     {
-      q: 'TutorFlow có phù hợp cho gia sư cá nhân và các trung tâm dạy thêm không?',
-      a: 'Hoàn toàn phù hợp! Dù bạn dạy 1 kèm 1, mở lớp nhóm 5-15 bạn hay quản lý nhiều lớp học cùng lúc, TutorFlow đều cung cấp đầy đủ công cụ điểm danh, tạo mã VietQR khớp tiền tự động và cổng tra cứu riêng biệt cho phụ huynh.'
+      q: 'TutorFlow phù hợp cho gia sư dạy kèm cá nhân hay các lớp học quy mô lớn?',
+      a: 'Hệ thống được thiết kế linh hoạt cho cả hai mô hình: từ gia sư dạy kèm 1-1, nhóm nhỏ 5-15 học sinh cho đến giáo viên vận hành nhiều lớp luyện thi chuyên sâu cùng lúc. Mọi dữ liệu điểm danh, bài tập và học phí đều tự động phân tách rõ ràng theo từng lớp.'
     },
     {
-      q: 'Tính năng VietQR tự động khớp học phí hoạt động như thế nào?',
-      a: 'Hệ thống tự động sinh mã VietQR chuẩn Napas247 tương thích với hơn 50 ngân hàng tại Việt Nam (Vietcombank, MB, Techcombank, VPBank...). Mã QR đã tích hợp sẵn số tiền chính xác và cú pháp mã hóa giúp đối soát ngay lập tức.'
+      q: 'Dữ liệu lớp học và bài tập có được đồng bộ tức thì giữa máy tính và điện thoại không?',
+      a: 'Có. TutorFlow sử dụng kiến trúc đồng bộ đám mây thời gian thực kết hợp bộ nhớ đệm thông minh. Khi bạn giao bài tập trên máy tính hoặc học sinh nộp bài trên điện thoại, kết quả và danh sách câu hỏi được cập nhật ngay lập tức trên mọi thiết bị mà không cần tải lại trang.'
     },
     {
-      q: 'Phụ huynh và học sinh có cần tạo tài khoản phức tạp không?',
-      a: 'Không cần! Phụ huynh chỉ cần đường link riêng hoặc quét mã QR là có thể xem ngay báo cáo điểm danh từng buổi, nhận xét giáo viên, kết quả bài kiểm tra và lịch học mà không cần đăng ký tài khoản rườm rà.'
+      q: 'Cơ chế tính học phí và tạo mã VietQR Napas247 hoạt động như thế nào?',
+      a: 'Dựa trên lịch sử điểm danh thực tế của từng học sinh, hệ thống tự động nhân đơn giá buổi học, trừ các buổi nghỉ có phép (tùy chọn) và khởi tạo mã VietQR chuẩn Napas247. Khi phụ huynh quét mã bằng ứng dụng ngân hàng bất kỳ, số tiền và nội dung chuyển khoản được điền sẵn chính xác 100%.'
     },
     {
-      q: 'TutorFlow có hoạt động tốt trên điện thoại di động không?',
-      a: 'TutorFlow hỗ trợ công nghệ Progressive Web App (PWA), bạn có thể cài đặt trực tiếp lên màn hình chính iPhone/Android như một ứng dụng gốc, hoạt động mượt mà và hỗ trợ thông báo tức thì.'
+      q: 'Phụ huynh và học sinh làm bài tập có cần cài đặt ứng dụng hay tạo tài khoản phức tạp không?',
+      a: 'Hoàn toàn không. Bạn chỉ cần gửi đường dẫn riêng hoặc mã học sinh. Học sinh có thể truy cập ngay trên trình duyệt để xem lịch học, làm bài tập trắc nghiệm tương tác và xem giải thích chi tiết sau khi nộp bài.'
     }
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-indigo-600 selection:text-white flex flex-col justify-between overflow-x-hidden relative">
-      
-      {/* Background Decorative Gradients */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[600px] pointer-events-none overflow-hidden z-0">
-        <div className="absolute -top-32 -left-20 w-96 h-96 bg-indigo-300/30 rounded-full blur-3xl" />
-        <div className="absolute top-20 right-0 w-[500px] h-[500px] bg-sky-200/40 rounded-full blur-3xl" />
-        <div className="absolute top-64 left-1/3 w-80 h-80 bg-violet-200/30 rounded-full blur-3xl" />
+    <div
+      style={{ overflowX: 'clip' }}
+      className="min-h-screen bg-[#F6F9FF] text-indigo-950 font-sans selection:bg-indigo-600 selection:text-white flex flex-col justify-between relative"
+    >
+      {/* Top Rainbow Aurora Scroll Progress Line */}
+      <motion.div
+        style={{ scaleX: smoothPageProgress }}
+        className="fixed top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-sky-400 via-indigo-500 to-fuchsia-500 origin-left z-[60]"
+      />
+
+      {/* Ethereal Floating Aurora Background Mesh */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden -z-10"
+      >
+        <motion.div
+          animate={{ x: [0, 40, -20, 0], y: [0, -35, 25, 0], scale: [1, 1.08, 0.95, 1] }}
+          transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -top-32 -left-24 w-[550px] h-[550px] rounded-full bg-gradient-to-br from-sky-300/30 via-indigo-300/25 to-transparent blur-3xl"
+        />
+        <motion.div
+          animate={{ x: [0, -45, 30, 0], y: [0, 40, -25, 0], scale: [1, 0.94, 1.06, 1] }}
+          transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute top-1/4 -right-32 w-[620px] h-[620px] rounded-full bg-gradient-to-bl from-violet-300/25 via-fuchsia-200/20 to-sky-200/25 blur-3xl"
+        />
+        <motion.div
+          animate={{ x: [0, 30, -30, 0], y: [0, -25, 35, 0] }}
+          transition={{ duration: 20, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute bottom-10 left-1/3 w-[520px] h-[520px] rounded-full bg-gradient-to-tr from-emerald-200/25 via-teal-200/20 to-indigo-200/20 blur-3xl"
+        />
       </div>
 
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-white/85 backdrop-blur-xl border-b border-slate-200/80 px-6 py-3.5 transition-all shadow-xs">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-sky-400 p-0.5 shadow-md shadow-indigo-500/20 flex items-center justify-center">
-                <img src="/icon.svg" alt="TutorFlow Logo" className="w-full h-full rounded-[10px] object-contain bg-white p-1" />
-              </div>
+      {/* Top Navigation Bar — Strict 3-Zone Contract with Crystal Glass */}
+      <header className="sticky top-0 z-50 bg-white/75 backdrop-blur-2xl border-b border-indigo-100/80 px-6 py-3.5 shadow-[0_4px_30px_rgba(79,70,229,0.04)] transition-all">
+        <div className="max-w-[1200px] mx-auto flex items-center justify-between gap-8">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <a
+            href="#"
+            className="text-xl font-black tracking-tight whitespace-nowrap shrink-0 flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-indigo-600 rounded-xl"
+          >
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 via-sky-500 to-teal-400 p-0.5 shadow-md shadow-indigo-500/20 flex items-center justify-center">
+              <img src="/icon.svg" alt="TutorFlow" className="w-full h-full rounded-[10px] bg-white p-1 object-contain" />
             </div>
-            <div className="flex flex-col">
-              <span className="font-extrabold text-xl tracking-tight bg-gradient-to-r from-indigo-700 via-indigo-600 to-sky-600 bg-clip-text text-transparent leading-tight">
-                TutorFlow
-              </span>
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Hệ điều hành gia sư</span>
-            </div>
-            <div className="hidden md:flex items-center gap-1.5 ml-3 px-2.5 py-1 rounded-full bg-indigo-50/80 border border-indigo-100/80 text-[11px] font-semibold text-indigo-700 shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              v1.27.9
-            </div>
-          </div>
+            <span className="bg-gradient-to-r from-indigo-700 via-indigo-600 to-sky-500 bg-clip-text text-transparent">
+              TutorFlow
+            </span>
+          </a>
 
-          <nav className="hidden lg:flex items-center gap-8 text-sm font-semibold text-slate-600">
-            <a href="#features" className="hover:text-indigo-600 transition-colors">Tính năng nổi bật</a>
-            <a href="#interactive" className="hover:text-indigo-600 transition-colors">Trải nghiệm 3D</a>
-            <a href="#workflow" className="hover:text-indigo-600 transition-colors">Quy trình</a>
-            <a href="#roi" className="hover:text-indigo-600 transition-colors">Tính toán ROI</a>
-            <a href="#faq" className="hover:text-indigo-600 transition-colors">Hỏi đáp</a>
+          {/* Zone 2: 5 Concise Single-Line Navigation Links */}
+          <nav className="hidden md:flex items-center gap-7 text-sm font-bold text-indigo-900/70">
+            <a
+              href="#story"
+              className="hover:text-indigo-600 transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-indigo-500"
+            >
+              Hành trình 3D
+            </a>
+            <a
+              href="#bento"
+              className="hover:text-indigo-600 transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-indigo-500"
+            >
+              Không gian Bento
+            </a>
+            <a
+              href="#interactive"
+              className="hover:text-indigo-600 transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-indigo-500"
+            >
+              Tương tác trực tiếp
+            </a>
+            <a
+              href="#roi"
+              className="hover:text-indigo-600 transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-indigo-500"
+            >
+              Đo lường hiệu suất
+            </a>
+            <a
+              href="#faq"
+              className="hover:text-indigo-600 transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-indigo-500"
+            >
+              Giải đáp
+            </a>
           </nav>
-          
-          <div className="flex items-center gap-3">
+
+          {/* Zone 3: 1 Primary Action */}
+          <div className="flex items-center gap-3 shrink-0">
             <button
               onClick={onStartLogin}
-              className="group relative px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 text-white font-bold text-sm hover:from-indigo-700 hover:to-indigo-800 transition-all shadow-md shadow-indigo-500/25 active:scale-95 flex items-center gap-2"
+              className="px-5 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500 text-white text-xs font-bold hover:shadow-lg hover:shadow-indigo-500/30 hover:-translate-y-0.5 transition-all duration-200 whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
             >
               <span>Vào ứng dụng</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
+              aria-label="Mở menu điều hướng"
+              className="md:hidden p-2 rounded-xl text-indigo-900 hover:bg-indigo-50 transition-colors cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile menu dropdown */}
+        {/* Mobile Navigation Drawer */}
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="lg:hidden mt-3 pt-3 border-t border-slate-100 px-2 pb-4 flex flex-col gap-3"
+              transition={{ duration: 0.18 }}
+              className="md:hidden max-w-[1200px] mx-auto pt-3 mt-3 border-t border-indigo-100 flex flex-col gap-1 pb-2"
             >
-              <a 
-                href="#features" 
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600"
-              >
-                Tính năng nổi bật
-              </a>
-              <a 
-                href="#interactive" 
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600"
-              >
-                Trải nghiệm 3D
-              </a>
-              <a 
-                href="#roi" 
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600"
-              >
-                Tính toán ROI
-              </a>
-              <a 
-                href="#faq" 
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600"
-              >
-                Hỏi đáp
-              </a>
+              {[
+                { href: '#story', label: 'Hành trình 3D' },
+                { href: '#bento', label: 'Không gian Bento' },
+                { href: '#interactive', label: 'Tương tác trực tiếp' },
+                { href: '#roi', label: 'Đo lường hiệu suất' },
+                { href: '#faq', label: 'Giải đáp' }
+              ].map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-3 py-2.5 rounded-xl text-sm font-bold text-indigo-900 hover:bg-indigo-50/80 whitespace-nowrap"
+                >
+                  {item.label}
+                </a>
+              ))}
             </motion.div>
           )}
         </AnimatePresence>
       </header>
 
-      <main className="flex-grow z-10">
-        
-        {/* Hero Section */}
-        <section className="max-w-7xl mx-auto px-6 pt-16 pb-24 lg:pt-20 lg:pb-28 grid lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-          <div className="lg:col-span-6 space-y-7 text-left">
-            
-            {/* Super Badge */}
-            <div className="inline-flex items-center gap-2 bg-gradient-to-r from-indigo-50 via-sky-50 to-emerald-50 border border-indigo-100/90 rounded-full px-3.5 py-1.5 text-xs font-bold text-indigo-900 shadow-2xs">
-              <span className="flex h-2 w-2 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-600"></span>
-              </span>
-              <span className="bg-gradient-to-r from-indigo-600 to-sky-600 bg-clip-text text-transparent">
-                NỀN TẢNG QUẢN LÝ DẠY HỌC 4.0
-              </span>
-              <span className="text-slate-300">•</span>
-              <span className="text-slate-600 font-medium">Phiên bản v1.27.9</span>
-            </div>
-            
-            {/* Title */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 leading-[1.12] tracking-tight">
-              Dạy học đam mê.<br />
-              <span className="bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 bg-clip-text text-transparent">
-                Quản lý lớp & tài chính
-              </span><br />
-              thông minh vượt trội.
-            </h1>
-            
-            {/* Description */}
-            <p className="text-base sm:text-lg text-slate-600 font-normal leading-relaxed max-w-xl">
-              Giải phóng giáo viên và gia sư khỏi sổ sách rườm rà. Tự động hóa toàn diện từ 
-              <span className="font-semibold text-slate-800"> điểm danh 1 chạm</span>, 
-              <span className="font-semibold text-slate-800"> chấm trắc nghiệm siêu tốc</span>, 
-              <span className="font-semibold text-slate-800"> đối soát học phí VietQR</span> đến 
-              <span className="font-semibold text-slate-800"> báo cáo chuyên cần phụ huynh</span>.
-            </p>
+      <main className="flex-grow">
+        {/* =====================================================================
+            SECTION 1: ETHEREAL 3D SPATIAL HERO & INTERACTIVE HOLOGRAPHIC STAGE
+           ===================================================================== */}
+        <section
+          ref={heroRef}
+          onMouseMove={handleHeroMouseMove}
+          onMouseLeave={handleHeroMouseLeave}
+          className="relative pt-14 pb-24 lg:pt-20 lg:pb-32 px-6 max-w-[1240px] mx-auto"
+        >
+          {/* Floating Ambient 3D Decorative Glass Orbs */}
+          <motion.div
+            aria-hidden="true"
+            style={{ x: floatParallaxX, y: floatParallaxY }}
+            className="hidden lg:flex pointer-events-none absolute top-12 left-6 w-16 h-16 rounded-2xl bg-gradient-to-br from-white/90 to-sky-100/70 backdrop-blur-xl border border-white shadow-[0_20px_50px_rgba(14,165,233,0.18)] items-center justify-center rotate-12"
+          >
+            <GraduationCap className="w-8 h-8 text-sky-500" />
+          </motion.div>
 
-            {/* CTAs */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-2">
+          <motion.div
+            aria-hidden="true"
+            animate={{ y: [-12, 12, -12], rotate: [-6, 6, -6] }}
+            transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+            className="hidden lg:flex pointer-events-none absolute top-24 right-8 w-16 h-16 rounded-2xl bg-gradient-to-br from-white/90 to-violet-100/70 backdrop-blur-xl border border-white shadow-[0_20px_50px_rgba(139,92,246,0.18)] items-center justify-center"
+          >
+            <Zap className="w-8 h-8 text-violet-500" />
+          </motion.div>
+
+          {/* Centered Luminous Keynote Typography */}
+          <div className="max-w-4xl mx-auto text-center space-y-6">
+            {/* Unboxed Metadata Kicker */}
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+              className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm font-bold text-indigo-600/90 tracking-tight"
+            >
+              <span className="bg-gradient-to-r from-indigo-600 via-sky-500 to-teal-500 bg-clip-text text-transparent">
+                Hệ điều hành dạy học thông minh
+              </span>
+              <span aria-hidden="true" className="text-indigo-300">·</span>
+              <span className="text-sky-600">Đồng bộ đám mây thời gian thực</span>
+              <span aria-hidden="true" className="text-indigo-300">·</span>
+              <span className="text-violet-600 tabular-nums">Phiên bản v1.32.7</span>
+            </motion.div>
+
+            {/* Vivid Multi-Tone Gradient Headline */}
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+              style={{ textWrap: 'balance', fontSize: 'clamp(2.4rem, 5vw, 4.4rem)' }}
+              className="font-black leading-[1.08] tracking-tight text-indigo-950"
+            >
+              Thăng hoa cảm hứng dạy học.{' '}
+              <span className="bg-gradient-to-r from-indigo-600 via-sky-500 to-emerald-500 bg-clip-text text-transparent">
+                Tự động hóa lớp học & tài chính
+              </span>{' '}
+              <span className="bg-gradient-to-r from-violet-600 via-fuchsia-500 to-indigo-600 bg-clip-text text-transparent">
+                tuyệt đẹp.
+              </span>
+            </motion.h1>
+
+            {/* Airy Colorful Lead Copy */}
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+              className="text-base sm:text-lg lg:text-xl text-indigo-900/75 font-medium leading-relaxed max-w-2xl mx-auto"
+            >
+              Trải nghiệm không gian quản trị 3D mượt mà: từ{' '}
+              <span className="font-bold text-emerald-600">điểm danh 1 chạm</span>,{' '}
+              <span className="font-bold text-indigo-600">chấm bài trắc nghiệm 0.18 giây</span> đến{' '}
+              <span className="font-bold text-sky-600">khớp lệnh học phí VietQR Napas247</span>.
+            </motion.p>
+
+            {/* Luminous Gradient Primary CTA + Secondary Action */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="pt-3 flex flex-col sm:flex-row items-center justify-center gap-4"
+            >
               <button
                 onClick={onStartLogin}
-                className="px-7 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-600 to-violet-600 text-white font-bold text-base hover:shadow-lg hover:shadow-indigo-500/25 transition-all flex items-center justify-center gap-2.5 active:scale-98"
+                className="px-8 py-4 rounded-full bg-gradient-to-r from-indigo-600 via-sky-500 to-indigo-600 bg-[length:200%_100%] hover:bg-right text-white font-extrabold text-base shadow-[0_16px_40px_-8px_rgba(79,70,229,0.45)] hover:shadow-[0_20px_50px_-6px_rgba(14,165,233,0.55)] hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-2.5 cursor-pointer whitespace-nowrap shrink-0 active:scale-98"
               >
-                <Sparkles className="w-5 h-5 text-amber-300" />
-                <span>Bắt đầu miễn phí ngay</span>
+                <Sparkles className="w-5 h-5 text-amber-200" />
+                <span>Khởi tạo lớp học miễn phí</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
-              
-              <a
-                href="#interactive"
-                className="px-6 py-3.5 rounded-xl bg-white border border-slate-200/90 text-slate-700 font-bold text-base hover:bg-slate-50 hover:text-indigo-600 transition-all flex items-center justify-center gap-2 shadow-2xs"
-              >
-                <Box className="w-5 h-5 text-indigo-500" />
-                <span>Trải nghiệm mô phỏng 3D</span>
-              </a>
-            </div>
 
-            {/* Highlights bullet badges */}
-            <div className="pt-3 flex flex-wrap items-center gap-y-2 gap-x-6 text-xs font-semibold text-slate-500">
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                <span>Không cần cài đặt phức tạp</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                <span>Bảo mật dữ liệu trên Cloud</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                <span>Tương thích VietQR Napas247</span>
-              </div>
-            </div>
+              <a
+                href="#story"
+                className="px-7 py-4 rounded-full bg-white/85 backdrop-blur-xl border border-indigo-200/80 text-indigo-700 hover:text-indigo-950 hover:border-indigo-300 font-bold text-base shadow-sm transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <span>Cuộn khám phá không gian 3D</span>
+                <ChevronRight className="w-4 h-4 text-sky-500" />
+              </a>
+            </motion.div>
           </div>
 
-          {/* Hero 3D Card Presentation with Vivid Colors */}
-          <div className="lg:col-span-6 relative perspective-[2000px]">
+          {/* ===============================================================
+              3D MULTI-LAYER HOLOGRAPHIC STUDIO STAGE (preserve-3d + translateZ)
+             =============================================================== */}
+          <div className="mt-14 lg:mt-20 perspective-[2400px] relative">
             <motion.div
-              animate={{ rotateY: [-3, 3, -3], rotateX: [2, -2, 2] }}
-              transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-              className="relative w-full h-[460px] preserve-3d"
+              style={{
+                rotateX: scrollRotateX,
+                rotateY: tiltY,
+                scale: heroScale,
+                y: heroTranslateY,
+                transformStyle: 'preserve-3d'
+              }}
+              className="relative mx-auto max-w-5xl"
             >
-              {/* Background Glow */}
-              <div className="absolute inset-4 bg-gradient-to-r from-indigo-500/20 via-sky-500/20 to-purple-500/20 rounded-3xl blur-2xl -z-10" />
+              {/* LAYER -1 (translateZ -40px): Vivid Aurora Backlight Glow */}
+              <div
+                aria-hidden="true"
+                style={{ transform: 'translateZ(-40px)' }}
+                className="absolute -inset-4 rounded-[40px] bg-gradient-to-r from-sky-400/35 via-indigo-500/35 to-fuchsia-500/35 blur-2xl -z-10"
+              />
 
-              {/* Main Dashboard Card Preview */}
-              <div className="absolute inset-2 bg-white rounded-2xl border border-slate-200/90 shadow-2xl p-6 flex flex-col justify-between overflow-hidden">
-                
-                {/* Header of mock card */}
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-indigo-500 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
-                      <GraduationCap className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-extrabold text-base text-slate-900">Lớp Toán 12 Nâng Cao</h3>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Trực tiếp</span>
-                      </div>
-                      <p className="text-xs text-slate-500 font-medium">18 Học sinh • Thứ 3, 5, 7 (18:00 - 19:30)</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold">
-                    <Activity className="w-3.5 h-3.5 text-indigo-600 animate-pulse" />
-                    <span>Đang dạy</span>
-                  </div>
-                </div>
+              {/* LAYER 0 (translateZ 0px): Main Crystal Titanium Studio Frame */}
+              <div
+                style={{ transform: 'translateZ(0px)' }}
+                className="relative rounded-[32px] bg-gradient-to-b from-white/95 to-indigo-50/90 backdrop-blur-2xl p-2.5 sm:p-4 shadow-[0_35px_90px_-15px_rgba(67,56,202,0.22),0_0_0_1px_rgba(255,255,255,0.9)_inset] border border-indigo-200/80 overflow-hidden"
+              >
+                {/* Dynamic Specular Light Sweep on Scroll */}
+                <motion.div
+                  aria-hidden="true"
+                  style={{ left: heroGlareX }}
+                  className="pointer-events-none absolute top-0 bottom-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent -skew-x-12 z-20"
+                />
 
-                {/* Simulated Metrics Inside Main Card */}
-                <div className="grid grid-cols-3 gap-3 my-4">
-                  <div className="bg-gradient-to-br from-indigo-50/70 to-indigo-100/40 p-3.5 rounded-xl border border-indigo-100">
-                    <div className="flex items-center justify-between text-indigo-600 mb-1">
-                      <span className="text-[11px] font-bold">Chuyên cần</span>
-                      <Users className="w-4 h-4" />
-                    </div>
-                    <div className="text-xl font-extrabold text-slate-900">18/18</div>
-                    <div className="text-[10px] text-emerald-600 font-semibold flex items-center gap-0.5 mt-0.5">
-                      <TrendingUp className="w-3 h-3" /> 100% sĩ số
-                    </div>
-                  </div>
-
-                  <div className="bg-gradient-to-br from-emerald-50/70 to-emerald-100/40 p-3.5 rounded-xl border border-emerald-100">
-                    <div className="flex items-center justify-between text-emerald-600 mb-1">
-                      <span className="text-[11px] font-bold">Thu học phí</span>
-                      <DollarSign className="w-4 h-4" />
-                    </div>
-                    <div className="text-xl font-extrabold text-slate-900">27.0M</div>
-                    <div className="text-[10px] text-emerald-600 font-semibold flex items-center gap-0.5 mt-0.5">
-                      <CheckCircle2 className="w-3 h-3" /> 18/18 đã đóng
-                    </div>
-                  </div>
-
-                  <div className="bg-gradient-to-br from-amber-50/70 to-amber-100/40 p-3.5 rounded-xl border border-amber-100">
-                    <div className="flex items-center justify-between text-amber-600 mb-1">
-                      <span className="text-[11px] font-bold">Quiz TB</span>
-                      <Award className="w-4 h-4" />
-                    </div>
-                    <div className="text-xl font-extrabold text-slate-900">8.9/10</div>
-                    <div className="text-[10px] text-amber-600 font-semibold flex items-center gap-0.5 mt-0.5">
-                      <Flame className="w-3 h-3" /> Top 1 nhóm
-                    </div>
-                  </div>
-                </div>
-
-                {/* Attendance Mini Live Feed */}
-                <div className="bg-slate-50/80 rounded-xl p-3.5 border border-slate-100 flex flex-col gap-2">
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                    <span>Trạng thái điểm danh buổi #14</span>
-                    <span className="text-indigo-600 text-[11px]">Đã chốt sổ lúc 18:15</span>
-                  </div>
-                  
+                {/* Crystal Top Bar inside 3D Monitor */}
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-gradient-to-r from-indigo-50/90 via-sky-50/90 to-violet-50/90 rounded-t-[22px] border-b border-indigo-100">
                   <div className="flex items-center gap-2">
-                    <div className="flex -space-x-2">
-                      <div className="w-7 h-7 rounded-full bg-indigo-500 text-white flex items-center justify-center text-xs font-bold border-2 border-white">AN</div>
-                      <div className="w-7 h-7 rounded-full bg-sky-500 text-white flex items-center justify-center text-xs font-bold border-2 border-white">HA</div>
-                      <div className="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold border-2 border-white">NA</div>
-                      <div className="w-7 h-7 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs font-bold border-2 border-white">CH</div>
-                    </div>
-                    <span className="text-xs text-slate-500 font-medium">+14 học sinh khác đã có mặt</span>
+                    <span className="w-3 h-3 rounded-full bg-rose-400 inline-block shadow-2xs" />
+                    <span className="w-3 h-3 rounded-full bg-amber-400 inline-block shadow-2xs" />
+                    <span className="w-3 h-3 rounded-full bg-emerald-400 inline-block shadow-2xs" />
+                    <span className="ml-2 text-xs font-extrabold bg-gradient-to-r from-indigo-700 to-sky-600 bg-clip-text text-transparent hidden sm:inline">
+                      TutorFlow Vision 3D — Không gian điều hành trực quan
+                    </span>
                   </div>
+
+                  {/* Interactive 3D Screen Switcher */}
+                  <div className="flex items-center gap-1 bg-white/90 p-1 rounded-xl border border-indigo-100 shadow-2xs">
+                    {[
+                      { id: 'overview', label: 'Tổng quan lớp học' },
+                      { id: 'quiz', label: 'Chấm đề 0.18s' },
+                      { id: 'vietqr', label: 'VietQR Napas247' }
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setHeroScreenMode(tab.id as 'overview' | 'quiz' | 'vietqr')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                          heroScreenMode === tab.id
+                            ? 'bg-gradient-to-r from-indigo-600 to-sky-500 text-white shadow-xs'
+                            : 'text-indigo-800/70 hover:text-indigo-950'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Inner 3D Monitor Canvas */}
+                <div className="bg-white/95 rounded-b-[22px] p-5 sm:p-8 text-left min-h-[390px] flex flex-col justify-between">
+                  <AnimatePresence mode="wait">
+                    {heroScreenMode === 'overview' && (
+                      <motion.div
+                        key="hero-overview"
+                        initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -12, scale: 0.98 }}
+                        transition={{ duration: 0.22 }}
+                        className="space-y-6"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-indigo-100/70">
+                          <div>
+                            <div className="text-xs font-bold text-sky-600">
+                              Ca dạy Chiều Thứ Năm · Phòng A1 · Đã đồng bộ Cloud
+                            </div>
+                            <h2 className="text-xl sm:text-2xl font-black bg-gradient-to-r from-indigo-950 via-indigo-800 to-sky-700 bg-clip-text text-transparent mt-1">
+                              Lớp Toán 12 Chuyên — Luyện đề Đại học Quốc gia
+                            </h2>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-3.5 py-2 rounded-xl tabular-nums">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                            <span>Sĩ số: 18/18 học sinh có mặt</span>
+                          </div>
+                        </div>
+
+                        {/* 3 Vivid Gradient Metric Cards */}
+                        <div className="grid sm:grid-cols-3 gap-4">
+                          <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/90 via-teal-50/50 to-white border border-emerald-200/70 shadow-xs">
+                            <div className="text-xs font-bold text-emerald-700">Chuyên cần & Chuỗi Streak</div>
+                            <div className="text-3xl font-black bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent mt-2 tabular-nums">
+                              99.4%
+                            </div>
+                            <div className="text-xs text-emerald-800/80 font-medium mt-2">
+                              Trung bình <strong className="tabular-nums">14 buổi</strong> đi học liên tiếp
+                            </div>
+                          </div>
+
+                          <div className="p-5 rounded-2xl bg-gradient-to-br from-indigo-50/90 via-violet-50/50 to-white border border-indigo-200/70 shadow-xs">
+                            <div className="text-xs font-bold text-indigo-700">Bài tập về nhà đã chấm</div>
+                            <div className="text-3xl font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent mt-2 tabular-nums">
+                              18 / 18
+                            </div>
+                            <div className="text-xs text-indigo-800/80 font-medium mt-2">
+                              Điểm trung bình lớp: <strong className="tabular-nums">8.9 / 10</strong>
+                            </div>
+                          </div>
+
+                          <div className="p-5 rounded-2xl bg-gradient-to-br from-sky-50/90 via-blue-50/50 to-white border border-sky-200/70 shadow-xs">
+                            <div className="text-xs font-bold text-sky-700">Doanh thu học phí tháng 10</div>
+                            <div className="text-3xl font-black bg-gradient-to-r from-sky-600 to-indigo-600 bg-clip-text text-transparent mt-2 tabular-nums">
+                              27.0M
+                            </div>
+                            <div className="text-xs text-sky-800/80 font-medium mt-2">
+                              Tự động khớp mã <strong>VietQR Napas247</strong>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Interactive Bottom Strip */}
+                        <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-50/80 via-sky-50/80 to-emerald-50/80 border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                          <span className="font-semibold text-indigo-900">
+                            Mọi câu hỏi bài tập và trạng thái điểm danh được đồng bộ thời gian thực sang Cổng Học sinh.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setHeroScreenMode('quiz')}
+                            className="font-extrabold text-indigo-600 hover:text-sky-600 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            <span>Thử chấm bài 0.18s</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+
+                    {heroScreenMode === 'quiz' && (
+                      <motion.div
+                        key="hero-quiz"
+                        initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -12, scale: 0.98 }}
+                        transition={{ duration: 0.22 }}
+                        className="space-y-5"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-indigo-100">
+                          <div>
+                            <div className="text-xs font-bold text-violet-600">
+                              Trình làm bài tương tác · Hiển thị trực tiếp trên Trang chủ Học sinh
+                            </div>
+                            <h3 className="text-lg sm:text-xl font-black text-indigo-950 mt-0.5">
+                              Chuyên đề: Hàm số Lũy thừa, Mũ và Logarit
+                            </h3>
+                          </div>
+                          <div className="text-xs font-extrabold text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl tabular-nums">
+                            Chấm tự động: 0.18 giây · 10/10 Điểm
+                          </div>
+                        </div>
+
+                        <div className="p-5 rounded-2xl bg-gradient-to-br from-indigo-50/60 via-white to-sky-50/60 border border-indigo-100 space-y-4">
+                          <div className="text-sm font-extrabold text-indigo-950">
+                            Câu 1. Tập xác định D của hàm số y = log₂(x - 3) là tập hợp nào sau đây?
+                          </div>
+                          <div className="grid sm:grid-cols-2 gap-3">
+                            {[
+                              { id: 0, text: 'A. D = (3; +∞)', isCorrect: true },
+                              { id: 1, text: 'B. D = [3; +∞)', isCorrect: false },
+                              { id: 2, text: 'C. D = (-∞; 3)', isCorrect: false },
+                              { id: 3, text: 'D. D = ℝ \\ {3}', isCorrect: false }
+                            ].map((opt) => (
+                              <div
+                                key={opt.id}
+                                className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between ${
+                                  opt.isCorrect
+                                    ? 'bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-300 text-emerald-900 shadow-2xs'
+                                    : 'bg-white border-indigo-100 text-indigo-900/70'
+                                }`}
+                              >
+                                <span>{opt.text}</span>
+                                {opt.isCorrect && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+                              </div>
+                            ))}
+                          </div>
+                          <div className="text-xs text-indigo-900/80 font-medium pt-1">
+                            <strong className="text-indigo-700">Giải thích chi tiết:</strong> Biểu thức dưới dấu logarit xác định khi và chỉ khi x - 3 &gt; 0 ⇔ x &gt; 3. Vậy tập xác định là D = (3; +∞).
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+
+                    {heroScreenMode === 'vietqr' && (
+                      <motion.div
+                        key="hero-vietqr"
+                        initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -12, scale: 0.98 }}
+                        transition={{ duration: 0.22 }}
+                        className="space-y-5"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-indigo-100">
+                          <div>
+                            <div className="text-xs font-bold text-sky-600">
+                              Phiếu báo học phí điện tử · Tương thích hơn 50 ngân hàng
+                            </div>
+                            <h3 className="text-lg sm:text-xl font-black text-indigo-950 mt-0.5">
+                              Học sinh: Nguyễn Minh An — Kỳ học phí Tháng 10
+                            </h3>
+                          </div>
+                          <div className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl tabular-nums">
+                            Đã tự động trừ 1 buổi nghỉ phép (-150.000đ)
+                          </div>
+                        </div>
+
+                        <div className="grid sm:grid-cols-12 gap-6 items-center bg-gradient-to-br from-sky-50/70 via-white to-indigo-50/70 p-5 rounded-2xl border border-sky-200/80">
+                          <div className="sm:col-span-4 flex flex-col items-center">
+                            <div className="w-32 h-32 rounded-2xl bg-gradient-to-br from-indigo-600 to-sky-500 p-3 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
+                              <QrCode className="w-24 h-24" />
+                            </div>
+                            <span className="text-[11px] font-bold text-indigo-700 mt-2">
+                              Chuẩn VietQR Napas247
+                            </span>
+                          </div>
+                          <div className="sm:col-span-8 space-y-2.5 text-xs">
+                            <div className="flex justify-between py-1.5 border-b border-indigo-100">
+                              <span className="text-indigo-900/60 font-medium">Số buổi đi học thực tế:</span>
+                              <span className="font-extrabold text-indigo-950 tabular-nums">11 buổi × 150.000đ</span>
+                            </div>
+                            <div className="flex justify-between py-1.5 border-b border-indigo-100">
+                              <span className="text-indigo-900/60 font-medium">Nội dung chuyển khoản tự động:</span>
+                              <span className="font-mono font-bold text-indigo-700">TF MINHAN T10</span>
+                            </div>
+                            <div className="flex justify-between items-baseline pt-2">
+                              <span className="font-bold text-indigo-900">Tổng học phí khớp lệnh:</span>
+                              <span className="text-2xl font-black bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent tabular-nums">
+                                1.650.000đ
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               </div>
 
-              {/* Floating Element 1: VietQR Payment Success (Top Right) */}
+              {/* LAYER +1 (translateZ +55px): Floating 3D Satellite Card Top-Right */}
               <motion.div
-                animate={{ y: [-4, 4, -4] }}
-                transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute -top-4 -right-4 bg-white/95 backdrop-blur-md rounded-2xl border border-emerald-200/90 shadow-xl p-3.5 flex items-center gap-3"
+                animate={{ y: [-6, 6, -6] }}
+                transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
+                style={{ transform: 'translateZ(55px)' }}
+                className="hidden md:flex absolute -top-6 -right-6 bg-white/95 backdrop-blur-xl rounded-2xl border border-emerald-200 shadow-[0_20px_50px_rgba(16,185,129,0.22)] p-3.5 items-center gap-3 z-30"
               >
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/25">
                   <QrCode className="w-5 h-5" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-extrabold text-emerald-700">+1.500.000đ</span>
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  </div>
-                  <div className="text-[11px] font-bold text-slate-800">VietQR Napas247</div>
-                  <div className="text-[10px] text-slate-500">Phụ huynh An đã chuyển khoản</div>
+                <div className="text-left">
+                  <div className="text-xs font-black text-emerald-600 tabular-nums">+1.650.000đ · VietQR</div>
+                  <div className="text-[11px] font-bold text-indigo-950">Phụ huynh Minh An vừa thanh toán</div>
                 </div>
               </motion.div>
 
-              {/* Floating Element 2: Automated Quiz Graded (Bottom Left) */}
+              {/* LAYER +2 (translateZ +70px): Floating 3D Satellite Card Bottom-Left */}
               <motion.div
-                animate={{ y: [4, -4, 4] }}
-                transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute -bottom-4 -left-4 bg-slate-900/95 backdrop-blur-md text-white rounded-2xl shadow-xl p-3.5 flex items-center gap-3 border border-slate-800"
+                animate={{ y: [6, -6, 6] }}
+                transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+                style={{ transform: 'translateZ(70px)' }}
+                className="hidden md:flex absolute -bottom-6 -left-6 bg-white/95 backdrop-blur-xl rounded-2xl border border-indigo-200 shadow-[0_20px_50px_rgba(79,70,229,0.22)] p-3.5 items-center gap-3 z-30"
               >
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/30">
-                  <Zap className="w-5 h-5 text-amber-300" />
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/25">
+                  <Award className="w-5 h-5" />
                 </div>
-                <div>
-                  <div className="text-xs font-bold flex items-center gap-1 text-emerald-400">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Chấm xong 18 bài
+                <div className="text-left">
+                  <div className="text-xs font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent tabular-nums">
+                    Chấm xong 18/18 bài (0.18s)
                   </div>
-                  <div className="text-[11px] font-medium text-slate-200">Thời gian xử lý: 0.18s</div>
-                  <div className="text-[10px] text-slate-400">Đã cập nhật vào portal học sinh</div>
+                  <div className="text-[11px] font-bold text-indigo-900/75">Đã gửi lời giải chi tiết tới học sinh</div>
                 </div>
               </motion.div>
+            </motion.div>
+          </div>
 
+          {/* Full-Width 4-Column Colorful Quantitative Proof Strip */}
+          <div className="mt-20 pt-10 border-t border-indigo-200/60 grid grid-cols-2 lg:grid-cols-4 gap-8">
+            <div>
+              <div className="text-3xl sm:text-4xl font-black bg-gradient-to-r from-emerald-600 to-teal-500 bg-clip-text text-transparent tabular-nums tracking-tight">
+                99.8%
+              </div>
+              <div className="text-sm font-bold text-indigo-950 mt-1">Độ chính xác đối soát buổi học</div>
+              <div className="text-xs text-indigo-900/60 font-medium mt-0.5">Tự động lưu lịch sử có mặt & nghỉ phép</div>
+            </div>
+
+            <div>
+              <div className="text-3xl sm:text-4xl font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent tabular-nums tracking-tight">
+                0.18s
+              </div>
+              <div className="text-sm font-bold text-indigo-950 mt-1">Tốc độ chấm bài trắc nghiệm</div>
+              <div className="text-xs text-indigo-900/60 font-medium mt-0.5">Trả điểm và lời giải chi tiết ngay khi nộp</div>
+            </div>
+
+            <div>
+              <div className="text-3xl sm:text-4xl font-black bg-gradient-to-r from-sky-600 to-blue-600 bg-clip-text text-transparent tabular-nums tracking-tight">
+                50+ Ngân hàng
+              </div>
+              <div className="text-sm font-bold text-indigo-950 mt-1">Tương thích chuẩn VietQR Napas247</div>
+              <div className="text-xs text-indigo-900/60 font-medium mt-0.5">Tự động điền đúng số tiền và cú pháp</div>
+            </div>
+
+            <div>
+              <div className="text-3xl sm:text-4xl font-black bg-gradient-to-r from-amber-500 to-rose-500 bg-clip-text text-transparent tabular-nums tracking-tight">
+                18.5 Giờ
+              </div>
+              <div className="text-sm font-bold text-indigo-950 mt-1">Tiết kiệm trung bình mỗi tháng</div>
+              <div className="text-xs text-indigo-900/60 font-medium mt-0.5">Giải phóng khỏi sổ sách và nhập liệu Excel</div>
+            </div>
+          </div>
+        </section>
+
+        {/* =====================================================================
+            SECTION 2: LUMINOUS AURORA STICKY SCROLLYTELLING (4 CHAPTERS)
+           ===================================================================== */}
+        <section
+          id="story"
+          ref={storyContainerRef}
+          className="relative h-[320vh] bg-gradient-to-b from-[#EEF4FF] via-[#F5F3FF] to-[#ECFEFF] border-y border-indigo-100"
+        >
+          <div className="sticky top-14 h-[calc(100vh-3.5rem)] flex flex-col justify-between overflow-hidden px-6 py-8 lg:py-10">
+            {/* Dynamic Chapter-Reactive Aurora Light Field */}
+            <motion.div
+              aria-hidden="true"
+              animate={{ background: `radial-gradient(circle at 65% 50%, ${currentStory.glowColor}, transparent 65%)` }}
+              transition={{ duration: 0.6 }}
+              className="pointer-events-none absolute inset-0 -z-10"
+            />
+
+            {/* Top Chapter Navigation Bar inside Sticky Stage */}
+            <div className="max-w-[1200px] w-full mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-indigo-200/60 pb-4 z-10">
+              <div className="text-xs sm:text-sm font-bold bg-gradient-to-r from-indigo-700 via-sky-600 to-violet-600 bg-clip-text text-transparent">
+                Trải nghiệm cuộn 3D tương tác · 4 trụ cột vận hành lớp học
+              </div>
+
+              <div className="flex items-center gap-1.5 bg-white/80 backdrop-blur-xl p-1.5 rounded-full border border-indigo-100 shadow-xs">
+                {STORY_CHAPTERS.map((chap, idx) => (
+                  <button
+                    key={chap.id}
+                    type="button"
+                    onClick={() => jumpToChapter(idx)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                      activeChapter === idx
+                        ? `bg-gradient-to-r ${chap.badgeGradient} text-white shadow-sm`
+                        : 'text-indigo-900/65 hover:text-indigo-950'
+                    }`}
+                  >
+                    {chap.index}. {chap.kicker.split('&')[0].trim()}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Main Pinned 2-Column 3D Stage */}
+            <div className="max-w-[1200px] w-full mx-auto my-auto grid lg:grid-cols-12 gap-8 lg:gap-12 items-center z-10">
+              {/* Left Column: Expressive Gradient Narrative */}
+              <div className="lg:col-span-5 space-y-6">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeChapter}
+                    initial={{ opacity: 0, y: 28, filter: 'blur(6px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    exit={{ opacity: 0, y: -28, filter: 'blur(6px)' }}
+                    transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-5"
+                  >
+                    <div className={`text-xs sm:text-sm font-extrabold bg-gradient-to-r ${currentStory.gradientText} bg-clip-text text-transparent`}>
+                      Chương {currentStory.index} · {currentStory.kicker}
+                    </div>
+
+                    <h2
+                      style={{ textWrap: 'balance' }}
+                      className="text-2xl sm:text-3xl lg:text-4xl font-black text-indigo-950 leading-[1.15] tracking-tight"
+                    >
+                      {currentStory.title}{' '}
+                      <span className={`bg-gradient-to-r ${currentStory.gradientText} bg-clip-text text-transparent`}>
+                        {currentStory.highlight}.
+                      </span>
+                    </h2>
+
+                    <p className="text-sm sm:text-base text-indigo-900/75 font-medium leading-relaxed">
+                      {currentStory.description}
+                    </p>
+
+                    <div className="pt-4 border-t border-indigo-200/70 flex items-baseline gap-4">
+                      <div className={`text-3xl sm:text-4xl font-black bg-gradient-to-r ${currentStory.gradientText} bg-clip-text text-transparent tabular-nums shrink-0`}>
+                        {currentStory.metricValue}
+                      </div>
+                      <div className="text-xs sm:text-sm font-semibold text-indigo-900/70">
+                        {currentStory.metricLabel}
+                      </div>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+
+                {/* Chapter Progress Rail */}
+                <div className="grid grid-cols-4 gap-2.5 pt-2">
+                  {STORY_CHAPTERS.map((chap, idx) => (
+                    <button
+                      key={chap.id}
+                      type="button"
+                      onClick={() => jumpToChapter(idx)}
+                      aria-label={`Chuyển đến phần ${chap.index}`}
+                      className="h-2 rounded-full bg-indigo-200/60 overflow-hidden cursor-pointer text-left"
+                    >
+                      <div
+                        className={`h-full transition-all duration-500 bg-gradient-to-r ${chap.badgeGradient} ${
+                          idx <= activeChapter ? 'w-full' : 'w-0'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Right Column: 3D Perspective Card Morphing Per Chapter */}
+              <div className="lg:col-span-7 perspective-[1800px]">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeChapter}
+                    initial={{ opacity: 0, rotateY: -12, rotateX: 6, scale: 0.94, y: 20 }}
+                    animate={{ opacity: 1, rotateY: 0, rotateX: 0, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, rotateY: 12, rotateX: -6, scale: 0.94, y: -20 }}
+                    transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+                    style={{ transformStyle: 'preserve-3d' }}
+                    className="relative rounded-[32px] bg-white/90 backdrop-blur-2xl border border-white shadow-[0_30px_80px_-15px_rgba(79,70,229,0.18)] p-6 sm:p-8 min-h-[380px] flex flex-col justify-between"
+                  >
+                    {/* Chapter 01: 1-Tap Attendance & Streak */}
+                    {activeChapter === 0 && (
+                      <div className="space-y-5">
+                        <div className="flex items-center justify-between border-b border-indigo-100 pb-4">
+                          <div>
+                            <div className="text-xs font-bold text-emerald-600">
+                              Bảng điểm danh tương tác · Nhấn vào học sinh để đổi trạng thái
+                            </div>
+                            <div className="text-lg font-black text-indigo-950 mt-0.5">
+                              Lớp Tiếng Anh Giao Tiếp K12
+                            </div>
+                          </div>
+                          <div className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl tabular-nums">
+                            Có mặt: {demoAttendance.filter((s) => s.status === 'present').length}/{demoAttendance.length}
+                          </div>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-3.5">
+                          {demoAttendance.map((student) => (
+                            <button
+                              key={student.id}
+                              type="button"
+                              onClick={() => toggleAttendanceStatus(student.id)}
+                              className="p-3.5 rounded-2xl bg-gradient-to-br from-white to-indigo-50/40 hover:to-sky-50/70 border border-indigo-100 hover:border-indigo-300 flex items-center justify-between text-left transition-all shadow-2xs hover:shadow-md cursor-pointer"
+                            >
+                              <div className="flex items-center gap-3">
+                                <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${student.color} text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-xs`}>
+                                  {student.initials}
+                                </div>
+                                <div>
+                                  <div className="text-sm font-extrabold text-indigo-950">{student.name}</div>
+                                  <div className="text-xs text-amber-600 font-bold flex items-center gap-1 tabular-nums">
+                                    <Flame className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                                    <span>Chuỗi {student.streak} buổi</span>
+                                  </div>
+                                </div>
+                              </div>
+                              <span
+                                className={`text-xs font-extrabold px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0 ${
+                                  student.status === 'present'
+                                    ? 'bg-emerald-100/80 text-emerald-800'
+                                    : student.status === 'excused'
+                                    ? 'bg-amber-100/80 text-amber-800'
+                                    : 'bg-rose-100/80 text-rose-800'
+                                }`}
+                              >
+                                {student.status === 'present'
+                                  ? 'Có mặt'
+                                  : student.status === 'excused'
+                                  ? 'Nghỉ phép'
+                                  : 'Vắng mặt'}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="pt-2 text-xs font-semibold text-indigo-900/70 flex items-center justify-between">
+                          <span>Tự động lưu đám mây ngay khi chạm · Không lo mất dữ liệu trên PC & Mobile</span>
+                          <span className="text-emerald-600 font-extrabold">Đã đồng bộ Cloud</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Chapter 02: Instant Quiz & Homework Sync */}
+                    {activeChapter === 1 && (
+                      <div className="space-y-5">
+                        <div className="flex items-center justify-between border-b border-indigo-100 pb-4">
+                          <div>
+                            <div className="text-xs font-bold text-indigo-600">
+                              Đồng bộ câu hỏi sang Trang chủ & Trang tổng quan Học sinh
+                            </div>
+                            <div className="text-lg font-black text-indigo-950 mt-0.5">
+                              Bài tập: Khảo sát sự biến thiên và vẽ đồ thị hàm số
+                            </div>
+                          </div>
+                          <div className="text-xs font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-xl tabular-nums">
+                            Đã nộp: 18/18
+                          </div>
+                        </div>
+
+                        <div className="p-5 rounded-2xl bg-gradient-to-br from-indigo-50/50 via-white to-violet-50/50 border border-indigo-100 space-y-3.5">
+                          <div className="text-xs font-bold text-indigo-600">
+                            Chọn thử một đáp án để trải nghiệm chấm điểm 0.18 giây:
+                          </div>
+                          <div className="text-sm font-extrabold text-indigo-950">
+                            Cho hàm số y = x³ - 3x + 2. Giá trị cực đại của hàm số bằng bao nhiêu?
+                          </div>
+                          <div className="grid grid-cols-2 gap-3">
+                            {[
+                              { id: 0, label: 'A. y = 4 (Đúng)', right: true },
+                              { id: 1, label: 'B. y = 0', right: false },
+                              { id: 2, label: 'C. y = -1', right: false },
+                              { id: 3, label: 'D. y = 2', right: false }
+                            ].map((ans) => (
+                              <button
+                                key={ans.id}
+                                type="button"
+                                onClick={() => setSelectedAnswer(ans.id)}
+                                className={`p-3 rounded-xl border text-xs font-extrabold text-left transition-all cursor-pointer flex items-center justify-between ${
+                                  selectedAnswer === ans.id
+                                    ? ans.right
+                                      ? 'bg-emerald-50 border-emerald-400 text-emerald-900 shadow-2xs'
+                                      : 'bg-rose-50 border-rose-300 text-rose-900'
+                                    : 'bg-white border-indigo-100 text-indigo-900 hover:border-indigo-300'
+                                }`}
+                              >
+                                <span>{ans.label}</span>
+                                {selectedAnswer === ans.id && <Check className="w-4 h-4 shrink-0" />}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="text-xs font-medium text-indigo-900/80 pt-1">
+                            <strong className="text-indigo-700">Lời giải tự động:</strong> Ta có y&apos; = 3x² - 3 = 0 ⇔ x = ±1. Tại x = -1 thì giá trị cực đại y_CĐ = (-1)³ - 3(-1) + 2 = 4.
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Chapter 03: VietQR Napas247 */}
+                    {activeChapter === 2 && (
+                      <div className="space-y-5">
+                        <div className="flex items-center justify-between border-b border-indigo-100 pb-4">
+                          <div>
+                            <div className="text-xs font-bold text-sky-600">
+                              Tự động khấu trừ buổi nghỉ có phép chính xác 100%
+                            </div>
+                            <div className="text-lg font-black text-indigo-950 mt-0.5">
+                              Phiếu báo học phí điện tử · Chuẩn Napas247
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setDeductExcusedInDemo(!deductExcusedInDemo)}
+                            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white text-xs font-bold cursor-pointer shadow-xs transition-transform active:scale-95"
+                          >
+                            {deductExcusedInDemo ? 'Đang trừ 1 buổi nghỉ phép' : 'Tính nguyên 12 buổi'}
+                          </button>
+                        </div>
+
+                        <div className="grid sm:grid-cols-12 gap-5 items-center">
+                          <div className="sm:col-span-4 flex flex-col items-center p-4 rounded-2xl bg-gradient-to-br from-indigo-600 via-sky-500 to-teal-400 text-white shadow-lg shadow-sky-500/20">
+                            <QrCode className="w-24 h-24 text-white" />
+                            <div className="text-[11px] font-extrabold mt-2">VietQR Tự động</div>
+                          </div>
+                          <div className="sm:col-span-8 space-y-2.5 text-xs">
+                            <div className="flex justify-between py-2 border-b border-indigo-100">
+                              <span className="text-indigo-900/65 font-medium">Học sinh:</span>
+                              <span className="font-extrabold text-indigo-950">Nguyễn Minh An · Lớp Toán 12</span>
+                            </div>
+                            <div className="flex justify-between py-2 border-b border-indigo-100">
+                              <span className="text-indigo-900/65 font-medium">Tổng số ca trong kỳ:</span>
+                              <span className="font-extrabold text-indigo-950 tabular-nums">12 buổi × 150.000đ</span>
+                            </div>
+                            <div className="flex justify-between py-2 border-b border-indigo-100">
+                              <span className="text-indigo-900/65 font-medium">Khấu trừ nghỉ có phép:</span>
+                              <span className="font-extrabold text-emerald-600 tabular-nums">
+                                {deductExcusedInDemo ? '-150.000đ (1 buổi)' : '0đ'}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-baseline pt-2">
+                              <span className="text-indigo-950 font-bold">Số tiền khớp lệnh QR:</span>
+                              <span className="text-2xl font-black bg-gradient-to-r from-sky-600 to-indigo-600 bg-clip-text text-transparent tabular-nums">
+                                {formatVND(demoFinalTuition)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Chapter 04: Parent Portal & Google Calendar Sync */}
+                    {activeChapter === 3 && (
+                      <div className="space-y-5">
+                        <div className="flex items-center justify-between border-b border-indigo-100 pb-4">
+                          <div>
+                            <div className="text-xs font-bold text-amber-600">
+                              Cổng tra cứu Phụ huynh & Google Calendar OAuth 2.0
+                            </div>
+                            <div className="text-lg font-black text-indigo-950 mt-0.5">
+                              Đồng bộ lịch dạy và tiến độ học tập đa nền tảng
+                            </div>
+                          </div>
+                          <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl">
+                            Trực tuyến 24/7
+                          </span>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-4">
+                          <div className="p-4 rounded-2xl bg-gradient-to-br from-indigo-50/70 to-sky-50/70 border border-indigo-100 space-y-2">
+                            <div className="text-xs font-extrabold text-indigo-700 flex items-center gap-1.5">
+                              <Smartphone className="w-4 h-4 text-sky-500" />
+                              <span>Cổng Học sinh & Phụ huynh</span>
+                            </div>
+                            <p className="text-xs text-indigo-900/80 font-medium leading-relaxed">
+                              Hiển thị đầy đủ danh sách câu hỏi bài tập ngay trên Trang chủ và Trang tổng quan. Phụ huynh xem điểm số, nhận xét từng buổi mà không cần tạo tài khoản.
+                            </p>
+                          </div>
+
+                          <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-50/70 to-rose-50/70 border border-amber-200/70 space-y-2">
+                            <div className="text-xs font-extrabold text-amber-700 flex items-center gap-1.5">
+                              <Calendar className="w-4 h-4 text-amber-500" />
+                              <span>Đồng bộ Google Calendar 2 chiều</span>
+                            </div>
+                            <p className="text-xs text-indigo-900/80 font-medium leading-relaxed">
+                              Tự động đẩy ca dạy lên lịch điện thoại của giáo viên, kiểm tra xung đột ca dạy và gửi thông báo nhắc trước giờ vào lớp 30 phút.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-indigo-50 via-sky-50 to-emerald-50 border border-indigo-100 flex items-center justify-between text-xs font-bold text-indigo-900">
+                          <span>Hỗ trợ cài đặt Progressive Web App (PWA) lên màn hình chính iOS & Android</span>
+                          <span className="text-indigo-600">Chuẩn Native</span>
+                        </div>
+                      </div>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+
+            {/* Bottom Scroll Cue */}
+            <div className="max-w-[1200px] w-full mx-auto flex items-center justify-between text-xs font-bold text-indigo-900/60 pt-3 border-t border-indigo-200/60 z-10">
+              <span>Cuộn chuột để chuyển cảnh 3D tự động hoặc chọn trực tiếp từng chương</span>
+              <span className="tabular-nums text-indigo-700">
+                Chương 0{activeChapter + 1} / 04
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* =====================================================================
+            SECTION 3: COLORFUL 3D BENTO GRID & DIGITAL TRANSFORMATION
+           ===================================================================== */}
+        <section id="bento" className="py-24 lg:py-32 px-6 max-w-[1200px] mx-auto">
+          <div className="max-w-3xl mb-14 space-y-3">
+            <div className="text-xs sm:text-sm font-extrabold bg-gradient-to-r from-indigo-600 via-sky-500 to-emerald-500 bg-clip-text text-transparent">
+              Kiến trúc hệ sinh thái toàn diện
+            </div>
+            <h2
+              style={{ textWrap: 'balance' }}
+              className="text-3xl sm:text-4xl lg:text-5xl font-black text-indigo-950 tracking-tight leading-[1.1]"
+            >
+              Mọi mảnh ghép vận hành lớp học,{' '}
+              <span className="bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 bg-clip-text text-transparent">
+                tinh chỉnh sắc nét đến từng chi tiết.
+              </span>
+            </h2>
+            <p className="text-base sm:text-lg text-indigo-900/70 font-medium leading-relaxed">
+              Không còn cảnh chuyển đổi qua lại giữa nhiều ứng dụng rời rạc. TutorFlow kết nối liền mạch dữ liệu từ lúc điểm danh cho đến khi hoàn tất thu học phí.
+            </p>
+          </div>
+
+          <div className="grid lg:grid-cols-12 gap-6">
+            {/* Bento 1: Span 8 — Real-time Cloud Persistence */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-80px' }}
+              whileHover={{ y: -4 }}
+              transition={{ duration: 0.35 }}
+              className="lg:col-span-8 rounded-[32px] bg-gradient-to-br from-white via-white to-indigo-50/70 border border-indigo-100 shadow-[0_20px_50px_rgba(79,70,229,0.07)] p-7 sm:p-9 flex flex-col justify-between gap-8"
+            >
+              <div className="space-y-3 max-w-2xl">
+                <div className="text-xs font-extrabold text-indigo-600">
+                  01. Đồng bộ đám mây & Bảo toàn dữ liệu
+                </div>
+                <h3 className="text-2xl sm:text-3xl font-black text-indigo-950 tracking-tight">
+                  Lưu trữ tức thì trên đám mây.{' '}
+                  <span className="bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent">
+                    Không bao giờ mất dữ liệu khi đổi thiết bị.
+                  </span>
+                </h3>
+                <p className="text-sm sm:text-base text-indigo-900/75 font-medium leading-relaxed">
+                  Mỗi thao tác thêm buổi học, giao bài tập hay cập nhật học phí đều được ghi nhận trực tiếp lên cơ sở dữ liệu thời gian thực và đồng bộ xuyên suốt giữa trang Tổng quan giáo viên và Cổng học sinh.
+                </p>
+              </div>
+
+              <div className="grid sm:grid-cols-3 gap-4 pt-4 border-t border-indigo-100">
+                <div className="p-3.5 rounded-2xl bg-white/80 border border-indigo-100/80">
+                  <div className="text-xs font-bold text-indigo-900/60">Độ trễ đồng bộ</div>
+                  <div className="text-xl font-black bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent mt-1 tabular-nums">
+                    &lt; 120ms
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-white/80 border border-indigo-100/80">
+                  <div className="text-xs font-bold text-indigo-900/60">Cơ chế lưu trữ</div>
+                  <div className="text-xl font-black bg-gradient-to-r from-emerald-600 to-teal-500 bg-clip-text text-transparent mt-1">
+                    Cloud + Bộ đệm
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-white/80 border border-indigo-100/80">
+                  <div className="text-xs font-bold text-indigo-900/60">Sao lưu dự phòng</div>
+                  <div className="text-xl font-black bg-gradient-to-r from-violet-600 to-fuchsia-500 bg-clip-text text-transparent mt-1">
+                    Excel (.xlsx) 1 chạm
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Bento 2: Span 4 — Sapphire Gradient Interactive Bank QR Selector */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-80px' }}
+              whileHover={{ y: -4 }}
+              transition={{ duration: 0.35, delay: 0.05 }}
+              className="lg:col-span-4 rounded-[32px] bg-gradient-to-br from-indigo-600 via-indigo-700 to-sky-600 text-white p-7 sm:p-9 shadow-[0_24px_60px_rgba(79,70,229,0.28)] flex flex-col justify-between gap-6"
+            >
+              <div className="space-y-2.5">
+                <div className="text-xs font-extrabold text-sky-200">02. Thanh toán thông minh</div>
+                <h3 className="text-xl sm:text-2xl font-black tracking-tight">
+                  Tích hợp hơn 50 ngân hàng chuẩn VietQR Napas247.
+                </h3>
+                <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed">
+                  Chọn ngân hàng nhận học phí của bạn để xem cú pháp đối soát tự động:
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <div className="grid grid-cols-4 gap-1.5 bg-white/15 backdrop-blur-md p-1 rounded-xl">
+                  {(['VCB', 'TCB', 'MB', 'ACB'] as const).map((bank) => (
+                    <button
+                      key={bank}
+                      type="button"
+                      onClick={() => setSelectedBank(bank)}
+                      className={`py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                        selectedBank === bank
+                          ? 'bg-white text-indigo-700 shadow-xs'
+                          : 'text-white/80 hover:text-white'
+                      }`}
+                    >
+                      {bank}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-xs space-y-1.5">
+                  <div className="flex justify-between text-indigo-100">
+                    <span>Ngân hàng thụ hưởng:</span>
+                    <span className="font-extrabold text-white">{selectedBank} Napas247</span>
+                  </div>
+                  <div className="flex justify-between text-indigo-100">
+                    <span>Trạng thái mã QR:</span>
+                    <span className="font-extrabold text-emerald-300">Khớp số tiền tự động</span>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Bento 3: Span 4 — Student Portal & Homework Preview */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-80px' }}
+              whileHover={{ y: -4 }}
+              transition={{ duration: 0.35 }}
+              className="lg:col-span-4 rounded-[32px] bg-gradient-to-br from-white via-white to-emerald-50/60 border border-emerald-200/70 shadow-[0_20px_50px_rgba(16,185,129,0.07)] p-7 sm:p-9 flex flex-col justify-between gap-6"
+            >
+              <div className="space-y-2.5">
+                <div className="text-xs font-extrabold text-emerald-600">03. Trải nghiệm học sinh</div>
+                <h3 className="text-xl sm:text-2xl font-black text-indigo-950 tracking-tight">
+                  Hiển thị trực quan câu hỏi bài tập ngay trên Trang chủ học sinh.
+                </h3>
+                <p className="text-xs sm:text-sm text-indigo-900/75 font-medium leading-relaxed">
+                  Học sinh mở cổng tra cứu là thấy ngay danh sách bài tập cần làm, xem trước câu hỏi và bắt đầu làm bài chỉ với một cú nhấp chuột.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white border border-emerald-200/80 shadow-2xs space-y-2 text-xs">
+                <div className="font-extrabold text-indigo-950">Xem trước câu hỏi trên Trang chủ:</div>
+                <div className="text-indigo-900/75 font-medium truncate">
+                  Câu 1: Tìm tập xác định của hàm số y = log₂(x - 3)...
+                </div>
+                <div className="text-emerald-600 font-extrabold pt-1">
+                  Đồng bộ 100% với mục Quản lý bài tập
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Bento 4: Span 8 — Interactive Before / After Digital Transformation */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-80px' }}
+              whileHover={{ y: -4 }}
+              transition={{ duration: 0.35, delay: 0.05 }}
+              className="lg:col-span-8 rounded-[32px] bg-gradient-to-br from-white via-white to-sky-50/70 border border-indigo-100 shadow-[0_20px_50px_rgba(14,165,233,0.07)] p-7 sm:p-9 flex flex-col justify-between gap-6"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="text-xs font-extrabold text-sky-600">04. So sánh hiệu quả chuyển đổi số</div>
+                  <h3 className="text-xl sm:text-2xl font-black text-indigo-950 tracking-tight mt-1">
+                    Sự khác biệt giữa quản lý thủ công và tự động hóa cùng TutorFlow
+                  </h3>
+                </div>
+
+                {/* Segmented Toggle Control */}
+                <div className="flex items-center gap-1 p-1 bg-indigo-50/90 border border-indigo-100 rounded-xl shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setComparisonMode('after')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                      comparisonMode === 'after'
+                        ? 'bg-gradient-to-r from-indigo-600 to-sky-500 text-white shadow-xs'
+                        : 'text-indigo-900/70 hover:text-indigo-950'
+                    }`}
+                  >
+                    Với TutorFlow v1.32.7
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setComparisonMode('before')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                      comparisonMode === 'before'
+                        ? 'bg-rose-500 text-white shadow-xs'
+                        : 'text-indigo-900/70 hover:text-indigo-950'
+                    }`}
+                  >
+                    Sổ sách & Excel cũ
+                  </button>
+                </div>
+              </div>
+
+              <AnimatePresence mode="wait">
+                {comparisonMode === 'after' ? (
+                  <motion.div
+                    key="comp-after"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.18 }}
+                    className="grid sm:grid-cols-2 gap-4 pt-2"
+                  >
+                    <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-50/80 to-white border border-emerald-200/80 space-y-1">
+                      <div className="text-xs font-extrabold text-emerald-700">Điểm danh & Học phí tự động</div>
+                      <p className="text-xs text-indigo-900/75 font-medium leading-relaxed">
+                        Chạm 1 lần để điểm danh, tự động trừ tiền buổi nghỉ phép và xuất mã VietQR chính xác từng đồng.
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-gradient-to-br from-indigo-50/80 to-white border border-indigo-200/80 space-y-1">
+                      <div className="text-xs font-extrabold text-indigo-700">Chấm bài & Báo cáo tức thì</div>
+                      <p className="text-xs text-indigo-900/75 font-medium leading-relaxed">
+                        Học sinh làm bài trực tuyến, hệ thống tự chấm trong 0.18 giây và hiển thị ngay trên bảng tổng quan.
+                      </p>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="comp-before"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.18 }}
+                    className="grid sm:grid-cols-2 gap-4 pt-2"
+                  >
+                    <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200/80 space-y-1">
+                      <div className="text-xs font-extrabold text-rose-700">Dễ nhầm lẫn số buổi & Thất thoát</div>
+                      <p className="text-xs text-indigo-900/75 font-medium leading-relaxed">
+                        Ghi chép rời rạc trên sổ tay hoặc nhiều sheet Excel khiến cuối tháng mất hàng giờ cộng sổ và đối soát sao kê.
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200/80 space-y-1">
+                      <div className="text-xs font-extrabold text-rose-700">Mất 1–2 giờ mỗi tối chấm bài</div>
+                      <p className="text-xs text-indigo-900/75 font-medium leading-relaxed">
+                        So khớp đáp án trắc nghiệm bằng tay và nhắn tin báo điểm riêng lẻ cho từng phụ huynh rất tốn thời gian.
+                      </p>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </motion.div>
           </div>
         </section>
 
-        {/* Live Metrics Counter Banner */}
-        <section className="bg-gradient-to-r from-indigo-900 via-slate-900 to-indigo-950 text-white py-10 px-6 border-y border-indigo-950">
-          <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 text-center md:text-left">
-            
-            <div className="flex items-center gap-4 justify-center md:justify-start">
-              <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                <Users className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="text-2xl lg:text-3xl font-black text-white">99.8%</div>
-                <div className="text-xs font-medium text-slate-300">Tỷ lệ chuyên cần ghi nhận</div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4 justify-center md:justify-start">
-              <div className="w-12 h-12 rounded-xl bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-400">
-                <QrCode className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="text-2xl lg:text-3xl font-black text-white">100%</div>
-                <div className="text-xs font-medium text-slate-300">Chuẩn hóa VietQR Napas247</div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4 justify-center md:justify-start">
-              <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                <Clock className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="text-2xl lg:text-3xl font-black text-white">15+ Giờ</div>
-                <div className="text-xs font-medium text-slate-300">Tiết kiệm mỗi tháng/giáo viên</div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4 justify-center md:justify-start">
-              <div className="w-12 h-12 rounded-xl bg-violet-500/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="text-2xl lg:text-3xl font-black text-white">Google Sync</div>
-                <div className="text-xs font-medium text-slate-300">Bảo mật OAuth & Calendar 2 chiều</div>
-              </div>
-            </div>
-
-          </div>
-        </section>
-
-        {/* Core Features - Vivid Bento Grid */}
-        <section id="features" className="py-24 bg-white border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-6">
-            
-            <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-bold">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                HỆ THỐNG TÍNH NĂNG TOÀN DIỆN
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-                Mọi công cụ bạn cần để quản trị lớp học chuyên nghiệp
-              </h2>
-              <p className="text-slate-600 text-base sm:text-lg">
-                Tối ưu từng giây thao tác, mang lại trải nghiệm tiện nghi và minh bạch nhất cho cả gia sư, học sinh và phụ huynh.
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              
-              {/* Feature 1: Attendance */}
-              <div className="group bg-gradient-to-b from-white to-emerald-50/30 border border-slate-200/90 hover:border-emerald-300 rounded-2xl p-6 transition-all duration-300 hover:shadow-lg hover:shadow-emerald-500/5 flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
-                    <Users className="w-6 h-6" />
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-900 mb-2.5">Điểm danh 1-chạm & Streak</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed mb-4">
-                    Ghi nhận trạng thái có mặt, vắng phép, muộn chỉ với một cú chạm. Tự động cộng chuỗi ngày chuyên cần (Streak) tạo động lực học tập.
-                  </p>
+        {/* =====================================================================
+            SECTION 4: INTERACTIVE SANDBOX ("THỬ NGHIỆM TRỰC TIẾP")
+           ===================================================================== */}
+        <section id="interactive" className="py-24 bg-white/80 backdrop-blur-xl border-y border-indigo-100 px-6">
+          <div className="max-w-[1200px] mx-auto">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+              <div className="space-y-3 max-w-2xl">
+                <div className="text-xs sm:text-sm font-extrabold bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent">
+                  Không gian tương tác trực tiếp
                 </div>
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-emerald-600">
-                  <span>Có thông báo tự động</span>
-                  <CheckCircle2 className="w-4 h-4" />
-                </div>
-              </div>
-
-              {/* Feature 2: Auto Quiz Grading */}
-              <div className="group bg-gradient-to-b from-white to-indigo-50/30 border border-slate-200/90 hover:border-indigo-300 rounded-2xl p-6 transition-all duration-300 hover:shadow-lg hover:shadow-indigo-500/5 flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
-                    <CheckSquare className="w-6 h-6" />
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-900 mb-2.5">Chấm trắc nghiệm tự động</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed mb-4">
-                    Tạo đề trắc nghiệm trực tuyến hoặc import ma trận đáp án. Học sinh nộp bài là có ngay điểm số, phổ điểm và giải thích chi tiết.
-                  </p>
-                </div>
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-indigo-600">
-                  <span>Khớp đáp án trong 0.2s</span>
-                  <Zap className="w-4 h-4" />
-                </div>
-              </div>
-
-              {/* Feature 3: VietQR Napas247 */}
-              <div className="group bg-gradient-to-b from-white to-sky-50/30 border border-slate-200/90 hover:border-sky-300 rounded-2xl p-6 transition-all duration-300 hover:shadow-lg hover:shadow-sky-500/5 flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
-                    <DollarSign className="w-6 h-6" />
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-900 mb-2.5">Hóa đơn VietQR chuẩn Napas</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed mb-4">
-                    Tự động tính toán số buổi học thực tế, trừ buổi nghỉ có phép và sinh mã QR chuyển khoản chính xác tới từng đồng.
-                  </p>
-                </div>
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-sky-600">
-                  <span>Hơn 50 ngân hàng hỗ trợ</span>
-                  <QrCode className="w-4 h-4" />
-                </div>
-              </div>
-
-              {/* Feature 4: Google Calendar 2-way */}
-              <div className="group bg-gradient-to-b from-white to-amber-50/30 border border-slate-200/90 hover:border-amber-300 rounded-2xl p-6 transition-all duration-300 hover:shadow-lg hover:shadow-amber-500/5 flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
-                    <Calendar className="w-6 h-6" />
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-900 mb-2.5">Đồng bộ Google Calendar 2 chiều</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed mb-4">
-                    Tự động đẩy toàn bộ lịch dạy lên Google Calendar của bạn, cảnh báo trùng lịch dạy và gửi thông báo nhắc trước giờ lên lớp 30 phút.
-                  </p>
-                </div>
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-amber-600">
-                  <span>Google OAuth 2.0 an toàn</span>
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-              </div>
-
-              {/* Feature 5: Dedicated Portals */}
-              <div className="group bg-gradient-to-b from-white to-violet-50/30 border border-slate-200/90 hover:border-violet-300 rounded-2xl p-6 transition-all duration-300 hover:shadow-lg hover:shadow-violet-500/5 flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-violet-500/10 text-violet-600 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
-                    <Laptop className="w-6 h-6" />
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-900 mb-2.5">Cổng Phụ huynh & Học sinh</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed mb-4">
-                    Không gian tra cứu riêng biệt qua link mã hóa. Phụ huynh theo dõi sự tiến bộ, nhận xét của gia sư và lịch đóng tiền minh bạch.
-                  </p>
-                </div>
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-violet-600">
-                  <span>Không cần cài app phức tạp</span>
-                  <Smartphone className="w-4 h-4" />
-                </div>
-              </div>
-
-              {/* Feature 6: Finance & Salary Analytics */}
-              <div className="group bg-gradient-to-b from-white to-rose-50/30 border border-slate-200/90 hover:border-rose-300 rounded-2xl p-6 transition-all duration-300 hover:shadow-lg hover:shadow-rose-500/5 flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
-                    <BarChart3 className="w-6 h-6" />
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-900 mb-2.5">Báo cáo Tài chính & Doanh thu</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed mb-4">
-                    Thống kê trực quan thu nhập theo tháng, xuất phiếu lương, theo dõi chi tiêu cá nhân và lưu trữ lịch sử giao dịch an toàn.
-                  </p>
-                </div>
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-rose-600">
-                  <span>Biểu đồ thời gian thực</span>
-                  <PieChart className="w-4 h-4" />
-                </div>
-              </div>
-
-            </div>
-          </div>
-        </section>
-
-        {/* Interactive 3D Simulation Workspace */}
-        <section id="interactive" ref={showcaseRef} className="py-24 px-6 max-w-7xl mx-auto overflow-hidden">
-          
-          <div className="mb-12 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-bold mb-3">
-                <Box className="w-3.5 h-3.5 text-indigo-600" />
-                KHÔNG GIAN LÀM VIỆC TƯƠNG TÁC 3D
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-                Thử nghiệm quy trình quản lý thực tế
-              </h2>
-              <p className="text-slate-600 max-w-xl text-base mt-2">
-                Nhấp vào các nghiệp vụ bên dưới để trải nghiệm cách TutorFlow giải quyết công việc hàng ngày của bạn.
-              </p>
-            </div>
-            
-            {/* Interactive Module Tabs */}
-            <div className="flex flex-wrap gap-2 bg-slate-100/80 p-1.5 rounded-xl border border-slate-200/90 shadow-2xs">
-              {[
-                { id: 1, label: 'Điểm danh 1-chạm', icon: Users, color: 'text-emerald-600' },
-                { id: 2, label: 'Chấm trắc nghiệm', icon: CheckSquare, color: 'text-indigo-600' },
-                { id: 3, label: 'Thanh toán VietQR', icon: DollarSign, color: 'text-sky-600' },
-                { id: 4, label: 'Lịch Google Sync', icon: Calendar, color: 'text-amber-600' }
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => { setActiveTool(tab.id); setIsAutoPlay(false); }}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                    activeTool === tab.id 
-                      ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80' 
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                <h2
+                  style={{ textWrap: 'balance' }}
+                  className="text-3xl sm:text-4xl font-black text-indigo-950 tracking-tight"
                 >
-                  <tab.icon className={`w-3.5 h-3.5 ${tab.color}`} />
-                  <span>{tab.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+                  Chạm thử vào từng nghiệp vụ{' '}
+                  <span className="bg-gradient-to-r from-indigo-600 via-sky-500 to-teal-500 bg-clip-text text-transparent">
+                    ngay trên trang.
+                  </span>
+                </h2>
+              </div>
 
-          {/* 3D Perspective Box */}
-          <motion.div 
-            style={{ rotateX, rotateY, scale, perspective: 1500, transformStyle: 'preserve-3d' }}
-            className="w-full max-w-5xl mx-auto min-h-[460px] bg-white border border-slate-200/90 rounded-3xl shadow-2xl relative p-6 sm:p-8"
-          >
-            {/* Soft border accent */}
-            <div className="absolute inset-0 rounded-3xl pointer-events-none ring-1 ring-inset ring-slate-900/5"></div>
-            
-            <div className="w-full h-full border border-slate-100 rounded-2xl bg-gradient-to-b from-slate-50 to-white overflow-hidden shadow-inner p-6">
-              
+              {/* Clean Segmented Tab Control */}
+              <div className="flex flex-wrap items-center gap-1.5 bg-indigo-50/90 border border-indigo-100 p-1.5 rounded-2xl">
+                {[
+                  { id: 0, label: '01. Điểm danh & Streak' },
+                  { id: 1, label: '02. Chấm bài trắc nghiệm' },
+                  { id: 2, label: '03. Tạo mã VietQR' }
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveSandboxTab(tab.id)}
+                    className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                      activeSandboxTab === tab.id
+                        ? 'bg-gradient-to-r from-indigo-600 to-sky-500 text-white shadow-sm'
+                        : 'text-indigo-900/70 hover:text-indigo-950'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-[32px] bg-gradient-to-br from-indigo-50/50 via-white to-sky-50/50 border border-indigo-100 p-6 sm:p-10 shadow-[0_20px_60px_rgba(79,70,229,0.06)]">
               <AnimatePresence mode="wait">
-                
-                {/* 1. Điểm danh tương tác */}
-                {activeTool === 1 && (
+                {activeSandboxTab === 0 && (
                   <motion.div
-                    key="tab-1"
-                    initial={{ opacity: 0, y: 12 }}
+                    key="sandbox-0"
+                    initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.25 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.2 }}
                     className="space-y-6"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-indigo-100">
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">Mô phỏng lớp học</span>
-                          <span className="text-xs text-slate-400">Thử click vào tên học sinh để đổi trạng thái</span>
-                        </div>
-                        <h4 className="text-lg font-bold text-slate-900 mt-1">Lớp Tiếng Anh Giao Tiếp K2</h4>
+                        <h3 className="text-lg font-black text-indigo-950">
+                          Danh sách học sinh ca chiều (Nhấn vào thẻ để đổi trạng thái)
+                        </h3>
+                        <p className="text-xs text-indigo-900/65 font-medium mt-0.5">
+                          Hệ thống tự động tính lại chuỗi chuyên cần (Streak) và số buổi tính học phí.
+                        </p>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <div className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">
-                          Có mặt: {demoAttendance.filter(s => s.status === 'present').length}/{demoAttendance.length}
-                        </div>
-                        <div className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-100">
-                          Có phép: {demoAttendance.filter(s => s.status === 'excused').length}
-                        </div>
+                      <div className="text-xs font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-3.5 py-1.5 rounded-xl tabular-nums">
+                        Có mặt: {demoAttendance.filter((s) => s.status === 'present').length} · Nghỉ phép:{' '}
+                        {demoAttendance.filter((s) => s.status === 'excused').length} · Vắng:{' '}
+                        {demoAttendance.filter((s) => s.status === 'absent').length}
                       </div>
                     </div>
 
-                    {/* Student List */}
-                    <div className="grid sm:grid-cols-2 gap-3">
+                    <div className="grid sm:grid-cols-2 gap-4">
                       {demoAttendance.map((student) => (
-                        <div 
+                        <button
                           key={student.id}
+                          type="button"
                           onClick={() => toggleAttendanceStatus(student.id)}
-                          className="cursor-pointer bg-white border border-slate-200/80 hover:border-indigo-300 rounded-xl p-3.5 flex items-center justify-between transition-all hover:shadow-sm select-none"
+                          className="p-4 rounded-2xl bg-white border border-indigo-100 hover:border-indigo-300 flex items-center justify-between text-left transition-all shadow-2xs hover:shadow-md cursor-pointer"
                         >
-                          <div className="flex items-center gap-3">
-                            <div className="text-2xl">{student.avatar}</div>
+                          <div className="flex items-center gap-3.5">
+                            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${student.color} text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-xs`}>
+                              {student.initials}
+                            </div>
                             <div>
-                              <div className="font-bold text-sm text-slate-900">{student.name}</div>
-                              <div className="text-xs text-amber-600 font-semibold flex items-center gap-1">
-                                <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                                Chuỗi {student.streak} buổi
+                              <div className="text-sm font-extrabold text-indigo-950">{student.name}</div>
+                              <div className="text-xs text-indigo-900/65 font-semibold mt-0.5 tabular-nums">
+                                {student.grade} · <span className="text-amber-600">Chuỗi {student.streak} buổi liên tiếp</span>
                               </div>
                             </div>
                           </div>
-                          <div>
-                            {student.status === 'present' && (
-                              <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1">
-                                <Check className="w-3 h-3" /> Có mặt
-                              </span>
-                            )}
-                            {student.status === 'excused' && (
-                              <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-bold">
-                                Nghỉ phép
-                              </span>
-                            )}
-                            {student.status === 'absent' && (
-                              <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-bold">
-                                Vắng mặt
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
 
-                    <div className="p-3 bg-indigo-50/70 border border-indigo-100 rounded-xl flex items-center justify-between text-xs text-indigo-900 font-medium">
-                      <span className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-indigo-600" />
-                        Trạng thái điểm danh được đồng bộ tức thì lên cổng tra cứu của phụ huynh.
-                      </span>
+                          <span
+                            className={`text-xs font-extrabold px-3 py-1.5 rounded-xl whitespace-nowrap shrink-0 ${
+                              student.status === 'present'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : student.status === 'excused'
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-rose-50 text-rose-700 border border-rose-200'
+                            }`}
+                          >
+                            {student.status === 'present'
+                              ? 'Có mặt'
+                              : student.status === 'excused'
+                              ? 'Nghỉ phép'
+                              : 'Vắng mặt'}
+                          </span>
+                        </button>
+                      ))}
                     </div>
                   </motion.div>
                 )}
 
-                {/* 2. Chấm trắc nghiệm tương tác */}
-                {activeTool === 2 && (
+                {activeSandboxTab === 1 && (
                   <motion.div
-                    key="tab-2"
-                    initial={{ opacity: 0, y: 12 }}
+                    key="sandbox-1"
+                    initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.25 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.2 }}
                     className="space-y-6"
                   >
-                    <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-indigo-100">
                       <div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">Chấm bài thông minh</span>
-                        <h4 className="text-lg font-bold text-slate-900 mt-1">Đề kiểm tra 15 phút: Hàm số lũy thừa & Logarit</h4>
+                        <h3 className="text-lg font-black text-indigo-950">
+                          Mô phỏng chấm bài tập về nhà tự động
+                        </h3>
+                        <p className="text-xs text-indigo-900/65 font-medium mt-0.5">
+                          Chọn một phương án bên dưới để xem cách học sinh nhận kết quả và giải thích tức thì.
+                        </p>
                       </div>
-                      <span className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold">
-                        Đã chấm: 10/10 điểm
-                      </span>
+                      <div className="text-xs font-extrabold text-indigo-600 tabular-nums">
+                        Tốc độ phản hồi: 0.18 giây
+                      </div>
                     </div>
 
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-4">
-                      <div className="text-sm font-bold text-slate-800">
-                        Câu hỏi 1: Tập xác định của hàm số y = log₂(x - 3) là?
+                    <div className="p-6 rounded-2xl bg-white border border-indigo-100 space-y-4">
+                      <div className="text-sm sm:text-base font-extrabold text-indigo-950">
+                        Câu hỏi: Tập xác định của hàm số y = log₂(x - 3) là tập hợp nào dưới đây?
                       </div>
-
-                      <div className="grid sm:grid-cols-2 gap-2.5">
+                      <div className="grid sm:grid-cols-2 gap-3">
                         {[
                           { id: 0, label: 'A. (3; +∞)', correct: true },
                           { id: 1, label: 'B. [3; +∞)', correct: false },
                           { id: 2, label: 'C. (-∞; 3)', correct: false },
-                          { id: 3, label: 'D. R \\ {3}', correct: false }
+                          { id: 3, label: 'D. ℝ \\ {3}', correct: false }
                         ].map((opt) => (
-                          <div
+                          <button
                             key={opt.id}
+                            type="button"
                             onClick={() => setSelectedAnswer(opt.id)}
-                            className={`p-3 rounded-lg border text-xs font-semibold cursor-pointer transition-all flex items-center justify-between ${
-                              opt.correct 
-                                ? 'bg-emerald-50 border-emerald-300 text-emerald-900' 
-                                : selectedAnswer === opt.id 
-                                ? 'bg-rose-50 border-rose-200 text-rose-900' 
-                                : 'bg-slate-50 border-slate-200 text-slate-700'
+                            className={`p-3.5 rounded-xl border text-xs font-extrabold text-left transition-all cursor-pointer flex items-center justify-between ${
+                              selectedAnswer === opt.id
+                                ? opt.correct
+                                  ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                                  : 'bg-rose-50 border-rose-300 text-rose-900'
+                                : 'bg-indigo-50/40 border-indigo-100 text-indigo-900 hover:bg-indigo-50'
                             }`}
                           >
                             <span>{opt.label}</span>
-                            {opt.correct && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
-                          </div>
+                            {selectedAnswer === opt.id && (
+                              <span>{opt.correct ? 'Chính xác' : 'Chưa đúng'}</span>
+                            )}
+                          </button>
                         ))}
                       </div>
-
-                      <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-lg text-xs text-emerald-800">
-                        <span className="font-bold">Giải thích:</span> Biểu thức dưới dấu logarit phải lớn hơn 0, tức là x - 3 &gt; 0 ⇔ x &gt; 3. Đáp án chính xác là A.
+                      <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100 text-xs text-indigo-900 font-medium">
+                        <strong className="text-indigo-700">Giải thích chi tiết:</strong> Biểu thức dưới dấu logarit phải dương: x - 3 &gt; 0 ⇔ x &gt; 3. Đáp án đúng là A.
                       </div>
                     </div>
                   </motion.div>
                 )}
 
-                {/* 3. Thanh toán VietQR tương tác */}
-                {activeTool === 3 && (
+                {activeSandboxTab === 2 && (
                   <motion.div
-                    key="tab-3"
-                    initial={{ opacity: 0, y: 12 }}
+                    key="sandbox-2"
+                    initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.25 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.2 }}
                     className="space-y-6"
                   >
-                    <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-indigo-100">
                       <div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-xs font-bold">Hóa đơn điện tử</span>
-                        <h4 className="text-lg font-bold text-slate-900 mt-1">Phiếu thu học phí Tháng 08/2026</h4>
+                        <h3 className="text-lg font-black text-indigo-950">
+                          Mô phỏng tự động tính học phí & xuất mã VietQR
+                        </h3>
+                        <p className="text-xs text-indigo-900/65 font-medium mt-0.5">
+                          Thử bật/tắt khấu trừ buổi nghỉ có phép để xem tổng tiền cập nhật tức thì.
+                        </p>
                       </div>
-                      <span className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-bold flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Chuẩn Napas247
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDeductExcusedInDemo(!deductExcusedInDemo)}
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 text-white text-xs font-extrabold cursor-pointer shadow-sm hover:opacity-95 transition-all whitespace-nowrap shrink-0"
+                      >
+                        {deductExcusedInDemo ? 'Đang trừ 1 buổi nghỉ phép (-150.000đ)' : 'Tính đủ 12 buổi (1.800.000đ)'}
+                      </button>
                     </div>
 
-                    <div className="grid sm:grid-cols-12 gap-6 items-center">
-                      <div className="sm:col-span-4 flex flex-col items-center bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                        {/* Simulated QR */}
-                        <div className="w-36 h-36 bg-slate-900 rounded-lg p-2 flex flex-col items-center justify-center text-white relative">
-                          <QrCode className="w-28 h-28 text-white" />
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="w-8 h-8 bg-white rounded-md p-1 shadow-sm flex items-center justify-center">
-                              <img src="/icon.svg" alt="TF" className="w-full h-full object-contain" />
-                            </div>
-                          </div>
+                    <div className="grid sm:grid-cols-12 gap-6 items-center bg-white p-6 rounded-2xl border border-indigo-100">
+                      <div className="sm:col-span-4 flex flex-col items-center">
+                        <div className="w-36 h-36 rounded-2xl bg-gradient-to-br from-indigo-600 via-sky-500 to-teal-400 p-4 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
+                          <QrCode className="w-28 h-28" />
                         </div>
-                        <span className="text-[11px] font-bold text-slate-600 mt-2">Quét bằng App Ngân hàng</span>
+                        <span className="text-xs font-bold text-indigo-700 mt-2">
+                          Chuẩn VietQR Napas247
+                        </span>
                       </div>
-
-                      <div className="sm:col-span-8 space-y-3">
-                        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
-                          <div className="flex justify-between text-xs">
-                            <span className="text-slate-500">Học sinh:</span>
-                            <span className="font-bold text-slate-900">Nguyễn Minh An (Lớp 12A1)</span>
-                          </div>
-                          <div className="flex justify-between text-xs">
-                            <span className="text-slate-500">Số buổi học thực tế:</span>
-                            <span className="font-bold text-slate-900">12 buổi × 150.000đ</span>
-                          </div>
-                          <div className="flex justify-between text-xs">
-                            <span className="text-slate-500">Trừ 1 buổi nghỉ phép:</span>
-                            <span className="font-bold text-emerald-600">-150.000đ</span>
-                          </div>
-                          <div className="pt-2 border-t border-slate-100 flex justify-between items-baseline">
-                            <span className="text-xs font-bold text-slate-700">Tổng thanh toán:</span>
-                            <span className="text-lg font-black text-indigo-700">1.650.000đ</span>
-                          </div>
+                      <div className="sm:col-span-8 space-y-3 text-xs sm:text-sm">
+                        <div className="flex justify-between py-2 border-b border-indigo-50">
+                          <span className="text-indigo-900/65 font-medium">Học sinh:</span>
+                          <span className="font-extrabold text-indigo-950">Nguyễn Minh An (Lớp 12A1)</span>
+                        </div>
+                        <div className="flex justify-between py-2 border-b border-indigo-50">
+                          <span className="text-indigo-900/65 font-medium">Đơn giá mỗi buổi:</span>
+                          <span className="font-extrabold text-indigo-950 tabular-nums">150.000đ × 12 buổi</span>
+                        </div>
+                        <div className="flex justify-between py-2 border-b border-indigo-50">
+                          <span className="text-indigo-900/65 font-medium">Khấu trừ buổi nghỉ có phép:</span>
+                          <span className="font-extrabold text-emerald-600 tabular-nums">
+                            {deductExcusedInDemo ? '-150.000đ' : '0đ'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-baseline pt-2">
+                          <span className="font-bold text-indigo-900">Tổng thanh toán:</span>
+                          <span className="text-2xl font-black bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent tabular-nums">
+                            {formatVND(demoFinalTuition)}
+                          </span>
                         </div>
                       </div>
                     </div>
                   </motion.div>
                 )}
-
-                {/* 4. Google Calendar tương tác */}
-                {activeTool === 4 && (
-                  <motion.div
-                    key="tab-4"
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.25 }}
-                    className="space-y-6"
-                  >
-                    <div className="flex items-center justify-between pb-4 border-b border-slate-200">
-                      <div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">Lịch thông minh</span>
-                        <h4 className="text-lg font-bold text-slate-900 mt-1">Đồng bộ lịch dạy Google Calendar</h4>
-                      </div>
-                      <span className="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold flex items-center gap-1">
-                        <RefreshCw className="w-3.5 h-3.5 text-indigo-600 animate-spin" /> Realtime 2 chiều
-                      </span>
-                    </div>
-
-                    <div className="grid sm:grid-cols-3 gap-3">
-                      <div className="bg-white border border-indigo-200 rounded-xl p-3.5">
-                        <div className="flex items-center justify-between text-xs font-bold text-indigo-600 mb-1">
-                          <span>Hôm nay (Thứ 3)</span>
-                          <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                        </div>
-                        <div className="text-sm font-bold text-slate-900">Toán 12 Chuyên</div>
-                        <div className="text-xs text-slate-500 mt-1">18:00 - 19:30 • Phòng A1</div>
-                      </div>
-
-                      <div className="bg-white border border-slate-200 rounded-xl p-3.5">
-                        <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1">
-                          <span>Ngày mai (Thứ 4)</span>
-                        </div>
-                        <div className="text-sm font-bold text-slate-900">Lý 11 Cơ Bản</div>
-                        <div className="text-xs text-slate-500 mt-1">19:30 - 21:00 • Online Meet</div>
-                      </div>
-
-                      <div className="bg-white border border-slate-200 rounded-xl p-3.5">
-                        <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1">
-                          <span>Thứ 5</span>
-                        </div>
-                        <div className="text-sm font-bold text-slate-900">Toán 12 Chuyên</div>
-                        <div className="text-xs text-slate-500 mt-1">18:00 - 19:30 • Phòng A1</div>
-                      </div>
-                    </div>
-
-                    <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl flex items-center gap-3 text-xs text-amber-900">
-                      <BellRing className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                      <span>Thông báo tự động gửi trước mỗi ca dạy 30 phút để giáo viên và học sinh chuẩn bị tài liệu.</span>
-                    </div>
-                  </motion.div>
-                )}
-
               </AnimatePresence>
             </div>
-          </motion.div>
+          </div>
         </section>
 
-        {/* Workflow Comparison Section (Before & After) */}
-        <section id="workflow" className="py-24 bg-gradient-to-b from-slate-50 via-indigo-50/20 to-white border-y border-slate-200">
-          <div className="max-w-7xl mx-auto px-6">
-            
-            <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-bold">
-                <Layers className="w-3.5 h-3.5 text-indigo-600" />
-                HIỆU QUẢ CHUYỂN ĐỔI SỐ
+        {/* =====================================================================
+            SECTION 5: QUANTITATIVE ROI & TIME-VALUE CALCULATOR
+           ===================================================================== */}
+        <section id="roi" className="py-24 lg:py-32 px-6 max-w-[1200px] mx-auto">
+          <div className="max-w-3xl mb-14 space-y-3">
+            <div className="text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-600 to-sky-600 bg-clip-text text-transparent">
+              Đo lường hiệu quả vận hành
+            </div>
+            <h2
+              style={{ textWrap: 'balance' }}
+              className="text-3xl sm:text-4xl font-black text-indigo-950 tracking-tight"
+            >
+              Ước tính quỹ thời gian và doanh thu{' '}
+              <span className="bg-gradient-to-r from-indigo-600 via-sky-500 to-emerald-500 bg-clip-text text-transparent">
+                được tối ưu mỗi tháng.
+              </span>
+            </h2>
+            <p className="text-base text-indigo-900/70 font-medium">
+              Kéo thanh trượt theo quy mô học sinh và số ca dạy trong tuần của bạn để xem mức tiết kiệm thực tế.
+            </p>
+          </div>
+
+          <div className="rounded-[32px] bg-white border border-indigo-100 p-7 sm:p-12 shadow-[0_24px_60px_rgba(79,70,229,0.07)] grid lg:grid-cols-12 gap-10 items-center">
+            {/* Sliders */}
+            <div className="lg:col-span-7 space-y-8">
+              <div>
+                <div className="flex justify-between items-baseline text-sm font-extrabold text-indigo-950 mb-2.5">
+                  <label htmlFor="slider-students">Tổng số học sinh đang theo học</label>
+                  <span className="text-lg font-black bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent tabular-nums">
+                    {studentCount} học sinh
+                  </span>
+                </div>
+                <input
+                  id="slider-students"
+                  type="range"
+                  min="5"
+                  max="150"
+                  value={studentCount}
+                  onChange={(e) => setStudentCount(Number(e.target.value))}
+                  className="w-full accent-indigo-600 h-2.5 bg-indigo-100 rounded-full cursor-pointer"
+                />
+                <div className="flex justify-between text-xs font-semibold text-indigo-900/50 mt-1.5 tabular-nums">
+                  <span>5 học sinh</span>
+                  <span>75 học sinh</span>
+                  <span>150 học sinh</span>
+                </div>
               </div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-                Sự khác biệt vượt trội khi dùng TutorFlow
-              </h2>
-              <p className="text-slate-600 text-base sm:text-lg">
-                So sánh giữa phương pháp ghi chép thủ công và quy trình số hóa tự động 100%.
-              </p>
+
+              <div>
+                <div className="flex justify-between items-baseline text-sm font-extrabold text-indigo-950 mb-2.5">
+                  <label htmlFor="slider-tuition">Học phí trung bình mỗi học sinh / tháng</label>
+                  <span className="text-lg font-black bg-gradient-to-r from-emerald-600 to-teal-500 bg-clip-text text-transparent tabular-nums">
+                    {formatVND(tuitionPerStudent)}
+                  </span>
+                </div>
+                <input
+                  id="slider-tuition"
+                  type="range"
+                  min="300000"
+                  max="6000000"
+                  step="100000"
+                  value={tuitionPerStudent}
+                  onChange={(e) => setTuitionPerStudent(Number(e.target.value))}
+                  className="w-full accent-emerald-600 h-2.5 bg-emerald-100 rounded-full cursor-pointer"
+                />
+                <div className="flex justify-between text-xs font-semibold text-indigo-900/50 mt-1.5 tabular-nums">
+                  <span>300.000đ</span>
+                  <span>3.000.000đ</span>
+                  <span>6.000.000đ</span>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between items-baseline text-sm font-extrabold text-indigo-950 mb-2.5">
+                  <label htmlFor="slider-classes">Số ca dạy trong tuần</label>
+                  <span className="text-lg font-black bg-gradient-to-r from-violet-600 to-fuchsia-500 bg-clip-text text-transparent tabular-nums">
+                    {classesPerWeek} ca / tuần
+                  </span>
+                </div>
+                <input
+                  id="slider-classes"
+                  type="range"
+                  min="1"
+                  max="25"
+                  value={classesPerWeek}
+                  onChange={(e) => setClassesPerWeek(Number(e.target.value))}
+                  className="w-full accent-violet-600 h-2.5 bg-violet-100 rounded-full cursor-pointer"
+                />
+                <div className="flex justify-between text-xs font-semibold text-indigo-900/50 mt-1.5 tabular-nums">
+                  <span>1 ca</span>
+                  <span>12 ca</span>
+                  <span>25 ca</span>
+                </div>
+              </div>
             </div>
 
-            <div className="grid md:grid-cols-2 gap-8 max-w-5xl mx-auto">
-              
-              {/* Old Way */}
-              <div className="bg-white border border-rose-200/90 rounded-2xl p-7 shadow-xs relative overflow-hidden">
-                <div className="absolute top-0 left-0 right-0 h-1.5 bg-rose-400"></div>
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-9 h-9 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center font-bold">
-                    ✕
-                  </div>
-                  <h3 className="text-lg font-bold text-slate-900">Cách quản lý truyền thống</h3>
+            {/* Result Summary Panel — Vivid Royal Indigo & Sky Gradient */}
+            <div className="lg:col-span-5 rounded-[28px] bg-gradient-to-br from-indigo-600 via-indigo-700 to-sky-600 text-white p-7 sm:p-9 shadow-[0_24px_50px_rgba(79,70,229,0.3)] space-y-6">
+              <div>
+                <div className="text-xs font-bold text-sky-200">
+                  Quỹ thời gian tiết kiệm được mỗi tháng
                 </div>
-
-                <ul className="space-y-4 text-sm text-slate-600">
-                  <li className="flex items-start gap-3">
-                    <span className="text-rose-500 font-bold mt-0.5">✕</span>
-                    <span>Sổ tay hoặc bảng tính Excel phân mảnh, dễ mất dữ liệu khi đổi máy.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="text-rose-500 font-bold mt-0.5">✕</span>
-                    <span>Quên số buổi học thực tế, nhầm lẫn khi học sinh xin nghỉ phép.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="text-rose-500 font-bold mt-0.5">✕</span>
-                    <span>Ngại nhắc học phí từng phụ huynh, mất nhiều thời gian đối soát sao kê.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="text-rose-500 font-bold mt-0.5">✕</span>
-                    <span>Chấm bài trắc nghiệm thủ công từng câu, mất 1-2 tiếng mỗi tối.</span>
-                  </li>
-                </ul>
+                <div className="text-4xl sm:text-5xl font-black text-white mt-1.5 tabular-nums">
+                  {savedHours} giờ
+                </div>
+                <div className="text-xs text-indigo-100 mt-1 tabular-nums">
+                  Tương đương {savedHours * 12} giờ làm việc sổ sách được giải phóng mỗi năm.
+                </div>
               </div>
 
-              {/* TutorFlow Way */}
-              <div className="bg-gradient-to-br from-indigo-900 to-slate-900 text-white rounded-2xl p-7 shadow-xl relative overflow-hidden border border-indigo-800">
-                <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-400 to-sky-400"></div>
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold border border-emerald-500/40">
-                    ✓
-                  </div>
-                  <h3 className="text-lg font-bold text-white">Với TutorFlow v1.27.9</h3>
+              <div className="pt-5 border-t border-white/20">
+                <div className="text-xs font-bold text-sky-200">
+                  Doanh thu học phí được đối soát tự động
                 </div>
-
-                <ul className="space-y-4 text-sm text-slate-200">
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span>Dữ liệu lưu trữ Cloud Firebase an toàn, truy cập mọi lúc trên điện thoại và PC.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span>Điểm danh 1 chạm, tự động trừ tiền buổi nghỉ có phép chính xác tuyệt đối.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span>Mã VietQR tự điền số tiền và nội dung, phụ huynh quét là xong trong 3 giây.</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
-                    <span>Hệ thống tự động chấm điểm và gửi nhận xét đến phụ huynh tức thì.</span>
-                  </li>
-                </ul>
+                <div className="text-2xl sm:text-3xl font-black text-emerald-300 mt-1.5 tabular-nums">
+                  {formatVND(monthlyRevenue)}
+                  <span className="text-xs font-semibold text-indigo-100 ml-1.5">/ tháng</span>
+                </div>
+                <div className="text-xs text-indigo-100 mt-1">
+                  Loại bỏ hoàn toàn sai sót khi cộng buổi học và kiểm tra chuyển khoản.
+                </div>
               </div>
 
+              <button
+                type="button"
+                onClick={onStartLogin}
+                className="w-full py-3.5 px-6 rounded-xl bg-white text-indigo-700 font-extrabold text-sm hover:bg-indigo-50 shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>Bắt đầu tối ưu lớp học ngay</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </section>
 
-        {/* ROI Calculator Section */}
-        <section id="roi" className="py-24 bg-white border-b border-slate-200">
-          <div className="max-w-5xl mx-auto px-6">
-            
-            <div className="text-center max-w-3xl mx-auto mb-14 space-y-4">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-700 text-xs font-bold">
-                <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                MÁY TÍNH TIẾT KIỆM THỜI GIAN & TÀI CHÍNH
+        {/* =====================================================================
+            SECTION 6: FAQ & LUMINOUS AURORA FINALE CTA
+           ===================================================================== */}
+        <section id="faq" className="py-24 bg-white/75 backdrop-blur-xl border-t border-indigo-100 px-6">
+          <div className="max-w-3xl mx-auto">
+            <div className="mb-12 space-y-2">
+              <div className="text-xs sm:text-sm font-extrabold bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent">
+                Câu hỏi thường gặp
               </div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-                Ước tính giá trị bạn nhận được mỗi tháng
-              </h2>
-              <p className="text-slate-600 text-base sm:text-lg">
-                Kéo các thanh trượt theo quy mô lớp học của bạn để xem số giờ tiết kiệm dự kiến.
-              </p>
-            </div>
-
-            <div className="bg-slate-50/90 border border-slate-200 rounded-3xl p-8 sm:p-12 shadow-sm">
-              <div className="grid md:grid-cols-12 gap-10 items-center">
-                
-                {/* Sliders Form */}
-                <div className="md:col-span-7 space-y-7">
-                  
-                  {/* Slider 1: Students */}
-                  <div>
-                    <div className="flex justify-between items-center text-sm font-bold text-slate-800 mb-2">
-                      <label className="flex items-center gap-2">
-                        <Users className="w-4 h-4 text-indigo-600" />
-                        <span>Tổng số học sinh quản lý:</span>
-                      </label>
-                      <span className="px-3 py-1 rounded-md bg-indigo-50 text-indigo-700 font-extrabold text-sm border border-indigo-100">
-                        {studentCount} học sinh
-                      </span>
-                    </div>
-                    <input 
-                      type="range" min="5" max="150" value={studentCount} 
-                      onChange={(e) => setStudentCount(Number(e.target.value))}
-                      className="w-full accent-indigo-600 h-2.5 bg-slate-200 rounded-full appearance-none outline-none cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[11px] text-slate-400 font-medium mt-1">
-                      <span>5 hs</span>
-                      <span>50 hs</span>
-                      <span>150 hs</span>
-                    </div>
-                  </div>
-
-                  {/* Slider 2: Tuition */}
-                  <div>
-                    <div className="flex justify-between items-center text-sm font-bold text-slate-800 mb-2">
-                      <label className="flex items-center gap-2">
-                        <DollarSign className="w-4 h-4 text-emerald-600" />
-                        <span>Học phí trung bình / học sinh:</span>
-                      </label>
-                      <span className="px-3 py-1 rounded-md bg-emerald-50 text-emerald-700 font-extrabold text-sm border border-emerald-100">
-                        {formatVND(tuitionPerStudent)}
-                      </span>
-                    </div>
-                    <input 
-                      type="range" min="300000" max="6000000" step="100000" value={tuitionPerStudent} 
-                      onChange={(e) => setTuitionPerStudent(Number(e.target.value))}
-                      className="w-full accent-emerald-600 h-2.5 bg-slate-200 rounded-full appearance-none outline-none cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[11px] text-slate-400 font-medium mt-1">
-                      <span>300.000đ</span>
-                      <span>3.000.000đ</span>
-                      <span>6.000.000đ</span>
-                    </div>
-                  </div>
-
-                  {/* Slider 3: Classes Per Week */}
-                  <div>
-                    <div className="flex justify-between items-center text-sm font-bold text-slate-800 mb-2">
-                      <label className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-amber-600" />
-                        <span>Số ca dạy trong tuần:</span>
-                      </label>
-                      <span className="px-3 py-1 rounded-md bg-amber-50 text-amber-700 font-extrabold text-sm border border-amber-100">
-                        {classesPerWeek} ca / tuần
-                      </span>
-                    </div>
-                    <input 
-                      type="range" min="1" max="25" value={classesPerWeek} 
-                      onChange={(e) => setClassesPerWeek(Number(e.target.value))}
-                      className="w-full accent-amber-600 h-2.5 bg-slate-200 rounded-full appearance-none outline-none cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[11px] text-slate-400 font-medium mt-1">
-                      <span>1 ca</span>
-                      <span>12 ca</span>
-                      <span>25 ca</span>
-                    </div>
-                  </div>
-
-                </div>
-
-                {/* Result Card */}
-                <div className="md:col-span-5 bg-gradient-to-br from-indigo-900 via-slate-900 to-indigo-950 text-white rounded-2xl p-7 shadow-xl border border-indigo-800 space-y-6">
-                  
-                  <div>
-                    <div className="text-xs font-bold text-indigo-300 uppercase tracking-wider mb-1">
-                      Thời gian bạn tiết kiệm được
-                    </div>
-                    <div className="text-4xl font-black text-white flex items-baseline gap-2">
-                      <span>{savedHours}</span>
-                      <span className="text-base font-normal text-slate-300">giờ / tháng</span>
-                    </div>
-                    <p className="text-xs text-slate-300 mt-1">Tương đương gần 2 ngày nghỉ trọn vẹn mỗi tháng!</p>
-                  </div>
-
-                  <div className="pt-4 border-t border-indigo-800/80">
-                    <div className="text-xs font-bold text-indigo-300 uppercase tracking-wider mb-1">
-                      Doanh thu vận hành an toàn
-                    </div>
-                    <div className="text-2xl font-black text-emerald-400">
-                      {formatVND(monthlyRevenue)}
-                      <span className="text-xs font-normal text-slate-300 ml-1">/ tháng</span>
-                    </div>
-                    <p className="text-xs text-slate-400 mt-1">Tránh 100% tình trạng sót học phí hoặc nhầm lẫn buổi học.</p>
-                  </div>
-
-                  <button
-                    onClick={onStartLogin}
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-sky-500 text-white font-bold text-sm hover:from-indigo-600 hover:to-sky-600 transition-all flex items-center justify-center gap-2 shadow-md"
-                  >
-                    <span>Trải nghiệm ngay</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-
-                </div>
-
-              </div>
-            </div>
-
-          </div>
-        </section>
-
-        {/* FAQ Section */}
-        <section id="faq" className="py-24 bg-slate-50/80 border-b border-slate-200">
-          <div className="max-w-4xl mx-auto px-6">
-            
-            <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-bold">
-                <HelpCircle className="w-3.5 h-3.5 text-indigo-600" />
-                HỎI ĐÁP THƯỜNG GẶP
-              </div>
-              <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-                Giải đáp mọi thắc mắc của bạn
+              <h2 className="text-3xl sm:text-4xl font-black text-indigo-950 tracking-tight">
+                Mọi điều bạn cần biết về TutorFlow
               </h2>
             </div>
 
-            <div className="space-y-3">
+            <div className="divide-y divide-indigo-100 border-y border-indigo-100">
               {faqs.map((faq, index) => (
-                <div 
-                  key={index}
-                  className="bg-white border border-slate-200/90 rounded-xl overflow-hidden transition-all"
-                >
+                <div key={index} className="py-5">
                   <button
+                    type="button"
                     onClick={() => setOpenFaq(openFaq === index ? null : index)}
-                    className="w-full px-6 py-4.5 text-left flex items-center justify-between gap-4 font-bold text-slate-900 text-base hover:text-indigo-600 transition-colors"
+                    className="w-full text-left flex items-center justify-between gap-4 font-extrabold text-indigo-950 text-base sm:text-lg hover:text-indigo-600 transition-colors cursor-pointer"
                   >
                     <span>{faq.q}</span>
-                    {openFaq === index ? (
-                      <ChevronUp className="w-5 h-5 text-indigo-600 flex-shrink-0" />
-                    ) : (
-                      <ChevronDown className="w-5 h-5 text-slate-400 flex-shrink-0" />
-                    )}
+                    <ChevronDown
+                      className={`w-5 h-5 text-indigo-400 shrink-0 transition-transform duration-200 ${
+                        openFaq === index ? 'rotate-180 text-indigo-600' : ''
+                      }`}
+                    />
                   </button>
 
                   <AnimatePresence>
@@ -1126,81 +1781,74 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
                         transition={{ duration: 0.2 }}
-                        className="px-6 pb-5 text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3"
+                        className="overflow-hidden"
                       >
-                        {faq.a}
+                        <p className="pt-3 text-sm sm:text-base text-indigo-900/75 font-medium leading-relaxed">
+                          {faq.a}
+                        </p>
                       </motion.div>
                     )}
                   </AnimatePresence>
                 </div>
               ))}
             </div>
-
           </div>
         </section>
 
-        {/* CTA Bottom Banner */}
-        <section className="py-20 px-6 max-w-7xl mx-auto">
-          <div className="relative rounded-3xl bg-gradient-to-r from-indigo-700 via-indigo-600 to-sky-600 text-white p-8 sm:p-14 overflow-hidden shadow-2xl">
-            {/* Background Decorative Shapes */}
-            <div className="absolute top-0 right-0 -mr-16 -mt-16 w-80 h-80 bg-white/10 rounded-full blur-2xl" />
-            <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-80 h-80 bg-indigo-900/30 rounded-full blur-2xl" />
-
-            <div className="relative z-10 max-w-2xl space-y-6">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold border border-white/25">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                Bắt đầu hành trình số hóa lớp học
+        {/* Luminous Aurora Finale CTA */}
+        <section className="py-20 px-6 max-w-[1200px] mx-auto">
+          <div className="rounded-[36px] bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 text-white p-10 sm:p-16 text-center space-y-6 relative overflow-hidden shadow-[0_30px_80px_-15px_rgba(79,70,229,0.4)]">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[650px] h-[320px] bg-white/20 blur-3xl rounded-full"
+            />
+            <div className="relative z-10 max-w-2xl mx-auto space-y-5">
+              <div className="text-xs font-extrabold text-sky-100 tracking-wide">
+                Sẵn sàng chuyển đổi số lớp học của bạn
               </div>
-              
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white leading-tight">
-                Sẵn sàng nâng tầm quản lý lớp học của bạn?
+              <h2
+                style={{ textWrap: 'balance' }}
+                className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.1]"
+              >
+                Bắt đầu trải nghiệm chuẩn mực quản lý dạy học chuyên nghiệp ngay hôm nay.
               </h2>
-
-              <p className="text-slate-100 text-base sm:text-lg leading-relaxed">
-                Tham gia cùng hàng trăm gia sư và giáo viên đang sử dụng TutorFlow để tiết kiệm thời gian, chuyên nghiệp hóa và an tâm tài chính.
+              <p className="text-indigo-50 text-base sm:text-lg font-medium leading-relaxed">
+                Khởi tạo lớp học đầu tiên trong 30 giây. Đồng bộ đám mây tức thì trên cả máy tính và điện thoại.
               </p>
-
-              <div className="flex flex-col sm:flex-row gap-4 pt-2">
+              <div className="pt-2 flex justify-center">
                 <button
+                  type="button"
                   onClick={onStartLogin}
-                  className="px-8 py-4 rounded-xl bg-white text-indigo-700 font-extrabold text-base hover:bg-slate-50 transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2"
+                  className="px-8 py-4 rounded-full bg-white text-indigo-700 font-black text-base hover:bg-indigo-50 hover:scale-105 transition-all flex items-center gap-2.5 cursor-pointer whitespace-nowrap shrink-0 shadow-xl"
                 >
-                  <span>Đăng nhập trải nghiệm ngay</span>
-                  <ArrowRight className="w-5 h-5" />
+                  <span>Đăng nhập vào ứng dụng</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
           </div>
         </section>
-
       </main>
 
-      {/* Footer */}
-      <footer className="bg-white border-t border-slate-200 py-10 px-6 text-sm font-medium text-slate-500">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600 p-1 flex items-center justify-center">
-              <img src="/icon.svg" alt="TutorFlow Logo" className="w-full h-full object-contain" />
-            </div>
-            <div>
-              <span className="font-extrabold text-slate-900 text-base">TutorFlow</span>
-              <p className="text-xs text-slate-400">Nền tảng quản lý dạy học & tài chính thông minh</p>
-            </div>
+      {/* Quiet Editorial Footer */}
+      <footer className="bg-white/80 backdrop-blur-md border-t border-indigo-100 py-10 px-6 text-xs text-indigo-900/65 font-medium">
+        <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <img src="/icon.svg" alt="TutorFlow" className="w-5 h-5 rounded-md object-contain" />
+            <span className="font-black bg-gradient-to-r from-indigo-700 to-sky-600 bg-clip-text text-transparent">
+              TutorFlow
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Nền tảng quản lý dạy học & tài chính thông minh</span>
           </div>
 
-          <div className="text-xs text-slate-500 text-center">
-            © 2026 TutorFlow. Bảo lưu mọi quyền. Phát triển cho giáo viên & gia sư Việt Nam.
+          <div className="flex items-center gap-3 tabular-nums">
+            <span>© 2026 TutorFlow</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-extrabold text-indigo-600">Version v1.32.7</span>
           </div>
-
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            Version v1.27.9
-          </div>
-
         </div>
       </footer>
-
     </div>
   );
 }
