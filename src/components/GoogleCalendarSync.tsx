@@ -912,7 +912,7 @@ export default function GoogleCalendarSync({
     <motion.div 
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`mt-8 bg-white border-2 border-b-[8px] shadow-[0_8px_24px_rgba(15,23,42,0.04)] rounded-[32px] overflow-hidden transition-all duration-300 ${
+      className={`mt-5 sm:mt-8 bg-white border-2 border-b-[6px] sm:border-b-[8px] shadow-[0_8px_24px_rgba(15,23,42,0.04)] rounded-[24px] sm:rounded-[32px] overflow-hidden transition-all duration-300 ${
         isChristmasTheme
           ? 'border-sky-200 border-b-sky-400 hover:border-sky-300'
           : isNationalDayTheme
@@ -921,16 +921,16 @@ export default function GoogleCalendarSync({
       }`}
     >
       {/* Top Header & Mini Bento Stats Strip */}
-      <div className={`p-5 sm:p-7 border-b flex flex-col gap-5 ${
+      <div className={`p-3.5 sm:p-7 border-b flex flex-col gap-3.5 sm:gap-5 ${
         isChristmasTheme
           ? 'bg-gradient-to-br from-sky-50/90 via-cyan-50/40 to-white border-sky-100'
           : isNationalDayTheme
             ? 'bg-gradient-to-br from-red-50/80 via-amber-50/30 to-white border-red-100'
             : 'bg-gradient-to-br from-slate-50/90 via-indigo-50/30 to-white border-slate-100'
       }`}>
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border-2 border-b-[4px] shadow-xs ${
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-start sm:items-center gap-2.5 sm:gap-3.5">
+            <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 border-2 border-b-[4px] shadow-xs ${
               isChristmasTheme
                 ? 'bg-gradient-to-br from-sky-500 to-blue-600 text-white border-sky-300 border-b-sky-700'
                 : isNationalDayTheme
@@ -997,57 +997,57 @@ export default function GoogleCalendarSync({
         </div>
 
         {/* Mini Bento Summary Cards inside Schedule Header */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="bg-white/90 rounded-2xl p-3.5 border-2 border-slate-200/80 border-b-[4px] border-b-slate-300/90 flex items-center justify-between gap-3 shadow-2xs">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
-                <Sparkles className="w-5 h-5" />
+        <div className="grid grid-cols-3 sm:grid-cols-3 gap-2 sm:gap-3">
+          <div className="bg-white/90 rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 border-2 border-slate-200/80 border-b-[3px] sm:border-b-[4px] border-b-slate-300/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-3 shadow-2xs">
+            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+              <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                <Sparkles className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Ca dạy tuần này</p>
-                <p className="text-sm font-extrabold text-slate-700 mt-0.5">Đã lọc theo học viên/nhóm</p>
+              <div className="min-w-0">
+                <p className="text-[9px] sm:text-[11px] font-extrabold uppercase tracking-wider text-slate-400 truncate">Ca tuần này</p>
+                <p className="hidden sm:block text-sm font-extrabold text-slate-700 mt-0.5">Đã lọc theo học viên/nhóm</p>
               </div>
             </div>
-            <span className="text-2xl font-black text-indigo-600 font-display">{scheduleStats.totalMatched}</span>
+            <span className="text-lg sm:text-2xl font-black text-indigo-600 font-display leading-none self-end sm:self-auto">{scheduleStats.totalMatched}</span>
           </div>
 
-          <div className="bg-white/90 rounded-2xl p-3.5 border-2 border-slate-200/80 border-b-[4px] border-b-slate-300/90 flex items-center justify-between gap-3 shadow-2xs">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                <UserCheck className="w-5 h-5" />
+          <div className="bg-white/90 rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 border-2 border-slate-200/80 border-b-[3px] sm:border-b-[4px] border-b-slate-300/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-3 shadow-2xs">
+            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+              <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                <UserCheck className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Trạng thái chốt lịch</p>
-                <p className="text-sm font-extrabold text-slate-700 mt-0.5">
+              <div className="min-w-0">
+                <p className="text-[9px] sm:text-[11px] font-extrabold uppercase tracking-wider text-slate-400 truncate">Chốt lịch</p>
+                <p className="hidden sm:block text-sm font-extrabold text-slate-700 mt-0.5">
                   {scheduleStats.pendingConfirmCount === 0 && scheduleStats.totalMatched > 0
                     ? 'Đã xác nhận toàn bộ'
                     : `Còn ${scheduleStats.pendingConfirmCount} ca chờ xác nhận`}
                 </p>
               </div>
             </div>
-            <span className="text-2xl font-black text-emerald-600 font-display">
+            <span className="text-lg sm:text-2xl font-black text-emerald-600 font-display leading-none self-end sm:self-auto">
               {scheduleStats.confirmedCount}/{scheduleStats.totalMatched}
             </span>
           </div>
 
-          <div className="bg-white/90 rounded-2xl p-3.5 border-2 border-slate-200/80 border-b-[4px] border-b-slate-300/90 flex items-center justify-between gap-3 shadow-2xs">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center shrink-0">
-                <BookOpenCheck className="w-5 h-5" />
+          <div className="bg-white/90 rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 border-2 border-slate-200/80 border-b-[3px] sm:border-b-[4px] border-b-slate-300/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-3 shadow-2xs">
+            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+              <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                <BookOpenCheck className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Ghi sổ buổi học</p>
-                <p className="text-sm font-extrabold text-slate-700 mt-0.5">Chạm vào thẻ ca học để ghi sổ</p>
+              <div className="min-w-0">
+                <p className="text-[9px] sm:text-[11px] font-extrabold uppercase tracking-wider text-slate-400 truncate">Ghi sổ</p>
+                <p className="hidden sm:block text-sm font-extrabold text-slate-700 mt-0.5">Chạm vào thẻ ca học để ghi sổ</p>
               </div>
             </div>
-            <span className="text-2xl font-black text-amber-600 font-display">
+            <span className="text-lg sm:text-2xl font-black text-amber-600 font-display leading-none self-end sm:self-auto">
               {scheduleStats.recordedCount}/{scheduleStats.totalMatched}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="p-4 sm:p-6 bg-slate-50/40">
+      <div className="p-3 sm:p-6 bg-slate-50/40">
         {loading && events.length === 0 ? (
           <div className="flex justify-center py-8">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
@@ -1067,7 +1067,7 @@ export default function GoogleCalendarSync({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-7 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-7 gap-2.5 sm:gap-3.5">
             {(() => {
               const groupedEvents = Array.from({ length: 7 }, () => [] as typeof matchedEventsWithMeta);
               
@@ -1086,19 +1086,21 @@ export default function GoogleCalendarSync({
                 return (
                   <div
                     key={dayInfo.short}
-                    className={`flex flex-col rounded-[26px] p-2.5 border-2 transition-all duration-300 ${
+                    className={`flex flex-col rounded-[20px] sm:rounded-[26px] p-2 sm:p-2.5 border-2 transition-all duration-300 ${
                       isToday
                         ? isChristmasTheme
-                          ? 'bg-sky-50/70 border-sky-300 border-b-[6px] border-b-sky-400 shadow-sm'
+                          ? 'bg-sky-50/70 border-sky-300 border-b-[5px] sm:border-b-[6px] border-b-sky-400 shadow-sm'
                           : isNationalDayTheme
-                            ? 'bg-red-50/60 border-red-300 border-b-[6px] border-b-red-400 shadow-sm'
-                            : 'bg-indigo-50/50 border-indigo-300 border-b-[6px] border-b-indigo-400 shadow-sm'
-                        : 'bg-white/80 border-slate-200/80 border-b-[5px] border-b-slate-300/80'
+                            ? 'bg-red-50/60 border-red-300 border-b-[5px] sm:border-b-[6px] border-b-red-400 shadow-sm'
+                            : 'bg-indigo-50/50 border-indigo-300 border-b-[5px] sm:border-b-[6px] border-b-indigo-400 shadow-sm'
+                        : 'bg-white/80 border-slate-200/80 border-b-[4px] sm:border-b-[5px] border-b-slate-300/80'
                     }`}
                   >
                     {/* Bento Day Column Header */}
                     <div
-                      className={`flex items-center justify-between px-3 py-2.5 rounded-2xl border mb-2.5 ${
+                      className={`flex items-center justify-between px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-xl sm:rounded-2xl border ${
+                        dayItems.length === 0 ? 'mb-1.5 md:mb-2.5' : 'mb-2 sm:mb-2.5'
+                      } ${
                         isToday
                           ? isChristmasTheme
                             ? 'bg-gradient-to-r from-sky-600 to-blue-600 text-white border-sky-500 shadow-xs'
@@ -1108,7 +1110,7 @@ export default function GoogleCalendarSync({
                           : 'bg-slate-100/90 text-slate-700 border-slate-200/80'
                       }`}
                     >
-                      <div className="flex flex-col">
+                      <div className="flex items-center sm:flex-col sm:items-start gap-2 sm:gap-0">
                         <div className="flex items-center gap-1.5">
                           <span className="font-black text-xs tracking-tight uppercase">{dayInfo.short}</span>
                           {isToday && (
@@ -1136,10 +1138,10 @@ export default function GoogleCalendarSync({
                     </div>
 
                     {/* Bento Cards List inside the Day Column */}
-                    <div className="flex flex-col gap-2.5 flex-1 min-h-[135px]">
+                    <div className="flex flex-col gap-2 sm:gap-2.5 flex-1 min-h-0 md:min-h-[135px]">
                       {dayItems.length === 0 ? (
-                        <div className="flex-1 flex flex-col items-center justify-center text-center py-6 px-2 rounded-2xl border border-dashed border-slate-200/70 bg-slate-50/40">
-                          <span className="text-xs font-bold text-slate-400">Trống lịch dạy</span>
+                        <div className="flex-1 flex flex-col items-center justify-center text-center py-2 md:py-6 px-2 rounded-xl md:rounded-2xl border border-dashed border-slate-200/70 bg-slate-50/40">
+                          <span className="text-[11px] md:text-xs font-bold text-slate-400">Trống lịch dạy</span>
                         </div>
                       ) : (
                         dayItems.map(({ event, matchedGroup, matchedStudent }) => {
@@ -1199,7 +1201,7 @@ export default function GoogleCalendarSync({
                                   openRecordModal(event, matchedStudent, undefined, dateObj);
                                 }
                               }}
-                              className={`group flex flex-col justify-between border-2 border-b-[5px] rounded-[20px] p-3 transition-all duration-200 relative overflow-hidden hover:-translate-y-0.5 hover:shadow-md ${
+                              className={`group flex flex-col justify-between border-2 border-b-[4px] sm:border-b-[5px] rounded-[16px] sm:rounded-[20px] p-2.5 sm:p-3 transition-all duration-200 relative overflow-hidden hover:-translate-y-0.5 hover:shadow-md ${
                                 addClass ? 'cursor-pointer' : ''
                               }`}
                               style={{

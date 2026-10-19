@@ -268,29 +268,29 @@ const SalaryTracker: React.FC<SalaryTrackerProps> = ({ salarySlips, addSalarySli
       <motion.div 
         initial="hidden" animate="visible"
         variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.08 } } }}
-        className="grid grid-cols-1 md:grid-cols-3 gap-6"
+        className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-6"
       >
         {/* Card 1: Latest Net Income */}
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
-          className={`bg-white border-2 ${isNationalDayActive ? 'border-red-200 border-b-[8px] border-b-[#da251d] hover:border-[#da251d] hover:border-b-[#b01e18] hover:shadow-[0_20px_40px_-10px_rgba(218,37,29,0.25)]' : 'border-slate-200 border-b-[8px] border-b-slate-300 hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)]'} shadow-[0_4px_12px_rgba(0,0,0,0.02)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer`}
+          className={`bg-white border-2 ${isNationalDayActive ? 'border-red-200 border-b-[6px] sm:border-b-[8px] border-b-[#da251d] hover:border-[#da251d] hover:border-b-[#b01e18] hover:shadow-[0_20px_40px_-10px_rgba(218,37,29,0.25)]' : 'border-slate-200 border-b-[6px] sm:border-b-[8px] border-b-slate-300 hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)]'} shadow-[0_4px_12px_rgba(0,0,0,0.02)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[20px] sm:rounded-[24px] group relative p-4 sm:p-6 flex flex-col justify-between min-h-[120px] sm:min-h-[160px] cursor-pointer`}
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
           <div className={`absolute top-0 right-0 w-32 h-32 ${isNationalDayActive ? 'bg-gradient-to-br from-red-200/50 to-amber-100/10' : 'bg-gradient-to-br from-sky-200/50 to-sky-100/10'} rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg`}></div>
 
-          <div className="bg-noise rounded-[24px]"></div>
+          <div className="bg-noise rounded-[20px] sm:rounded-[24px]"></div>
           <div className="relative z-10 flex flex-col h-full justify-between w-full">
-            <div className="flex items-center gap-3">
-              <div className={`p-3 rounded-2xl ${isNationalDayActive ? 'bg-gradient-to-br from-[#da251d] to-[#b01e18] text-[#ffff00] border-2 border-[#ffc107]/40 group-hover:shadow-red-500/30' : 'bg-gradient-to-br from-sky-400 to-sky-500 text-white border-2 border-sky-300/40 group-hover:shadow-sky-500/30'} group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300`}>
-                <Banknote className="h-5 w-5 stroke-[2.5]" />
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl ${isNationalDayActive ? 'bg-gradient-to-br from-[#da251d] to-[#b01e18] text-[#ffff00] border-2 border-[#ffc107]/40 group-hover:shadow-red-500/30' : 'bg-gradient-to-br from-sky-400 to-sky-500 text-white border-2 border-sky-300/40 group-hover:shadow-sky-500/30'} group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300 shrink-0`}>
+                <Banknote className="h-4.5 w-4.5 sm:h-5 sm:w-5 stroke-[2.5]" />
               </div>
               <div className="flex flex-col text-left">
                 <span className={`text-xs font-black uppercase tracking-widest font-mono transition-colors ${isNationalDayActive ? 'text-slate-500 group-hover:text-[#da251d]' : 'text-slate-500 group-hover:text-sky-700'}`}>Latest Net Income</span>
-                <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Thu nhập ròng gần nhất</span>
+                <span className="text-[12px] sm:text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Thu nhập ròng gần nhất</span>
               </div>
             </div>
-            <div className="mt-6 flex flex-col items-start gap-2">
+            <div className="mt-3 sm:mt-6 flex flex-row sm:flex-col items-center sm:items-start justify-between gap-2">
 
               {latestSlip ? (
                 <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl flex items-center gap-1 border-2 transition-all duration-300 ${isNationalDayActive ? 'text-[#da251d] bg-red-50 group-hover:bg-red-100 group-hover:scale-105 border-red-200' : 'text-sky-700 bg-sky-50 group-hover:bg-sky-100/90 group-hover:scale-105 border-sky-100'}`}>
@@ -299,8 +299,8 @@ const SalaryTracker: React.FC<SalaryTrackerProps> = ({ salarySlips, addSalarySli
               ) : (
                 <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl border-2 transition-all duration-300 ${isNationalDayActive ? 'text-[#da251d] bg-red-50 border-red-200' : 'text-sky-700 bg-sky-50 border-sky-100'}`}>Chưa có dữ liệu</span>
               )}
-              <div className="w-full flex justify-end">
-<span className={`text-4xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-[#da251d]' : 'text-slate-800 group-hover:text-sky-600'}`}>
+              <div className="sm:w-full flex justify-end">
+<span className={`text-2xl sm:text-4xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-[#da251d]' : 'text-slate-800 group-hover:text-sky-600'}`}>
                 <NumberTicker value={latestNet} isCurrency={true} />
               </span>
 </div>
@@ -312,27 +312,27 @@ const SalaryTracker: React.FC<SalaryTrackerProps> = ({ salarySlips, addSalarySli
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
-          className={`bg-white border-2 ${isNationalDayActive ? 'border-amber-200 border-b-[8px] border-b-[#ffc107] hover:border-[#ffc107] hover:border-b-[#ffb300] hover:shadow-[0_20px_40px_-10px_rgba(255,193,7,0.25)]' : 'border-slate-200 border-b-[8px] border-b-slate-300 hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(52,211,153,0.25)]'} shadow-[0_4px_12px_rgba(0,0,0,0.02)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer`}
+          className={`bg-white border-2 ${isNationalDayActive ? 'border-amber-200 border-b-[6px] sm:border-b-[8px] border-b-[#ffc107] hover:border-[#ffc107] hover:border-b-[#ffb300] hover:shadow-[0_20px_40px_-10px_rgba(255,193,7,0.25)]' : 'border-slate-200 border-b-[6px] sm:border-b-[8px] border-b-slate-300 hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(52,211,153,0.25)]'} shadow-[0_4px_12px_rgba(0,0,0,0.02)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[20px] sm:rounded-[24px] group relative p-4 sm:p-6 flex flex-col justify-between min-h-[120px] sm:min-h-[160px] cursor-pointer`}
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
           <div className={`absolute top-0 right-0 w-32 h-32 ${isNationalDayActive ? 'bg-gradient-to-br from-amber-200/50 to-yellow-100/10' : 'bg-gradient-to-br from-emerald-200/50 to-emerald-100/10'} rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg`}></div>
 
-          <div className="bg-noise rounded-[24px]"></div>
+          <div className="bg-noise rounded-[20px] sm:rounded-[24px]"></div>
           <div className="relative z-10 flex flex-col h-full justify-between w-full">
-            <div className="flex items-center gap-3">
-              <div className={`p-3 rounded-2xl ${isNationalDayActive ? 'bg-gradient-to-br from-[#ffc107] to-[#ffb300] text-[#da251d] border-2 border-amber-200/40 group-hover:shadow-amber-500/30' : 'bg-gradient-to-br from-emerald-400 to-emerald-500 text-white border-2 border-emerald-300/40 group-hover:shadow-emerald-500/30'} group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300`}>
-                <TrendingUp className="h-5 w-5 stroke-[2.5]" />
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl ${isNationalDayActive ? 'bg-gradient-to-br from-[#ffc107] to-[#ffb300] text-[#da251d] border-2 border-amber-200/40 group-hover:shadow-amber-500/30' : 'bg-gradient-to-br from-emerald-400 to-emerald-500 text-white border-2 border-emerald-300/40 group-hover:shadow-emerald-500/30'} group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300 shrink-0`}>
+                <TrendingUp className="h-4.5 w-4.5 sm:h-5 sm:w-5 stroke-[2.5]" />
               </div>
               <div className="flex flex-col text-left">
                 <span className={`text-xs font-black uppercase tracking-widest font-mono transition-colors ${isNationalDayActive ? 'text-slate-500 group-hover:text-amber-800' : 'text-slate-500 group-hover:text-emerald-700'}`}>6-Month Average</span>
-                <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Trung bình 6 tháng</span>
+                <span className="text-[12px] sm:text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Trung bình 6 tháng</span>
               </div>
             </div>
-            <div className="mt-6 flex flex-col items-start gap-2">
+            <div className="mt-3 sm:mt-6 flex flex-row sm:flex-col items-center sm:items-start justify-between gap-2">
 
               <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl border-2 transition-all duration-300 ${isNationalDayActive ? 'text-amber-900 bg-amber-50 group-hover:bg-amber-100 group-hover:scale-105 border-amber-200' : 'text-emerald-700 bg-emerald-50 group-hover:bg-emerald-100/90 group-hover:scale-105 border-emerald-100'}`}>Định kỳ</span>
-              <div className="w-full flex justify-end">
-<span className={`text-4xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-amber-700' : 'text-slate-800 group-hover:text-emerald-600'}`}>
+              <div className="sm:w-full flex justify-end">
+<span className={`text-2xl sm:text-4xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-amber-700' : 'text-slate-800 group-hover:text-emerald-600'}`}>
                 <NumberTicker value={averageNet} isCurrency={true} />
               </span>
 </div>
@@ -344,27 +344,27 @@ const SalaryTracker: React.FC<SalaryTrackerProps> = ({ salarySlips, addSalarySli
         <motion.div 
           variants={{ hidden: { opacity: 0, y: 20, scale: 0.97 }, visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } }}
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
-          className={`bg-white border-2 ${isNationalDayActive ? 'border-red-200 border-b-[8px] border-b-[#b01e18] hover:border-[#b01e18] hover:border-b-[#8a1713] hover:shadow-[0_20px_40px_-10px_rgba(176,30,24,0.25)]' : 'border-slate-200 border-b-[8px] border-b-slate-300 hover:border-rose-400 hover:border-b-rose-500 hover:shadow-[0_20px_40px_-10px_rgba(244,63,94,0.25)]'} shadow-[0_4px_12px_rgba(0,0,0,0.02)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[24px] group relative p-6 flex flex-col justify-between min-h-[160px] cursor-pointer`}
+          className={`bg-white border-2 ${isNationalDayActive ? 'border-red-200 border-b-[6px] sm:border-b-[8px] border-b-[#b01e18] hover:border-[#b01e18] hover:border-b-[#8a1713] hover:shadow-[0_20px_40px_-10px_rgba(176,30,24,0.25)]' : 'border-slate-200 border-b-[6px] sm:border-b-[8px] border-b-slate-300 hover:border-rose-400 hover:border-b-rose-500 hover:shadow-[0_20px_40px_-10px_rgba(244,63,94,0.25)]'} shadow-[0_4px_12px_rgba(0,0,0,0.02)] transition-shadow transition-colors duration-300 overflow-hidden rounded-[20px] sm:rounded-[24px] group relative p-4 sm:p-6 flex flex-col justify-between min-h-[120px] sm:min-h-[160px] cursor-pointer`}
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
           <div className={`absolute top-0 right-0 w-32 h-32 ${isNationalDayActive ? 'bg-gradient-to-br from-red-300/40 to-red-100/10' : 'bg-gradient-to-br from-rose-200/50 to-rose-100/10'} rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg`}></div>
 
-          <div className="bg-noise rounded-[24px]"></div>
+          <div className="bg-noise rounded-[20px] sm:rounded-[24px]"></div>
           <div className="relative z-10 flex flex-col h-full justify-between w-full">
-            <div className="flex items-center gap-3">
-              <div className={`p-3 rounded-2xl ${isNationalDayActive ? 'bg-gradient-to-br from-[#b01e18] to-[#8a1713] text-[#ffff00] border-2 border-red-300/40 group-hover:shadow-red-500/30' : 'bg-gradient-to-br from-rose-400 to-rose-500 text-white border-2 border-rose-300/40 group-hover:shadow-rose-500/30'} group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300`}>
-                <Receipt className="h-5 w-5 stroke-[2.5]" />
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl ${isNationalDayActive ? 'bg-gradient-to-br from-[#b01e18] to-[#8a1713] text-[#ffff00] border-2 border-red-300/40 group-hover:shadow-red-500/30' : 'bg-gradient-to-br from-rose-400 to-rose-500 text-white border-2 border-rose-300/40 group-hover:shadow-rose-500/30'} group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300 shrink-0`}>
+                <Receipt className="h-4.5 w-4.5 sm:h-5 sm:w-5 stroke-[2.5]" />
               </div>
               <div className="flex flex-col text-left">
                 <span className={`text-xs font-black uppercase tracking-widest font-mono transition-colors ${isNationalDayActive ? 'text-slate-500 group-hover:text-[#b01e18]' : 'text-slate-500 group-hover:text-rose-700'}`}>Personal Income Tax</span>
-                <span className="text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Thuế TNCN năm {currentYearStr}</span>
+                <span className="text-[12px] sm:text-[13px] font-semibold text-slate-400 group-hover:text-slate-500 mt-0.5 transition-colors">Thuế TNCN năm {currentYearStr}</span>
               </div>
             </div>
-            <div className="mt-6 flex flex-col items-start gap-2">
+            <div className="mt-3 sm:mt-6 flex flex-row sm:flex-col items-center sm:items-start justify-between gap-2">
 
               <span className={`text-xs font-extrabold px-2.5 py-1 rounded-xl border-2 transition-all duration-300 ${isNationalDayActive ? 'text-[#b01e18] bg-red-50 group-hover:bg-red-100 group-hover:scale-105 border-red-200' : 'text-rose-700 bg-rose-50 group-hover:bg-rose-100/90 group-hover:scale-105 border-rose-100'}`}>Tổng lũy kế</span>
-              <div className="w-full flex justify-end">
-<span className={`text-4xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-[#b01e18]' : 'text-slate-800 group-hover:text-rose-600'}`}>
+              <div className="sm:w-full flex justify-end">
+<span className={`text-2xl sm:text-4xl lg:text-4xl font-mono font-black tracking-tight transition-colors duration-300 ${isNationalDayActive ? 'text-slate-800 group-hover:text-[#b01e18]' : 'text-slate-800 group-hover:text-rose-600'}`}>
                 <NumberTicker value={currentYearTax} isCurrency={true} />
               </span>
 </div>

@@ -168,7 +168,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   }, [classes, student?.notes]);
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="max-w-3xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
       {/* 0. NATIONAL DAY THEME BANNER (HỌC VIÊN) */}
       {isNationalDayTheme && (
         <div className="space-y-3">
@@ -218,7 +218,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
       {/* A. WELCOME GREETING BANNER & LEVEL PROGRESS & TEACHER'S NOTE */}
       {isNationalDayTheme ? (
-        <div className="bg-gradient-to-r from-red-950 via-red-900 to-amber-950 rounded-[28px] p-6 text-white shadow-xl relative overflow-hidden space-y-4 border-2 border-[#ffc107]/60 border-b-[8px] border-b-[#ffc107]/90 hover:-translate-y-0.5 transition-all duration-300">
+        <div className="bg-gradient-to-r from-red-950 via-red-900 to-amber-950 rounded-[22px] sm:rounded-[28px] p-4 sm:p-6 text-white shadow-xl relative overflow-hidden space-y-3 sm:space-y-4 border-2 border-[#ffc107]/60 border-b-[6px] sm:border-b-[8px] border-b-[#ffc107]/90 hover:-translate-y-0.5 transition-all duration-300">
           <div className="absolute top-0 right-0 w-32 h-32 bg-[#ffff00]/10 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
           <div className="absolute bottom-0 left-0 w-24 h-24 bg-red-600/20 rounded-full blur-xl -ml-6 -mb-6 pointer-events-none" />
           
@@ -283,17 +283,17 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </div>
         </div>
       ) : (
-        <div className="bg-gradient-to-br from-white via-sky-50/60 to-emerald-50/40 rounded-[28px] p-6 sm:p-7 text-slate-800 shadow-sm relative overflow-hidden space-y-4 border-2 border-slate-200/90 border-b-[6px] border-b-slate-300 hover:-translate-y-0.5 transition-all duration-300">
+        <div className="bg-gradient-to-br from-white via-sky-50/60 to-emerald-50/40 rounded-[22px] sm:rounded-[28px] p-4 sm:p-7 text-slate-800 shadow-sm relative overflow-hidden space-y-3 sm:space-y-4 border-2 border-slate-200/90 border-b-[5px] sm:border-b-[6px] border-b-slate-300 hover:-translate-y-0.5 transition-all duration-300">
           {/* Subtle background decoration */}
           <div className="absolute top-0 right-0 w-40 h-40 bg-sky-200/20 rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none" />
           <div className="absolute bottom-0 left-0 w-32 h-32 bg-emerald-200/20 rounded-full blur-2xl -ml-8 -mb-8 pointer-events-none" />
           
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 relative z-10">
-            <div className="shrink-0 bg-gradient-to-tr from-sky-100 to-indigo-100 p-3.5 rounded-2xl border border-sky-200/60 shadow-xs text-3xl flex items-center justify-center">
+          <div className="flex flex-row items-center gap-3 sm:gap-4 relative z-10">
+            <div className="shrink-0 bg-gradient-to-tr from-sky-100 to-indigo-100 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border border-sky-200/60 shadow-xs text-2xl sm:text-3xl flex items-center justify-center">
               🎓
             </div>
-            <div className="flex-1 space-y-1">
-              <h3 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 font-display">
+            <div className="flex-1 space-y-0.5 sm:space-y-1">
+              <h3 className="text-base sm:text-2xl font-black tracking-tight text-slate-900 font-display leading-snug">
                 {`Chào mừng ${studentFullName || student?.name || 'học viên'} quay trở lại! ✨`}
               </h3>
               <p className="text-xs sm:text-sm font-medium text-slate-500 leading-relaxed">
@@ -353,7 +353,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       {/* A.1 CỔNG ĐĂNG KÝ LỊCH HỌC TỰ PHỤC VỤ (REAL-TIME LIVE BOOKING STATUS BANNER) */}
       {bookingWindow && (
         <div
-          className={`rounded-[28px] p-5 sm:p-6 border-2 border-b-[6px] shadow-sm transition-all relative overflow-hidden ${
+          className={`rounded-[22px] sm:rounded-[28px] p-4 sm:p-6 border-2 border-b-[5px] sm:border-b-[6px] shadow-sm transition-all relative overflow-hidden ${
             bookingWindow.isOpen
               ? isNationalDayTheme
                 ? 'bg-gradient-to-br from-red-950/90 via-red-900/80 to-amber-950/90 border-[#ffc107]/70 border-b-[#ffc107] text-white shadow-xl'
@@ -466,8 +466,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       {/* B. WEEKLY SCHEDULE BOARD (LỊCH HỌC ĐÃ ĐỒNG BỘ) */}
       <div className={
         isNationalDayTheme 
-          ? "bg-gradient-to-br from-red-950/95 via-red-900/90 to-amber-950/95 border-2 border-[#ffc107]/60 border-b-[8px] border-b-[#ffc107]/80 text-white rounded-[28px] p-6 shadow-2xl relative overflow-hidden backdrop-blur-md hover:-translate-y-1 transition-all duration-300" 
-          : "bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300/80 rounded-[28px] p-6 shadow-[0_4px_16px_rgba(0,0,0,0.03)] hover:border-slate-300 hover:border-b-slate-400 hover:shadow-[0_16px_32px_-10px_rgba(148,163,184,0.2)] hover:-translate-y-1 transition-all duration-300 relative overflow-hidden"
+          ? "bg-gradient-to-br from-red-950/95 via-red-900/90 to-amber-950/95 border-2 border-[#ffc107]/60 border-b-[6px] sm:border-b-[8px] border-b-[#ffc107]/80 text-white rounded-[22px] sm:rounded-[28px] p-4 sm:p-6 shadow-2xl relative overflow-hidden backdrop-blur-md hover:-translate-y-1 transition-all duration-300" 
+          : "bg-white border-2 border-slate-200 border-b-[6px] sm:border-b-[8px] border-b-slate-300/80 rounded-[22px] sm:rounded-[28px] p-4 sm:p-6 shadow-[0_4px_16px_rgba(0,0,0,0.03)] hover:border-slate-300 hover:border-b-slate-400 hover:shadow-[0_16px_32px_-10px_rgba(148,163,184,0.2)] hover:-translate-y-1 transition-all duration-300 relative overflow-hidden"
       }>
         <div className={`absolute top-0 left-6 w-2 h-8 rounded-b-md ${isNationalDayTheme ? 'bg-[#ffff00]' : 'bg-amber-500'}`}></div>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -620,26 +620,26 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       </div>
 
       {/* D. BENTO GRID ACTION CARDS (Thay thế 2 nút to đơn điệu bằng Bento tương tác) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+      <div className="grid grid-cols-2 sm:grid-cols-2 gap-3 sm:gap-4 mt-4 sm:mt-6">
         {/* Bento Card 1: Bài Tập Về Nhà */}
         <div
           onClick={() => {
             setActivePortalTab('homework');
             setCurrentPage(1);
           }}
-          className={`rounded-[28px] p-5 sm:p-6 border-2 border-b-[6px] shadow-sm transition-all duration-200 cursor-pointer flex flex-col justify-between gap-4 group relative overflow-hidden ${
+          className={`rounded-[20px] sm:rounded-[28px] p-3.5 sm:p-6 border-2 border-b-[5px] sm:border-b-[6px] shadow-sm transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2.5 sm:gap-4 group relative overflow-hidden ${
             isNationalDayTheme
               ? 'bg-gradient-to-br from-red-950/90 via-red-900/80 to-amber-950/80 border-[#ffc107]/60 border-b-[#ffc107] text-white hover:brightness-105 active:translate-y-1 active:border-b-2'
               : 'bg-white border-slate-200 border-b-slate-300 hover:border-indigo-300 hover:border-b-indigo-500 hover:shadow-md active:translate-y-1 active:border-b-2'
           }`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border shadow-xs transition-transform group-hover:scale-105 ${
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <div className={`w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center border shadow-xs transition-transform group-hover:scale-105 shrink-0 ${
               isNationalDayTheme
                 ? 'bg-[#ffff00]/20 border-[#ffc107]/50 text-[#ffff00]'
                 : 'bg-indigo-50 border-indigo-100 text-indigo-600'
             }`}>
-              <Target className="w-6 h-6 stroke-[2.2]" />
+              <Target className="w-4 h-4 sm:w-6 sm:h-6 stroke-[2.2]" />
             </div>
 
             {pendingHomeworkCount > 0 ? (
@@ -655,13 +655,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <h4 className={`text-lg font-black tracking-tight transition-colors ${
+          <div className="space-y-1 sm:space-y-1.5">
+            <h4 className={`text-sm sm:text-lg font-black tracking-tight transition-colors ${
               isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-900 group-hover:text-indigo-600'
             }`}>
               Bài Tập Về Nhà
             </h4>
-            <p className={`text-xs font-medium leading-relaxed ${
+            <p className={`text-[11px] sm:text-xs font-medium leading-relaxed line-clamp-2 ${
               isNationalDayTheme ? 'text-amber-100/90' : 'text-slate-500'
             }`}>
               {pendingHomeworkCount > 0 
@@ -670,8 +670,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             </p>
           </div>
 
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold ${
               pendingHomeworkCount > 0 
                 ? isNationalDayTheme 
                   ? 'bg-red-900/60 text-amber-200 border border-[#ffc107]/40' 
@@ -680,14 +680,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   ? 'bg-red-900/60 text-amber-200 border border-[#ffc107]/40'
                   : 'bg-slate-100 text-slate-600'
             }`}>
-              <Clock className="w-3.5 h-3.5" />
-              <span>Hạn nộp: {formattedDeadline}</span>
+              <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span className="truncate">{formattedDeadline}</span>
             </span>
 
-            <span className={`text-xs font-black flex items-center gap-1 group-hover:gap-2 transition-all ${
+            <span className={`text-[11px] sm:text-xs font-black flex items-center gap-1 group-hover:gap-2 transition-all ${
               isNationalDayTheme ? 'text-[#ffff00]' : 'text-indigo-600'
             }`}>
-              Làm bài ngay <ArrowRight className="w-3.5 h-3.5" />
+              Làm bài <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </span>
           </div>
         </div>
@@ -698,19 +698,19 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             setActivePortalTab('history');
             setCurrentPage(1);
           }}
-          className={`rounded-[28px] p-5 sm:p-6 border-2 border-b-[6px] shadow-sm transition-all duration-200 cursor-pointer flex flex-col justify-between gap-4 group relative overflow-hidden ${
+          className={`rounded-[20px] sm:rounded-[28px] p-3.5 sm:p-6 border-2 border-b-[5px] sm:border-b-[6px] shadow-sm transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2.5 sm:gap-4 group relative overflow-hidden ${
             isNationalDayTheme
               ? 'bg-gradient-to-br from-red-950/90 via-red-900/80 to-amber-950/80 border-[#ffc107]/60 border-b-[#ffc107] text-white hover:brightness-105 active:translate-y-1 active:border-b-2'
               : 'bg-white border-slate-200 border-b-slate-300 hover:border-sky-300 hover:border-b-sky-500 hover:shadow-md active:translate-y-1 active:border-b-2'
           }`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border shadow-xs transition-transform group-hover:scale-105 ${
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <div className={`w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center border shadow-xs transition-transform group-hover:scale-105 shrink-0 ${
               isNationalDayTheme
                 ? 'bg-[#ffff00]/20 border-[#ffc107]/50 text-[#ffff00]'
                 : 'bg-sky-50 border-sky-100 text-sky-600'
             }`}>
-              <BookOpen className="w-6 h-6 stroke-[2.2]" />
+              <BookOpen className="w-4 h-4 sm:w-6 sm:h-6 stroke-[2.2]" />
             </div>
 
             <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black ${
@@ -722,42 +722,42 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             </span>
           </div>
 
-          <div className="space-y-1">
-            <h4 className={`text-lg font-black tracking-tight transition-colors ${
+          <div className="space-y-0.5 sm:space-y-1">
+            <h4 className={`text-sm sm:text-lg font-black tracking-tight transition-colors ${
               isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-900 group-hover:text-sky-600'
             }`}>
               Hành Trình Học Tập
             </h4>
             
-            <div className="flex items-baseline gap-2 pt-1">
-              <span className={`text-3xl font-black tracking-tight font-display ${
+            <div className="flex items-baseline gap-1.5 sm:gap-2 pt-0.5 sm:pt-1">
+              <span className={`text-2xl sm:text-3xl font-black tracking-tight font-display ${
                 isNationalDayTheme ? 'text-white' : 'text-slate-900'
               }`}>
                 {totalSessionsCount}
               </span>
-              <span className={`text-xs font-extrabold uppercase tracking-wider ${
+              <span className={`text-[10px] sm:text-xs font-extrabold uppercase tracking-wider ${
                 isNationalDayTheme ? 'text-amber-200/90' : 'text-slate-500'
               }`}>
-                buổi đã cùng giáo viên
+                buổi học
               </span>
             </div>
             
-            <p className={`text-xs font-medium leading-relaxed pt-0.5 ${
+            <p className={`text-[11px] sm:text-xs font-medium leading-relaxed pt-0.5 line-clamp-2 ${
               isNationalDayTheme ? 'text-amber-100/90' : 'text-slate-500'
             }`}>
               Ghi dấu từng cột mốc nỗ lực, nhận xét chi tiết và tiến bộ qua từng buổi học.
             </p>
           </div>
 
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-400">
-              Chi tiết các buổi học
+          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-400">
+              Nhật ký học
             </span>
 
-            <span className={`text-xs font-black flex items-center gap-1 group-hover:gap-2 transition-all ${
+            <span className={`text-[11px] sm:text-xs font-black flex items-center gap-1 group-hover:gap-2 transition-all ${
               isNationalDayTheme ? 'text-[#ffff00]' : 'text-sky-600'
             }`}>
-              Xem nhật ký <ArrowRight className="w-3.5 h-3.5" />
+              Xem ngay <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </span>
           </div>
         </div>

@@ -2493,7 +2493,7 @@ export default function App() {
       <main 
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(6.5rem+env(safe-area-inset-top,0px))] sm:pt-[calc(7.5rem+env(safe-area-inset-top,0px))] pb-28 select-text"
+        className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-[calc(5.25rem+env(safe-area-inset-top,0px))] sm:pt-[calc(7.5rem+env(safe-area-inset-top,0px))] pb-24 sm:pb-28 select-text"
       >
         {loadingData ? (
           <div className="py-10">
@@ -2672,7 +2672,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>Version v1.33.0</span>
+            <span>Version v1.33.1</span>
           </div>
         </footer>
       </main>

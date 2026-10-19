@@ -60,9 +60,9 @@ function TuitionRecoveryChart({
       {/* Snow cap on the top left corner */}
       {isChristmasTheme && <SnowCapTopLeft />}
 
-      <div className="bg-noise rounded-[32px]"></div>
-      <div className="p-8 flex-1 min-h-[500px] flex flex-col relative z-10">
-        <div className="flex justify-between items-center mb-8 gap-4 flex-wrap">
+      <div className="bg-noise rounded-[24px] sm:rounded-[32px]"></div>
+      <div className="p-4 sm:p-8 flex-1 min-h-[380px] sm:min-h-[500px] flex flex-col relative z-10">
+        <div className="flex justify-between items-center mb-4 sm:mb-8 gap-3 sm:gap-4 flex-wrap">
           {isChristmasTheme ? (
             <div className="inline-flex items-center gap-3 px-4 py-2.5 bg-gradient-to-r from-sky-50 via-cyan-50 to-blue-50 border-2 border-sky-200/90 shadow-2xs rounded-2xl">
               <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 via-cyan-500 to-blue-600 p-1.5 flex items-center justify-center shadow-xs shrink-0 border border-sky-200">
@@ -104,13 +104,13 @@ function TuitionRecoveryChart({
           </div>
         </div>
         
-        <div className="flex-1 relative flex justify-center items-center py-6 min-h-[260px]">
+        <div className="flex-1 relative flex justify-center items-center py-3 sm:py-6 min-h-[200px] sm:min-h-[260px]">
           <motion.div 
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
             whileHover={{ scale: 1.02 }}
-            className="w-[220px] h-[220px] relative cursor-pointer"
+            className="w-[175px] h-[175px] sm:w-[220px] sm:h-[220px] relative cursor-pointer"
           >
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -166,14 +166,14 @@ function TuitionRecoveryChart({
           </motion.div>
         </div>
         
-        <div className={`mt-8 border-2 border-b-[5px] rounded-[24px] p-6 shadow-2xs ${
+        <div className={`mt-4 sm:mt-8 border-2 border-b-[5px] rounded-[20px] sm:rounded-[24px] p-4 sm:p-6 shadow-2xs ${
           isChristmasTheme
             ? 'bg-sky-50/50 border-sky-200 border-b-sky-300'
             : isNationalDayTheme 
               ? 'bg-red-50/50 border-red-200 border-b-red-300' 
               : 'bg-slate-50/50 border-slate-200 border-b-slate-300'
         }`}>
-          <div className={`flex justify-between items-center pb-5 border-b-2 mb-5 ${
+          <div className={`flex justify-between items-center pb-3.5 sm:pb-5 border-b-2 mb-3.5 sm:mb-5 ${
             isChristmasTheme ? 'border-sky-200/60' : isNationalDayTheme ? 'border-red-200/60' : 'border-slate-200/60'
           }`}>
             <div>

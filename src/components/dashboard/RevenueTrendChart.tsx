@@ -145,9 +145,9 @@ function RevenueTrendChart({ data, isNationalDayTheme = false, isChristmasTheme 
       {/* Snow cap on the top left corner */}
       {isChristmasTheme && <SnowCapTopLeft />}
 
-      <div className="bg-noise rounded-[32px]"></div>
-      <div className="p-6 sm:p-8 flex flex-col h-full min-h-[500px] relative z-10">
-        <div className="flex flex-wrap justify-between items-center mb-6 gap-4">
+      <div className="bg-noise rounded-[24px] sm:rounded-[32px]"></div>
+      <div className="p-4 sm:p-8 flex flex-col h-full min-h-[340px] sm:min-h-[500px] relative z-10">
+        <div className="flex flex-wrap justify-between items-center mb-4 sm:mb-6 gap-3 sm:gap-4">
           
           {isChristmasTheme ? (
             <div className="inline-flex items-center gap-3 px-4 py-2.5 bg-gradient-to-r from-sky-50 via-cyan-50 to-blue-50 border-2 border-sky-200/90 shadow-2xs rounded-2xl">

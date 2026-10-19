@@ -156,28 +156,28 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
       )}
 
       {/* 3D KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
         {/* Card 1: Active Students */}
         <motion.div
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
-          className={`group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] ${isNationalDayActive ? 'hover:border-[#da251d] hover:border-b-[#b01e18] hover:shadow-[0_20px_40px_-10px_rgba(218,37,29,0.25)]' : 'hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)]'} transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] cursor-pointer overflow-hidden relative`}
+          className={`group bg-white border-2 border-slate-200 border-b-[6px] sm:border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] ${isNationalDayActive ? 'hover:border-[#da251d] hover:border-b-[#b01e18] hover:shadow-[0_20px_40px_-10px_rgba(218,37,29,0.25)]' : 'hover:border-sky-400 hover:border-b-sky-500 hover:shadow-[0_20px_40px_-10px_rgba(56,189,248,0.25)]'} transition-shadow transition-colors duration-300 rounded-[20px] sm:rounded-[24px] p-3.5 sm:p-6 flex flex-col justify-between min-h-[115px] sm:min-h-[140px] cursor-pointer overflow-hidden relative`}
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
           <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${isNationalDayActive ? 'from-red-200/50 to-red-100/10' : 'from-sky-200/50 to-sky-100/10'} rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg`}></div>
-          <div className="flex items-center gap-3 relative z-10">
-            <div className={`${isNationalDayActive ? 'bg-gradient-to-br from-[#da251d] to-[#b01e18] text-[#ffff00] border-[#da251d]/40 group-hover:shadow-[#da251d]/30' : 'bg-gradient-to-br from-sky-400 to-sky-500 text-white border-sky-300/40 group-hover:shadow-sky-500/30'} p-3 rounded-2xl border-2 group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300`}>
-              <Users className="h-5 w-5 stroke-[2.5]" />
+          <div className="flex items-center gap-2 sm:gap-3 relative z-10">
+            <div className={`${isNationalDayActive ? 'bg-gradient-to-br from-[#da251d] to-[#b01e18] text-[#ffff00] border-[#da251d]/40 group-hover:shadow-[#da251d]/30' : 'bg-gradient-to-br from-sky-400 to-sky-500 text-white border-sky-300/40 group-hover:shadow-sky-500/30'} p-2 sm:p-3 rounded-xl sm:rounded-2xl border-2 group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300 shrink-0`}>
+              <Users className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.5]" />
             </div>
-            <div>
-              <span className={`text-xs font-black ${isNationalDayActive ? 'text-[#da251d]' : 'text-sky-600'} uppercase tracking-widest font-mono`}>ACTIVE STUDENTS</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Học sinh hoạt động</span>
+            <div className="min-w-0">
+              <span className={`text-[10px] sm:text-xs font-black ${isNationalDayActive ? 'text-[#da251d]' : 'text-sky-600'} uppercase tracking-wider sm:tracking-widest font-mono block truncate`}>ACTIVE STUDENTS</span>
+              <span className="block text-[11px] sm:text-[12px] font-bold text-slate-400 mt-0.5 truncate">Học sinh hoạt động</span>
             </div>
           </div>
-          <div className="mt-4 flex flex-col items-start gap-2">
+          <div className="mt-2.5 sm:mt-4 flex flex-col items-start gap-1.5 sm:gap-2">
 
-            <span className={`text-xs ${isNationalDayActive ? 'text-[#da251d] bg-red-50 border-red-100' : 'text-sky-700 bg-sky-50 border-sky-100'} font-extrabold px-2.5 py-1 rounded-xl border-2`}>Đang hoạt động</span>
+            <span className={`text-[10px] sm:text-xs ${isNationalDayActive ? 'text-[#da251d] bg-red-50 border-red-100' : 'text-sky-700 bg-sky-50 border-sky-100'} font-extrabold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg sm:rounded-xl border-2`}>Đang hoạt động</span>
             <div className="w-full flex justify-end">
-<span className="text-4xl font-black text-slate-800 tracking-tight">
+<span className="text-2xl sm:text-4xl font-black text-slate-800 tracking-tight">
               <NumberTicker value={totalActive} />
             </span>
 </div>
@@ -187,24 +187,24 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
         {/* Card 2: Total Clients */}
         <motion.div
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
-          className={`group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] ${isNationalDayActive ? 'hover:border-[#ffc107] hover:border-b-[#ffb300] hover:shadow-[0_20px_40px_-10px_rgba(255,193,7,0.25)]' : 'hover:border-violet-400 hover:border-b-violet-500 hover:shadow-[0_20px_40px_-10px_rgba(139,92,246,0.25)]'} transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] cursor-pointer overflow-hidden relative`}
+          className={`group bg-white border-2 border-slate-200 border-b-[6px] sm:border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] ${isNationalDayActive ? 'hover:border-[#ffc107] hover:border-b-[#ffb300] hover:shadow-[0_20px_40px_-10px_rgba(255,193,7,0.25)]' : 'hover:border-violet-400 hover:border-b-violet-500 hover:shadow-[0_20px_40px_-10px_rgba(139,92,246,0.25)]'} transition-shadow transition-colors duration-300 rounded-[20px] sm:rounded-[24px] p-3.5 sm:p-6 flex flex-col justify-between min-h-[115px] sm:min-h-[140px] cursor-pointer overflow-hidden relative`}
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
           <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${isNationalDayActive ? 'from-yellow-200/50 to-yellow-100/10' : 'from-violet-200/50 to-violet-100/10'} rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg`}></div>
-          <div className="flex items-center gap-3 relative z-10">
-            <div className={`${isNationalDayActive ? 'bg-gradient-to-br from-[#ffc107] to-[#ffb300] text-[#da251d] border-[#ffc107]/40 group-hover:shadow-[#ffc107]/30' : 'bg-gradient-to-br from-violet-400 to-violet-500 text-white border-violet-300/40 group-hover:shadow-violet-500/30'} p-3 rounded-2xl border-2 group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300`}>
-              <UserCheck className="h-5 w-5 stroke-[2.5]" />
+          <div className="flex items-center gap-2 sm:gap-3 relative z-10">
+            <div className={`${isNationalDayActive ? 'bg-gradient-to-br from-[#ffc107] to-[#ffb300] text-[#da251d] border-[#ffc107]/40 group-hover:shadow-[#ffc107]/30' : 'bg-gradient-to-br from-violet-400 to-violet-500 text-white border-violet-300/40 group-hover:shadow-violet-500/30'} p-2 sm:p-3 rounded-xl sm:rounded-2xl border-2 group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300 shrink-0`}>
+              <UserCheck className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.5]" />
             </div>
-            <div>
-              <span className={`text-xs font-black ${isNationalDayActive ? 'text-[#e5a800]' : 'text-violet-600'} uppercase tracking-widest font-mono`}>CLIENTS</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Khách hàng / Đối tác</span>
+            <div className="min-w-0">
+              <span className={`text-[10px] sm:text-xs font-black ${isNationalDayActive ? 'text-[#e5a800]' : 'text-violet-600'} uppercase tracking-wider sm:tracking-widest font-mono block truncate`}>CLIENTS</span>
+              <span className="block text-[11px] sm:text-[12px] font-bold text-slate-400 mt-0.5 truncate">Khách hàng / Đối tác</span>
             </div>
           </div>
-          <div className="mt-4 flex flex-col items-start gap-2">
+          <div className="mt-2.5 sm:mt-4 flex flex-col items-start gap-1.5 sm:gap-2">
 
-            <span className={`text-xs ${isNationalDayActive ? 'text-[#d39e00] bg-yellow-50 border-yellow-100' : 'text-violet-700 bg-violet-50 border-violet-100'} font-extrabold px-2.5 py-1 rounded-xl border-2`}>Hợp tác</span>
+            <span className={`text-[10px] sm:text-xs ${isNationalDayActive ? 'text-[#d39e00] bg-yellow-50 border-yellow-100' : 'text-violet-700 bg-violet-50 border-violet-100'} font-extrabold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg sm:rounded-xl border-2`}>Hợp tác</span>
             <div className="w-full flex justify-end">
-<span className="text-4xl font-black text-slate-800 tracking-tight">
+<span className="text-2xl sm:text-4xl font-black text-slate-800 tracking-tight">
               <NumberTicker value={totalClients} />
             </span>
 </div>
@@ -214,24 +214,24 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
         {/* Card 3: Unpaid Accounts */}
         <motion.div
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
-          className={`group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] ${isNationalDayActive ? 'hover:border-[#da251d] hover:border-b-[#b01e18] hover:shadow-[0_20px_40px_-10px_rgba(218,37,29,0.25)]' : 'hover:border-amber-400 hover:border-b-amber-500 hover:shadow-[0_20px_40px_-10px_rgba(251,191,36,0.25)]'} transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] cursor-pointer overflow-hidden relative`}
+          className={`group bg-white border-2 border-slate-200 border-b-[6px] sm:border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] ${isNationalDayActive ? 'hover:border-[#da251d] hover:border-b-[#b01e18] hover:shadow-[0_20px_40px_-10px_rgba(218,37,29,0.25)]' : 'hover:border-amber-400 hover:border-b-amber-500 hover:shadow-[0_20px_40px_-10px_rgba(251,191,36,0.25)]'} transition-shadow transition-colors duration-300 rounded-[20px] sm:rounded-[24px] p-3.5 sm:p-6 flex flex-col justify-between min-h-[115px] sm:min-h-[140px] cursor-pointer overflow-hidden relative`}
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
           <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${isNationalDayActive ? 'from-red-200/50 to-red-100/10' : 'from-amber-200/50 to-amber-100/10'} rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg`}></div>
-          <div className="flex items-center gap-3 relative z-10">
-            <div className={`${isNationalDayActive ? 'bg-gradient-to-br from-[#da251d] to-[#b01e18] text-[#ffff00] border-[#da251d]/40 group-hover:shadow-[#da251d]/30' : 'bg-gradient-to-br from-amber-400 to-amber-500 text-white border-amber-300/40 group-hover:shadow-amber-500/30'} p-3 rounded-2xl border-2 group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300`}>
-              <Wallet className="h-5 w-5 stroke-[2.5]" />
+          <div className="flex items-center gap-2 sm:gap-3 relative z-10">
+            <div className={`${isNationalDayActive ? 'bg-gradient-to-br from-[#da251d] to-[#b01e18] text-[#ffff00] border-[#da251d]/40 group-hover:shadow-[#da251d]/30' : 'bg-gradient-to-br from-amber-400 to-amber-500 text-white border-amber-300/40 group-hover:shadow-amber-500/30'} p-2 sm:p-3 rounded-xl sm:rounded-2xl border-2 group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300 shrink-0`}>
+              <Wallet className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.5]" />
             </div>
-            <div>
-              <span className={`text-xs font-black ${isNationalDayActive ? 'text-[#da251d]' : 'text-amber-600'} uppercase tracking-widest font-mono`}>UNPAID STATS</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Chưa đóng học phí</span>
+            <div className="min-w-0">
+              <span className={`text-[10px] sm:text-xs font-black ${isNationalDayActive ? 'text-[#da251d]' : 'text-amber-600'} uppercase tracking-wider sm:tracking-widest font-mono block truncate`}>UNPAID STATS</span>
+              <span className="block text-[11px] sm:text-[12px] font-bold text-slate-400 mt-0.5 truncate">Chưa đóng học phí</span>
             </div>
           </div>
-          <div className="mt-4 flex flex-col items-start gap-2">
+          <div className="mt-2.5 sm:mt-4 flex flex-col items-start gap-1.5 sm:gap-2">
 
-            <span className={`text-xs ${isNationalDayActive ? 'text-[#da251d] bg-red-50 border-red-100' : 'text-amber-700 bg-amber-50 border-amber-100'} font-extrabold px-2.5 py-1 rounded-xl border-2`}>Cần thu</span>
+            <span className={`text-[10px] sm:text-xs ${isNationalDayActive ? 'text-[#da251d] bg-red-50 border-red-100' : 'text-amber-700 bg-amber-50 border-amber-100'} font-extrabold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg sm:rounded-xl border-2`}>Cần thu</span>
             <div className="w-full flex justify-end">
-<span className="text-4xl font-black text-slate-800 tracking-tight">
+<span className="text-2xl sm:text-4xl font-black text-slate-800 tracking-tight">
               <NumberTicker value={unpaidCount} />
             </span>
 </div>
@@ -241,24 +241,24 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
         {/* Card 4: Total Capacity */}
         <motion.div
           whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
-          className={`group bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] ${isNationalDayActive ? 'hover:border-[#ffc107] hover:border-b-[#ffb300] hover:shadow-[0_20px_40px_-10px_rgba(255,193,7,0.25)]' : 'hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(52,211,153,0.25)]'} transition-shadow transition-colors duration-300 rounded-[24px] p-6 flex flex-col justify-between min-h-[140px] cursor-pointer overflow-hidden relative`}
+          className={`group bg-white border-2 border-slate-200 border-b-[6px] sm:border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] ${isNationalDayActive ? 'hover:border-[#ffc107] hover:border-b-[#ffb300] hover:shadow-[0_20px_40px_-10px_rgba(255,193,7,0.25)]' : 'hover:border-emerald-400 hover:border-b-emerald-500 hover:shadow-[0_20px_40px_-10px_rgba(52,211,153,0.25)]'} transition-shadow transition-colors duration-300 rounded-[20px] sm:rounded-[24px] p-3.5 sm:p-6 flex flex-col justify-between min-h-[115px] sm:min-h-[140px] cursor-pointer overflow-hidden relative`}
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20"></div>
           <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${isNationalDayActive ? 'from-yellow-200/50 to-yellow-100/10' : 'from-emerald-200/50 to-emerald-100/10'} rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg`}></div>
-          <div className="flex items-center gap-3 relative z-10">
-            <div className={`${isNationalDayActive ? 'bg-gradient-to-br from-[#ffc107] to-[#ffb300] text-[#da251d] border-[#ffc107]/40 group-hover:shadow-[#ffc107]/30' : 'bg-gradient-to-br from-emerald-400 to-emerald-500 text-white border-emerald-300/40 group-hover:shadow-emerald-500/30'} p-3 rounded-2xl border-2 group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300`}>
-              <Banknote className="h-5 w-5 stroke-[2.5]" />
+          <div className="flex items-center gap-2 sm:gap-3 relative z-10">
+            <div className={`${isNationalDayActive ? 'bg-gradient-to-br from-[#ffc107] to-[#ffb300] text-[#da251d] border-[#ffc107]/40 group-hover:shadow-[#ffc107]/30' : 'bg-gradient-to-br from-emerald-400 to-emerald-500 text-white border-emerald-300/40 group-hover:shadow-emerald-500/30'} p-2 sm:p-3 rounded-xl sm:rounded-2xl border-2 group-hover:rotate-6 group-hover:scale-110 transition-transform duration-300 shrink-0`}>
+              <Banknote className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.5]" />
             </div>
-            <div>
-              <span className={`text-xs font-black ${isNationalDayActive ? 'text-[#e5a800]' : 'text-emerald-600'} uppercase tracking-widest font-mono`}>FEE CAPACITY</span>
-              <span className="block text-[12px] font-bold text-slate-400 mt-0.5">Tổng phí / buổi học</span>
+            <div className="min-w-0">
+              <span className={`text-[10px] sm:text-xs font-black ${isNationalDayActive ? 'text-[#e5a800]' : 'text-emerald-600'} uppercase tracking-wider sm:tracking-widest font-mono block truncate`}>FEE CAPACITY</span>
+              <span className="block text-[11px] sm:text-[12px] font-bold text-slate-400 mt-0.5 truncate">Tổng phí / buổi học</span>
             </div>
           </div>
-          <div className="mt-4 flex flex-col items-start gap-2">
+          <div className="mt-2.5 sm:mt-4 flex flex-col items-start gap-1.5 sm:gap-2">
 
-            <span className={`text-xs ${isNationalDayActive ? 'text-[#d39e00] bg-yellow-50 border-yellow-100' : 'text-emerald-700 bg-emerald-50 border-emerald-100'} font-extrabold px-2.5 py-1 rounded-xl border-2`}>Ước tính</span>
+            <span className={`text-[10px] sm:text-xs ${isNationalDayActive ? 'text-[#d39e00] bg-yellow-50 border-yellow-100' : 'text-emerald-700 bg-emerald-50 border-emerald-100'} font-extrabold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg sm:rounded-xl border-2`}>Ước tính</span>
             <div className="w-full flex justify-end">
-<span className="text-4xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight">
+<span className="text-xl sm:text-4xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight truncate">
               <NumberTicker value={totalFeeCapacity} isCurrency />
             </span>
 </div>

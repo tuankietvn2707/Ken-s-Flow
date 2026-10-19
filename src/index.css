@@ -13,6 +13,12 @@ html {
   background-color: #f8fafc;
 }
 
+@media (max-width: 639px) {
+  html {
+    font-size: 14px;
+  }
+}
+
 html.is-webview, html.is-webview body {
   position: fixed;
   width: 100%;
