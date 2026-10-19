@@ -545,6 +545,7 @@ export default function App() {
       } else {
         try {
           localStorage.setItem(FAST_CACHE_KEYS.lastUid, currentUser.uid);
+          localStorage.setItem('tf_last_active_mode', 'tutor');
         } catch (e) {}
         if (currentUser.displayName) {
           setDisplayName(prev => prev || currentUser.displayName || '');
@@ -2671,7 +2672,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>Version v1.32.9</span>
+            <span>Version v1.33.0</span>
           </div>
         </footer>
       </main>

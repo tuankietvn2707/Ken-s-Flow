@@ -6,11 +6,162 @@
     <meta name="description" content="TutorFlow - Nền tảng quản lý dạy học thông minh" />
     <meta name="google-site-verification" content="1zuO0Wu2hfAr98CikAjngVw3obnppAZuQYxnbb9cVr0" />
     <title>TutorFlow</title>
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="TutorFlow" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="theme-color" content="#1e1b4b" />
-    <link rel="manifest" href="/manifest.json" />
+    <script>
+      (function () {
+        try {
+          var path = window.location.pathname || '/';
+          var search = window.location.search || '';
+          var urlParams = new URLSearchParams(search);
+          var isPortalPath = /^\/(shared|student|client|portal)\/[^/]+\/[^/]+/i.test(path);
+          var tutorId = urlParams.get('tutorId') || urlParams.get('tutor') || urlParams.get('uid') || '';
+          var studentId = urlParams.get('studentId') || urlParams.get('student') || urlParams.get('sid') || '';
+
+          if (isPortalPath) {
+            var parts = path.split('/').filter(Boolean);
+            if (parts.length >= 3) {
+              tutorId = parts[1];
+              studentId = parts[2];
+            }
+          }
+
+          var readCookie = function (name) {
+            var match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+            return match ? decodeURIComponent(match[2]) : '';
+          };
+
+          if (tutorId && studentId) {
+            var portalBasePath = '/shared/' + tutorId + '/' + studentId;
+            var existingName = '';
+            try {
+              var prevRaw = localStorage.getItem('tf_student_portal_session');
+              if (prevRaw) {
+                var prevObj = JSON.parse(prevRaw);
+                if (prevObj && prevObj.studentId === studentId && prevObj.studentName) {
+                  existingName = prevObj.studentName;
+                }
+              }
+            } catch (e) {}
+
+            var sessionPayload = JSON.stringify({
+              tutorId: tutorId,
+              studentId: studentId,
+              studentName: existingName,
+              basePath: portalBasePath,
+              updatedAt: Date.now()
+            });
+            try {
+              localStorage.setItem('tf_student_portal_session', sessionPayload);
+              localStorage.setItem('tf_last_active_mode', 'student_portal');
+            } catch (e) {}
+            document.cookie = 'tf_student_portal=' + encodeURIComponent(portalBasePath) + '; path=/; max-age=31536000; SameSite=Lax';
+          } else if ((path === '/' || path === '') && !urlParams.get('landing')) {
+            var hasTutorUid = '';
+            var lastMode = '';
+            var savedSessionRaw = '';
+            try {
+              hasTutorUid = localStorage.getItem('tf_last_uid') || '';
+              lastMode = localStorage.getItem('tf_last_active_mode') || '';
+              savedSessionRaw = localStorage.getItem('tf_student_portal_session') || '';
+            } catch (e) {}
+
+            var isStandalone =
+              (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+              window.navigator.standalone === true;
+
+            if (!hasTutorUid || (isStandalone && lastMode === 'student_portal')) {
+              if (savedSessionRaw) {
+                try {
+                  var parsed = JSON.parse(savedSessionRaw);
+                  if (parsed && parsed.tutorId && parsed.studentId) {
+                    tutorId = parsed.tutorId;
+                    studentId = parsed.studentId;
+                  }
+                } catch (e) {}
+              }
+              if (!tutorId || !studentId) {
+                var cookiePath = readCookie('tf_student_portal');
+                if (cookiePath) {
+                  var cParts = cookiePath.split('/').filter(Boolean);
+                  if (cParts.length >= 3) {
+                    tutorId = cParts[1];
+                    studentId = cParts[2];
+                  }
+                }
+              }
+              if (tutorId && studentId) {
+                window.history.replaceState(null, '', '/shared/' + tutorId + '/' + studentId + search);
+              }
+            }
+          }
+
+          var isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent || '');
+          var origin = window.location.origin;
+
+          if (tutorId && studentId) {
+            var studentName = '';
+            try {
+              var cStudent =
+                localStorage.getItem('tutorflow_cache_student_' + studentId) ||
+                localStorage.getItem('tutorflow_cache_client_student_' + studentId);
+              if (cStudent) {
+                var sData = JSON.parse(cStudent);
+                studentName = sData.firstName || sData.name || '';
+              }
+            } catch (e) {}
+
+            var appTitle = studentName ? 'HV ' + studentName : 'Cổng Học Viên';
+            document.title = appTitle + ' | TutorFlow';
+            var appleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+            if (appleMeta) appleMeta.setAttribute('content', appTitle.slice(0, 15));
+
+            // On iOS Safari, omitting <link rel="manifest"> when apple-mobile-web-app-capable=yes is set
+            // guarantees iOS bookmarks the exact window.location.href (/shared/:tutorId/:studentId)
+            // instead of overriding it with the root domain.
+            if (!isIOS) {
+              var portalStartUrl = origin + '/shared/' + tutorId + '/' + studentId;
+              var dynManifest = {
+                id: portalStartUrl,
+                name: appTitle + ' - TutorFlow',
+                short_name: appTitle.slice(0, 12),
+                description: 'Cổng thông tin học tập & lịch học dành cho học viên TutorFlow',
+                start_url: portalStartUrl,
+                scope: origin + '/',
+                display: 'standalone',
+                background_color: '#0f172a',
+                theme_color: '#1e1b4b',
+                icons: [
+                  { src: origin + '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+                  { src: origin + '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+                  { src: origin + '/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+                  { src: origin + '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }
+                ]
+              };
+              var mLink = document.createElement('link');
+              mLink.rel = 'manifest';
+              mLink.id = 'dynamic-pwa-manifest';
+              mLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(dynManifest));
+              document.head.appendChild(mLink);
+            }
+          } else {
+            var defaultLink = document.createElement('link');
+            defaultLink.rel = 'manifest';
+            defaultLink.id = 'dynamic-pwa-manifest';
+            defaultLink.href = '/manifest.json';
+            document.head.appendChild(defaultLink);
+          }
+        } catch (err) {
+          var fbLink = document.createElement('link');
+          fbLink.rel = 'manifest';
+          fbLink.href = '/manifest.json';
+          document.head.appendChild(fbLink);
+        }
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />

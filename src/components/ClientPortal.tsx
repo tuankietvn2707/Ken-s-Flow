@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import { WaterDropletToastContainer, triggerSuccessToast } from './ui/WaterDropletToast';
 import { downloadBase64File, resolveChunkedQuizzes } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
+import { syncStudentPortalPwaState, prepareStudentPortalUrlForHomeScreenPin } from '../utils/studentPortalPwa';
 
 export default function ClientPortal({ tutorId, studentId }: Props) {
   const [student, setStudent] = useState<Student | null>(() => {
@@ -293,13 +294,14 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   }, []);
 
   const handleInstallClick = async () => {
+    prepareStudentPortalUrlForHomeScreenPin(tutorId, studentId, student?.name);
     if (deferredPrompt) {
       deferredPrompt.prompt();
       try {
         const { outcome } = await deferredPrompt.userChoice;
         if (outcome === 'accepted') {
           setDeferredPrompt(null);
-          toast.success('Đang ghim ứng dụng TutorFlow vào màn hình chính!');
+          toast.success('Đang ghim Cổng Khách Hàng vào màn hình chính!');
         }
       } catch (err) {
         console.error('PWA Installation failed', err);
@@ -334,12 +336,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         localStorage.setItem(`tutorflow_cache_client_student_${studentId}`, JSON.stringify(data));
       } catch {}
       
-      const title = `TutorFlow Client - ${data.name}`;
-      document.title = title;
-      const metaAppTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-      if (metaAppTitle) {
-        metaAppTitle.setAttribute('content', title);
-      }
+      syncStudentPortalPwaState(tutorId, studentId, data.name);
       
       setLoading(false);
     }, (err) => {
@@ -1697,7 +1694,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
           <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>Version v1.32.9</span>
+            <span>Version v1.33.0</span>
           </div>
         </footer>
 
@@ -1828,7 +1825,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.32.9</span>
+          <span>Version v1.33.0</span>
         </div>
       </footer>
 

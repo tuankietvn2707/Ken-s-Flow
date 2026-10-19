@@ -53,6 +53,7 @@ import {
   getWeekInfoFromDate,
 } from '../utils/bookingScheduleUtils';
 import { BookingSystemConfig, DEFAULT_BOOKING_SYSTEM_CONFIG, TimeSlot } from '../types/booking';
+import { syncStudentPortalPwaState, prepareStudentPortalUrlForHomeScreenPin } from '../utils/studentPortalPwa';
 
 
 
@@ -784,14 +785,31 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     };
   }, []);
 
+  const [isStandalonePwa, setIsStandalonePwa] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      (window.navigator as any).standalone === true
+    );
+  });
+
+  useEffect(() => {
+    syncStudentPortalPwaState(tutorId, studentId, studentFullName || student?.name);
+  }, [tutorId, studentId, studentFullName, student?.name]);
+
   const handleInstallClick = async () => {
+    // Ensure the browser URL is locked to the student's portal home (/shared/:tutorId/:studentId)
+    // before triggering Add to Home Screen so iOS Safari and Android Chrome pin the Student Portal
+    prepareStudentPortalUrlForHomeScreenPin(tutorId, studentId, studentFullName || student?.name);
+
     if (deferredPrompt) {
       deferredPrompt.prompt();
       try {
         const { outcome } = await deferredPrompt.userChoice;
         if (outcome === 'accepted') {
           setDeferredPrompt(null);
-          toast.success('Đang ghim ứng dụng TutorFlow vào màn hình chính!');
+          setIsStandalonePwa(true);
+          toast.success('Đang ghim Cổng Học Viên vào màn hình chính!');
         }
       } catch (err) {
         console.error('PWA Installation failed', err);
@@ -940,13 +958,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         localStorage.setItem(`tutorflow_cache_student_${studentId}`, JSON.stringify(data));
       } catch {}
       
-      // Update the document title so that when "Add to Home Screen" is used, it pre-fills the name
-      const title = `TutorFlow - ${data.name}`;
-      document.title = title;
-      const metaAppTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-      if (metaAppTitle) {
-        metaAppTitle.setAttribute('content', title);
-      }
+      // Update the document title & PWA state so that when "Add to Home Screen" is used, it locks onto this student's portal
+      const displayStudentName = data.lastName && data.firstName ? `${data.lastName} ${data.firstName}` : data.name;
+      syncStudentPortalPwaState(tutorId, studentId, displayStudentName);
       
       setLoading(false);
     }, (err) => {
@@ -1941,6 +1955,21 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           {/* RIGHT: Stats & Notifications & Profile */}
           <div className="flex items-center gap-2 md:gap-2.5 shrink-0 justify-end z-10">
             <div className="flex items-center gap-1.5 sm:gap-2">
+              {!isStandalonePwa && (
+                <button
+                  type="button"
+                  onClick={handleInstallClick}
+                  className={`flex items-center gap-1.5 px-2.5 md:px-3 py-1.5 rounded-full cursor-pointer transition-all shadow-xs text-xs font-extrabold ${
+                    isNationalDayActive
+                      ? 'bg-[#ffff00] text-[#da251d] border border-[#ffc107] hover:bg-yellow-300'
+                      : 'bg-sky-50 border border-sky-200/80 text-sky-700 hover:bg-sky-100'
+                  }`}
+                  title="Ghim Cổng Học Viên ra màn hình chính"
+                >
+                  <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Ghim App</span>
+                </button>
+              )}
               <div className={`flex items-center gap-1 px-2 md:px-2.5 py-1 rounded-full cursor-pointer transition-all shadow-xs ${
                 isNationalDayActive
                   ? 'bg-red-950/70 border border-[#ffc107]/50 text-[#ffff00] hover:bg-red-900'
@@ -2855,11 +2884,36 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
                   )}
                 </div>
 
+                {/* Direct Portal Link Verification Box */}
+                <div className="p-3.5 bg-emerald-50/80 rounded-2xl border border-emerald-200/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-emerald-800 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      Đã định tuyến thẳng vào Cổng Học Viên của {studentFullName || 'bạn'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const portalUrl = `${window.location.origin}/shared/${tutorId}/${studentId}`;
+                        navigator.clipboard.writeText(portalUrl);
+                        toast.success('Đã sao chép liên kết Cổng Học Viên!');
+                      }}
+                      className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                    >
+                      <Copy className="w-3 h-3" />
+                      Chép link
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-emerald-700/90 leading-relaxed font-medium">
+                    Nếu trước đây bạn từng ghim ứng dụng nhưng bị mở ra trang giới thiệu chung, hãy <strong>xoá biểu tượng cũ</strong> ngoài màn hình chính và thực hiện ghim lại ngay tại màn hình này.
+                  </p>
+                </div>
+
                 {/* Additional advice */}
                 <div className="p-4 bg-sky-50/40 rounded-2xl border border-sky-100/50 flex gap-3 text-xs text-sky-800">
                   <Sparkles className="w-5 h-5 text-sky-500 shrink-0" />
                   <p className="leading-relaxed">
-                    Sau khi ghim, bạn có thể click vào biểu tượng <strong className="text-sky-900">TutorFlow</strong> trực tiếp ngoài màn hình để mở cổng quản lý ngay lập tức mà không cần nhập địa chỉ web nữa!
+                    Sau khi ghim, mỗi lần chạm vào biểu tượng ngoài màn hình chính sẽ mở thẳng vào <strong className="text-sky-900">Trang chủ Học viên ({studentFullName || 'Cổng Học Viên'})</strong>!
                   </p>
                 </div>
               </div>
@@ -3002,12 +3056,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.32.9</span>
+          <span>Version v1.33.0</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.32.9" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.33.0" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

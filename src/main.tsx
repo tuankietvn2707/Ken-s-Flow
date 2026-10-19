@@ -23,6 +23,8 @@ function InitialLoader() {
   );
 }
 
+import { getSavedStudentPortalSession, syncStudentPortalPwaState } from './utils/studentPortalPwa';
+
 const path = window.location.pathname;
 const search = window.location.search;
 const urlParams = new URLSearchParams(search);
@@ -39,31 +41,32 @@ if (/^\/(shared|student|client|portal)\//i.test(path)) {
   if (parts.length >= 3) {
     tutorId = parts[1];
     studentId = parts[2];
-    
-    // Dynamically update the manifest for the student portal so "Add to Home Screen" uses the portal URL
-    const manifestEl = document.querySelector('link[rel="manifest"]');
-    if (manifestEl) {
-      const portalManifest = {
-        name: "Cổng Học Viên",
-        short_name: "Học Viên",
-        description: "Cổng thông tin học viên TutorFlow",
-        start_url: window.location.pathname + window.location.search,
-        display: "standalone",
-        background_color: "#0f172a",
-        theme_color: "#1e1b4b",
-        icons: [
-          { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-          { src: "/icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-          { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
-          { src: "/icon.svg", sizes: "512x512", type: "image/svg+xml" }
-        ]
-      };
-      
-      const blob = new Blob([JSON.stringify(portalManifest)], { type: 'application/json' });
-      manifestEl.setAttribute('href', URL.createObjectURL(blob));
-    }
   }
+}
+
+// If launched at root '/' (e.g. from an existing Home Screen shortcut or browser),
+// check if this device belongs to a student who saved their Student Portal session
+if ((!tutorId || !studentId) && (path === '/' || path === '') && !urlParams.get('landing')) {
+  try {
+    const hasTutorUid = localStorage.getItem('tf_last_uid') || '';
+    const lastMode = localStorage.getItem('tf_last_active_mode') || '';
+    const isStandalone =
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      (window.navigator as any).standalone === true;
+
+    if (!hasTutorUid || (isStandalone && lastMode === 'student_portal')) {
+      const savedSession = getSavedStudentPortalSession();
+      if (savedSession && savedSession.tutorId && savedSession.studentId) {
+        tutorId = savedSession.tutorId;
+        studentId = savedSession.studentId;
+        window.history.replaceState(null, '', `/shared/${tutorId}/${studentId}${search}`);
+      }
+    }
+  } catch (e) {}
+}
+
+if (tutorId && studentId) {
+  syncStudentPortalPwaState(tutorId, studentId);
 }
 
 // Cài đặt phản hồi rung (haptic feedback) toàn cầu
