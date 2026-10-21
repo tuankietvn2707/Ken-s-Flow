@@ -35,27 +35,78 @@ function pcmToWav(pcmBuffer: Buffer, sampleRate: number = 24000, numChannels: nu
   return Buffer.concat([header, pcmBuffer]);
 }
 
-// Helpers Lấy danh sách API Keys
+// Bộ nhớ đệm ghi nhận các API Key bị vô hiệu hóa / xóa Service Account (401/403) để bỏ qua ngay lập tức
+const invalidGeminiKeys = new Set<string>();
+const invalidOpenAIKeys = new Set<string>();
+
+function isFatalAuthKeyError(err: any): boolean {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    msg.includes('401') ||
+    msg.includes('unauthenticated') ||
+    msg.includes('account_state_invalid') ||
+    msg.includes('deleted or disabled') ||
+    msg.includes('api_key_invalid') ||
+    msg.includes('api key not valid') ||
+    msg.includes('invalid_api_key') ||
+    msg.includes('incorrect api key')
+  );
+}
+
+function isTransientOverloadError(err: any): boolean {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    msg.includes('503') ||
+    msg.includes('429') ||
+    msg.includes('unavailable') ||
+    msg.includes('overloaded') ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('quota') ||
+    msg.includes('high demand')
+  );
+}
+
+function summarizeError(err: any): string {
+  const raw = String(err?.message || err || 'Unknown error');
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed?.error?.message) {
+      return `${parsed.error.code || ''} ${parsed.error.status || ''}: ${parsed.error.message}`.trim();
+    }
+  } catch {}
+  return raw.length > 180 ? raw.slice(0, 180) + '...' : raw;
+}
+
+// Helpers Lấy danh sách API Keys (Ưu tiên GEMINI_API_KEY hệ thống trước, lọc bỏ các key đã xác định bị lỗi 401)
 function getGeminiKeys(): string[] {
   const keys = [
-    process.env.USER_GEMINI_API_KEY,
     process.env.GEMINI_API_KEY,
     process.env.GEMINI_API_KEY_2,
     process.env.GEMINI_API_KEY_BACKUP,
-    process.env.GEMINI_BACKUP_API_KEY
-  ].filter((k): k is string => !!k && k.trim() !== "");
+    process.env.GEMINI_BACKUP_API_KEY,
+    process.env.USER_GEMINI_API_KEY
+  ].filter((k): k is string => !!k && k.trim() !== "" && !invalidGeminiKeys.has(k.trim()));
   
-  return Array.from(new Set(keys));
+  return Array.from(new Set(keys.map(k => k.trim())));
 }
 
 function getOpenAIKeys(): string[] {
   const keys = [
     process.env.OPENAI_API_KEY,
     process.env.CHATGPT_API_KEY
-  ].filter((k): k is string => !!k && k.trim() !== "");
+  ].filter((k): k is string => !!k && k.trim() !== "" && !invalidOpenAIKeys.has(k.trim()));
 
-  return Array.from(new Set(keys));
+  return Array.from(new Set(keys.map(k => k.trim())));
 }
+
+// Danh sách các model Gemini thế hệ mới đang hoạt động (đã loại bỏ gemini-2.5-flash ngừng hỗ trợ)
+const ACTIVE_GEMINI_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-flash-latest',
+  'gemini-flash-lite-latest',
+  'gemini-3.8-pro'
+];
 
 interface GenerateOptions {
   prompt: string;
@@ -65,89 +116,117 @@ interface GenerateOptions {
   responseJson?: boolean;
 }
 
-// Hàm sinh nội dung đa Provider + đa Key với Tự động Luân chuyển/Dự phòng khi quá tải (Rate Limit / Quota Exceeded)
+// Hàm sinh nội dung đa Provider + đa Key với Tự động Luân chuyển/Dự phòng khi quá tải (Rate Limit / 503 Overload)
 async function generateContentWithFallback(options: GenerateOptions): Promise<string> {
-  const geminiKeys = getGeminiKeys();
-  const openaiKeys = getOpenAIKeys();
+  const initialGeminiKeys = getGeminiKeys();
+  const initialOpenaiKeys = getOpenAIKeys();
 
-  if (geminiKeys.length === 0 && openaiKeys.length === 0) {
-    throw new Error("Chưa tìm thấy API Key nào! Vui lòng cấu hình USER_GEMINI_API_KEY, GEMINI_API_KEY_BACKUP hoặc OPENAI_API_KEY trong Vercel Environment Variables.");
+  if (initialGeminiKeys.length === 0 && initialOpenaiKeys.length === 0) {
+    throw new Error("Chưa tìm thấy API Key hợp lệ nào! Vui lòng cấu hình GEMINI_API_KEY hoặc OPENAI_API_KEY trong Vercel Environment Variables.");
   }
 
   const errors: string[] = [];
 
-  // 1. Thử lần lượt các Gemini Key (Key chính -> Key dự phòng 1 -> Key dự phòng 2)
-  for (let i = 0; i < geminiKeys.length; i++) {
-    const key = geminiKeys[i];
-    try {
-      console.log(`[AI Runner] Đang thử Gemini API Key ${i + 1}/${geminiKeys.length}...`);
-      const ai = new GoogleGenAI({
-        apiKey: key,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-      });
+  let contents: any[] = [];
+  if (options.fileData && options.fileType && (options.fileType.startsWith('image/') || options.fileType === 'application/pdf')) {
+    let cleanBase64 = options.fileData;
+    if (cleanBase64.includes(',')) {
+      cleanBase64 = cleanBase64.split(',')[1];
+    }
+    cleanBase64 = cleanBase64.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    const padNeeded = (4 - (cleanBase64.length % 4)) % 4;
+    if (padNeeded > 0) cleanBase64 += '='.repeat(padNeeded);
 
-      let contents: any[] = [];
-      if (options.fileData && options.fileType && (options.fileType.startsWith('image/') || options.fileType === 'application/pdf')) {
-        let cleanBase64 = options.fileData;
-        if (cleanBase64.includes(',')) {
-          cleanBase64 = cleanBase64.split(',')[1];
-        }
-        cleanBase64 = cleanBase64.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
-        const padNeeded = (4 - (cleanBase64.length % 4)) % 4;
-        if (padNeeded > 0) cleanBase64 += '='.repeat(padNeeded);
+    contents = [{
+      role: 'user',
+      parts: [
+        { text: options.prompt },
+        { inlineData: { mimeType: options.fileType, data: cleanBase64 } }
+      ]
+    }];
+  } else {
+    contents = [{
+      role: 'user',
+      parts: [{ text: options.prompt }]
+    }];
+  }
 
-        contents = [{
-          role: 'user',
-          parts: [
-            { text: options.prompt },
-            { inlineData: { mimeType: options.fileType, data: cleanBase64 } }
-          ]
-        }];
-      } else {
-        contents = [{
-          role: 'user',
-          parts: [{ text: options.prompt }]
-        }];
-      }
+  // Thực hiện tối đa 2 lượt (pass) cho các Gemini Key hợp lệ nếu gặp lỗi quá tải tạm thời (503/429)
+  for (let pass = 0; pass < 2; pass++) {
+    const activeGeminiKeys = getGeminiKeys();
+    if (activeGeminiKeys.length === 0) break;
 
-      // Danh sách các model Gemini Miễn phí (Free Tier) thế hệ mới, tối ưu hóa theo thứ tự ưu tiên:
-      // 1. 'gemini-3.8-flash': Model thông minh nhất dòng Flash, tốc độ cao, hoàn toàn Free tier với rate limit lớn.
-      // 2. 'gemini-3.1-flash-lite': Model nhẹ, cực nhanh, tối ưu khi model chính gặp lỗi 503 Spikes in demand.
-      // 3. 'gemini-2.5-flash': Model ổn định giữ vai trò dự phòng cấp 3 cho Gemini.
-      const freeGeminiModels = ['gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'];
+    if (pass > 0) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
 
-      for (const modelName of freeGeminiModels) {
-        try {
-          const response = await ai.models.generateContent({
-            model: modelName,
-            contents,
-            config: {
-              systemInstruction: options.systemInstruction,
-              responseMimeType: options.responseJson ? "application/json" : undefined
+    let encounteredTransientOverload = false;
+
+    for (let i = 0; i < activeGeminiKeys.length; i++) {
+      const key = activeGeminiKeys[i];
+      if (invalidGeminiKeys.has(key)) continue;
+
+      try {
+        const ai = new GoogleGenAI({
+          apiKey: key,
+          httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
+        });
+
+        for (const modelName of ACTIVE_GEMINI_MODELS) {
+          try {
+            const response = await ai.models.generateContent({
+              model: modelName,
+              contents,
+              config: {
+                systemInstruction: options.systemInstruction,
+                responseMimeType: options.responseJson ? "application/json" : undefined
+              }
+            });
+
+            if (response.text) {
+              console.log(`[AI Runner] Gemini Model ${modelName} (Key ${i + 1}) xử lý thành công!`);
+              return response.text;
             }
-          });
+          } catch (modelErr: any) {
+            const shortErr = summarizeError(modelErr);
+            if (isFatalAuthKeyError(modelErr)) {
+              invalidGeminiKeys.add(key);
+              console.log(`[AI Runner] Bỏ qua Gemini Key ${i + 1} do tài khoản/key không hợp lệ (${shortErr}). Chuyển sang Key tiếp theo...`);
+              errors.push(`Gemini Key ${i + 1} (Invalid/Disabled): ${shortErr}`);
+              break; // Ngừng thử các model khác trên Key đã chết này
+            }
 
-          if (response.text) {
-            console.log(`[AI Runner] Gemini Model ${modelName} (Key ${i + 1}) xử lý thành công!`);
-            return response.text;
+            if (isTransientOverloadError(modelErr)) {
+              encounteredTransientOverload = true;
+            }
+
+            console.log(`[AI Runner] Chuyển model dự phòng từ ${modelName} (Key ${i + 1}): ${shortErr}`);
+            if (pass === 0) {
+              errors.push(`Gemini ${modelName} (Key ${i + 1}): ${shortErr}`);
+            }
           }
-        } catch (modelErr: any) {
-          console.warn(`[AI Runner] Gemini Model ${modelName} (Key ${i + 1}) gặp lỗi/quá tải: ${modelErr.message || modelErr}`);
-          errors.push(`Gemini ${modelName} (Key ${i + 1}): ${modelErr.message || modelErr}`);
-          // Tự động thử model miễn phí tiếp theo nếu model hiện tại bị 503 hoặc quá tải
         }
+      } catch (err: any) {
+        const shortErr = summarizeError(err);
+        if (isFatalAuthKeyError(err)) {
+          invalidGeminiKeys.add(key);
+        }
+        console.log(`[AI Runner] Gemini Key ${i + 1} gặp lỗi khởi tạo: ${shortErr}`);
+        errors.push(`Gemini Key ${i + 1}: ${shortErr}`);
       }
-    } catch (err: any) {
-      console.warn(`[AI Runner] Gemini Key ${i + 1} gặp lỗi cấu hình: ${err.message || err}`);
-      errors.push(`Gemini Key ${i + 1}: ${err.message || err}`);
+    }
+
+    if (!encounteredTransientOverload) {
+      break;
     }
   }
 
   // 2. Dự phòng chuyển sang ChatGPT (OpenAI API) khi tất cả các Gemini Key đều bị quá tải hoặc lỗi
-  for (let i = 0; i < openaiKeys.length; i++) {
-    const key = openaiKeys[i];
+  const activeOpenaiKeys = getOpenAIKeys();
+  for (let i = 0; i < activeOpenaiKeys.length; i++) {
+    const key = activeOpenaiKeys[i];
     try {
-      console.log(`[AI Runner] Chuyển hướng dự phòng sang ChatGPT / OpenAI API Key ${i + 1}/${openaiKeys.length}...`);
+      console.log(`[AI Runner] Chuyển hướng dự phòng sang ChatGPT / OpenAI API Key ${i + 1}/${activeOpenaiKeys.length}...`);
       const openai = new OpenAI({ apiKey: key });
 
       let userContent: any = options.prompt;
@@ -184,12 +263,16 @@ async function generateContentWithFallback(options: GenerateOptions): Promise<st
         return text;
       }
     } catch (err: any) {
-      console.warn(`[AI Runner] OpenAI Key ${i + 1} gặp lỗi: ${err.message || err}`);
-      errors.push(`OpenAI Key ${i + 1}: ${err.message || err}`);
+      const shortErr = summarizeError(err);
+      if (isFatalAuthKeyError(err)) {
+        invalidOpenAIKeys.add(key);
+      }
+      console.log(`[AI Runner] OpenAI Key ${i + 1} không khả dụng: ${shortErr}`);
+      errors.push(`OpenAI Key ${i + 1}: ${shortErr}`);
     }
   }
 
-  throw new Error(`Tất cả các API Key dự phòng (Gemini & ChatGPT) đều thất bại hoặc quá tải. Chi tiết lỗi: ${errors.join('; ')}`);
+  throw new Error(`Hệ thống AI đang bận hoặc các API Key dự phòng đều không khả dụng. Chi tiết: ${errors.join('; ')}`);
 }
 
 // Hàm TTS đa Provider (Gemini TTS -> OpenAI TTS)
@@ -203,6 +286,7 @@ async function generateTTSWithFallback(text: string, gender?: string): Promise<s
   // 1. Thử Gemini TTS
   for (let i = 0; i < geminiKeys.length; i++) {
     const key = geminiKeys[i];
+    if (invalidGeminiKeys.has(key)) continue;
     try {
       const ai = new GoogleGenAI({
         apiKey: key,
@@ -227,14 +311,19 @@ async function generateTTSWithFallback(text: string, gender?: string): Promise<s
         return wavBuffer.toString('base64');
       }
     } catch (err: any) {
-      console.warn(`[TTS Runner] Gemini TTS Key ${i + 1} gặp lỗi:`, err.message || err);
-      errors.push(`Gemini TTS Key ${i + 1}: ${err.message || err}`);
+      const shortErr = summarizeError(err);
+      if (isFatalAuthKeyError(err)) {
+        invalidGeminiKeys.add(key);
+      }
+      console.log(`[TTS Runner] Gemini TTS Key ${i + 1} chuyển dự phòng: ${shortErr}`);
+      errors.push(`Gemini TTS Key ${i + 1}: ${shortErr}`);
     }
   }
 
   // 2. Dự phòng OpenAI TTS
   for (let i = 0; i < openaiKeys.length; i++) {
     const key = openaiKeys[i];
+    if (invalidOpenAIKeys.has(key)) continue;
     try {
       console.log(`[TTS Runner] Chuyển hướng sang OpenAI TTS dự phòng...`);
       const openai = new OpenAI({ apiKey: key });
@@ -247,8 +336,12 @@ async function generateTTSWithFallback(text: string, gender?: string): Promise<s
       const buffer = Buffer.from(await mp3Response.arrayBuffer());
       return buffer.toString('base64');
     } catch (err: any) {
-      console.warn(`[TTS Runner] OpenAI TTS Key ${i + 1} gặp lỗi:`, err.message || err);
-      errors.push(`OpenAI TTS Key ${i + 1}: ${err.message || err}`);
+      const shortErr = summarizeError(err);
+      if (isFatalAuthKeyError(err)) {
+        invalidOpenAIKeys.add(key);
+      }
+      console.log(`[TTS Runner] OpenAI TTS Key ${i + 1} gặp lỗi: ${shortErr}`);
+      errors.push(`OpenAI TTS Key ${i + 1}: ${shortErr}`);
     }
   }
 
