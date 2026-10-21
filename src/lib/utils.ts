@@ -38,8 +38,9 @@ export function safeAtob(str: string): string {
 export function formatFileSize(bytes?: number, base64Data?: string): string {
   let size = bytes;
   if ((!size || size <= 0) && base64Data) {
-    const cleanStr = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
-    size = Math.round((cleanStr.length * 3) / 4);
+    const commaIdx = base64Data.indexOf(',');
+    const cleanLen = commaIdx >= 0 ? base64Data.length - commaIdx - 1 : base64Data.length;
+    size = Math.round((cleanLen * 3) / 4);
   }
   if (!size || size <= 0) return '0 B';
   const k = 1024;
@@ -48,11 +49,17 @@ export function formatFileSize(bytes?: number, base64Data?: string): string {
   return parseFloat((size / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
+const quizSizeCache = new WeakMap<object, number>();
+
 export function calculateQuizSize(quiz?: any[]): number {
   if (!quiz || quiz.length === 0) return 0;
+  const cached = quizSizeCache.get(quiz);
+  if (cached !== undefined) return cached;
   try {
     const jsonString = JSON.stringify(quiz);
-    return new Blob([jsonString]).size;
+    const size = jsonString.length;
+    quizSizeCache.set(quiz, size);
+    return size;
   } catch (e) {
     console.warn("Failed to calculate quiz size", e);
     return 0;

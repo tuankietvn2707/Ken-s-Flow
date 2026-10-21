@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo, useCallback } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
 import { Volume2, BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw, Edit3, ArrowLeftRight, PenTool, Headphones, FileUp, Archive } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -405,34 +405,36 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   const editFileInputRef = useRef<HTMLInputElement>(null);
 
   // Find class sessions with assigned homework (only for students, not clients)
-  // Split into active (past 30 days) and archived (> 30 days) to prevent any UI lag!
-  const isArchived = (cls: ClassSession) => isClassHomeworkArchived(cls);
+  const studentMap = useMemo(() => {
+    const map = new Map<string, Student>();
+    students.forEach(s => map.set(s.id, s));
+    return map;
+  }, [students]);
 
-  const activeHomeworkSessions = classes.filter(cls => {
-    const student = students.find(s => s.id === cls.studentId);
-    const isClient = student?.role === 'client';
-    if (isClient) return false;
-    const hasHw = !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0);
-    if (!hasHw) return false;
-    return !isArchived(cls);
-  });
-
-  const archivedHomeworkSessions = classes.filter(cls => {
-    const student = students.find(s => s.id === cls.studentId);
-    const isClient = student?.role === 'client';
-    if (isClient) return false;
-    const hasHw = !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0);
-    if (!hasHw) return false;
-    return isArchived(cls);
-  });
+  const { activeHomeworkSessions, archivedHomeworkSessions } = useMemo(() => {
+    const active: ClassSession[] = [];
+    const archived: ClassSession[] = [];
+    for (const cls of classes) {
+      const student = studentMap.get(cls.studentId);
+      if (student?.role === 'client') continue;
+      const hasHw = !!cls.homeworkFile || (!!cls.homeworkQuiz && cls.homeworkQuiz.length > 0);
+      if (!hasHw) continue;
+      if (isClassHomeworkArchived(cls)) {
+        archived.push(cls);
+      } else {
+        active.push(cls);
+      }
+    }
+    return { activeHomeworkSessions: active, archivedHomeworkSessions: archived };
+  }, [classes, studentMap]);
 
   // Active sessions are used for the main page
   const homeworkSessions = activeHomeworkSessions;
 
-  const getStudentName = (id: string) => {
-    const student = students.find(s => s.id === id);
+  const getStudentName = useCallback((id: string) => {
+    const student = studentMap.get(id);
     return student ? student.name : 'Unknown Student';
-  };
+  }, [studentMap]);
 
   const calculateQuizScore = (cls: ClassSession, currentEssayGrades: { [qId: string]: { isCorrect: boolean, comment?: string } }) => {
     if (!cls.homeworkQuiz || !cls.studentQuizSubmission) return '';
@@ -482,25 +484,31 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     return `${correctCount}/${totalPointsCount}`;
   };
 
-  const handleUpdateEssayGrade = (qId: string, isCorrect: boolean, isCorrectPlus: boolean = false, questionComment?: string) => {
-    const updatedGrades = {
-      ...essayGrades,
-      [qId]: {
-        isCorrect,
-        isCorrectPlus,
-        comment: questionComment !== undefined ? questionComment : (essayGrades[qId]?.comment || '')
-      }
-    };
-    setEssayGrades(updatedGrades);
-    
-    const cls = classes.find(c => c.id === selectedClassId);
-    if (cls) {
-      const newScore = calculateQuizScore(cls, updatedGrades);
-      setGrade(newScore);
-    }
-  };
+  const handleUpdateEssayGrade = useCallback((qId: string, isCorrect: boolean, isCorrectPlus: boolean = false, questionComment?: string) => {
+    setEssayGrades(prev => {
+      const updatedGrades = {
+        ...prev,
+        [qId]: {
+          isCorrect,
+          isCorrectPlus,
+          comment: questionComment !== undefined ? questionComment : (prev[qId]?.comment || '')
+        }
+      };
 
-  const handleSelectClass = (cls: ClassSession) => {
+      // Only recalculate quiz score when correctness status changes, not while typing a comment
+      if (questionComment === undefined) {
+        const cls = classes.find(c => c.id === selectedClassId);
+        if (cls) {
+          const newScore = calculateQuizScore(cls, updatedGrades);
+          setGrade(newScore);
+        }
+      }
+
+      return updatedGrades;
+    });
+  }, [classes, selectedClassId]);
+
+  const handleSelectClass = useCallback((cls: ClassSession) => {
     setSelectedClassId(cls.id);
     setComment(cls.teacherFeedback?.comment || '');
     setGrade(cls.teacherFeedback?.grade || '');
@@ -513,7 +521,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     setQuizSourceText('');
     setQuizGenFile(null);
     setEditFileError('');
-  };
+  }, []);
 
   const handleEditFileChange = (file: File) => {
     setEditFileError('');
@@ -760,7 +768,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     }
   };
 
-  const getSubmissionStatus = (cls: ClassSession) => {
+  const getSubmissionStatus = useCallback((cls: ClassSession): 'pending' | 'reviewed' | 'no_submission' => {
     const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
     if (isQuiz) {
       if (!cls.studentQuizSubmission || cls.studentQuizSubmission.isDraft) return 'no_submission';
@@ -773,26 +781,44 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     if (!cls.studentSubmission || cls.studentSubmission.isDraft) return 'no_submission';
     if (cls.teacherFeedback && !cls.teacherFeedback.isAutoGraded && (cls.teacherFeedback.comment || cls.teacherFeedback.grade)) return 'reviewed';
     return 'pending';
-  };
+  }, []);
 
-  // Filter and search
-  const filteredSessions = homeworkSessions.filter(cls => {
-    const studentName = getStudentName(cls.studentId).toLowerCase();
-    const topic = cls.topic.toLowerCase();
-    const query = searchQuery.toLowerCase();
-    const matchesSearch = studentName.includes(query) || topic.includes(query);
+  // Filter and search (memoized to prevent recalculating on comment typing)
+  const filteredSessions = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return homeworkSessions.filter(cls => {
+      if (query) {
+        const studentName = getStudentName(cls.studentId).toLowerCase();
+        const topic = cls.topic.toLowerCase();
+        if (!studentName.includes(query) && !topic.includes(query)) return false;
+      }
+      if (filterStatus === 'all') return true;
+      return getSubmissionStatus(cls) === filterStatus;
+    });
+  }, [homeworkSessions, searchQuery, filterStatus, getStudentName, getSubmissionStatus]);
 
-    const status = getSubmissionStatus(cls);
-    if (filterStatus === 'all') return matchesSearch;
-    return status === filterStatus && matchesSearch;
-  });
+  const selectedClass = useMemo(
+    () => classes.find(c => c.id === selectedClassId),
+    [classes, selectedClassId]
+  );
 
-  const selectedClass = classes.find(c => c.id === selectedClassId);
-
-  const totalHomeworks = homeworkSessions.length;
-  const pendingHomeworks = homeworkSessions.filter(cls => getSubmissionStatus(cls) === 'pending').length;
-  const reviewedHomeworks = homeworkSessions.filter(cls => getSubmissionStatus(cls) === 'reviewed').length;
-  const noSubmissionHomeworks = homeworkSessions.filter(cls => getSubmissionStatus(cls) === 'no_submission').length;
+  const { totalHomeworks, pendingHomeworks, reviewedHomeworks, noSubmissionHomeworks } = useMemo(() => {
+    let pending = 0;
+    let reviewed = 0;
+    let noSub = 0;
+    for (const cls of homeworkSessions) {
+      const st = getSubmissionStatus(cls);
+      if (st === 'pending') pending++;
+      else if (st === 'reviewed') reviewed++;
+      else noSub++;
+    }
+    return {
+      totalHomeworks: homeworkSessions.length,
+      pendingHomeworks: pending,
+      reviewedHomeworks: reviewed,
+      noSubmissionHomeworks: noSub
+    };
+  }, [homeworkSessions, getSubmissionStatus]);
 
   return (
     <div className="space-y-6 relative z-0 px-1 sm:px-2 pt-1">
@@ -811,17 +837,19 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
       )}
 
       <motion.div 
-        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.1 }}
-        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
+        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
+        className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4"
       >
-        <div className="flex flex-col gap-1 items-start">
-          <h1 className={`text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 ${isNationalDayActive ? 'text-[#ffff00] font-black drop-shadow-md' : 'animate-rainbow-text text-3d-premium'}`}>
+        <div className="flex flex-col gap-1 items-start min-w-0">
+          <h1 className={`text-2xl sm:text-4xl font-extrabold tracking-tight pb-0.5 ${isNationalDayActive ? 'text-[#ffff00] font-black drop-shadow-md' : 'animate-rainbow-text text-3d-premium'}`}>
             Homework Management
           </h1>
-          <p className={`font-medium text-lg ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'}`}>Assign and grade homework directly</p>
+          <p className={`font-medium text-sm sm:text-base ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'}`}>
+            Giao bài tập, chấm điểm và phản hồi trực tiếp cho học viên
+          </p>
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-start sm:justify-end flex-wrap sm:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full xl:w-auto justify-start xl:justify-end">
           <input
             type="file"
             ref={importFileInputRef}
@@ -837,14 +865,14 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
               soundEffects.playClick();
               importFileInputRef.current?.click();
             }}
-            className={`flex items-center gap-2 font-black h-12 px-5 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0 ${
+            className={`flex items-center gap-2 font-black h-11 px-4 sm:px-5 text-xs sm:text-sm rounded-2xl border-2 border-b-[5px] active:border-b-[2px] active:translate-y-[3px] transition-all duration-75 select-none shrink-0 ${
               isNationalDayActive 
                 ? 'text-amber-200 bg-red-950/80 hover:bg-red-900 border-red-800 border-b-red-900' 
                 : 'text-sky-800 bg-sky-50/90 hover:bg-sky-100 border-sky-200 border-b-sky-300'
             }`}
             title="Tải lên file bài tập (.json) đã có sẵn để giao bài ngay không cần tạo lại bằng AI"
           >
-            <Upload className="w-5 h-5 shrink-0 text-sky-600" />
+            <Upload className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-sky-600" />
             <span>Upload File Đề Bài</span>
           </Button>
 
@@ -855,14 +883,14 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
               soundEffects.playOpen();
               setIsArchiveModalOpenInternal(true);
             }}
-            className={`flex items-center gap-2 font-black h-12 px-5 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0 ${
+            className={`flex items-center gap-2 font-black h-11 px-4 sm:px-5 text-xs sm:text-sm rounded-2xl border-2 border-b-[5px] active:border-b-[2px] active:translate-y-[3px] transition-all duration-75 select-none shrink-0 ${
               isNationalDayActive 
                 ? 'text-amber-200 bg-amber-950/80 hover:bg-amber-900 border-amber-800 border-b-amber-900' 
                 : 'text-amber-800 bg-amber-50/90 hover:bg-amber-100 border-amber-200 border-b-amber-300'
             }`}
             title="Xem các bài tập cũ hơn 1 tháng đã được tự động lưu trữ"
           >
-            <Archive className="w-5 h-5 shrink-0 text-amber-600" />
+            <Archive className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-amber-600" />
             <span>Kho Lưu Trữ ({archivedHomeworkSessions.length})</span>
           </Button>
 
@@ -884,10 +912,10 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
               isNationalDayActive 
                 ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] hover:border-[#ffff00] hover:shadow-[0_0_15px_rgba(255,255,0,0.6)] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20' 
                 : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'
-            } font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
+            } font-black h-11 px-4 sm:px-5 text-xs sm:text-sm rounded-2xl border-2 border-b-[5px] active:border-b-[2px] active:translate-y-[3px] transition-all duration-75 select-none shrink-0`}
           >
-            <Plus className="w-5 h-5 shrink-0" />
-            <span>Assign Supplementary Homework</span>
+            <Plus className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            <span>Giao bài tập bổ sung</span>
           </Button>
         </div>
       </motion.div>
@@ -899,6 +927,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         reviewedHomeworks={reviewedHomeworks}
         noSubmissionHomeworks={noSubmissionHomeworks}
         isNationalDayTheme={isNationalDayActive}
+        filterStatus={filterStatus}
+        onSelectFilter={setFilterStatus}
       />
 
       {/* Optimization Notice Banner */}
@@ -942,9 +972,9 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         {/* Right column: Details and Feedback */}
         <div className="lg:col-span-7">
           {selectedClass ? (
-            <motion.div
-              layoutId={`detail-${selectedClass.id}`}
-              className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] p-6 space-y-6 relative overflow-hidden"
+            <div
+              key={selectedClass.id}
+              className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] p-5 sm:p-6 space-y-6 relative overflow-hidden"
             >
               <div className="bg-noise rounded-[32px]"></div>
               <div className="relative z-10 flex flex-col gap-6">
@@ -2533,7 +2563,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                 </div>
               )}
               </div>
-            </motion.div>
+            </div>
           ) : (
             <div className="bg-white border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.02)] rounded-[32px] p-12 text-center text-slate-400 relative overflow-hidden">
               <div className="bg-noise rounded-[32px]"></div>
@@ -2808,7 +2838,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                               <div className="flex justify-between items-center border-b border-slate-100 pb-2">
                                 <span className={`px-2.5 py-0.5 rounded-md text-xs font-black uppercase tracking-wider flex items-center gap-1.5 ${typeConfig.numberBg}`}>
                                   <TypeIcon className="w-3.5 h-3.5" />
-                                  Câu hỏi {qIndex + 1}: {typeConfig.label} ({formatFileSize(calculateQuizSize([q]))})
+                                  Câu hỏi {qIndex + 1}: {typeConfig.label}
                                 </span>
                                 <button
                                   type="button"

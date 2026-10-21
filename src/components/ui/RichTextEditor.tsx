@@ -46,7 +46,7 @@ const COLORS = [
   { label: 'Amber', value: '#d97706' }
 ];
 
-export default function RichTextEditor({
+const RichTextEditor = React.memo(function RichTextEditor({
   value,
   onChange,
   placeholder = 'Nhập nội dung...',
@@ -56,45 +56,103 @@ export default function RichTextEditor({
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const isFocusedRef = useRef(false);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestHtmlRef = useRef<string>(value || '');
+  const isDirtyRef = useRef<boolean>(false);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  const [isEmpty, setIsEmpty] = useState<boolean>(() => !value || value === '<br>' || value.trim() === '');
   const [activeFont, setActiveFont] = useState('Inter, sans-serif');
   const [activeSize, setActiveSize] = useState('3');
   const [activeColor, setActiveColor] = useState('#1e293b');
 
-  // Initialize and update the editable area
+  const flushPendingChange = () => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    if (isDirtyRef.current) {
+      isDirtyRef.current = false;
+      onChangeRef.current(latestHtmlRef.current);
+    }
+  };
+
   useEffect(() => {
-    if (editorRef.current && editorRef.current.innerHTML !== value) {
-      // Avoid overwriting if user is typing
-      if (!isFocusedRef.current || value === '') {
-        editorRef.current.innerHTML = value || '';
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
       }
+      if (isDirtyRef.current) {
+        isDirtyRef.current = false;
+        onChangeRef.current(latestHtmlRef.current);
+      }
+    };
+  }, []);
+
+  // Initialize and update the editable area when value changes externally
+  useEffect(() => {
+    if (!editorRef.current) return;
+    // Never touch DOM innerHTML while the user is actively typing unless resetting to empty
+    if (isFocusedRef.current && value !== '') return;
+    const normalizedVal = value || '';
+    if (editorRef.current.innerHTML !== normalizedVal) {
+      editorRef.current.innerHTML = normalizedVal;
+      latestHtmlRef.current = normalizedVal;
+      isDirtyRef.current = false;
+      setIsEmpty(!normalizedVal || normalizedVal === '<br>' || normalizedVal.trim() === '');
     }
   }, [value]);
 
   const handleInput = () => {
-    if (editorRef.current) {
-      onChange(editorRef.current.innerHTML);
+    if (!editorRef.current) return;
+    const html = editorRef.current.innerHTML;
+    latestHtmlRef.current = html;
+    isDirtyRef.current = true;
+
+    const nextEmpty = !html || html === '<br>' || html.trim() === '';
+    setIsEmpty(prev => (prev !== nextEmpty ? nextEmpty : prev));
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
     }
+    debounceTimerRef.current = setTimeout(() => {
+      if (isDirtyRef.current) {
+        isDirtyRef.current = false;
+        onChangeRef.current(latestHtmlRef.current);
+      }
+    }, 140);
   };
 
-  const executeCommand = (command: string, value: string = '') => {
-    document.execCommand(command, false, value);
-    handleInput();
-    
-    // Maintain focus
+  const executeCommand = (command: string, cmdValue: string = '') => {
+    document.execCommand(command, false, cmdValue);
     if (editorRef.current) {
+      const html = editorRef.current.innerHTML;
+      latestHtmlRef.current = html;
+      isDirtyRef.current = false;
+      const nextEmpty = !html || html === '<br>' || html.trim() === '';
+      setIsEmpty(prev => (prev !== nextEmpty ? nextEmpty : prev));
+      onChangeRef.current(html);
       editorRef.current.focus();
     }
   };
 
   const clearFormatting = () => {
-    executeCommand('removeFormat');
-    // Also remove any custom span or font styling
+    document.execCommand('removeFormat', false, '');
     document.execCommand('formatBlock', false, 'p');
-    handleInput();
+    if (editorRef.current) {
+      const html = editorRef.current.innerHTML;
+      latestHtmlRef.current = html;
+      isDirtyRef.current = false;
+      onChangeRef.current(html);
+    }
   };
 
   return (
-    <div className={`flex flex-col border border-slate-200 hover:border-slate-300 focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-100 rounded-2xl bg-white overflow-hidden transition-all duration-300 ${className}`}>
+    <div
+      onMouseLeave={flushPendingChange}
+      className={`flex flex-col border border-slate-200 hover:border-slate-300 focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-100 rounded-2xl bg-white overflow-hidden transition-colors duration-200 ${className}`}
+    >
       {/* Scrollable Toolbar for perfect mobile responsive design */}
       <div className="flex items-center justify-between bg-slate-50 border-b border-slate-100 p-2 overflow-x-auto scrollbar-none flex-nowrap shrink-0 gap-1 select-none">
         <div className="flex items-center gap-1 overflow-x-auto scrollbar-none flex-nowrap">
@@ -255,12 +313,15 @@ export default function RichTextEditor({
           contentEditable
           onInput={handleInput}
           onFocus={() => { isFocusedRef.current = true; }}
-          onBlur={() => { isFocusedRef.current = false; }}
+          onBlur={() => {
+            isFocusedRef.current = false;
+            flushPendingChange();
+          }}
           style={{ minHeight }}
           className="rich-text-content w-full p-4 text-sm font-medium focus:outline-none overflow-y-auto whitespace-pre-wrap leading-relaxed text-slate-800 text-left cursor-text"
         />
         {/* Pseudo placeholder */}
-        {(!value || value === '<br>' || value === '') && (
+        {isEmpty && (
           <div className="absolute top-4 left-4 text-slate-400 text-sm font-medium pointer-events-none select-none">
             {placeholder}
           </div>
@@ -268,4 +329,6 @@ export default function RichTextEditor({
       </div>
     </div>
   );
-}
+});
+
+export default RichTextEditor;
