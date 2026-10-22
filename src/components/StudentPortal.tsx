@@ -1,3 +1,4 @@
+import { getLearningLaunchUrl } from '../utils/learningAccess';
 interface Props { tutorId: string; studentId: string; }
 import { StudentNotificationBell } from "./student-portal/StudentNotificationBell";
 import { SparkleIcon } from './SparkleIcon';
@@ -2017,6 +2018,21 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       {/* HOME TAB CONTENT (Render only when active to save CPU/GPU) */}
       {activePortalTab === 'home' && (
         <div className="block relative z-10 animate-fade-in">
+          {student && (
+            <section className="mx-4 sm:mx-6 mt-5 mb-5 rounded-3xl border border-sky-200 border-b-4 bg-gradient-to-br from-sky-50 via-white to-violet-50 p-5 sm:p-6 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="rounded-2xl border border-sky-200 border-b-4 bg-white p-3 text-sky-500"><BookOpen className="w-6 h-6" /></div>
+                  <div><p className="text-[10px] font-black uppercase tracking-widest text-sky-600">Ken’s Learning</p><h2 className="mt-1 text-lg font-black text-slate-700">Góc tự học của bạn</h2><p className="mt-1 text-xs text-slate-500">Từ vựng · Ngữ pháp · Đọc hiểu</p></div>
+                </div>
+                {getLearningLaunchUrl(student) ? (
+                  <a href={getLearningLaunchUrl(student)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-2xl border-b-4 border-indigo-500 bg-gradient-to-r from-violet-500 to-sky-500 px-5 py-3 text-sm font-black text-white hover:brightness-105">Vào góc tự học <ArrowRight className="w-4 h-4" /></a>
+                ) : (
+                  <p className="max-w-xs text-xs leading-relaxed text-slate-500">Tài khoản tự học đang chờ giáo viên kích hoạt. Bạn không cần tự đăng ký.</p>
+                )}
+              </div>
+            </section>
+          )}
           <DashboardTab
             student={student}
             studentId={studentId}
@@ -3056,12 +3072,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.33.3</span>
+          <span>Version v1.33.4</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.33.3" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.33.4" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal
