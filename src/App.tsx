@@ -1,3 +1,4 @@
+import { ensureLearningAccess } from './utils/learningAccess';
 import { resolveChunkedQuizzes } from './lib/utils';
 import { NotificationMenu } from "./components/layout/NotificationMenu";
 import { UserMenu } from "./components/layout/UserMenu";
@@ -1352,6 +1353,7 @@ export default function App() {
     try {
       const cleanStudent = deepClean(student);
       await setDoc(doc(db, `users/${user.uid}/students`, student.id), cleanStudent);
+      void ensureLearningAccess(student).catch(() => undefined);
       setStudents(prev => {
         const next = [...prev, student];
         writeFastCache(FAST_CACHE_KEYS.students(user.uid), next);
@@ -1369,6 +1371,7 @@ export default function App() {
     try {
       const cleanStudent = deepClean(student);
       await setDoc(doc(db, `users/${user.uid}/students`, student.id), cleanStudent);
+      void ensureLearningAccess(student).catch(() => undefined);
       setStudents(prev => {
         const next = prev.map(s => s.id === student.id ? student : s);
         writeFastCache(FAST_CACHE_KEYS.students(user.uid), next);
@@ -2672,7 +2675,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>Version v1.33.3</span>
+            <span>Version v1.33.4</span>
           </div>
         </footer>
       </main>

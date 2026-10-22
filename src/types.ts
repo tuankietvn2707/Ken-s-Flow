@@ -1,6 +1,9 @@
 export interface Student {
   id: string;
   name: string;
+  learningAuthUid?: string;
+  learningAccessUrl?: string;
+  learningAccessExpiresAt?: number;
   firstName?: string;
   lastName?: string;
   order?: number;
