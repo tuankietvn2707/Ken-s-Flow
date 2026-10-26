@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Student, ClassSession, CustomBillData, formatVND } from '../types';
 import { toPng } from 'html-to-image';
+import html2canvas from 'html2canvas';
 import { toast } from 'sonner';
 import { soundEffects } from '../utils/soundEffects';
 
@@ -26,6 +27,7 @@ interface ReceiptData {
 }
 
 interface Props {
+  key?: React.Key;
   isOpen: boolean;
   onClose: () => void;
   receiptData?: ReceiptData | null;
@@ -143,40 +145,38 @@ export default function TransferBillModal({
     const vietQrBank = getVietQrBankId(bankId);
     const directUrl = `https://img.vietqr.io/image/${vietQrBank}-${accountNo}-${qrTemplate}.png?amount=${amountDue}&addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(accountName)}&t=${timestamp}`;
 
-    // Fetch as Blob and convert to local Data URL
-    fetch(directUrl)
+    // 1. Thử qua Backend Proxy (/api/vietqr-data-url) để nhận Data URL PNG nhúng sẵn trực tiếp (không bị CORS)
+    fetch(`/api/vietqr-data-url?url=${encodeURIComponent(directUrl)}`)
       .then(async (res) => {
-        if (!res.ok) {
-          throw new Error(`VietQR returned HTTP status ${res.status}`);
+        if (!res.ok) throw new Error(`Proxy status ${res.status}`);
+        const json = await res.json();
+        if (json.dataUrl && isMounted) {
+          setQrDataUrl(json.dataUrl);
+          setIsQrLoading(false);
+          return true;
         }
-        const blob = await res.blob();
-        const reader = new FileReader();
-        reader.onloadend = () => {
+        throw new Error('No dataUrl returned from proxy');
+      })
+      .catch(async () => {
+        // 2. Dự phòng: Fetch trực tiếp VietQR và convert qua FileReader
+        try {
+          const directRes = await fetch(directUrl);
+          if (!directRes.ok) throw new Error(`VietQR returned HTTP ${directRes.status}`);
+          const blob = await directRes.blob();
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            if (isMounted) {
+              setQrDataUrl(reader.result as string);
+              setIsQrLoading(false);
+            }
+          };
+          reader.readAsDataURL(blob);
+        } catch (directErr) {
+          console.warn('[VietQR] Fetch trực tiếp bị chặn CORS, nạp qua Image tag:', directErr);
           if (isMounted) {
-            setQrDataUrl(reader.result as string);
+            setQrDataUrl(directUrl);
             setIsQrLoading(false);
           }
-        };
-        reader.readAsDataURL(blob);
-      })
-      .catch((err) => {
-        console.warn('Direct blob fetch failed, falling back to direct URL:', err);
-        if (isMounted) {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => {
-            if (isMounted) {
-              setQrDataUrl(directUrl);
-              setIsQrLoading(false);
-            }
-          };
-          img.onerror = () => {
-            if (isMounted) {
-              setQrDataUrl(directUrl);
-              setIsQrLoading(false);
-            }
-          };
-          img.src = directUrl;
         }
       });
 
@@ -204,20 +204,34 @@ export default function TransferBillModal({
     setTimeout(() => setCopiedAccount(false), 2000);
   };
 
-  // 1. Primary Action: Download PNG Format
-  const handleDownloadPng = async () => {
-    if (receiptRef.current === null) return;
-    setIsGeneratingPng(true);
-    soundEffects.playClick();
-    try {
-      if (document.fonts) {
+  // Chuyển DataURL sang Blob trực tiếp không dùng fetch() tránh lỗi bộ nhớ / WebKit
+  const dataUrlToBlob = (dataUrl: string): Blob => {
+    const parts = dataUrl.split(',');
+    const mime = parts[0].match(/:(.*?);/)?.[1] || 'image/png';
+    const bstr = atob(parts[1]);
+    let n = bstr.length;
+    const u8arr = new Uint8Array(n);
+    while (n--) {
+      u8arr[n] = bstr.charCodeAt(n);
+    }
+    return new Blob([u8arr], { type: mime });
+  };
+
+  // Hàm xuất ảnh đa tầng (toPng -> html2canvas -> fallback) chống văng lỗi tuyệt đối
+  const generateReceiptPng = async (element: HTMLElement): Promise<string> => {
+    if (document.fonts) {
+      try {
         await document.fonts.ready;
-      }
-      
-      const dataUrl = await toPng(receiptRef.current, { 
+      } catch {}
+    }
+
+    // Tầng 1: Sử dụng html-to-image với skipFonts: true để tránh lỗi đọc cssRules / CORS font
+    try {
+      const dataUrl = await toPng(element, { 
         cacheBust: false, 
-        pixelRatio: 3, 
+        pixelRatio: 2.5, 
         backgroundColor: '#ffffff',
+        skipFonts: true,
         filter: (node) => {
           if (node instanceof HTMLElement && node.getAttribute('data-html2canvas-ignore') === 'true') {
             return false;
@@ -225,7 +239,53 @@ export default function TransferBillModal({
           return true;
         }
       });
+      if (dataUrl && dataUrl.length > 100) {
+        return dataUrl;
+      }
+    } catch (err) {
+      console.warn('[TransferBillModal] toPng tầng 1 thất bại, chuyển sang html2canvas...', err);
+    }
 
+    // Tầng 2: Dự phòng html2canvas độ nét cao (2.5x)
+    try {
+      const canvas = await html2canvas(element, {
+        scale: 2.5,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#ffffff',
+        ignoreElements: (node) => node.getAttribute('data-html2canvas-ignore') === 'true',
+        logging: false
+      });
+      const canvasDataUrl = canvas.toDataURL('image/png');
+      if (canvasDataUrl && canvasDataUrl.length > 100) {
+        return canvasDataUrl;
+      }
+    } catch (canvasErr) {
+      console.warn('[TransferBillModal] html2canvas tầng 2 thất bại, chuyển sang toPng an toàn...', canvasErr);
+    }
+
+    // Tầng 3: toPng tỉ lệ pixelRatio 1.5 an toàn tối đa cho mobile / thiết bị yếu
+    return await toPng(element, { 
+      cacheBust: true, 
+      pixelRatio: 1.5, 
+      backgroundColor: '#ffffff',
+      skipFonts: true,
+      filter: (node) => {
+        if (node instanceof HTMLElement && node.getAttribute('data-html2canvas-ignore') === 'true') {
+          return false;
+        }
+        return true;
+      }
+    });
+  };
+
+  // 1. Primary Action: Download PNG Format
+  const handleDownloadPng = async () => {
+    if (receiptRef.current === null) return;
+    setIsGeneratingPng(true);
+    soundEffects.playClick();
+    try {
+      const dataUrl = await generateReceiptPng(receiptRef.current);
       const safeName = removeAccents(payerName).replace(/\s+/g, '_') || 'HocVien';
       const link = document.createElement('a');
       link.download = `PhieuChuyenKhoan_${safeName}_${amountDue}d.png`;
@@ -248,24 +308,8 @@ export default function TransferBillModal({
     setIsCopyingPng(true);
     soundEffects.playClick();
     try {
-      if (document.fonts) {
-        await document.fonts.ready;
-      }
-
-      const dataUrl = await toPng(receiptRef.current, { 
-        cacheBust: false, 
-        pixelRatio: 2.5, 
-        backgroundColor: '#ffffff',
-        filter: (node) => {
-          if (node instanceof HTMLElement && node.getAttribute('data-html2canvas-ignore') === 'true') {
-            return false;
-          }
-          return true;
-        }
-      });
-
-      const res = await fetch(dataUrl);
-      const blob = await res.blob();
+      const dataUrl = await generateReceiptPng(receiptRef.current);
+      const blob = dataUrlToBlob(dataUrl);
 
       if (navigator.clipboard && window.ClipboardItem) {
         await navigator.clipboard.write([
@@ -295,23 +339,8 @@ export default function TransferBillModal({
     setIsSharing(true);
     soundEffects.playClick();
     try {
-      if (document.fonts) {
-        await document.fonts.ready;
-      }
-
-      const dataUrl = await toPng(receiptRef.current, { 
-        cacheBust: false, 
-        pixelRatio: 3, 
-        backgroundColor: '#ffffff',
-        filter: (node) => {
-          if (node instanceof HTMLElement && node.getAttribute('data-html2canvas-ignore') === 'true') {
-            return false;
-          }
-          return true;
-        }
-      });
-
-      const blob = await (await fetch(dataUrl)).blob();
+      const dataUrl = await generateReceiptPng(receiptRef.current);
+      const blob = dataUrlToBlob(dataUrl);
       const safeName = removeAccents(payerName).replace(/\s+/g, '_') || 'HocVien';
       const file = new File([blob], `PhieuChuyenKhoan_${safeName}.png`, { type: 'image/png' });
 
@@ -331,6 +360,7 @@ export default function TransferBillModal({
       }
     } catch (err) {
       console.error('Error sharing PNG bill:', err);
+      toast.error('Không thể chia sẻ ảnh phiếu.');
     } finally {
       setIsSharing(false);
     }
@@ -341,17 +371,7 @@ export default function TransferBillModal({
     if (receiptRef.current === null) return;
     soundEffects.playClick();
     try {
-      const dataUrl = await toPng(receiptRef.current, {
-        cacheBust: false,
-        pixelRatio: 3,
-        backgroundColor: '#ffffff',
-        filter: (node) => {
-          if (node instanceof HTMLElement && node.getAttribute('data-html2canvas-ignore') === 'true') {
-            return false;
-          }
-          return true;
-        }
-      });
+      const dataUrl = await generateReceiptPng(receiptRef.current);
       const printWindow = window.open('', '_blank');
       if (printWindow) {
         printWindow.document.write(`

@@ -25,6 +25,7 @@ import { Button } from './ui/Button';
 import { toast } from 'sonner';
 
 interface Props {
+  key?: React.Key;
   isOpen: boolean;
   onClose: () => void;
   students: Student[];

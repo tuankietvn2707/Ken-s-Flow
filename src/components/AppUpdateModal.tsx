@@ -13,7 +13,7 @@ interface Props {
   tutorId?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v1.33.3';
+export const CURRENT_APP_VERSION = 'v1.33.4';
 
 const getNextAppVersion = (ver: string) => {
   const clean = ver.replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);
@@ -30,7 +30,7 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
   const [version, setVersion] = useState<string>(() => getNextAppVersion(currentVersion));
   const [title, setTitle] = useState<string>('Đã có bản cập nhật ứng dụng mới!');
   const [changelog, setChangelog] = useState<string>(
-    `- Cập nhật hiển thị doanh thu: chỉ tính khi đã xác nhận thanh toán.\n- Chuẩn hóa biểu đồ doanh thu: Doanh thu dự kiến đã dạy, Pending số tiền đã dạy, và Đã thanh toán.\n- Tối ưu hóa biểu đồ tròn theo dõi doanh thu dự kiến trong tháng.`
+    `- Sửa lỗi xuất file ảnh PNG phiếu chuyển khoản (khắc phục chặn CORS mã VietQR và tăng độ nét).\n- Hỗ trợ xuất ảnh phiếu đa tầng (html-to-image + html2canvas fallback an toàn).\n- Tối ưu hóa sao chép ảnh và chia sẻ phiếu học phí mượt mà trên mọi thiết bị.`
   );
   const [isMandatory, setIsMandatory] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);

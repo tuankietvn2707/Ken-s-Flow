@@ -349,6 +349,49 @@ async function generateTTSWithFallback(text: string, gender?: string): Promise<s
 }
 
 // API routes FIRST
+
+// Endpoint chuyển đổi mã VietQR sang Data URL chuẩn (bỏ qua CORS trình duyệt và trích xuất ảnh PNG sắc nét)
+app.get("/api/vietqr-data-url", async (req, res) => {
+  try {
+    const targetUrl = req.query.url as string;
+    if (!targetUrl || !targetUrl.startsWith("https://img.vietqr.io/")) {
+      return res.status(400).json({ error: "URL VietQR không hợp lệ" });
+    }
+
+    const response = await fetch(targetUrl, {
+      redirect: 'follow',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      }
+    });
+
+    if (!response.ok) {
+      return res.status(response.status).json({ error: `VietQR status ${response.status}` });
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("svg") || contentType.includes("xml")) {
+      const svgText = await response.text();
+      // VietQR returns SVG with embedded data:image/png;base64,...
+      const match = svgText.match(/(?:href|xlink:href)="([^"]+)"/);
+      if (match && match[1]) {
+        return res.json({ dataUrl: match[1] });
+      }
+      // If no href, return SVG as data URL
+      const base64Svg = Buffer.from(svgText).toString("base64");
+      return res.json({ dataUrl: `data:image/svg+xml;base64,${base64Svg}` });
+    } else {
+      const arrayBuffer = await response.arrayBuffer();
+      const base64 = Buffer.from(arrayBuffer).toString("base64");
+      const mime = contentType.split(";")[0] || "image/png";
+      return res.json({ dataUrl: `data:${mime};base64,${base64}` });
+    }
+  } catch (error: any) {
+    console.error("VietQR proxy error:", error);
+    res.status(500).json({ error: error.message || "Lỗi tải ảnh VietQR" });
+  }
+});
+
 app.post("/api/generate-quiz", async (req, res) => {
   try {
     const { topic, fileData, fileType, count } = req.body;

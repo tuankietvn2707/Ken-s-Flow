@@ -1390,7 +1390,7 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
       ) : (
         /* CHẾ ĐỘ XEM TÁCH TỪNG THỨ NGÀY KIỂU GOOGLE CALENDAR (DAY-GROUPED BLOCKS) */
         <div className="space-y-6">
-          {Object.entries(groupedSlots).map(([dateStr, daySlots]) => {
+          {(Object.entries(groupedSlots) as [string, TimeSlot[]][]).map(([dateStr, daySlots]) => {
             const [y, m, d] = dateStr.split('-').map(Number);
             const dateObj = new Date(y, m - 1, d);
             const dayIndex = dateObj.getDay();

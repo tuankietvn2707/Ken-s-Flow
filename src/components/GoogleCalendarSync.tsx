@@ -611,7 +611,7 @@ export default function GoogleCalendarSync({
       const timeStr = event.start.dateTime ? dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
       
       if (group) {
-        const uniqueStudentIds = Array.from(new Set((group.studentIds || []).filter(Boolean)));
+        const uniqueStudentIds = Array.from(new Set((group.studentIds || []).filter(Boolean))) as string[];
         if (uniqueStudentIds.length === 0) {
           toast.error('Nhóm này chưa có học viên nào!');
           setIsRecordingSubmitting(false);

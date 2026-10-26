@@ -61,7 +61,7 @@ if (typeof window !== 'undefined' && toast && typeof toast.success === 'function
 }
 
 // Dynamic Island Water Droplet Toast Component
-function DropletToastItem({ toast, onDismiss }: { toast: ToastData; onDismiss: () => void }) {
+function DropletToastItem({ toast, onDismiss }: { key?: React.Key; toast: ToastData; onDismiss: () => void }) {
   const [phase, setPhase] = useState<ToastPhase>('drop');
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 

@@ -107,7 +107,7 @@ export const GroupManagementModal: React.FC<GroupManagementModalProps> = ({
     setIsSubmitting(true);
     try {
       const now = new Date().toISOString();
-      const sanitizedStudentIds = Array.from(new Set(selectedStudentIds.filter(Boolean)));
+      const sanitizedStudentIds = Array.from(new Set(selectedStudentIds.filter(Boolean))) as string[];
       if (editingGroupId) {
         const updated: StudentGroup = {
           id: editingGroupId,

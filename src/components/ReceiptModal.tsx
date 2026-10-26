@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, Download, Share2, Printer, Wallet, CalendarDays, Receipt, CreditCard, CheckCircle2, BookOpen } from 'lucide-react';
 import { Student, ClassSession, formatVND, parseDateSafe } from '../types';
 import { toPng } from 'html-to-image';
+import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 
 interface ReceiptData {
@@ -26,10 +27,30 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
 
   if (!isOpen || !receiptData) return null;
 
+  const getReceiptPngDataUrl = async (el: HTMLElement): Promise<string> => {
+    if (document.fonts) {
+      try { await document.fonts.ready; } catch {}
+    }
+    try {
+      const dataUrl = await toPng(el, { cacheBust: false, pixelRatio: 2.5, backgroundColor: '#ffffff', skipFonts: true });
+      if (dataUrl && dataUrl.length > 100) return dataUrl;
+    } catch (err) {
+      console.warn('[ReceiptModal] toPng failed, falling back to html2canvas:', err);
+    }
+
+    try {
+      const canvas = await html2canvas(el, { scale: 2.5, useCORS: true, allowTaint: true, backgroundColor: '#ffffff', logging: false });
+      return canvas.toDataURL('image/png');
+    } catch (canvasErr) {
+      console.warn('[ReceiptModal] html2canvas fallback failed, trying toPng fallback:', canvasErr);
+      return await toPng(el, { cacheBust: true, pixelRatio: 1.5, backgroundColor: '#ffffff', skipFonts: true });
+    }
+  };
+
   const handleDownloadImage = async () => {
     if (receiptRef.current === null) return;
     try {
-      const dataUrl = await toPng(receiptRef.current, { cacheBust: true, pixelRatio: 3, backgroundColor: '#ffffff' });
+      const dataUrl = await getReceiptPngDataUrl(receiptRef.current);
       const link = document.createElement('a');
       link.download = `BienLai_${receiptData.student.name.replace(/\s+/g, '_')}_${new Date().getTime()}.png`;
       link.href = dataUrl;
@@ -42,7 +63,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
   const handlePrint = async () => {
     if (receiptRef.current === null) return;
     try {
-      const dataUrl = await toPng(receiptRef.current, { cacheBust: true, pixelRatio: 2, backgroundColor: '#ffffff' });
+      const dataUrl = await getReceiptPngDataUrl(receiptRef.current);
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'px',
@@ -58,8 +79,16 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
   const handleShare = async () => {
     if (navigator.share && receiptRef.current) {
       try {
-        const dataUrl = await toPng(receiptRef.current, { cacheBust: true, pixelRatio: 2, backgroundColor: '#ffffff' });
-        const blob = await (await fetch(dataUrl)).blob();
+        const dataUrl = await getReceiptPngDataUrl(receiptRef.current);
+        const parts = dataUrl.split(',');
+        const mime = parts[0].match(/:(.*?);/)?.[1] || 'image/png';
+        const bstr = atob(parts[1]);
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while (n--) {
+          u8arr[n] = bstr.charCodeAt(n);
+        }
+        const blob = new Blob([u8arr], { type: mime });
         const file = new File([blob], 'receipt.png', { type: blob.type });
         await navigator.share({
           title: 'Tuition Fee Receipt',
