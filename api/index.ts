@@ -350,12 +350,79 @@ async function generateTTSWithFallback(text: string, gender?: string): Promise<s
 
 // API routes FIRST
 
-// Endpoint chuyển đổi mã VietQR sang Data URL chuẩn (bỏ qua CORS trình duyệt và trích xuất ảnh PNG sắc nét)
+// Endpoint chuyển đổi mã VietQR sang Data URL chuẩn (bỏ qua CORS trình duyệt và giữ nguyên 100% hạt mã QR)
 app.get("/api/vietqr-data-url", async (req, res) => {
   try {
     const targetUrl = req.query.url as string;
     if (!targetUrl || !targetUrl.startsWith("https://img.vietqr.io/")) {
       return res.status(400).json({ error: "URL VietQR không hợp lệ" });
+    }
+
+    // Ưu tiên gọi API chính thức api.vietqr.io/v2/generate để nhận ảnh PNG đã gộp đầy đủ hạt QR + logo + thông tin
+    try {
+      const parsedUrl = new URL(targetUrl);
+      const pathMatch = parsedUrl.pathname.match(/\/image\/([^-]+)-([^-]+)-([^.]+)\./i);
+      if (pathMatch) {
+        const rawBank = pathMatch[1].toLowerCase();
+        const accountNo = pathMatch[2];
+        const template = pathMatch[3] || "compact2";
+        const amount = Number(parsedUrl.searchParams.get("amount") || 0);
+        const addInfo = parsedUrl.searchParams.get("addInfo") || "";
+        const accountName = parsedUrl.searchParams.get("accountName") || "";
+
+        const binMap: Record<string, string> = {
+          icb: "970415", vietinbank: "970415", vtb: "970415",
+          vcb: "970436", vietcombank: "970436",
+          bidv: "970418",
+          vba: "970405", agribank: "970405",
+          ocb: "970448",
+          mb: "970422", mbbank: "970422",
+          tcb: "970407", techcombank: "970407",
+          acb: "970416",
+          vpb: "970432", vpbank: "970432",
+          tpb: "970423", tpbank: "970423",
+          stb: "970403", sacombank: "970403",
+          hdb: "970437", hdbank: "970437",
+          vccb: "970454", vietcapitalbank: "970454",
+          scb: "970429",
+          vib: "970441",
+          shb: "970443",
+          eib: "970431", eximbank: "970431",
+          msb: "970426",
+          seab: "970440", seabank: "970440",
+          lpb: "970449", lpbank: "970449",
+          klb: "970452", kienlongbank: "970452",
+          abb: "970425", abbank: "970425",
+          nab: "970428", namabank: "970428",
+          ncb: "970419",
+          pvcb: "970412", pvcombank: "970412",
+          bab: "970409", bacabank: "970409",
+        };
+        const acqId = /^\d{6}$/.test(rawBank) ? rawBank : binMap[rawBank];
+        if (acqId) {
+          const genRes = await fetch("https://api.vietqr.io/v2/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              accountNo,
+              accountName: accountName || "CHU TAI KHOAN",
+              acqId,
+              amount: amount > 0 ? amount : 0,
+              addInfo,
+              format: "text",
+              template,
+            }),
+          });
+          if (genRes.ok) {
+            const genData: any = await genRes.json();
+            if (genData?.code === "00" && genData?.data?.qrDataURL) {
+              return res.json({ dataUrl: genData.data.qrDataURL });
+            }
+          }
+        }
+      }
+    } catch (genErr) {
+      console.warn("VietQR v2/generate fallback to img.vietqr.io:", genErr);
     }
 
     const response = await fetch(targetUrl, {
@@ -372,12 +439,8 @@ app.get("/api/vietqr-data-url", async (req, res) => {
     const contentType = response.headers.get("content-type") || "";
     if (contentType.includes("svg") || contentType.includes("xml")) {
       const svgText = await response.text();
-      // VietQR returns SVG with embedded data:image/png;base64,...
-      const match = svgText.match(/(?:href|xlink:href)="([^"]+)"/);
-      if (match && match[1]) {
-        return res.json({ dataUrl: match[1] });
-      }
-      // If no href, return SVG as data URL
+      // QUAN TRỌNG: Phải trả về toàn bộ SVG vì hạt mã QR nằm trong thẻ <path> của SVG,
+      // tuyệt đối không chỉ lấy thẻ <image> đầu tiên (vì thẻ <image> đầu tiên chỉ là khung nền trắng).
       const base64Svg = Buffer.from(svgText).toString("base64");
       return res.json({ dataUrl: `data:image/svg+xml;base64,${base64Svg}` });
     } else {
