@@ -13,7 +13,7 @@ interface Props {
   tutorId?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v1.33.5';
+export const CURRENT_APP_VERSION = 'v1.33.6';
 
 const getNextAppVersion = (ver: string) => {
   const clean = ver.replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);
@@ -30,7 +30,7 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
   const [version, setVersion] = useState<string>(() => getNextAppVersion(currentVersion));
   const [title, setTitle] = useState<string>('Đã có bản cập nhật ứng dụng mới!');
   const [changelog, setChangelog] = useState<string>(
-    `- Sửa lỗi xuất file ảnh PNG phiếu chuyển khoản (khắc phục chặn CORS mã VietQR và tăng độ nét).\n- Hỗ trợ xuất ảnh phiếu đa tầng (html-to-image + html2canvas fallback an toàn).\n- Tối ưu hóa sao chép ảnh và chia sẻ phiếu học phí mượt mà trên mọi thiết bị.`
+    `- Làm mới giao diện Phiếu xác nhận thu học phí (Receipt Bill) theo phong cách Duolingo dễ thương, lịch sự và gọn gàng.\n- Bổ sung nút Copy ảnh nhanh và nâng cấp chất lượng xuất ảnh PNG/PDF biên lai sắc nét.\n- Khắc phục triệt để lỗi hiển thị mã QR trên ảnh xuất phiếu chuyển khoản.`
   );
   const [isMandatory, setIsMandatory] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);

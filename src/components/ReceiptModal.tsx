@@ -1,10 +1,29 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Download, Share2, Printer, Wallet, CalendarDays, Receipt, CreditCard, CheckCircle2, BookOpen } from 'lucide-react';
+import {
+  X,
+  Download,
+  Share2,
+  Printer,
+  Wallet,
+  CalendarDays,
+  Receipt,
+  CreditCard,
+  CheckCircle2,
+  BookOpen,
+  Sparkles,
+  Copy,
+  Check,
+  Heart,
+  Flame,
+  Loader2
+} from 'lucide-react';
 import { Student, ClassSession, formatVND, parseDateSafe } from '../types';
 import { toPng } from 'html-to-image';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
+import { toast } from 'sonner';
+import { soundEffects } from '../utils/soundEffects';
 
 interface ReceiptData {
   student: Student;
@@ -24,44 +43,107 @@ interface Props {
 
 export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun }: Props) {
   const receiptRef = useRef<HTMLDivElement>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
 
   if (!isOpen || !receiptData) return null;
 
   const getReceiptPngDataUrl = async (el: HTMLElement): Promise<string> => {
     if (document.fonts) {
-      try { await document.fonts.ready; } catch {}
+      try {
+        await document.fonts.ready;
+      } catch {}
     }
     try {
-      const dataUrl = await toPng(el, { cacheBust: false, pixelRatio: 2.5, backgroundColor: '#ffffff', skipFonts: true });
-      if (dataUrl && dataUrl.length > 100) return dataUrl;
+      const dataUrl = await toPng(el, {
+        cacheBust: false,
+        pixelRatio: 3,
+        backgroundColor: '#ffffff',
+        skipFonts: false
+      });
+      if (dataUrl && dataUrl.length > 1000) return dataUrl;
     } catch (err) {
-      console.warn('[ReceiptModal] toPng failed, falling back to html2canvas:', err);
+      console.warn('[ReceiptModal] toPng primary failed, trying skipFonts:', err);
     }
 
     try {
-      const canvas = await html2canvas(el, { scale: 2.5, useCORS: true, allowTaint: true, backgroundColor: '#ffffff', logging: false });
-      return canvas.toDataURL('image/png');
-    } catch (canvasErr) {
-      console.warn('[ReceiptModal] html2canvas fallback failed, trying toPng fallback:', canvasErr);
-      return await toPng(el, { cacheBust: true, pixelRatio: 1.5, backgroundColor: '#ffffff', skipFonts: true });
+      const dataUrl = await toPng(el, {
+        cacheBust: false,
+        pixelRatio: 2.5,
+        backgroundColor: '#ffffff',
+        skipFonts: true
+      });
+      if (dataUrl && dataUrl.length > 1000) return dataUrl;
+    } catch (err) {
+      console.warn('[ReceiptModal] toPng fallback failed, using html2canvas:', err);
     }
+
+    const canvas = await html2canvas(el, {
+      scale: 2.5,
+      useCORS: true,
+      allowTaint: false,
+      backgroundColor: '#ffffff',
+      logging: false
+    });
+    return canvas.toDataURL('image/png');
   };
 
   const handleDownloadImage = async () => {
-    if (receiptRef.current === null) return;
+    if (receiptRef.current === null || isExporting) return;
+    setIsExporting(true);
+    soundEffects.playClick();
     try {
       const dataUrl = await getReceiptPngDataUrl(receiptRef.current);
       const link = document.createElement('a');
-      link.download = `BienLai_${receiptData.student.name.replace(/\s+/g, '_')}_${new Date().getTime()}.png`;
+      link.download = `BienLai_HocPhi_${receiptData.student.name.replace(/\s+/g, '_')}_${new Date().getTime()}.png`;
       link.href = dataUrl;
+      document.body.appendChild(link);
       link.click();
+      document.body.removeChild(link);
+      soundEffects.playSuccess();
+      toast.success('Đã tải ảnh biên lai học phí thành công!');
     } catch (err) {
       console.error('Error creating receipt image:', err);
+      toast.error('Không thể tải ảnh biên lai, vui lòng thử lại.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleCopyImage = async () => {
+    if (receiptRef.current === null || isExporting) return;
+    setIsExporting(true);
+    soundEffects.playClick();
+    try {
+      const dataUrl = await getReceiptPngDataUrl(receiptRef.current);
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      if (navigator.clipboard && window.ClipboardItem) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            [blob.type]: blob
+          })
+        ]);
+        setIsCopied(true);
+        soundEffects.playSuccess();
+        toast.success('Đã sao chép ảnh biên lai vào bộ nhớ tạm!');
+        setTimeout(() => setIsCopied(false), 2500);
+      } else {
+        await handleDownloadImage();
+      }
+    } catch (err) {
+      console.error('Error copying receipt image:', err);
+      toast.error('Trình duyệt không hỗ trợ copy trực tiếp, đang tải file ảnh...');
+      await handleDownloadImage();
+    } finally {
+      setIsExporting(false);
     }
   };
 
   const handlePrint = async () => {
-    if (receiptRef.current === null) return;
+    if (receiptRef.current === null || isExporting) return;
+    setIsExporting(true);
+    soundEffects.playClick();
     try {
       const dataUrl = await getReceiptPngDataUrl(receiptRef.current);
       const pdf = new jsPDF({
@@ -70,33 +152,50 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
         format: [receiptRef.current.offsetWidth, receiptRef.current.offsetHeight]
       });
       pdf.addImage(dataUrl, 'PNG', 0, 0, receiptRef.current.offsetWidth, receiptRef.current.offsetHeight);
-      pdf.save(`BienLai_${receiptData.student.name.replace(/\s+/g, '_')}_${new Date().getTime()}.pdf`);
+      pdf.save(`BienLai_HocPhi_${receiptData.student.name.replace(/\s+/g, '_')}_${new Date().getTime()}.pdf`);
+      soundEffects.playSuccess();
+      toast.success('Đã xuất file PDF biên lai thành công!');
     } catch (err) {
       console.error('Error printing PDF:', err);
+      toast.error('Không thể tạo file PDF, vui lòng thử lại.');
+    } finally {
+      setIsExporting(false);
     }
   };
 
   const handleShare = async () => {
-    if (navigator.share && receiptRef.current) {
-      try {
-        const dataUrl = await getReceiptPngDataUrl(receiptRef.current);
-        const parts = dataUrl.split(',');
-        const mime = parts[0].match(/:(.*?);/)?.[1] || 'image/png';
-        const bstr = atob(parts[1]);
-        let n = bstr.length;
-        const u8arr = new Uint8Array(n);
-        while (n--) {
-          u8arr[n] = bstr.charCodeAt(n);
-        }
-        const blob = new Blob([u8arr], { type: mime });
-        const file = new File([blob], 'receipt.png', { type: blob.type });
-        await navigator.share({
-          title: 'Tuition Fee Receipt',
-          files: [file],
-        });
-      } catch (err) {
-        console.error('Error sharing', err);
+    if (!receiptRef.current || isExporting) return;
+    setIsExporting(true);
+    soundEffects.playClick();
+    try {
+      const dataUrl = await getReceiptPngDataUrl(receiptRef.current);
+      const parts = dataUrl.split(',');
+      const mime = parts[0].match(/:(.*?);/)?.[1] || 'image/png';
+      const bstr = atob(parts[1]);
+      let n = bstr.length;
+      const u8arr = new Uint8Array(n);
+      while (n--) {
+        u8arr[n] = bstr.charCodeAt(n);
       }
+      const blob = new Blob([u8arr], { type: mime });
+      const file = new File([blob], `BienLai_${receiptData.student.name.replace(/\s+/g, '_')}.png`, {
+        type: blob.type
+      });
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: `Biên lai học phí - ${receiptData.student.name}`,
+          text: `Xác nhận hoàn thành học phí cho ${receiptData.student.name} (${formatVND(receiptData.totalOwed)})`,
+          files: [file]
+        });
+        soundEffects.playSuccess();
+      } else {
+        await handleCopyImage();
+      }
+    } catch (err) {
+      console.error('Error sharing', err);
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -106,209 +205,401 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
 
   const transactionId = `TF-${new Date().getTime().toString().slice(-6)}`;
   const paymentDate = new Date();
+  const pronoun = getPronoun(receiptData.student.birthYear, receiptData.student.gender);
+  const isMale = receiptData.student.gender === 'Nam';
+  const studentInitials = receiptData.student.name
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('');
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 print:p-0 print:block">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 print:p-0 print:block">
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-sky-950/40  print:hidden"
+            className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm print:hidden"
           />
 
           {/* Modal Content */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            initial={{ opacity: 0, scale: 0.92, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            className="relative w-full max-w-[720px] bg-white/80 backdrop-blur-xl  rounded-[32px] shadow-[0_24px_80px_-12px_rgba(14,165,233,0.2)] border border-white max-h-[90vh] flex flex-col print:shadow-none print:max-h-none print:h-auto print:border-none print:bg-white"
+            exit={{ opacity: 0, scale: 0.92, y: 20 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            className="relative w-full max-w-[540px] bg-[#F8FAFC] rounded-[32px] shadow-[0_24px_70px_-12px_rgba(15,23,42,0.32)] border-2 border-slate-200 border-b-[6px] max-h-[92vh] flex flex-col print:shadow-none print:max-h-none print:h-auto print:border-none print:bg-white"
+            style={{ fontFamily: "'Nunito', 'Plus Jakarta Sans', 'Inter', sans-serif" }}
           >
             {/* Close Button */}
-            <div className="absolute -top-4 -right-4 z-10 print:hidden">
+            <div className="absolute -top-3.5 -right-3.5 z-20 print:hidden">
               <button
                 onClick={onClose}
-                className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg border border-sky-100 text-sky-400 hover:text-sky-600 hover:bg-sky-50 transition-all duration-300 hover:scale-110 hover:rotate-90 group"
+                className="w-10 h-10 bg-white rounded-2xl flex items-center justify-center border-2 border-slate-200 border-b-4 text-slate-400 hover:text-rose-500 hover:border-rose-200 hover:bg-rose-50 active:border-b-2 active:translate-y-[2px] transition-all shadow-sm"
+                title="Đóng"
               >
-                <X className="w-5 h-5 group-hover:drop-shadow-md" />
+                <X className="w-5 h-5 stroke-[2.75]" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-8 custom-scrollbar print:overflow-visible print:p-0">
-              {/* === RECEIPT CARD === */}
-              <div ref={receiptRef} className="bg-white/80 backdrop-blur-xl rounded-[24px] shadow-sm border border-sky-50 overflow-hidden relative print:shadow-none print:border-none" style={{ fontFamily: 'Inter, sans-serif', fontFeatureSettings: '"kern" 0', letterSpacing: 'normal' }}>
-                {/* Header Gradient Line */}
-                <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-blue-500 via-sky-400 to-indigo-500"></div>
-                
-                <div className="p-6 sm:p-10">
-                  {/* Top Header */}
-                  <div className="flex justify-between items-start mb-10">
+            <div className="flex-1 overflow-y-auto p-3 sm:p-5 custom-scrollbar print:overflow-visible print:p-0">
+              {/* === DUOLINGO-STYLE CUTE & POLITE RECEIPT CARD === */}
+              <div
+                ref={receiptRef}
+                className="bg-white rounded-[26px] border-2 border-[#E2E8F0] border-b-[5px] overflow-hidden relative print:shadow-none print:border-none"
+                style={{
+                  fontFamily: "'Nunito', 'Plus Jakarta Sans', 'Inter', sans-serif",
+                  letterSpacing: 'normal'
+                }}
+              >
+                {/* Top Decorative Duolingo Gamified Banner */}
+                <div className="bg-gradient-to-r from-[#58CC02] via-[#62D60A] to-[#46A302] px-5 pt-4 pb-3.5 text-white relative overflow-hidden border-b-2 border-[#46A302]">
+                  {/* Cute Subtle Floating Circles */}
+                  <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/15 pointer-events-none" />
+                  <div className="absolute right-16 -bottom-8 w-16 h-16 rounded-full bg-white/10 pointer-events-none" />
+
+                  <div className="relative z-10 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center shadow-lg shadow-sky-500/20 text-white font-black text-2xl">
-                        T
+                      {/* Cute Duolingo-inspired Owl/Star Trophy Mascot Badge (100% inline SVG) */}
+                      <div className="w-12 h-12 rounded-2xl bg-white border-2 border-[#46A302] border-b-4 flex items-center justify-center shadow-sm flex-shrink-0">
+                        <svg viewBox="0 0 48 48" className="w-9 h-9" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          {/* Cute Owl / Mascot Body */}
+                          <rect x="8" y="12" width="32" height="28" rx="14" fill="#58CC02" />
+                          <path d="M12 14L8 8L17 11Z" fill="#58CC02" />
+                          <path d="M36 14L40 8L31 11Z" fill="#58CC02" />
+                          {/* Belly patch */}
+                          <ellipse cx="24" cy="31" rx="9" ry="7" fill="#A5ED6E" />
+                          {/* Big Cute Eyes */}
+                          <circle cx="18" cy="22" r="5.5" fill="white" />
+                          <circle cx="30" cy="22" r="5.5" fill="white" />
+                          <circle cx="18.5" cy="22" r="2.8" fill="#1E293B" />
+                          <circle cx="29.5" cy="22" r="2.8" fill="#1E293B" />
+                          <circle cx="19.5" cy="20.8" r="1" fill="white" />
+                          <circle cx="30.5" cy="20.8" r="1" fill="white" />
+                          {/* Cute Beak */}
+                          <path d="M22 24.5C23.2 23.8 24.8 23.8 26 24.5L24 27.5L22 24.5Z" fill="#FFC800" />
+                          {/* Rosy Cheeks */}
+                          <ellipse cx="13" cy="25.5" rx="2.2" ry="1.3" fill="#FF86D0" opacity="0.75" />
+                          <ellipse cx="35" cy="25.5" rx="2.2" ry="1.3" fill="#FF86D0" opacity="0.75" />
+                          {/* Little Crown / Star on Top */}
+                          <path d="M20 11L22 7L24 10L26 7L28 11H20Z" fill="#FFC800" />
+                        </svg>
                       </div>
+
                       <div>
-                        <h2 className="text-xl font-black text-sky-950">TutorFlow</h2>
-                        <p className="text-sm font-medium text-sky-600/70">English Tutoring Services</p>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-black uppercase tracking-wider bg-[#46A302]/40 px-2 py-0.5 rounded-full text-white/95 border border-white/25">
+                            TutorFlow • Official Bill
+                          </span>
+                        </div>
+                        <h2 className="text-lg sm:text-xl font-black tracking-tight text-white leading-tight mt-0.5 drop-shadow-[0_1px_0_rgba(0,0,0,0.15)]">
+                          PHIẾU XÁC NHẬN HỌC PHÍ
+                        </h2>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-600 font-bold text-sm mb-2 shadow-sm">
-                        <CheckCircle2 className="w-4 h-4" />
-                        PAID
+
+                    {/* Paid Stamp Badge */}
+                    <div className="text-right flex-shrink-0">
+                      <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#FFC800] border-2 border-[#E5B400] border-b-[3px] text-[#5C4800] font-black text-[11px] uppercase shadow-sm">
+                        <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.75]" />
+                        <span>ĐÃ THU • PAID</span>
                       </div>
-                      <div className="text-sm font-medium text-sky-900/40">TXN: #{transactionId}</div>
+                      <div className="text-[10px] font-extrabold text-white/90 mt-1 tracking-wide">
+                        Mã GD: #{transactionId}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Main Receipt Body */}
+                <div className="p-4 sm:p-5 space-y-3.5 bg-white">
+                  {/* 1. Student Profile & Total Paid Unified Card */}
+                  <div className="bg-[#F8FAFC] rounded-2xl border-2 border-slate-200 border-b-4 p-3.5 space-y-3">
+                    {/* Student Row */}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {/* Cute Inline SVG Student Avatar (No external CORS issues) */}
+                        <div
+                          className={`w-11 h-11 rounded-2xl border-2 border-b-4 flex items-center justify-center flex-shrink-0 font-black text-sm relative ${
+                            isMale
+                              ? 'bg-[#E5F6FD] border-[#84D8FF] text-[#1899D6]'
+                              : 'bg-[#FFF0F7] border-[#FFACE4] text-[#D63384]'
+                          }`}
+                        >
+                          <span>{studentInitials || 'TF'}</span>
+                          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#FFC800] border border-white flex items-center justify-center text-[9px]">
+                            ★
+                          </span>
+                        </div>
+
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                            Học viên / Student
+                          </div>
+                          <h3 className="text-base sm:text-lg font-black text-slate-800 truncate leading-snug">
+                            {receiptData.student.name}
+                          </h3>
+                          <div className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1899D6] bg-[#E5F6FD] px-2 py-0.5 rounded-lg mt-0.5">
+                            <BookOpen className="w-3 h-3" />
+                            <span>
+                              {receiptData.student.role === 'client'
+                                ? 'Dịch vụ Giải đề & Học thuật'
+                                : 'Lớp Tiếng Anh Giao Tiếp & Phản Xạ'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Cute Streak / Completion Pill */}
+                      <div className="hidden sm:flex flex-col items-end flex-shrink-0">
+                        <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#FFF6D6] border-2 border-[#FFD966] text-[#B8860B] text-[11px] font-black">
+                          <Flame className="w-3.5 h-3.5 text-[#FF9600] fill-[#FF9600]" />
+                          <span>+{receiptData.totalUnpaidSessions} buổi hoàn thành!</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Tactile Duolingo Total Amount Box */}
+                    <div className="bg-[#F1FAEA] rounded-xl border-2 border-[#A5ED6E] border-b-4 p-3 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-xl bg-[#58CC02] border-b-[3px] border-[#46A302] text-white flex items-center justify-center flex-shrink-0">
+                          <Wallet className="w-4 h-4 stroke-[2.5]" />
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-black uppercase tracking-wider text-[#46A302]">
+                            Tổng học phí đã thanh toán
+                          </div>
+                          <div className="text-[11px] font-bold text-slate-500">
+                            Total Tuition Paid • Đã đối soát đủ
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <div className="text-xl sm:text-2xl font-black text-[#46A302] tracking-tight leading-none">
+                          {formatVND(receiptData.totalOwed)}
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Student Info */}
-                  <div className="bg-gradient-to-br from-sky-50/50 to-white rounded-2xl p-5 border border-sky-100/50 flex items-center gap-4 mb-8">
-                    <div className="w-14 h-14 rounded-full bg-sky-100 flex items-center justify-center text-sky-600 border-2 border-white shadow-sm overflow-hidden flex-shrink-0">
-                      {receiptData.student.gender === 'Nam' ? (
-                        <img src={`https://api.dicebear.com/7.x/notionists/svg?seed=${receiptData.student.name}&backgroundColor=bae6fd`} alt="Avatar" className="w-full h-full object-cover" />
-                      ) : (
-                        <img src={`https://api.dicebear.com/7.x/notionists/svg?seed=${receiptData.student.name}&backgroundColor=fbcfe8`} alt="Avatar" className="w-full h-full object-cover" />
-                      )}
-                    </div>
-                    <div>
-                      <h3 className="text-xl font-extrabold text-sky-950">{receiptData.student.name}</h3>
-                      <div className="flex items-center gap-2 mt-1">
-                        <BookOpen className="w-3.5 h-3.5 text-sky-600/60" />
-                        <span className="text-sm font-medium text-sky-600/80">
-                          {receiptData.student.role === 'client' ? 'Exam Solving Services' : 'English Speaking Class'}
+                  {/* 2. Compact 4-Tile Bento Payment Info */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="bg-white rounded-xl p-2.5 border-2 border-slate-200 border-b-[3px] flex flex-col justify-between">
+                      <div className="flex items-center gap-1 text-[#1CB0F6] mb-1">
+                        <CalendarDays className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                          {receiptData.student.role === 'client' ? 'Số lượng' : 'Số buổi'}
+                        </span>
+                      </div>
+                      <div className="font-black text-slate-800 text-sm">
+                        {receiptData.totalUnpaidSessions}{' '}
+                        <span className="text-xs font-bold text-slate-400">
+                          / {receiptData.student.feeCycle} buổi
                         </span>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Total Amount Focus */}
-                  <div className="relative overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-600 rounded-[20px] p-6 text-white shadow-lg shadow-emerald-500/20 mb-8">
-                    <div className="absolute -right-10 -top-10 w-40 h-40 bg-white/10 rounded-full "></div>
-                    <div className="absolute -left-10 -bottom-10 w-32 h-32 bg-teal-400/20 rounded-full "></div>
-                    
-                    <div className="relative z-10 flex items-center gap-2 opacity-90 mb-1">
-                      <Wallet className="w-4 h-4" />
-                      <span className="text-sm font-medium uppercase">Total Paid</span>
-                    </div>
-                    <div className="relative z-10 text-4xl sm:text-5xl font-black drop-shadow-sm">
-                      {formatVND(receiptData.totalOwed)}
-                    </div>
-                  </div>
-
-                  {/* Payment Details Grid */}
-                  <h4 className="text-sm font-extrabold text-sky-900/50 uppercase mb-4">Payment Details</h4>
-                  <div className="grid grid-cols-2 gap-3 mb-8">
-                    <div className="bg-sky-50/50 rounded-xl p-4 border border-sky-100/50 flex flex-col gap-1 hover:bg-sky-50 transition-colors">
-                      <div className="flex items-center gap-1.5 text-sky-600/70 mb-1">
-                        <CalendarDays className="w-3.5 h-3.5" />
-                        <span className="text-xs font-medium uppercase">{receiptData.student.role === 'client' ? 'Items' : 'Sessions'}</span>
+                    <div className="bg-white rounded-xl p-2.5 border-2 border-slate-200 border-b-[3px] flex flex-col justify-between">
+                      <div className="flex items-center gap-1 text-[#FF9600] mb-1">
+                        <Receipt className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                          Đơn giá
+                        </span>
                       </div>
-                      <div className="font-extrabold text-sky-950 text-lg">{receiptData.totalUnpaidSessions} <span className="text-sm font-bold text-sky-900/50">/ {receiptData.student.feeCycle}</span></div>
-                    </div>
-                    
-                    <div className="bg-sky-50/50 rounded-xl p-4 border border-sky-100/50 flex flex-col gap-1 hover:bg-sky-50 transition-colors">
-                      <div className="flex items-center gap-1.5 text-sky-600/70 mb-1">
-                        <Receipt className="w-3.5 h-3.5" />
-                        <span className="text-xs font-medium uppercase">Unit Price</span>
+                      <div className="font-black text-slate-800 text-sm truncate">
+                        {formatVND(receiptData.student.fee)}
                       </div>
-                      <div className="font-extrabold text-sky-950 text-lg">{formatVND(receiptData.student.fee)}</div>
                     </div>
 
-                    <div className="bg-sky-50/50 rounded-xl p-4 border border-sky-100/50 flex flex-col gap-1 mt-1 hover:bg-sky-50 transition-colors">
-                      <div className="flex items-center gap-1.5 text-sky-600/70 mb-1">
-                        <CreditCard className="w-3.5 h-3.5" />
-                        <span className="text-xs font-medium uppercase">Method</span>
+                    <div className="bg-white rounded-xl p-2.5 border-2 border-slate-200 border-b-[3px] flex flex-col justify-between">
+                      <div className="flex items-center gap-1 text-[#CE82FF] mb-1">
+                        <CreditCard className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                          Hình thức
+                        </span>
                       </div>
-                      <div className="font-extrabold text-sky-950 text-md">Transfer / Cash</div>
+                      <div className="font-black text-slate-800 text-xs sm:text-sm truncate">
+                        CK / Tiền mặt
+                      </div>
                     </div>
 
-                    <div className="bg-sky-50/50 rounded-xl p-4 border border-sky-100/50 flex flex-col gap-1 mt-1 hover:bg-sky-50 transition-colors">
-                      <div className="flex items-center gap-1.5 text-sky-600/70 mb-1">
-                        <CalendarDays className="w-3.5 h-3.5" />
-                        <span className="text-xs font-medium uppercase">Collection Date</span>
+                    <div className="bg-white rounded-xl p-2.5 border-2 border-slate-200 border-b-[3px] flex flex-col justify-between">
+                      <div className="flex items-center gap-1 text-[#58CC02] mb-1">
+                        <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                          Ngày thu
+                        </span>
                       </div>
-                      <div className="font-extrabold text-sky-950 text-md">
-                        {paymentDate.toLocaleDateString('en-US', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                      <div className="font-black text-slate-800 text-xs sm:text-sm">
+                        {paymentDate.toLocaleDateString('vi-VN', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric'
+                        })}
                       </div>
                     </div>
                   </div>
 
-                  {/* Sessions Timeline */}
-                  <h4 className="text-sm font-extrabold text-sky-900/50 uppercase mb-4">
-                    {receiptData.student.role === 'client' ? 'Tasks / Submissions' : 'Class Sessions'} ({sortedClasses.length})
-                  </h4>
-                  <div className="space-y-3 mb-10">
-                    {sortedClasses.map((c, index) => (
-                      <div key={c.id} className="flex gap-4 p-3 rounded-xl hover:bg-sky-50/50 transition-colors">
-                        <div className="w-8 h-8 rounded-full bg-sky-100 flex items-center justify-center text-sky-600 font-bold text-sm flex-shrink-0 shadow-sm border border-white">
-                          {index + 1}
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex justify-between items-start mb-0.5">
-                            <span className="font-bold text-sky-950 text-sm">
-                              {!isNaN(parseDateSafe(c.date).getTime()) 
-                                ? parseDateSafe(c.date).toLocaleDateString('en-US', {
-                                    day: '2-digit', month: 'long', year: 'numeric'
-                                  })
-                                : 'Invalid Date'}
-                            </span>
-                            <span className="text-xs font-extrabold bg-sky-50 text-sky-600 px-2 py-0.5 rounded-full border border-sky-100/50">
-                              {c.duration} {c.type === 'exam_solve' ? 'course' : 'sessions'}
-                            </span>
+                  {/* 3. Neat & Compact Class Sessions List */}
+                  <div className="bg-[#F8FAFC] rounded-2xl border-2 border-slate-200 p-3">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#1CB0F6]" />
+                        <h4 className="text-[11px] font-black text-slate-600 uppercase tracking-wider">
+                          {receiptData.student.role === 'client'
+                            ? 'Danh sách bài giải'
+                            : 'Chi tiết các buổi học đã thu'}{' '}
+                          ({sortedClasses.length})
+                        </h4>
+                      </div>
+                      <span className="text-[10px] font-extrabold text-[#46A302] bg-[#E5F8D3] px-2 py-0.5 rounded-full">
+                        Đã điểm danh ✓
+                      </span>
+                    </div>
+
+                    <div
+                      className={`grid gap-2 ${
+                        sortedClasses.length > 3 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'
+                      }`}
+                    >
+                      {sortedClasses.map((c, index) => {
+                        const parsed = parseDateSafe(c.date);
+                        const dateStr = !isNaN(parsed.getTime())
+                          ? parsed.toLocaleDateString('vi-VN', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric'
+                            })
+                          : c.date;
+
+                        return (
+                          <div
+                            key={c.id}
+                            className="flex items-center gap-2.5 p-2 rounded-xl bg-white border-2 border-slate-200/80 border-b-[3px]"
+                          >
+                            <div className="w-6 h-6 rounded-lg bg-[#E5F6FD] border border-[#84D8FF] flex items-center justify-center text-[#1899D6] font-black text-xs flex-shrink-0">
+                              {index + 1}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="font-extrabold text-slate-800 text-xs">{dateStr}</span>
+                                <span className="text-[10px] font-black bg-[#F1FAEA] text-[#46A302] px-1.5 py-0.5 rounded-md border border-[#BCE884] flex-shrink-0">
+                                  {c.duration} {c.type === 'exam_solve' ? 'bài' : 'buổi'}
+                                </span>
+                              </div>
+                              <p className="text-[11px] font-semibold text-slate-500 truncate mt-0.5">
+                                {c.topic || 'Buổi học theo lộ trình'}
+                              </p>
+                            </div>
                           </div>
-                          <p className="text-xs font-medium text-sky-900/60">
-                            {c.topic || "No topic notes"}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  {/* Footer */}
-                  <div className="pt-8 border-t-2 border-dashed border-sky-100 pb-2">
-                    <div className="flex flex-col items-center justify-center text-center space-y-3">
-                      <p className="text-[13px] font-bold text-sky-900 italic block whitespace-nowrap">"Keep learning, keep growing."</p>
-                      <p className="text-[12px] font-medium text-sky-900/60 leading-relaxed max-w-[80%] mx-auto mb-6 block">
-                        We wish {getPronoun(receiptData.student.birthYear, receiptData.student.gender)} continued success in your learning journey. Thank you for choosing TutorFlow.
-                      </p>
-                      
-                      <div className="mt-2 mb-2 w-32 h-12 bg-[url('https://api.dicebear.com/7.x/initials/svg?seed=Tuấn Kiệt&fontFamily=Brush%20Script%20MT,cursive')] bg-contain bg-center bg-no-repeat opacity-60 mix-blend-multiply"></div>
-                      <p className="text-sm font-extrabold text-sky-950 uppercase mt-1">Vo Nguyen Tuan Kiet</p>
-                      <p className="text-[11px] font-medium text-sky-900/40 mt-1">Generated at {paymentDate.toLocaleTimeString('en-US')} - {paymentDate.toLocaleDateString('en-US')}</p>
+                  {/* 4. Polite Duolingo Thank-You Note & Teacher Signature */}
+                  <div className="bg-[#FFFDF4] rounded-2xl border-2 border-[#FFE484] border-b-4 p-3.5">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-[#FFC800] border-b-2 border-[#E5B400] text-white flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <Heart className="w-4 h-4 fill-white" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-black text-[#8A6500] leading-snug">
+                          Lời cảm ơn từ lớp học • Thank You Note
+                        </p>
+                        <p className="text-[11.5px] font-bold text-slate-600 leading-relaxed mt-0.5">
+                          Cảm ơn {pronoun} <span className="font-black text-slate-800">{receiptData.student.name}</span>{' '}
+                          đã hoàn thành học phí đúng hạn và luôn nỗ lực trong từng buổi học. Chúc {pronoun} luôn giữ
+                          vững tinh thần học tập thật vui và hiệu quả nhé!
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Bottom Signature & Verification Row */}
+                    <div className="mt-3 pt-2.5 border-t-2 border-dashed border-[#FFE484] flex items-end justify-between gap-3">
+                      <div>
+                        <div className="inline-flex items-center gap-1 text-[10px] font-black text-[#46A302] uppercase tracking-wider">
+                          <Sparkles className="w-3 h-3" />
+                          <span>Xác nhận bởi TutorFlow</span>
+                        </div>
+                        <p className="text-[10px] font-bold text-slate-400 mt-0.5">
+                          {paymentDate.toLocaleTimeString('vi-VN', {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}{' '}
+                          • {paymentDate.toLocaleDateString('vi-VN')}
+                        </p>
+                      </div>
+
+                      <div className="text-right">
+                        <div
+                          className="text-lg font-bold text-[#1899D6] leading-none pr-1 select-none"
+                          style={{ fontFamily: "'Dancing Script', cursive" }}
+                        >
+                          Tuan Kiet
+                        </div>
+                        <p className="text-[10px] font-black text-slate-700 uppercase tracking-wider mt-0.5">
+                          Vo Nguyen Tuan Kiet
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Sticky Action Footer */}
-            <div className="bg-white/80 backdrop-blur-xl  border-t border-sky-100 p-4 sm:px-8 sm:py-5 flex flex-col sm:flex-row gap-3 justify-end rounded-b-[32px] print:hidden">
-              <button
-                onClick={handlePrint}
-                className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-sky-200 text-sky-700 font-bold hover:bg-sky-50 transition-colors shadow-sm"
-              >
-                <Printer className="w-4 h-4" />
-                <span className="sm:hidden lg:inline">Print PDF</span>
-              </button>
-              
-              <button
-                onClick={handleShare}
-                className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-sky-200 text-sky-700 font-bold hover:bg-sky-50 transition-colors shadow-sm"
-              >
-                <Share2 className="w-4 h-4" />
-                <span className="sm:hidden lg:inline">Share</span>
-              </button>
+            {/* Tactile Duolingo Action Footer */}
+            <div className="bg-white border-t-2 border-slate-200 p-3 sm:px-5 sm:py-3.5 flex flex-wrap sm:flex-nowrap items-center gap-2 justify-between rounded-b-[30px] print:hidden">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <button
+                  onClick={handlePrint}
+                  disabled={isExporting}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white border-2 border-slate-200 border-b-4 text-slate-700 font-extrabold text-xs hover:bg-slate-50 active:border-b-2 active:translate-y-[2px] transition-all disabled:opacity-50"
+                >
+                  <Printer className="w-4 h-4 text-slate-500" />
+                  <span>In PDF</span>
+                </button>
+
+                <button
+                  onClick={handleCopyImage}
+                  disabled={isExporting}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white border-2 border-slate-200 border-b-4 text-slate-700 font-extrabold text-xs hover:bg-slate-50 active:border-b-2 active:translate-y-[2px] transition-all disabled:opacity-50"
+                >
+                  {isCopied ? (
+                    <Check className="w-4 h-4 text-[#58CC02]" />
+                  ) : (
+                    <Copy className="w-4 h-4 text-[#1CB0F6]" />
+                  )}
+                  <span>{isCopied ? 'Đã copy' : 'Copy ảnh'}</span>
+                </button>
+
+                <button
+                  onClick={handleShare}
+                  disabled={isExporting}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white border-2 border-slate-200 border-b-4 text-slate-700 font-extrabold text-xs hover:bg-slate-50 active:border-b-2 active:translate-y-[2px] transition-all disabled:opacity-50"
+                >
+                  <Share2 className="w-4 h-4 text-[#CE82FF]" />
+                  <span>Chia sẻ</span>
+                </button>
+              </div>
 
               <button
                 onClick={handleDownloadImage}
-                className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-bold hover:shadow-[0_8px_20px_rgba(14,165,233,0.3)] transition-all duration-300 hover:-translate-y-0.5 flex-1 sm:flex-none"
+                disabled={isExporting}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-[#58CC02] hover:bg-[#61E002] border-2 border-[#46A302] border-b-4 text-white font-black text-xs sm:text-sm uppercase tracking-wide active:border-b-2 active:translate-y-[2px] transition-all shadow-sm disabled:opacity-60"
               >
-                <Download className="w-4 h-4" />
-                Download Receipt
+                {isExporting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4 stroke-[2.75]" />
+                )}
+                <span>Tải ảnh Bill</span>
               </button>
             </div>
           </motion.div>
