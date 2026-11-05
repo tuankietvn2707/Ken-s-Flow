@@ -13,7 +13,7 @@ interface Props {
   tutorId?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v1.33.6';
+export const CURRENT_APP_VERSION = 'v1.33.8';
 
 const getNextAppVersion = (ver: string) => {
   const clean = ver.replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);
@@ -30,7 +30,7 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
   const [version, setVersion] = useState<string>(() => getNextAppVersion(currentVersion));
   const [title, setTitle] = useState<string>('Đã có bản cập nhật ứng dụng mới!');
   const [changelog, setChangelog] = useState<string>(
-    `- Làm mới giao diện Phiếu xác nhận thu học phí (Receipt Bill) theo phong cách Duolingo dễ thương, lịch sự và gọn gàng.\n- Bổ sung nút Copy ảnh nhanh và nâng cấp chất lượng xuất ảnh PNG/PDF biên lai sắc nét.\n- Khắc phục triệt để lỗi hiển thị mã QR trên ảnh xuất phiếu chuyển khoản.`
+    `- Nâng cấp màn hình Intro Loading theo phong cách Apple Keynote tinh tế, mượt mà 60fps và khắc phục triệt để hiện tượng giật chớp khi khởi động.\n- Đảm bảo 100% dữ liệu học viên, lớp học, bài tập và tài chính đồng bộ hoàn tất trước khi chuyển cảnh vào ứng dụng.\n- Làm mới giao diện Phiếu xác nhận thu học phí (Receipt Bill) theo phong cách Duolingo.`
   );
   const [isMandatory, setIsMandatory] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);

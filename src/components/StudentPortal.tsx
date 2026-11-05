@@ -3,6 +3,7 @@ interface Props { tutorId: string; studentId: string; }
 import { StudentNotificationBell } from "./student-portal/StudentNotificationBell";
 import { SparkleIcon } from './SparkleIcon';
 import { DefaultAvatar } from "./ui/DefaultAvatar";
+import { DataSyncSplash } from "./ui/DataSyncSplash";
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { db } from '../firebase';
 import { doc, getDoc, collection, getDocs, query, where, updateDoc, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy } from 'firebase/firestore';
@@ -141,10 +142,20 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
   // Lắng nghe toàn bộ ca học của gia sư để lọc ra các ca mà học viên này đã đặt
   const [tutorSlots, setTutorSlots] = useState<TimeSlot[]>([]);
+  const [syncSteps, setSyncSteps] = useState({
+    student: false,
+    payment: false,
+    classes: false,
+    booking: false,
+    notifications: false,
+  });
+  const [syncStatusText, setSyncStatusText] = useState<string>('Đang kết nối Cổng Học Viên...');
+
   useEffect(() => {
     if (!tutorId) return;
     const unsub = subscribeTimeSlotsByTutor(tutorId, (slots) => {
       setTutorSlots(slots);
+      setSyncSteps(prev => (prev.booking ? prev : { ...prev, booking: true }));
     });
     return () => unsub();
   }, [tutorId]);
@@ -225,7 +236,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     }, 400);
   };
   const [submittingPayment, setSubmittingPayment] = useState(false);
-  const [loading, setLoading] = useState<boolean>(() => !student);
+  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   type PortalTabType = 'home' | 'booking' | 'history' | 'homework' | 'payment' | 'profile';
@@ -941,9 +952,15 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   useEffect(() => {
     if (!tutorId || !studentId) return;
 
-    if (!student) {
-      setLoading(true);
-    }
+    setLoading(true);
+    setSyncSteps({
+      student: false,
+      payment: false,
+      classes: false,
+      booking: false,
+      notifications: false,
+    });
+    setSyncStatusText('Đang đồng bộ hồ sơ & dữ liệu học tập...');
 
     // 1. Listen to Student Profile
     const studentRef = doc(db, `users/${tutorId}/students`, studentId);
@@ -963,7 +980,8 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       const displayStudentName = data.lastName && data.firstName ? `${data.lastName} ${data.firstName}` : data.name;
       syncStudentPortalPwaState(tutorId, studentId, displayStudentName);
       
-      setLoading(false);
+      setSyncStatusText('Đã đồng bộ hồ sơ học viên...');
+      setSyncSteps(prev => (prev.student ? prev : { ...prev, student: true }));
     }, (err) => {
       console.error("Error watching student:", err);
       setError('Lỗi khi kết nối dữ liệu học viên.');
@@ -983,15 +1001,19 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       } else {
         setPaymentError('Payment settings document does not exist.');
       }
+      setSyncStatusText('Đã đồng bộ cấu hình học phí...');
+      setSyncSteps(prev => (prev.payment ? prev : { ...prev, payment: true }));
     }, (err) => {
       console.error("Error watching payment settings:", err);
       setPaymentError(`Lỗi tải cấu hình thanh toán. Chi tiết: ${err.message}`);
+      setSyncSteps(prev => (prev.payment ? prev : { ...prev, payment: true }));
     });
 
     // 3. Listen to Classes
     const classesRef = collection(db, `users/${tutorId}/classes`);
     const classesQuery = query(classesRef, where('studentId', '==', studentId));
     const unsubClasses = onSnapshot(classesQuery, async (snap) => {
+      setSyncStatusText('Đang đồng bộ lịch học & giải mã bài tập...');
       let classesData = snap.docs.map(doc => {
         const data = doc.data() as ClassSession;
         return {
@@ -1009,8 +1031,11 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       try {
         localStorage.setItem(`tutorflow_cache_classes_${studentId}`, JSON.stringify(classesData));
       } catch {}
+      setSyncStatusText('Đã đồng bộ 100% lịch học & bài tập!');
+      setSyncSteps(prev => (prev.classes ? prev : { ...prev, classes: true }));
     }, (err) => {
       console.error("Error watching classes:", err);
+      setSyncSteps(prev => (prev.classes ? prev : { ...prev, classes: true }));
     });
 
     // 4. Listen to pending payment notification
@@ -1036,8 +1061,10 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     const unsubStudentNotifications = onSnapshot(studentNotificationsRef, (snap) => {
       const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setNotifications(data);
+      setSyncSteps(prev => (prev.notifications ? prev : { ...prev, notifications: true }));
     }, (err) => {
       console.error("Error watching student notifications in portal:", err);
+      setSyncSteps(prev => (prev.notifications ? prev : { ...prev, notifications: true }));
     });
 
     return () => {
@@ -1049,11 +1076,34 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     };
   }, [tutorId, studentId]);
 
-  useEffect(() => {
-    // Dự phòng tối đa 2.5s để giải phóng màn hình loading nếu mạng chậm, hiển thị ngay giao diện sẵn có
-    const timer = setTimeout(() => {
+  const portalSyncProgress = useMemo(() => {
+    let p = 10;
+    if (syncSteps.student) p += 25;
+    if (syncSteps.booking) p += 15;
+    if (syncSteps.payment) p += 15;
+    if (syncSteps.notifications) p += 10;
+    if (syncSteps.classes) p += 25;
+    return Math.min(100, p);
+  }, [syncSteps]);
+
+  const handlePortalSplashComplete = useCallback(() => {
+    setTimeout(() => {
       setLoading(false);
-    }, 2500);
+    }, 260);
+  }, []);
+
+  useEffect(() => {
+    // Dự phòng tối đa 10s nếu kết nối mạng quá chậm hoặc ngoại tuyến
+    const timer = setTimeout(() => {
+      setSyncSteps({
+        student: true,
+        payment: true,
+        classes: true,
+        booking: true,
+        notifications: true,
+      });
+      setTimeout(() => setLoading(false), 250);
+    }, 10000);
     return () => clearTimeout(timer);
   }, []);
 
@@ -1150,9 +1200,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-sky-600"></div>
-      </div>
+      <DataSyncSplash
+        key="student-portal-splash"
+        progress={portalSyncProgress}
+        statusText={syncStatusText}
+        subtitle="Cổng Học Viên & Lộ Trình Học Tập"
+        mode="student"
+        onComplete={handlePortalSplashComplete}
+      />
     );
   }
 
@@ -1175,7 +1230,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   }
 
   if (student.role === 'client') {
-    return <ClientPortal tutorId={tutorId} studentId={studentId} />;
+    return <ClientPortal tutorId={tutorId} studentId={studentId} initialSynced={true} />;
   }
 
   const currentWeekStart = getWeekStart(new Date());
@@ -3072,12 +3127,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.33.6</span>
+          <span>Version v1.33.8</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.33.6" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.33.8" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

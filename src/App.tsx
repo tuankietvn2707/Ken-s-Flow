@@ -5,6 +5,7 @@ import { UserMenu } from "./components/layout/UserMenu";
 import Onboarding from "./components/Onboarding";
 import { TabButton, MobileTabButton } from "./components/ui/TabButton";
 import { DongSign } from "./components/ui/DongSign";
+import { DataSyncSplash } from "./components/ui/DataSyncSplash";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Student, StudentGroup, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip, parseDateSafe, compareClassesDescending } from './types';
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles, Volume2, VolumeX, CalendarCheck } from 'lucide-react';
@@ -171,13 +172,12 @@ export default function App() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [loadingAuth, setLoadingAuth] = useState(true);
-  // Nếu đã có cache từ phiên trước, không hiển thị splash chặn tương tác
-  const [showSplash, setShowSplash] = useState(!initialHasCache);
+  // Luôn hiển thị màn hình loading đồng bộ cho đến khi dữ liệu đạt 100%
+  const [showSplash, setShowSplash] = useState(true);
+  const [syncProgress, setSyncProgress] = useState<number>(12);
+  const [syncStatusText, setSyncStatusText] = useState<string>('Đang xác thực phiên đăng nhập...');
   const [fontLoaded, setFontLoaded] = useState(false);
 
-  const [minTimeElapsed, setMinTimeElapsed] = useState(false);
-
-  const minTimerRef = useRef<any>(null);
   const maxTimerRef = useRef<any>(null);
 
   useEffect(() => {
@@ -191,7 +191,6 @@ export default function App() {
   useEffect(() => {
     let timer: any = null;
     if (document.fonts && document.fonts.ready) {
-      // Đặt timeout 200ms tối đa để tránh font từ Google Fonts làm treo giao diện
       timer = setTimeout(() => setFontLoaded(true), 200);
       document.fonts.ready
         .then(() => {
@@ -211,27 +210,20 @@ export default function App() {
   }, []);
   
   useEffect(() => {
-    // Tối ưu hóa: Thời gian tối thiểu splash cực nhanh 100ms
-    minTimerRef.current = setTimeout(() => {
-      setMinTimeElapsed(true);
-    }, 100);
-
-    // Thời gian tối đa giải phóng splash (500ms thay vì 1200ms)
+    // Dự phòng an toàn tối đa 15 giây nếu mất mạng hoàn toàn để không bị kẹt vĩnh viễn
     maxTimerRef.current = setTimeout(() => {
-      setShowSplash(false);
-    }, 500);
+      setSyncProgress(100);
+      setSyncStatusText('Đã tải dữ liệu ngoại tuyến (Offline Mode)');
+      setTimeout(() => {
+        setLoadingData(false);
+        setShowSplash(false);
+      }, 250);
+    }, 15000);
 
     return () => {
-      if (minTimerRef.current) clearTimeout(minTimerRef.current);
       if (maxTimerRef.current) clearTimeout(maxTimerRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    if (fontLoaded && !loadingAuth && minTimeElapsed) {
-      setShowSplash(false);
-    }
-  }, [fontLoaded, loadingAuth, minTimeElapsed]);
   
   const [students, setStudents] = useState<Student[]>(() => initialUid ? readFastCache<Student[]>(FAST_CACHE_KEYS.students(initialUid), []) : []);
   const [classes, setClasses] = useState<ClassSession[]>(() => initialUid ? readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(initialUid), []) : []);
@@ -536,6 +528,9 @@ export default function App() {
     const authTimeout = setTimeout(() => {
       console.warn("Firebase Auth listener timed out. Forcing loadingAuth to false.");
       setLoadingAuth(false);
+      if (!auth.currentUser) {
+        setSyncProgress(100);
+      }
     }, 6000);
 
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -543,7 +538,10 @@ export default function App() {
       setUser(currentUser);
       if (!currentUser) {
         setCachedAccessToken(null);
+        setSyncProgress(100);
+        setLoadingAuth(false);
       } else {
+        setSyncProgress(28);
         try {
           localStorage.setItem(FAST_CACHE_KEYS.lastUid, currentUser.uid);
           localStorage.setItem('tf_last_active_mode', 'tutor');
@@ -560,12 +558,13 @@ export default function App() {
         if (localStorage.getItem(`tutorflow_onboarded_${currentUser.uid}`) === 'true') {
           setShowOnboarding(false);
         }
+        setLoadingAuth(false);
       }
-      setLoadingAuth(false);
     }, (error) => {
       clearTimeout(authTimeout);
       console.error("Auth state change error:", error);
       setLoadingAuth(false);
+      setSyncProgress(100);
     });
     return () => {
       clearTimeout(authTimeout);
@@ -575,7 +574,10 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
-      // Nếu bộ nhớ hiện tại chưa có dữ liệu của user này, hydrate tức thì từ fast cache
+      setShowSplash(true);
+      setLoadingData(true);
+      setSyncProgress(35);
+      // Khởi tạo trước bộ nhớ đệm (nhưng vẫn giữ màn hình chờ tới khi fetchData đồng bộ xong 100% từ Firestore)
       const cachedS = readFastCache<Student[]>(FAST_CACHE_KEYS.students(user.uid), []);
       const cachedC = readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(user.uid), []);
       if (cachedS.length > 0 || cachedC.length > 0) {
@@ -591,8 +593,6 @@ export default function App() {
         if (p.displayName) setDisplayName(p.displayName);
         setShowOnboarding(false);
         try { localStorage.setItem(`tutorflow_onboarded_${user.uid}`, 'true'); } catch (e) {}
-        setLoadingData(false);
-        setShowSplash(false);
       }
       fetchData(user.uid);
     } else {
@@ -997,21 +997,18 @@ export default function App() {
         if (cachedSettings && cachedSettings.exists()) {
           setInitialBalance(cachedSettings.data().initialBalance || { cash: 0, banking: 0 });
         }
-        // Cache hydrated! Let user interact with the dashboard immediately without skeleton
-        setLoadingData(false);
         hasLoadedFromCache = true;
-        setShowSplash(false);
       }
     } catch (cacheErr) {
       console.log('Cache hydration skipped:', cacheErr);
     }
 
-    if (!hasLoadedFromCache && students.length === 0 && classes.length === 0) {
-      setLoadingData(true);
-    }
+    setLoadingData(true);
 
     try {
       console.log('Fetching data for user:', uid);
+      setSyncProgress(60);
+
       const [studentsSnap, classesSnap, groupsSnap, transactionsSnap, historySnap, goalsSnap, salarySlipsSnap, settingsSnap, profileSnap] = await Promise.all([
         safeGetDocs(collection(db, `users/${uid}/students`)),
         safeGetDocs(collection(db, `users/${uid}/classes`)),
@@ -1024,7 +1021,8 @@ export default function App() {
         safeGetDoc(doc(db, `users/${uid}/profile/info`))
       ]);
       console.log('Successfully fetched all data snaps');
-      
+      setSyncProgress(86);
+
       const studentsData = studentsSnap.docs.map(doc => doc.data() as Student);
       let classesData = classesSnap.docs.map(doc => doc.data() as ClassSession);
       const groupsData = groupsSnap.docs.map(doc => {
@@ -1312,8 +1310,9 @@ export default function App() {
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
+      if (maxTimerRef.current) clearTimeout(maxTimerRef.current);
       setLoadingData(false);
-      setShowSplash(false);
+      setSyncProgress(100);
     }
   };
 
@@ -2095,34 +2094,12 @@ export default function App() {
     };
   }, []);
 
-  if (loadingAuth) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-sky-600"></div>
-      </div>
-    );
-  }
+  const handleSplashComplete = useCallback(() => {
+    setTimeout(() => {
+      setShowSplash(false);
+    }, 260);
+  }, []);
 
-  if (!user) {
-    if (isLoggingIn) {
-      return <Login onBackToHome={() => setIsLoggingIn(false)} />;
-    }
-    return (
-      <React.Suspense fallback={
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-          <div className="w-10 h-10 border-2 border-sky-500 border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      }>
-        <LandingPage onStartLogin={() => setIsLoggingIn(true)} />
-      </React.Suspense>
-    );
-  }
-
-  if (showOnboarding) {
-    return <Onboarding onSave={handleSaveProfile} />;
-  }
-
-  
   const now = new Date();
   const cutoffDate = new Date(now.getFullYear(), now.getMonth() - 3, 1);
   const activeClasses = classes.filter(c => parseDateSafe(c.date) >= cutoffDate);
@@ -2131,96 +2108,28 @@ export default function App() {
   return (
     <>
       <AnimatePresence>
-        {showSplash && (
-          <motion.div 
-            initial={{ opacity: 1 }}
-            exit={{ opacity: 0, filter: 'blur(10px)', scale: 1.05 }}
-            transition={{ duration: 0.6, ease: [0.25, 0.46, 0.45, 0.94] }}
-            className="fixed inset-0 min-h-screen flex items-center justify-center bg-slate-50 z-[9999] overflow-hidden"
-          >
-            {/* Animated Background */}
-            <div className="absolute top-0 -left-4 w-96 h-96 bg-sky-300 rounded-full mix-blend-multiply filter blur-[80px] opacity-40 animate-blob pointer-events-none"></div>
-            <div className="absolute top-0 -right-4 w-96 h-96 bg-purple-300 rounded-full mix-blend-multiply filter blur-[80px] opacity-40 animate-blob animation-delay-2000 pointer-events-none"></div>
-            <div className="absolute -bottom-8 left-20 w-96 h-96 bg-emerald-300 rounded-full mix-blend-multiply filter blur-[80px] opacity-40 animate-blob animation-delay-4000 pointer-events-none"></div>
-
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94] }}
-              className="flex flex-col items-center justify-center relative z-10"
-            >
-              <div className="relative mb-6">
-                <motion.div
-                  animate={{ 
-                    rotate: [0, 4, -4, 0],
-                    scale: [1, 1.04, 1]
-                  }}
-                  transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                  className="relative z-10"
-                >
-                  <img 
-                    src="/icon.svg" 
-                    alt="TutorFlow Logo" 
-                    className="w-20 h-20 rounded-[22px] shadow-2xl shadow-indigo-500/25 ring-4 ring-white/80" 
-                  />
-                </motion.div>
-                <div className="absolute inset-0 bg-sky-400 blur-xl opacity-40 -z-10 rounded-full"></div>
-              </div>
-              
-              <div className="h-28 flex items-center justify-center mb-0 overflow-visible relative">
-                <div className="relative text-7xl sm:text-[90px] font-['Dancing_Script'] font-bold select-none leading-relaxed py-2 pr-4 pl-2">
-                  {/* Invisible placeholder to establish fixed layout boundaries so nothing jumps */}
-                  <span className="opacity-0">TutorFlow</span>
-                  
-                  {/* Fluid slanted wipe effect to trace the cursive letters perfectly */}
-                  <motion.div
-                    initial={{ clipPath: "polygon(0 0, 0% 0, -10% 100%, 0 100%)" }}
-                    animate={{ 
-                      clipPath: [
-                        "polygon(0 0, 0% 0, -10% 100%, 0 100%)",
-                        "polygon(0 0, 20% 0, 10% 100%, 0 100%)",
-                        "polygon(0 0, 32% 0, 22% 100%, 0 100%)",
-                        "polygon(0 0, 40% 0, 30% 100%, 0 100%)",
-                        "polygon(0 0, 50% 0, 40% 100%, 0 100%)",
-                        "polygon(0 0, 60% 0, 50% 100%, 0 100%)",
-                        "polygon(0 0, 75% 0, 65% 100%, 0 100%)",
-                        "polygon(0 0, 82% 0, 72% 100%, 0 100%)",
-                        "polygon(0 0, 90% 0, 80% 100%, 0 100%)",
-                        "polygon(0 0, 120% 0, 110% 100%, 0 100%)",
-                      ]
-                    }}
-                    transition={{ 
-                      duration: 3.5, 
-                      times: [0, 0.15, 0.25, 0.33, 0.45, 0.55, 0.73, 0.81, 0.91, 1],
-                      ease: "linear", 
-                      delay: 0.5 
-                    }}
-                    className="absolute inset-0 bg-clip-text text-transparent bg-gradient-to-r from-sky-500 to-indigo-500 py-2 pr-4 pl-2 whitespace-nowrap"
-                  >
-                    TutorFlow
-                  </motion.div>
-                </div>
-              </div>
-              
-              <motion.p 
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 1.5, duration: 0.8 }}
-                className="text-slate-500 font-medium tracking-wide uppercase text-sm mb-10"
-              >
-                Finance & Student Manager
-              </motion.p>
-              
-              <motion.div 
-                initial={{ width: 0 }}
-                animate={{ width: 200 }}
-                transition={{ delay: 1.8, duration: 2.5, ease: "easeInOut" }}
-                className="h-1 bg-gradient-to-r from-sky-400 to-indigo-400 rounded-full"
-              />
-            </motion.div>
-          </motion.div>
+        {(loadingAuth || showSplash) && (
+          <DataSyncSplash
+            key="apple-keynote-splash"
+            progress={syncProgress}
+            statusText={syncStatusText}
+            mode="tutor"
+            onComplete={handleSplashComplete}
+          />
         )}
       </AnimatePresence>
+
+      {!loadingAuth && !user ? (
+        isLoggingIn ? (
+          <Login onBackToHome={() => setIsLoggingIn(false)} />
+        ) : (
+          <React.Suspense fallback={<div className="min-h-screen bg-[#FBFBFD]" />}>
+            <LandingPage onStartLogin={() => setIsLoggingIn(true)} />
+          </React.Suspense>
+        )
+      ) : !loadingAuth && showOnboarding && !showSplash ? (
+        <Onboarding onSave={handleSaveProfile} />
+      ) : (
 
       <div className={`min-h-screen text-slate-900 font-sans relative ${
         themeSettings.activeThemeId === 'national-day' 
@@ -2675,7 +2584,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>Version v1.33.6</span>
+            <span>Version v1.33.8</span>
           </div>
         </footer>
       </main>
@@ -2763,6 +2672,7 @@ export default function App() {
 
       {/* Embedded High-end cursor track light */}
     </div>
+      )}
     </>
   );
 }

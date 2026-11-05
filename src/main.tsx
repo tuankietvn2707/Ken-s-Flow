@@ -3,24 +3,13 @@ import {createRoot} from 'react-dom/client';
 import './index.css';
 import ErrorBoundary from './components/ErrorBoundary';
 
-const App = lazy(() => import('./App.tsx'));
-const StudentPortal = lazy(() => import('./components/StudentPortal'));
+import App from './App.tsx';
+import StudentPortal from './components/StudentPortal';
 const PrivacyPolicy = lazy(() => import('./components/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./components/TermsOfService'));
 
 function InitialLoader() {
-  return (
-    <div className="fixed inset-0 min-h-screen flex items-center justify-center bg-slate-50 z-50">
-      <div className="flex flex-col items-center gap-3">
-        <div className="w-12 h-12 rounded-2xl bg-white shadow-md border border-slate-100 flex items-center justify-center animate-pulse">
-          <img src="/icon.svg" alt="TutorFlow" className="w-8 h-8" />
-        </div>
-        <div className="w-24 h-1 bg-slate-200 rounded-full overflow-hidden">
-          <div className="w-full h-full bg-sky-500 rounded-full animate-indeterminate"></div>
-        </div>
-      </div>
-    </div>
-  );
+  return <div className="fixed inset-0 min-h-screen bg-[#FBFBFD] z-50" />;
 }
 
 import { getSavedStudentPortalSession, syncStudentPortalPwaState } from './utils/studentPortalPwa';

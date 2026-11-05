@@ -1,6 +1,7 @@
-interface Props { tutorId: string; studentId: string; }
+interface Props { tutorId: string; studentId: string; initialSynced?: boolean; }
 import { ClientNotificationBell } from "./student-portal/ClientNotificationBell";
 import { DefaultAvatar } from "./ui/DefaultAvatar";
+import { DataSyncSplash } from "./ui/DataSyncSplash";
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { db } from '../firebase';
 import { useSystemNotifications } from '../hooks/useSystemNotifications';
@@ -20,7 +21,7 @@ import { downloadBase64File, resolveChunkedQuizzes } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
 import { syncStudentPortalPwaState, prepareStudentPortalUrlForHomeScreenPin } from '../utils/studentPortalPwa';
 
-export default function ClientPortal({ tutorId, studentId }: Props) {
+export default function ClientPortal({ tutorId, studentId, initialSynced = false }: Props) {
   const [student, setStudent] = useState<Student | null>(() => {
     try {
       const cached = localStorage.getItem(`tutorflow_cache_client_student_${studentId}`);
@@ -109,7 +110,13 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
 
   const [pendingNotification, setPendingNotification] = useState<any>(null);
   const [submittingPayment, setSubmittingPayment] = useState(false);
-  const [loading, setLoading] = useState<boolean>(() => !student);
+  const [loading, setLoading] = useState<boolean>(() => !initialSynced);
+  const [syncSteps, setSyncSteps] = useState({
+    student: initialSynced,
+    payment: initialSynced,
+    classes: initialSynced,
+  });
+  const [syncStatusText, setSyncStatusText] = useState<string>('Đang đồng bộ dữ liệu đối tác...');
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   type ClientTabType = 'history' | 'payment';
@@ -318,7 +325,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
   useEffect(() => {
     if (!tutorId || !studentId) return;
 
-    if (!student) {
+    if (!initialSynced) {
       setLoading(true);
     }
 
@@ -338,7 +345,8 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
       
       syncStudentPortalPwaState(tutorId, studentId, data.name);
       
-      setLoading(false);
+      setSyncStatusText('Đã đồng bộ thông tin đối tác...');
+      setSyncSteps(prev => (prev.student ? prev : { ...prev, student: true }));
     }, (err) => {
       console.error("Error watching student:", err);
       setError('Lỗi khi kết nối dữ liệu khách hàng.');
@@ -358,15 +366,19 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
       } else {
         setPaymentError('Cấu hình thanh toán chưa được cài đặt.');
       }
+      setSyncStatusText('Đã đồng bộ cấu hình thanh toán...');
+      setSyncSteps(prev => (prev.payment ? prev : { ...prev, payment: true }));
     }, (err) => {
       console.error("Error watching payment settings:", err);
       setPaymentError(`Lỗi tải cấu hình thanh toán. Chi tiết: ${err.message}`);
+      setSyncSteps(prev => (prev.payment ? prev : { ...prev, payment: true }));
     });
 
     // 3. Listen to Classes
     const classesRef = collection(db, `users/${tutorId}/classes`);
     const classesQuery = query(classesRef, where('studentId', '==', studentId));
     const unsubClasses = onSnapshot(classesQuery, async (snap) => {
+      setSyncStatusText('Đang đồng bộ danh sách dịch vụ & tài liệu...');
       let classesData = snap.docs.map(doc => {
         const data = doc.data() as ClassSession;
         return {
@@ -384,8 +396,11 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
       try {
         localStorage.setItem(`tutorflow_cache_client_classes_${studentId}`, JSON.stringify(classesData));
       } catch {}
+      setSyncStatusText('Đồng bộ dữ liệu hoàn tất 100%!');
+      setSyncSteps(prev => (prev.classes ? prev : { ...prev, classes: true }));
     }, (err) => {
       console.error("Error watching classes:", err);
+      setSyncSteps(prev => (prev.classes ? prev : { ...prev, classes: true }));
     });
 
     // 4. Listen to pending payment notification
@@ -422,21 +437,38 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
       unsubPending();
       unsubStudentNotifications();
     };
-  }, [tutorId, studentId]);
+  }, [tutorId, studentId, initialSynced]);
+
+  const clientSyncProgress = useMemo(() => {
+    let p = 10;
+    if (syncSteps.student) p += 30;
+    if (syncSteps.payment) p += 25;
+    if (syncSteps.classes) p += 35;
+    return Math.min(100, p);
+  }, [syncSteps]);
+
+  const handleClientSplashComplete = useCallback(() => {
+    setTimeout(() => setLoading(false), 260);
+  }, []);
 
   useEffect(() => {
-    // Dự phòng tối đa 2.5s để giải phóng màn hình loading nếu mạng chậm, hiển thị ngay giao diện sẵn có
     const timer = setTimeout(() => {
-      setLoading(false);
-    }, 2500);
+      setSyncSteps({ student: true, payment: true, classes: true });
+      setTimeout(() => setLoading(false), 250);
+    }, 10000);
     return () => clearTimeout(timer);
   }, []);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-sky-500"></div>
-      </div>
+      <DataSyncSplash
+        key="client-portal-splash"
+        progress={clientSyncProgress}
+        statusText={syncStatusText}
+        subtitle="Cổng Đối Tác & Dịch Vụ Học Thuật"
+        mode="client"
+        onComplete={handleClientSplashComplete}
+      />
     );
   }
 
@@ -1825,7 +1857,7 @@ export default function ClientPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.33.6</span>
+          <span>Version v1.33.8</span>
         </div>
       </footer>
 
