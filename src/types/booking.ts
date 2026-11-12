@@ -17,6 +17,9 @@ export interface TimeSlot {
   createdAt: number; // timestamp
   bookedAt?: number; // timestamp when booked
   notes?: string; // Ghi chú thêm nếu có (ví dụ: nội dung ôn tập)
+  weekStartDateStr?: string; // Thứ Hai của tuần chứa ca học (YYYY-MM-DD)
+  bookingOpensAtMs?: number; // Mốc UTC ms chính xác mở cổng (20:00 Thứ 7 tuần trước theo giờ VN)
+  bookingClosesAtMs?: number; // Mốc UTC ms chính xác đóng cổng (19:30 Thứ 7 tuần đó theo giờ VN)
 }
 
 export type CreateTimeSlotDTO = Omit<TimeSlot, 'id' | 'createdAt' | 'status' | 'bookedBy' | 'studentName'>;

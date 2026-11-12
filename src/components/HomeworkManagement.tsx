@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { downloadBase64File, safeAtob, formatFileSize, calculateQuizSize } from '../lib/utils';
 import { downloadUnifiedFile } from '../lib/fileReader';
 import { Button } from './ui/Button';
+import { Modal } from './ui/Modal';
 import { NumberTicker } from './ui/NumberTicker';
 import RichTextEditor from './ui/RichTextEditor';
 import { auth, db, storage } from '../firebase';
@@ -710,10 +711,16 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     }
   };
 
-  const handleReturnSubmission = async (cls: ClassSession) => {
-    if (!window.confirm("Bạn có chắc chắn muốn trả lại bài làm để học sinh làm lại? Học sinh sẽ có thể tiếp tục làm và sửa lại bài.")) {
-      return;
-    }
+  const [returnConfirmClass, setReturnConfirmClass] = useState<ClassSession | null>(null);
+
+  const handleReturnSubmission = (cls: ClassSession) => {
+    setReturnConfirmClass(cls);
+  };
+
+  const confirmReturnSubmission = async () => {
+    if (!returnConfirmClass) return;
+    const cls = returnConfirmClass;
+    setReturnConfirmClass(null);
     setSubmitting(true);
     try {
       const updatedClass: ClassSession = { ...cls };
@@ -3397,6 +3404,32 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
           setShowAssignModal(true);
         }}
       />
+
+      {/* Return Submission Confirmation Modal (ISS-13) */}
+      <Modal
+        isOpen={Boolean(returnConfirmClass)}
+        onClose={() => setReturnConfirmClass(null)}
+        title="Xác nhận trả lại bài làm"
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Bạn có chắc chắn muốn trả lại bài làm để học viên làm lại? Học viên sẽ có thể tiếp tục chỉnh sửa và nộp lại bài tập này.
+          </p>
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+            <Button type="button" variant="outline" onClick={() => setReturnConfirmClass(null)}>
+              Hủy
+            </Button>
+            <Button
+              type="button"
+              onClick={confirmReturnSubmission}
+              className="bg-amber-500 hover:bg-amber-600 text-white font-bold"
+            >
+              Trả lại bài làm
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

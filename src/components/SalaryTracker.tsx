@@ -41,6 +41,7 @@ const SalaryTracker: React.FC<SalaryTrackerProps> = ({ salarySlips, addSalarySli
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSlip, setEditingSlip] = useState<SalarySlip | null>(null);
+  const [slipToDelete, setSlipToDelete] = useState<SalarySlip | null>(null);
 
   // Form State
   const [month, setMonth] = useState(() => {
@@ -455,13 +456,21 @@ const SalaryTracker: React.FC<SalaryTrackerProps> = ({ salarySlips, addSalarySli
                           </p>
                         </div>
                         
-                        <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button onClick={() => openEditModal(slip)} className="p-2 bg-slate-50 text-slate-600 rounded-xl hover:bg-sky-50 hover:text-sky-600 transition-colors shadow-sm border border-slate-100">
+                        <div className="flex items-center gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(slip)}
+                            aria-label={`Chỉnh sửa phiếu lương tháng ${slip.month}`}
+                            className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center bg-slate-50 text-slate-600 rounded-xl hover:bg-sky-50 hover:text-sky-600 transition-colors shadow-sm border border-slate-100 cursor-pointer"
+                          >
                             <Pencil className="w-4 h-4" />
                           </button>
-                          <button onClick={() => {
-                            if (window.confirm('Are you sure you want to delete this slip?')) deleteSalarySlip(slip.id);
-                          }} className="p-2 bg-slate-50 text-slate-600 rounded-xl hover:bg-rose-50 hover:text-rose-600 transition-colors shadow-sm border border-slate-100">
+                          <button
+                            type="button"
+                            onClick={() => setSlipToDelete(slip)}
+                            aria-label={`Xóa phiếu lương tháng ${slip.month}`}
+                            className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center bg-slate-50 text-slate-600 rounded-xl hover:bg-rose-50 hover:text-rose-600 transition-colors shadow-sm border border-slate-100 cursor-pointer"
+                          >
                             <Trash className="w-4 h-4" />
                           </button>
                         </div>
@@ -667,6 +676,37 @@ const SalaryTracker: React.FC<SalaryTrackerProps> = ({ salarySlips, addSalarySli
             <Button type="submit" className={`px-8 font-black ${isNationalDayActive ? 'bg-[#da251d] hover:bg-[#b01e18] text-[#ffff00] border-2 border-[#b01e18] shadow-lg shadow-red-500/30' : 'bg-sky-600 hover:bg-sky-700 shadow-lg shadow-sky-500/30 text-white'}`}>Save Slip</Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(slipToDelete)}
+        onClose={() => setSlipToDelete(null)}
+        title="Xác nhận xóa phiếu lương"
+        maxWidth="md"
+      >
+        <div className="space-y-5">
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Bạn có chắc chắn muốn xóa phiếu lương tháng{' '}
+            <span className="font-bold text-slate-800">{slipToDelete?.month}</span>? Hành động này không thể hoàn tác.
+          </p>
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+            <Button type="button" variant="outline" onClick={() => setSlipToDelete(null)}>
+              Hủy bỏ
+            </Button>
+            <Button
+              type="button"
+              className="bg-rose-600 hover:bg-rose-700 text-white font-bold"
+              onClick={() => {
+                if (slipToDelete) {
+                  deleteSalarySlip(slipToDelete.id);
+                  setSlipToDelete(null);
+                }
+              }}
+            >
+              Xóa phiếu lương
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

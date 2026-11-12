@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { QuizQuestion } from '../../../types';
 import { soundEffects } from '../../../utils/soundEffects';
+import { getClozeBlankCount, ProtectedQuizQuestion } from '../../../utils/quizSecurityUtils';
 
 interface Props {
   question: QuizQuestion;
@@ -24,6 +25,8 @@ export const ClozeQuestion: React.FC<Props> = ({
     }
   };
 
+  const blankCount = getClozeBlankCount(question as ProtectedQuizQuestion);
+
   return (
     <div className="space-y-8">
       <div className="text-lg md:text-2xl font-extrabold text-slate-700 leading-loose md:leading-loose whitespace-pre-wrap bg-white border-2 border-slate-100 p-8 md:p-10 rounded-[32px] shadow-sm">
@@ -35,11 +38,10 @@ export const ClozeQuestion: React.FC<Props> = ({
             answersObj = JSON.parse(String(value || '{}'));
           } catch (e) {}
 
-          const correctAnswers = question.clozeAnswers || [];
           let activeIdx = selectedBlankIndex;
           
           if (activeIdx === null) {
-            for (let i = 0; i < correctAnswers.length; i++) {
+            for (let i = 0; i < blankCount; i++) {
               if (!answersObj[i]) {
                 activeIdx = i;
                 break;
@@ -121,12 +123,11 @@ export const ClozeQuestion: React.FC<Props> = ({
                     onClick={() => {
                       if (isUsed) return;
                       playSynthSound('click');
-                      const correctAnswers = question.clozeAnswers || [];
                       let blankToFill: number | null = selectedBlankIndex;
                       
                       if (blankToFill === null || answersObj[blankToFill]) {
                         let found = null;
-                        for (let i = 0; i < correctAnswers.length; i++) {
+                        for (let i = 0; i < blankCount; i++) {
                           if (!answersObj[i]) {
                             found = i;
                             break;
@@ -143,7 +144,7 @@ export const ClozeQuestion: React.FC<Props> = ({
                       onChange(JSON.stringify(newObj));
 
                       let nextEmptyIdx: number | null = null;
-                      for (let i = 0; i < correctAnswers.length; i++) {
+                      for (let i = 0; i < blankCount; i++) {
                         if (!newObj[i]) {
                           nextEmptyIdx = i;
                           break;
