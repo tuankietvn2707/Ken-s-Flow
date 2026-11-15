@@ -12,6 +12,8 @@ import {
   RefreshCw 
 } from 'lucide-react';
 import { Student, ClassSession, CustomBillData, formatVND } from '../types';
+import { toPng } from 'html-to-image';
+import html2canvas from 'html2canvas';
 import { toast } from 'sonner';
 import { soundEffects } from '../utils/soundEffects';
 

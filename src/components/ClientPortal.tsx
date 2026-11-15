@@ -20,7 +20,6 @@ import { WaterDropletToastContainer, triggerSuccessToast } from './ui/WaterDropl
 import { downloadBase64File, resolveChunkedQuizzes } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
 import { syncStudentPortalPwaState, prepareStudentPortalUrlForHomeScreenPin } from '../utils/studentPortalPwa';
-import { ensurePortalAccessSession } from '../utils/portalAuthSession';
 
 export default function ClientPortal({ tutorId, studentId, initialSynced = false }: Props) {
   const [student, setStudent] = useState<Student | null>(() => {
@@ -330,8 +329,6 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
       setLoading(true);
     }
 
-    ensurePortalAccessSession(tutorId, studentId).catch(() => {});
-
     // 1. Listen to Student Profile
     const studentRef = doc(db, `users/${tutorId}/students`, studentId);
     const unsubStudent = onSnapshot(studentRef, (snap) => {
@@ -496,9 +493,9 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
   const studentFullName = student.lastName && student.firstName ? `${student.lastName} ${student.firstName}` : (student.name || '');
 
   const sortedClasses = [...classes].filter(c => !c.isSupplementary).sort(compareClassesDescending);
-  const unpaidClassesCount = classes.filter(c => !c.isPaid && !c.isSupplementary).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
+  const unpaidClassesCount = classes.filter(c => !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
   
-  const unpaidTotal = classes.filter(c => !c.isPaid && !c.isSupplementary).reduce((sum, c) => {
+  const unpaidTotal = classes.filter(c => !c.isPaid).reduce((sum, c) => {
     if (c.type === 'exam_solve') {
       return sum + (Number(c.examPrice) || 0);
     }
@@ -569,7 +566,7 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
     
     setSubmittingPayment(true);
     try {
-      const unpaidClasses = classes.filter(c => !c.isPaid && !c.isSupplementary);
+      const unpaidClasses = classes.filter(c => !c.isPaid);
       const classIds = unpaidClasses.map(c => c.id);
 
       const notificationData = {
@@ -1860,7 +1857,7 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.34.1</span>
+          <span>Version v1.33.8</span>
         </div>
       </footer>
 

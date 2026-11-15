@@ -1,400 +1,125 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // ===============================================================
-    // Helper Functions
-    // ===============================================================
-
-    function isSignedIn() {
-      return request.auth != null;
+    
+    // Global safety net (default deny)
+    match /{document=**} {
+      allow read, write: if false;
     }
 
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+    // System-wide update notifications & configurations
+    match /system/{document=**} {
+      allow read, write: if true;
     }
 
-    // Kiểm tra phiên truy cập Student Portal / Client Portal hợp lệ
-    // Đảm bảo MỖI bản ghi học viên / lớp học đều được kiểm tra quyền sở hữu theo đúng (tutorId, studentId)
-    // Tuyệt đối không cấp quyền đọc công khai cho tài liệu chứa thông tin cá nhân nhạy cảm.
-    function isAuthorizedPortalSession(userId, targetStudentId) {
-      return isSignedIn()
-        && targetStudentId is string
-        && targetStudentId.size() > 0
-        && exists(/databases/$(database)/documents/portal_sessions/$(request.auth.uid))
-        && get(/databases/$(database)/documents/portal_sessions/$(request.auth.uid)).data.tutorId == userId
-        && get(/databases/$(database)/documents/portal_sessions/$(request.auth.uid)).data.studentId == targetStudentId;
-    }
-
-    // Các trường học viên được phép tự cập nhật trên hồ sơ cá nhân trong Student Portal
-    function allowedStudentSelfUpdateKeys() {
-      return [
-        'avatar',
-        'xp',
-        'gems',
-        'streak',
-        'streakFreezes',
-        'lastStudyDate',
-        'claimedQuests',
-        'unlockedAccessories',
-        'activeAccessory',
-        'selectedMascot',
-        'inventory',
-        'studyHistory',
-        'achievements',
-        'ownedFrames',
-        'equippedFrame',
-        'ownedTitles',
-        'equippedTitle',
-        'ownedThemes',
-        'equippedTheme',
-        'ownedPets',
-        'equippedPet',
-        'petExp',
-        'petLastFed',
-        'vocabMastery',
-        'mistakeBank',
-        'syncedEvents'
-      ];
-    }
-
-    function isValidStudentSelfUpdate(studentId) {
-      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
-      let currentXp = ('xp' in resource.data && resource.data.xp is number) ? resource.data.xp : 0;
-      let currentGems = ('gems' in resource.data && resource.data.gems is number) ? resource.data.gems : 0;
-      let currentStreak = ('streak' in resource.data && resource.data.streak is number) ? resource.data.streak : 0;
-
-      // Bảo vệ tuyệt đối: Học viên chỉ được sửa các trường gamification/profile của chính mình;
-      // KHÔNG BAO GIỜ được sửa id, name, phone, fee, role, status hoặc các trường quản trị.
-      return request.resource.data.id == studentId
-        && request.resource.data.id == resource.data.id
-        && request.resource.data.name == resource.data.name
-        && request.resource.data.phone == resource.data.phone
-        && request.resource.data.fee == resource.data.fee
-        && (!('role' in request.resource.data) || ('role' in resource.data && request.resource.data.role == resource.data.role))
-        && (!('status' in request.resource.data) || ('status' in resource.data && request.resource.data.status == resource.data.status))
-        && changedKeys.hasOnly(allowedStudentSelfUpdateKeys())
-        && (!('xp' in request.resource.data) || (
-          request.resource.data.xp is number
-          && request.resource.data.xp >= 0
-          && request.resource.data.xp <= currentXp + 500
-        ))
-        && (!('gems' in request.resource.data) || (
-          request.resource.data.gems is number
-          && request.resource.data.gems >= 0
-          && request.resource.data.gems <= currentGems + 300
-        ))
-        && (!('streak' in request.resource.data) || (
-          request.resource.data.streak is number
-          && request.resource.data.streak >= 0
-          && request.resource.data.streak <= currentStreak + 2
-        ));
-    }
-
-    // Các trường học viên được phép cập nhật khi nộp bài tập / Quiz trên buổi học của chính mình
-    // TUYỆT ĐỐI KHÔNG có 'teacherFeedback', 'isPaid', 'fee', 'status', 'studentId', 'homeworkQuiz'
-    function allowedClassUpdateKeys() {
-      return [
-        'studentSubmission',
-        'studentQuizSubmission',
-        'updatedAt'
-      ];
-    }
-
-    function isValidQuizSubmissionTransition() {
-      // Nếu không thay đổi studentQuizSubmission thì hợp lệ
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['studentQuizSubmission'])
-        || (
-          // Nếu bản ghi cũ ĐÃ nộp chính thức (isDraft == false), học viên KHÔNG được tự ý ghi đè điểm số đã xác nhận!
-          (
-            !('studentQuizSubmission' in resource.data)
-            || resource.data.studentQuizSubmission == null
-            || ('isDraft' in resource.data.studentQuizSubmission && resource.data.studentQuizSubmission.isDraft == true)
-          )
-          && (
-            request.resource.data.studentQuizSubmission == null
-            || (
-              request.resource.data.studentQuizSubmission is map
-              && (
-                // Trường hợp 1: Lưu nháp (isDraft == true)
-                ('isDraft' in request.resource.data.studentQuizSubmission && request.resource.data.studentQuizSubmission.isDraft == true)
-                ||
-                // Trường hợp 2: Nộp bài chính thức (isDraft == false) -> bắt buộc có chữ ký chấm điểm từ Backend Server
-                (
-                  'isDraft' in request.resource.data.studentQuizSubmission
-                  && request.resource.data.studentQuizSubmission.isDraft == false
-                  && 'serverGradingSignature' in request.resource.data.studentQuizSubmission
-                  && request.resource.data.studentQuizSubmission.serverGradingSignature is string
-                  && request.resource.data.studentQuizSubmission.serverGradingSignature.size() >= 32
-                  && 'score' in request.resource.data.studentQuizSubmission
-                  && (
-                    (request.resource.data.studentQuizSubmission.score is number
-                      && request.resource.data.studentQuizSubmission.score >= 0
-                      && request.resource.data.studentQuizSubmission.score <= 10)
-                    || (request.resource.data.studentQuizSubmission.score is string
-                      && request.resource.data.studentQuizSubmission.score.size() <= 40)
-                  )
-                )
-              )
-            )
-          )
-        );
-    }
-
-    function isValidStudentClassSubmissionUpdate() {
-      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
-      // Học viên tuyệt đối không được thay đổi học phí, trạng thái thanh toán (isPaid), nhận xét giáo viên (teacherFeedback), học viên của lớp, ngày giờ hoặc đề bài
-      return changedKeys.hasOnly(allowedClassUpdateKeys())
-        && request.resource.data.id == resource.data.id
-        && request.resource.data.studentId == resource.data.studentId
-        && request.resource.data.date == resource.data.date
-        && request.resource.data.status == resource.data.status
-        && request.resource.data.fee == resource.data.fee
-        && request.resource.data.isPaid == resource.data.isPaid
-        && (!('teacherFeedback' in request.resource.data) || request.resource.data.teacherFeedback == resource.data.teacherFeedback)
-        && isValidQuizSubmissionTransition();
-    }
-
-    function isValidStudentNotification(data) {
-      return data.keys().hasAll(['id', 'studentId', 'studentName', 'type', 'message', 'createdAt', 'isRead'])
-        && data.id is string
-        && data.studentId is string
-        && data.studentName is string
-        && data.message is string
-        && data.message.size() <= 2000
-        && data.isRead is bool;
-    }
-
-    // Kiểm tra thời gian mở/đóng cổng đặt lịch bằng thời gian máy chủ đáng tin cậy (`request.time`)
-    function isBookingWindowOpenOnServer(slotData) {
-      let tutorId = slotData.tutorId;
-      let hasSettingsConfig = exists(/databases/$(database)/documents/users/$(tutorId)/settings/booking_config);
-      let hasRootConfig = exists(/databases/$(database)/documents/booking_configs/$(tutorId));
-      let configData = hasSettingsConfig
-        ? get(/databases/$(database)/documents/users/$(tutorId)/settings/booking_config).data
-        : (hasRootConfig
-            ? get(/databases/$(database)/documents/booking_configs/$(tutorId)).data
-            : {'mode': 'auto'});
-      let mode = ('mode' in configData) ? configData.mode : 'auto';
-      let nowMs = request.time.toMillis();
-
-      return mode == 'manual_closed' ? false :
-             mode == 'manual_finalized' ? false :
-             mode == 'manual_open_next' ? (
-               !('manualTargetWeekStartDate' in configData)
-               || configData.manualTargetWeekStartDate == null
-               || configData.manualTargetWeekStartDate == ''
-               || !('weekStartDateStr' in slotData)
-               || slotData.weekStartDateStr == configData.manualTargetWeekStartDate
-             ) :
-             mode == 'manual_open_current' ? (
-               !('manualTargetWeekStartDate' in configData)
-               || configData.manualTargetWeekStartDate == null
-               || configData.manualTargetWeekStartDate == ''
-               || !('weekStartDateStr' in slotData)
-               || slotData.weekStartDateStr == configData.manualTargetWeekStartDate
-             ) :
-             // Chế độ 'auto': Bắt buộc kiểm tra thời gian máy chủ `request.time.toMillis()`
-             // so với mốc mở cổng Thứ 7 20:00 (bookingOpensAtMs) và đóng cổng Thứ 7 19:30 (bookingClosesAtMs)
-             (
-               ('bookingOpensAtMs' in slotData && 'bookingClosesAtMs' in slotData
-                && slotData.bookingOpensAtMs is number && slotData.bookingClosesAtMs is number)
-               ? (nowMs >= slotData.bookingOpensAtMs && nowMs < slotData.bookingClosesAtMs)
-               : false
-             );
-    }
-
-    // ===============================================================
-    // 0. Phiên truy cập Portal liên kết chia sẻ (/portal_sessions/{sessionUid})
-    // ===============================================================
-    match /portal_sessions/{sessionUid} {
-      // Mỗi client chỉ được tạo/đọc/cập nhật phiên của chính auth.uid của mình, không ai được list toàn bộ
-      allow get: if isSignedIn() && request.auth.uid == sessionUid;
-      allow list: if false;
-      allow create, update: if isSignedIn()
-        && request.auth.uid == sessionUid
-        && request.resource.data.uid == sessionUid
-        && request.resource.data.tutorId is string
-        && request.resource.data.tutorId.size() > 0
-        && request.resource.data.studentId is string
-        && request.resource.data.studentId.size() > 0;
-      allow delete: if isSignedIn() && request.auth.uid == sessionUid;
-    }
-
-    // ===============================================================
-    // 1. Hồ sơ Giáo viên & dữ liệu con (/users/{userId}/...)
-    // ===============================================================
     match /users/{userId} {
-      // Cho phép đọc thông tin cấu hình cơ bản (ngân hàng nhận học phí, tên hiển thị) cho phiên học viên hợp lệ hoặc chủ sở hữu
-      allow get: if isOwner(userId) || isSignedIn();
-      allow list: if isOwner(userId);
-      allow create, update, delete: if isOwner(userId);
+      // System update notifications for student portal
+      match /system/{document=**} {
+        allow read, write: if true;
+      }
 
-      // Danh sách Học viên (/users/{userId}/students/{studentId})
-      // ĐÃ LOẠI BỎ HOÀN TOÀN QUYỀN ĐỌC CÔNG KHAI:
-      // Chỉ Giáo viên sở hữu hoặc phiên Portal đã xác thực đúng `studentId` mới được đọc/cập nhật hồ sơ học viên đó.
+      // Allow tutor full read/write on their user document
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      // Allow tutor full read/write on all nested subcollections
+      match /{document=**} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Public and student portal specific permissions:
       match /students/{studentId} {
-        allow get: if isOwner(userId) || isAuthorizedPortalSession(userId, studentId);
-        allow list: if isOwner(userId);
-        allow create, delete: if isOwner(userId);
-        allow update: if isOwner(userId) || (
-          isAuthorizedPortalSession(userId, studentId)
-          && isValidStudentSelfUpdate(studentId)
-        );
-
-        // Thông báo riêng của từng học viên
-        match /notifications/{notifId} {
-          allow get, list: if isOwner(userId) || isAuthorizedPortalSession(userId, studentId);
-          allow create, delete: if isOwner(userId);
-          allow update: if isOwner(userId) || (
-            isAuthorizedPortalSession(userId, studentId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
-            && request.resource.data.isRead is bool
-          );
-        }
+        allow read, update: if true;
+      }
+      
+      match /groups/{groupId} {
+        allow read, write: if true;
+      }
+      
+      match /students/{studentId}/notifications/{document=**} {
+        allow read, write: if true;
       }
 
-      // Danh sách Lớp / Buổi học (/users/{userId}/classes/{classId})
-      // Chỉ cho phép đọc buổi học nếu là Giáo viên sở hữu hoặc phiên Portal khớp với `resource.data.studentId`
       match /classes/{classId} {
-        allow get, list: if isOwner(userId) || isAuthorizedPortalSession(userId, resource.data.studentId);
-        allow create, delete: if isOwner(userId);
-        allow update: if isOwner(userId) || (
-          isAuthorizedPortalSession(userId, resource.data.studentId)
-          && isValidStudentClassSubmissionUpdate()
-        );
-
-        // Vùng dữ liệu đáp án gốc chỉ dành riêng cho Giáo viên / Server
-        // Học viên hoàn toàn KHÔNG có quyền đọc subcollection này.
-        match /quizAnswerKeys/{keyId} {
-          allow read, write: if isOwner(userId);
-        }
+        allow read, update: if true;
+      }
+      
+      match /classes/{classId}/{document=**} {
+        allow read, update: if true;
       }
 
-      // Lịch cố định (/users/{userId}/schedules/{scheduleId})
-      match /schedules/{scheduleId} {
-        allow get, list: if isOwner(userId) || isAuthorizedPortalSession(userId, resource.data.studentId);
-        allow create, update, delete: if isOwner(userId);
+      match /settings/{document=**} {
+        allow read: if true;
       }
 
-      // Thông báo gửi cho Giáo viên (/users/{userId}/notifications/{notifId})
-      match /notifications/{notifId} {
-        allow read, update, delete: if isOwner(userId);
-        allow create: if isOwner(userId) || (
-          isValidStudentNotification(request.resource.data)
-          && isAuthorizedPortalSession(userId, request.resource.data.studentId)
-        );
+      match /notifications/{document=**} {
+        allow read, write: if true;
       }
 
-      // Các subcollection quản trị khác của Giáo viên (expenses, goals, notes, settings, v.v.)
-      // Không dùng wildcard mở rộng cho toàn bộ subcollection nhạy cảm mà chỉ cấp quyền cho đúng chủ sở hữu Giáo viên.
-      match /expenses/{docId} {
-        allow read, write: if isOwner(userId);
+      // Teaching Materials & Chunks for Flipbook Reader & Cross-device sync
+      match /materials/{materialId} {
+        allow read: if true;
+        allow write: if request.auth != null && request.auth.uid == userId;
       }
-      match /goals/{docId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /notes/{docId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /tasks/{docId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /documents/{docId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /settings/{settingId} {
-        allow read: if isOwner(userId) || isSignedIn();
-        allow write: if isOwner(userId);
-      }
-      match /system/{docId} {
-        allow read: if isOwner(userId) || isSignedIn();
-        allow write: if isOwner(userId);
-      }
-      match /profile/{docId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /groups/{docId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /financeHistory/{docId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /salarySlips/{docId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /transactions/{docId} {
-        allow read, write: if isOwner(userId);
+      
+      match /materials/{materialId}/{document=**} {
+        allow read: if true;
+        allow write: if request.auth != null && request.auth.uid == userId;
       }
     }
 
-    // ===============================================================
-    // 2. Hệ thống Đặt lịch Học viên (/time_slots/{slotId})
-    // ===============================================================
+    // Shared & Multi-device backup materials
+    match /shared_materials/{materialId} {
+      allow read, write: if true;
+    }
+    match /shared_materials/{materialId}/{document=**} {
+      allow read, write: if true;
+    }
+
+    match /deleted_materials/{document=**} {
+      allow read, write: if true;
+    }
+
+    match /materials/{document=**} {
+      allow read, write: if true;
+    }
+
+    match /email_materials/{emailKey} {
+      allow read, write: if true;
+    }
+    match /email_materials/{emailKey}/{document=**} {
+      allow read, write: if true;
+    }
+
+    match /user_emails/{emailKey} {
+      allow read, write: if true;
+    }
+    match /user_emails/{emailKey}/{document=**} {
+      allow read, write: if true;
+    }
+
+    match /materials_backups/{document=**} {
+      allow read, write: if true;
+    }
+
+    match /user_backups/{document=**} {
+      allow read, write: if true;
+    }
+
+    // Time Slots for Self-Service Booking (Tutor & Student Portal)
     match /time_slots/{slotId} {
-      // Chỉ người dùng đã xác thực (Giáo viên hoặc phiên Portal Học viên) mới được đọc danh sách ca học
-      allow read: if isSignedIn();
-
-      // Chỉ Giáo viên sở hữu mới được tạo hoặc xóa ca học trống
-      allow create: if isSignedIn() && request.resource.data.tutorId == request.auth.uid;
-      allow delete: if isSignedIn() && resource.data.tutorId == request.auth.uid;
-
-      // Cập nhật ca học:
-      // 1) Giáo viên sở hữu có toàn quyền cập nhật
-      // 2) Học viên tự đặt ca trống hoặc hủy ca của chính mình:
-      //    - Bắt buộc thực thi kiểm tra thời gian đóng/mở cổng trên máy chủ (`isBookingWindowOpenOnServer(resource.data)`)
-      //    - Bắt buộc xác thực quyền sở hữu phiên học viên (`isAuthorizedPortalSession`)
-      allow update: if (isSignedIn() && resource.data.tutorId == request.auth.uid) || (
-        request.resource.data.tutorId == resource.data.tutorId
-        && request.resource.data.date == resource.data.date
-        && request.resource.data.startTime == resource.data.startTime
-        && request.resource.data.endTime == resource.data.endTime
-        && isBookingWindowOpenOnServer(resource.data)
-        && (
-          // Đặt ca trống: available -> booked
-          (
-            resource.data.status == 'available'
-            && resource.data.bookedBy == null
-            && request.resource.data.status == 'booked'
-            && request.resource.data.bookedBy is string
-            && request.resource.data.bookedBy.size() > 0
-            && isAuthorizedPortalSession(resource.data.tutorId, request.resource.data.bookedBy)
-          )
-          ||
-          // Hủy ca đã đặt của chính học viên đó: booked -> available
-          (
-            resource.data.status == 'booked'
-            && resource.data.bookedBy is string
-            && isAuthorizedPortalSession(resource.data.tutorId, resource.data.bookedBy)
-            && request.resource.data.status == 'available'
-            && request.resource.data.bookedBy == null
-            && request.resource.data.studentName == null
-          )
-        )
-      );
+      allow read, write: if true;
+    }
+    match /time_slots/{slotId}/{document=**} {
+      allow read, write: if true;
     }
 
-    // Khóa đồng bộ theo ngày (/time_slot_days/{dayLockId}) để chống race condition tạo ca trùng/chồng lấn
-    // hoặc đặt trùng khung giờ trong cùng một ngày
-    match /time_slot_days/{dayLockId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && (
-        request.resource.data.tutorId == request.auth.uid
-        || (
-          'studentId' in request.resource.data
-          && isAuthorizedPortalSession(request.resource.data.tutorId, request.resource.data.studentId)
-        )
-      );
-      allow delete: if isSignedIn() && resource.data.tutorId == request.auth.uid;
+    // Booking System Settings & Manual Overrides
+    match /booking_configs/{configId} {
+      allow read, write: if true;
     }
-
-    // ===============================================================
-    // 3. Cấu hình Cổng đăng ký lịch học (/booking_configs/{tutorId})
-    // ===============================================================
-    match /booking_configs/{tutorId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isOwner(tutorId);
+    match /booking_configs/{configId}/{document=**} {
+      allow read, write: if true;
     }
   }
 }
+

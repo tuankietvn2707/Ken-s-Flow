@@ -56,13 +56,8 @@ import {
 } from '../utils/bookingScheduleUtils';
 import { BookingSystemConfig, DEFAULT_BOOKING_SYSTEM_CONFIG, TimeSlot } from '../types/booking';
 import { syncStudentPortalPwaState, prepareStudentPortalUrlForHomeScreenPin } from '../utils/studentPortalPwa';
-import { ensurePortalAccessSession } from '../utils/portalAuthSession';
-import {
-  sanitizeClassesForStudentPortal,
-  sealClassesForStudentPortalAsync,
-  gradeQuizSubmissionViaServer,
-  ProtectedQuizQuestion,
-} from '../utils/quizSecurityUtils';
+
+
 
 export default function StudentPortal({ tutorId, studentId }: Props) {
   const [student, setStudent] = useState<Student | null>(() => {
@@ -78,7 +73,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       if (cached) {
         const parsed = JSON.parse(cached) as ClassSession[];
         if (Array.isArray(parsed)) {
-          const hydrated = parsed.map(c => {
+          return parsed.map(c => {
             if (c.homeworkQuiz && c.homeworkQuiz.length === 1 && c.homeworkQuiz[0]?.id === 'chunked_quiz') {
               try {
                 const qCached = localStorage.getItem(`tf_cache_quiz_${c.id}`);
@@ -89,7 +84,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             }
             return c;
           });
-          return sanitizeClassesForStudentPortal(hydrated);
         }
       }
     } catch {}
@@ -139,12 +133,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   }, []);
 
   useEffect(() => {
-    if (!tutorId || student?.role === 'client') return;
+    if (!tutorId) return;
     const unsub = subscribeBookingSystemConfig(tutorId, (cfg) => {
       setBookingConfig(cfg);
     });
     return () => unsub();
-  }, [tutorId, student?.role]);
+  }, [tutorId]);
 
   // Lắng nghe toàn bộ ca học của gia sư để lọc ra các ca mà học viên này đã đặt
   const [tutorSlots, setTutorSlots] = useState<TimeSlot[]>([]);
@@ -158,13 +152,13 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const [syncStatusText, setSyncStatusText] = useState<string>('Đang kết nối Cổng Học Viên...');
 
   useEffect(() => {
-    if (!tutorId || student?.role === 'client') return;
+    if (!tutorId) return;
     const unsub = subscribeTimeSlotsByTutor(tutorId, (slots) => {
       setTutorSlots(slots);
       setSyncSteps(prev => (prev.booking ? prev : { ...prev, booking: true }));
     });
     return () => unsub();
-  }, [tutorId, student?.role]);
+  }, [tutorId]);
 
   const bookingWindow = useMemo(
     () => getStudentBookingWindow(currentBookingTime, bookingConfig),
@@ -968,162 +962,117 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     });
     setSyncStatusText('Đang đồng bộ hồ sơ & dữ liệu học tập...');
 
-    let unsubPayment: (() => void) | null = null;
-    let unsubClasses: (() => void) | null = null;
-    let unsubPending: (() => void) | null = null;
-    let unsubStudentNotifications: (() => void) | null = null;
-    let secondarySubscribed = false;
+    // 1. Listen to Student Profile
+    const studentRef = doc(db, `users/${tutorId}/students`, studentId);
+    const unsubStudent = onSnapshot(studentRef, (snap) => {
+      if (!snap.exists()) {
+        setError('Không tìm thấy thông tin học viên. Liên kết có thể không hợp lệ.');
+        setLoading(false);
+        return;
+      }
+      const data = snap.data() as Student;
+      setStudent(data);
+      try {
+        localStorage.setItem(`tutorflow_cache_student_${studentId}`, JSON.stringify(data));
+      } catch {}
+      
+      // Update the document title & PWA state so that when "Add to Home Screen" is used, it locks onto this student's portal
+      const displayStudentName = data.lastName && data.firstName ? `${data.lastName} ${data.firstName}` : data.name;
+      syncStudentPortalPwaState(tutorId, studentId, displayStudentName);
+      
+      setSyncStatusText('Đã đồng bộ hồ sơ học viên...');
+      setSyncSteps(prev => (prev.student ? prev : { ...prev, student: true }));
+    }, (err) => {
+      console.error("Error watching student:", err);
+      setError('Lỗi khi kết nối dữ liệu học viên.');
+      setLoading(false);
+    });
 
-    const cleanupSecondaryListeners = () => {
-      if (unsubPayment) { unsubPayment(); unsubPayment = null; }
-      if (unsubClasses) { unsubClasses(); unsubClasses = null; }
-      if (unsubPending) { unsubPending(); unsubPending = null; }
-      if (unsubStudentNotifications) { unsubStudentNotifications(); unsubStudentNotifications = null; }
-      secondarySubscribed = false;
-    };
-
-    const startStudentSecondaryListeners = () => {
-      if (secondarySubscribed) return;
-      secondarySubscribed = true;
-
-      // 2. Listen to Payment Settings
-      const paymentRef = doc(db, `users/${tutorId}/settings/payment`);
-      unsubPayment = onSnapshot(paymentRef, (snap) => {
-        if (snap.exists()) {
-          const pSettings = snap.data() as PaymentSettings;
-          setPaymentSettings(pSettings);
-          try {
-            localStorage.setItem(`tutorflow_cache_payment_${tutorId}`, JSON.stringify(pSettings));
-          } catch {}
-          setPaymentError('');
-        } else {
-          setPaymentError('Payment settings document does not exist.');
-        }
-        setSyncStatusText('Đã đồng bộ cấu hình học phí...');
-        setSyncSteps(prev => (prev.payment ? prev : { ...prev, payment: true }));
-      }, (err) => {
-        console.error("Error watching payment settings:", err);
-        setPaymentError(`Lỗi tải cấu hình thanh toán. Chi tiết: ${err.message}`);
-        setSyncSteps(prev => (prev.payment ? prev : { ...prev, payment: true }));
-      });
-
-      // 3. Listen to Classes
-      const classesRef = collection(db, `users/${tutorId}/classes`);
-      const classesQuery = query(classesRef, where('studentId', '==', studentId));
-      unsubClasses = onSnapshot(classesQuery, async (snap) => {
-        setSyncStatusText('Đang đồng bộ lịch học & giải mã bài tập...');
-        let classesData = snap.docs.map(doc => {
-          const data = doc.data() as ClassSession;
-          return {
-            ...data,
-            id: data.id || doc.id
-          };
-        });
-        // Sort descending by date & time
-        classesData.sort(compareClassesDescending);
-        
-        // Resolve chunked quizzes
-        const rawResolvedClasses = await resolveChunkedQuizzes(classesData, tutorId, db, getDocs, collection);
-        // Protect unsubmitted quiz answer keys in client state & cache immediately
-        classesData = sanitizeClassesForStudentPortal(rawResolvedClasses);
-        
-        setClasses(classesData);
+    // 2. Listen to Payment Settings
+    const paymentRef = doc(db, `users/${tutorId}/settings/payment`);
+    const unsubPayment = onSnapshot(paymentRef, (snap) => {
+      if (snap.exists()) {
+        const pSettings = snap.data() as PaymentSettings;
+        setPaymentSettings(pSettings);
         try {
-          localStorage.setItem(`tutorflow_cache_classes_${studentId}`, JSON.stringify(classesData));
+          localStorage.setItem(`tutorflow_cache_payment_${tutorId}`, JSON.stringify(pSettings));
         } catch {}
+        setPaymentError('');
+      } else {
+        setPaymentError('Payment settings document does not exist.');
+      }
+      setSyncStatusText('Đã đồng bộ cấu hình học phí...');
+      setSyncSteps(prev => (prev.payment ? prev : { ...prev, payment: true }));
+    }, (err) => {
+      console.error("Error watching payment settings:", err);
+      setPaymentError(`Lỗi tải cấu hình thanh toán. Chi tiết: ${err.message}`);
+      setSyncSteps(prev => (prev.payment ? prev : { ...prev, payment: true }));
+    });
 
-        // Nếu có bài tập cũ (legacy) chưa có serverVaultToken, niêm phong qua Backend Server và cập nhật state
-        sealClassesForStudentPortalAsync(rawResolvedClasses)
-          .then((sealedClasses) => {
-            setClasses(sealedClasses);
-            try {
-              localStorage.setItem(`tutorflow_cache_classes_${studentId}`, JSON.stringify(sealedClasses));
-            } catch {}
-          })
-          .catch(() => {});
-
-        setSyncStatusText('Đã đồng bộ 100% lịch học & bài tập!');
-        setSyncSteps(prev => (prev.classes ? prev : { ...prev, classes: true }));
-      }, (err) => {
-        console.error("Error watching classes:", err);
-        setSyncSteps(prev => (prev.classes ? prev : { ...prev, classes: true }));
+    // 3. Listen to Classes
+    const classesRef = collection(db, `users/${tutorId}/classes`);
+    const classesQuery = query(classesRef, where('studentId', '==', studentId));
+    const unsubClasses = onSnapshot(classesQuery, async (snap) => {
+      setSyncStatusText('Đang đồng bộ lịch học & giải mã bài tập...');
+      let classesData = snap.docs.map(doc => {
+        const data = doc.data() as ClassSession;
+        return {
+          ...data,
+          id: data.id || doc.id
+        };
       });
+      // Sort descending by date & time
+      classesData.sort(compareClassesDescending);
+      
+      // Resolve chunked quizzes
+      classesData = await resolveChunkedQuizzes(classesData, tutorId, db, getDocs, collection);
+      
+      setClasses(classesData);
+      try {
+        localStorage.setItem(`tutorflow_cache_classes_${studentId}`, JSON.stringify(classesData));
+      } catch {}
+      setSyncStatusText('Đã đồng bộ 100% lịch học & bài tập!');
+      setSyncSteps(prev => (prev.classes ? prev : { ...prev, classes: true }));
+    }, (err) => {
+      console.error("Error watching classes:", err);
+      setSyncSteps(prev => (prev.classes ? prev : { ...prev, classes: true }));
+    });
 
-      // 4. Listen to pending payment notification
-      const notificationsRef = collection(db, `users/${tutorId}/notifications`);
-      const pendingQuery = query(notificationsRef, where('studentId', '==', studentId), where('status', '==', 'pending'));
-      unsubPending = onSnapshot(pendingQuery, (snap) => {
-        if (!snap.empty) {
-          const matched = snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any })).find(n => !n.type || n.type === 'payment');
-          if (matched) {
-            setPendingNotification(matched);
-          } else {
-            setPendingNotification(null);
-          }
+    // 4. Listen to pending payment notification
+    const notificationsRef = collection(db, `users/${tutorId}/notifications`);
+    const pendingQuery = query(notificationsRef, where('studentId', '==', studentId), where('status', '==', 'pending'));
+    const unsubPending = onSnapshot(pendingQuery, (snap) => {
+      if (!snap.empty) {
+        const matched = snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any })).find(n => !n.type || n.type === 'payment');
+        if (matched) {
+          setPendingNotification(matched);
         } else {
           setPendingNotification(null);
         }
-      }, (err) => {
-        console.error("Error watching pending notification:", err);
-      });
+      } else {
+        setPendingNotification(null);
+      }
+    }, (err) => {
+      console.error("Error watching pending notification:", err);
+    });
 
-      // 5. Listen to Student Notifications
-      const studentNotificationsRef = collection(db, `users/${tutorId}/students/${studentId}/notifications`);
-      unsubStudentNotifications = onSnapshot(studentNotificationsRef, (snap) => {
-        const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setNotifications(data);
-        setSyncSteps(prev => (prev.notifications ? prev : { ...prev, notifications: true }));
-      }, (err) => {
-        console.error("Error watching student notifications in portal:", err);
-        setSyncSteps(prev => (prev.notifications ? prev : { ...prev, notifications: true }));
-      });
-    };
-
-    let unsubStudent: (() => void) | null = null;
-    let isCancelled = false;
-
-    // Cấp quyền truy cập an toàn cho liên kết chia sẻ (`/portal_sessions/{auth.uid}`) trước khi đăng ký listener
-    ensurePortalAccessSession(tutorId, studentId).finally(() => {
-      if (isCancelled) return;
-      const studentRef = doc(db, `users/${tutorId}/students`, studentId);
-      unsubStudent = onSnapshot(studentRef, (snap) => {
-        if (!snap.exists()) {
-          setError('Không tìm thấy thông tin học viên. Liên kết có thể không hợp lệ.');
-          setLoading(false);
-          return;
-        }
-        const data = snap.data() as Student;
-        setStudent(data);
-        try {
-          localStorage.setItem(`tutorflow_cache_student_${studentId}`, JSON.stringify(data));
-        } catch {}
-
-        // ISS-06: If this record is a 'client', ClientPortal manages its own listeners; do not duplicate them here
-        if (data.role === 'client') {
-          cleanupSecondaryListeners();
-          setLoading(false);
-          return;
-        }
-
-        startStudentSecondaryListeners();
-        
-        // Update the document title & PWA state so that when "Add to Home Screen" is used, it locks onto this student's portal
-        const displayStudentName = data.lastName && data.firstName ? `${data.lastName} ${data.firstName}` : data.name;
-        syncStudentPortalPwaState(tutorId, studentId, displayStudentName);
-        
-        setSyncStatusText('Đã đồng bộ hồ sơ học viên...');
-        setSyncSteps(prev => (prev.student ? prev : { ...prev, student: true }));
-      }, (err) => {
-        console.error("Error watching student:", err);
-        setError('Lỗi khi kết nối dữ liệu học viên.');
-        setLoading(false);
-      });
+    // 5. Listen to Student Notifications
+    const studentNotificationsRef = collection(db, `users/${tutorId}/students/${studentId}/notifications`);
+    const unsubStudentNotifications = onSnapshot(studentNotificationsRef, (snap) => {
+      const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setNotifications(data);
+      setSyncSteps(prev => (prev.notifications ? prev : { ...prev, notifications: true }));
+    }, (err) => {
+      console.error("Error watching student notifications in portal:", err);
+      setSyncSteps(prev => (prev.notifications ? prev : { ...prev, notifications: true }));
     });
 
     return () => {
-      isCancelled = true;
-      if (unsubStudent) unsubStudent();
-      cleanupSecondaryListeners();
+      unsubStudent();
+      unsubPayment();
+      unsubClasses();
+      unsubPending();
+      unsubStudentNotifications();
     };
   }, [tutorId, studentId]);
 
@@ -1291,9 +1240,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   const confirmedWeeklyEventsCount = confirmedWeeklyEvents.length;
 
   const sortedClasses = [...classes].filter(c => !c.isSupplementary).sort(compareClassesDescending);
-  const unpaidClassesCount = classes.filter(c => !c.isPaid && !c.isSupplementary).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
+  const unpaidClassesCount = classes.filter(c => !c.isPaid).reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
   
-  const unpaidTotal = classes.filter(c => !c.isPaid && !c.isSupplementary).reduce((sum, c) => {
+  const unpaidTotal = classes.filter(c => !c.isPaid).reduce((sum, c) => {
     if (c.type === 'exam_solve') {
       return sum + (Number(c.examPrice) || 0);
     }
@@ -1364,7 +1313,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     
     setSubmittingPayment(true);
     try {
-      const unpaidClasses = classes.filter(c => !c.isPaid && !c.isSupplementary);
+      const unpaidClasses = classes.filter(c => !c.isPaid);
       const classIds = unpaidClasses.map(c => c.id);
 
       const notificationData = {
@@ -1748,17 +1697,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       );
 
       let quizSubmission: any;
-      let revealedQuizQuestions: any = null;
-      const wasPreviouslyConfirmed = Boolean(
-        cls.studentQuizSubmission && cls.studentQuizSubmission.isDraft === false
-      );
+      let autoFeedback: any = null;
 
       if (isDraft) {
-        if (wasPreviouslyConfirmed) {
-          toast.info('Bài tập này đã được chấm điểm xác nhận, không thể ghi đè bằng bản nháp.');
-          setSubmittingAnswer(false);
-          return;
-        }
         quizSubmission = {
           answers: safeAnswers,
           submittedAt: new Date().toISOString(),
@@ -1766,53 +1707,101 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
           isDraft: true
         };
       } else {
-        if (wasPreviouslyConfirmed) {
-          toast.info('Điểm số bài tập này đã được hệ thống xác nhận.');
-          setSubmittingAnswer(false);
-          return;
-        }
-        const evalResult = await gradeQuizSubmissionViaServer(
-          cls.homeworkQuiz as ProtectedQuizQuestion[],
-          safeAnswers as Record<string, string | number>,
-          cls.id,
-          studentId
-        );
+        let correctCount = 0;
+        let gradableCount = 0;
+        let hasEssay = false;
 
-        revealedQuizQuestions = evalResult.revealedQuestions;
+        cls.homeworkQuiz.forEach(q => {
+          const qType = q.type || 'multiple-choice';
+          if (qType === 'multiple-choice') {
+            gradableCount++;
+            if (quizAnswers[q.id] === q.correctOptionIndex) {
+              correctCount++;
+            }
+          } else if (qType === 'fill-blank') {
+            gradableCount++;
+            const studentAns = String(quizAnswers[q.id] || '').trim();
+            const correctAns = String(q.correctText || '').trim();
+            const normalize = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_~()?]/g, "").replace(/\s+/g, " ").trim();
+            if (normalize(studentAns) === normalize(correctAns)) {
+              correctCount++;
+            }
+          } else if (qType === 'ordering' || qType === 'listen-fill') {
+            gradableCount++;
+            const studentAns = String(quizAnswers[q.id] || '').trim();
+            const correctAns = String(q.correctText || '').trim();
+            const normalize = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_~()?]/g, "").replace(/\s+/g, " ").trim();
+            if (normalize(studentAns) === normalize(correctAns)) {
+              correctCount++;
+            }
+          } else if (qType === 'cloze') {
+            const val = quizAnswers[q.id];
+            try {
+              const obj = JSON.parse(String(val || '{}'));
+              const answers = q.clozeAnswers || [];
+              answers.forEach((correctAns, idx) => {
+                gradableCount++;
+                const studentWord = String(obj[idx] || '').trim();
+                const correctWord = String(correctAns || '').trim();
+                const normalize = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_~()?]/g, "").replace(/\s+/g, " ").trim();
+                if (normalize(studentWord) === normalize(correctWord)) {
+                  correctCount++;
+                }
+              });
+            } catch (e) {
+              gradableCount += (q.clozeAnswers || []).length;
+            }
+          } else if (qType === 'essay') {
+            hasEssay = true;
+          }
+        });
+
+        const totalCount = cls.homeworkQuiz.length;
+        let scoreStr = '';
+        let commentStr = '';
+        
+        if (gradableCount > 0) {
+          scoreStr = `${correctCount}/${gradableCount}`;
+          commentStr = hasEssay
+            ? `Hệ thống tự động chấm: Đúng ${correctCount}/${gradableCount} câu (trắc nghiệm & điền từ). Phần tự luận đang chờ giáo viên chấm.`
+            : `Hệ thống tự động chấm: Đúng ${correctCount}/${gradableCount} câu.`;
+        } else {
+          scoreStr = 'Đã nộp tự luận';
+          commentStr = 'Bài làm tự luận đã được ghi nhận và đang chờ giáo viên đánh giá.';
+        }
+
         quizSubmission = {
           answers: safeAnswers,
           submittedAt: new Date().toISOString(),
-          score: evalResult.scoreStr,
-          numericScore: evalResult.score,
-          autoComment: evalResult.commentStr,
-          serverGradingSignature: evalResult.serverGradingSignature,
-          gradedAt: evalResult.gradedAt,
+          score: scoreStr,
           isDraft: false
+        };
+
+        autoFeedback = {
+          comment: commentStr,
+          grade: scoreStr,
+          feedbackAt: new Date().toISOString(),
+          isAutoGraded: true
         };
       }
 
-      // Học viên chỉ cập nhật `studentQuizSubmission`, TUYỆT ĐỐI KHÔNG tự sửa `teacherFeedback`
       const updateData: any = {
         studentQuizSubmission: quizSubmission
       };
+      if (autoFeedback) {
+        updateData.teacherFeedback = autoFeedback;
+      }
 
       await updateDoc(classRef, sanitizeForFirestore(updateData));
 
       // Send notification to tutor
       await createTutorNotification(cls, isDraft ? 'homework_draft' : 'homework_submit');
 
-      // Cộng thưởng XP & Đá quý khi học viên nộp bài chính thức lần đầu
-      if (!isDraft && !wasPreviouslyConfirmed) {
-        await awardXpAndGems(15, 10, 'Hoàn thành xuất sắc bài tập trực tuyến!');
-      }
-
-      // Update local state (mở khóa lời giải từ Server sau khi đã nộp chính thức)
+      // Update local state
       setClasses(prev => prev.map(c => c.id === cls.id ? {
         ...c,
-        ...(Array.isArray(revealedQuizQuestions) && revealedQuizQuestions.length > 0
-          ? { homeworkQuiz: revealedQuizQuestions }
-          : {}),
         studentQuizSubmission: quizSubmission,
+        ...(autoFeedback ? { teacherFeedback: autoFeedback } : {})
       } : c));
 
       setSelectedHomeworkId(null);
@@ -1830,10 +1819,6 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
     try {
       const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
       if (type === 'quiz' && cls.studentQuizSubmission) {
-        if (cls.studentQuizSubmission.isDraft === false) {
-          toast.info('Điểm số bài trắc nghiệm đã được hệ thống xác nhận. Vui lòng liên hệ Giáo viên nếu cần làm lại.');
-          return;
-        }
         const updatedSubmission = {
           ...cls.studentQuizSubmission,
           isDraft: true,
@@ -3142,12 +3127,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.34.1</span>
+          <span>Version v1.33.8</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.34.1" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.33.8" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

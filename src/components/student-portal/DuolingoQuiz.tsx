@@ -23,12 +23,6 @@ import { Button } from '../ui/Button';
 import RichTextEditor from '../ui/RichTextEditor';
 import { soundEffects } from '../../utils/soundEffects';
 import { playTextToSpeech } from '../../utils/audioUtils';
-import {
-  isStudentQuestionAnswerCorrect,
-  checkSingleQuestionViaServer,
-  ProtectedQuizQuestion,
-  ServerSingleQuestionCheckResult,
-} from '../../utils/quizSecurityUtils';
 
 const normalizeString = (str: string) => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"'’]/g, "").replace(/\s+/g, " ").trim();
 
@@ -153,9 +147,30 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       const draftAnswers = cls.studentQuizSubmission.answers;
       let correctCount = 0;
       cls.homeworkQuiz.forEach(q => {
+        const qType = q.type || 'multiple-choice';
         const studentAns = draftAnswers[q.id];
         if (studentAns === undefined || studentAns === null || studentAns === '') return;
-        const correct = isStudentQuestionAnswerCorrect(q as ProtectedQuizQuestion, studentAns);
+        
+        let correct = false;
+        if (qType === 'multiple-choice') {
+          correct = studentAns === q.correctOptionIndex;
+        } else if (qType === 'fill-blank') {
+          correct = checkFillBlankCorrect(studentAns, q.correctText);
+        } else if (qType === 'ordering') {
+          correct = normalizeString(String(studentAns)) === normalizeString(String(q.correctText || ''));
+        } else if (qType === 'cloze') {
+          try {
+            const obj = JSON.parse(String(studentAns || '{}'));
+            correct = true;
+            for (let i = 0; i < (q.clozeAnswers || []).length; i++) {
+              if ((obj[i] || '').trim().toLowerCase() !== (q.clozeAnswers[i] || '').trim().toLowerCase()) {
+                correct = false; break;
+              }
+            }
+          } catch (e) { correct = false; }
+        } else {
+          if (String(studentAns).trim() !== '') correct = true;
+        }
         if (correct) correctCount++;
       });
       if (correctCount === cls.homeworkQuiz.length && cls.homeworkQuiz.length > 0) return true;
@@ -173,7 +188,6 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean>(true);
   const [wrongDetails, setWrongDetails] = useState<string>('');
   const [currentPraise, setCurrentPraise] = useState<string>('');
-  const [verifiedRevealMap, setVerifiedRevealMap] = useState<Record<string, ServerSingleQuestionCheckResult>>({});
 
   // 5-Question Encouraging Break Modal States
   const [questionsAnsweredInSession, setQuestionsAnsweredInSession] = useState<number>(0);
@@ -191,11 +205,36 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       const draftAnswers = cls.studentQuizSubmission.answers;
       const correctIds: string[] = [];
       const uncorrectQuestions = cls.homeworkQuiz.filter(q => {
+        const qType = q.type || 'multiple-choice';
         const studentAns = draftAnswers[q.id];
         
         if (studentAns === undefined || studentAns === null || studentAns === '') return true;
         
-        const correct = isStudentQuestionAnswerCorrect(q as ProtectedQuizQuestion, studentAns);
+        let correct = false;
+        if (qType === 'multiple-choice') {
+          correct = studentAns === q.correctOptionIndex;
+        } else if (qType === 'fill-blank') {
+          correct = checkFillBlankCorrect(studentAns, q.correctText);
+        } else if (qType === 'ordering') {
+          correct = normalizeString(String(studentAns)) === normalizeString(String(q.correctText || ''));
+        } else if (qType === 'cloze') {
+          try {
+            const obj = JSON.parse(String(studentAns || '{}'));
+            correct = true;
+            for (let i = 0; i < (q.clozeAnswers || []).length; i++) {
+              if ((obj[i] || '').trim().toLowerCase() !== (q.clozeAnswers[i] || '').trim().toLowerCase()) {
+                correct = false;
+                break;
+              }
+            }
+          } catch (e) {
+            correct = false;
+          }
+        } else {
+          if (String(studentAns).trim() !== '') {
+            correct = true;
+          }
+        }
         
         if (correct) {
           correctIds.push(q.id);
@@ -421,19 +460,58 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     }
   }, [currentIndex, currentQuestion?.id]);
 
-  const checkCurrentAnswer = async () => {
+  const checkCurrentAnswer = () => {
     if (!currentQuestion) return;
-    const protectedQ = currentQuestion as ProtectedQuizQuestion;
-    const studentAns = quizAnswers[currentQuestion.id];
+    let correct = true;
+    let details = '';
 
-    const checkRes = await checkSingleQuestionViaServer(protectedQ, studentAns);
-    const correct = checkRes.isCorrect;
-    const details = checkRes.details || '';
-
-    setVerifiedRevealMap(prev => ({
-      ...prev,
-      [currentQuestion.id]: checkRes,
-    }));
+    if (currentType === 'multiple-choice') {
+      const selected = quizAnswers[currentQuestion.id];
+      const correctIdx = currentQuestion.correctOptionIndex;
+      correct = selected === correctIdx;
+      if (!correct && correctIdx !== undefined && currentQuestion.options) {
+        details = `Đáp án đúng là: ${String.fromCharCode(65 + correctIdx)}. ${currentQuestion.options[correctIdx]}`;
+      }
+    } else if (currentType === 'fill-blank') {
+      const studentAns = String(quizAnswers[currentQuestion.id] || '').trim();
+      const correctAns = String(currentQuestion.correctText || '').trim();
+      correct = checkFillBlankCorrect(studentAns, correctAns);
+      if (!correct) {
+        details = `Đáp án đúng là: "${correctAns}"`;
+        if (correctAns.length > 0 && normalizeString(studentAns).length > 0 && !normalizeString(studentAns).includes(normalizeString(correctAns))) {
+            const regexMatch = new RegExp(`(^|\\s)${normalizeString(correctAns)}(\\s|$)`, 'i').test(normalizeString(studentAns));
+            // add additional context to details here if needed, but keeping simple for now
+        }
+      }
+    } else if (currentType === 'ordering' || currentType === 'listen-fill') {
+      const studentAns = String(quizAnswers[currentQuestion.id] || '').trim();
+      const correctAns = String(currentQuestion.correctText || '').trim();
+      correct = normalizeString(studentAns) === normalizeString(correctAns);
+      if (!correct) {
+        details = `Đáp án đúng là: "${correctAns}"`;
+      }
+    } else if (currentType === 'cloze') {
+      let answersObj: { [key: string]: string } = {};
+      try {
+        answersObj = JSON.parse(String(quizAnswers[currentQuestion.id] || '{}'));
+      } catch (e) {}
+      const correctAnswers = currentQuestion.clozeAnswers || [];
+      for (let i = 0; i < correctAnswers.length; i++) {
+        const studentWord = (answersObj[i] || '').trim().toLowerCase();
+        const correctWord = (correctAnswers[i] || '').trim().toLowerCase();
+        if (studentWord !== correctWord) {
+          correct = false;
+          break;
+        }
+      }
+      if (!correct) {
+        details = `Đáp án đúng theo thứ tự là: ${correctAnswers.map((w, i) => `[${i+1}] ${w}`).join(', ')}`;
+      }
+    } else {
+      // essay or audio: always treated as recorded/correct
+      correct = true;
+      details = 'Bài làm tự luận của bạn đã được ghi nhận thành công!';
+    }
 
     const isFirstAttempt = !correctQuestionIds.includes(currentQuestion.id) && !firstAttemptWrongIds.includes(currentQuestion.id);
 
@@ -746,7 +824,6 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                     question={currentQuestion}
                     selectedOpt={selectedOpt}
                     checkedState={checkedState}
-                    verifiedCorrectOptionIndex={verifiedRevealMap[currentQuestion.id]?.correctOptionIndex}
                     onOptionSelect={(oIndex) => {
                       playSynthSound('click');
                       setQuizAnswers(prev => ({ ...prev, [currentQuestion.id]: oIndex }));
@@ -1146,7 +1223,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                   </button>
                 </div>
                 
-                {(currentQuestion.explanation || verifiedRevealMap[currentQuestion.id]?.explanation) && (
+                {currentQuestion.explanation && (
                   <div className={`mt-1 sm:mt-0 text-[13.5px] p-4 rounded-xl border leading-relaxed w-full ${
                     isAnswerCorrect 
                       ? 'text-emerald-900 bg-emerald-50/80 border-emerald-200' 
@@ -1154,7 +1231,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                   }`}>
                     <span className="font-black mr-1 uppercase tracking-wider text-[11px] opacity-80 block mb-1 text-left">GIẢI THÍCH CHI TIẾT:</span> 
                     <span className="font-medium text-justify block" dangerouslySetInnerHTML={{ 
-                      __html: (currentQuestion.explanation || verifiedRevealMap[currentQuestion.id]?.explanation || '').replace(/\*\*(.*?)\*\*/g, '<strong class="font-black">$1</strong>').replace(/__(.*?)__/g, '<strong class="font-black">$1</strong>').replace(/\n/g, '<br/>') 
+                      __html: currentQuestion.explanation.replace(/\*\*(.*?)\*\*/g, '<strong class="font-black">$1</strong>').replace(/__(.*?)__/g, '<strong class="font-black">$1</strong>').replace(/\n/g, '<br/>') 
                     }} />
                   </div>
                 )}

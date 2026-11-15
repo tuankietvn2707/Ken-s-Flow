@@ -83,91 +83,19 @@ googleCalendarProvider.setCustomParameters({
 });
 
 
-// Caching token (ISS-12: In-memory + expiring sessionStorage instead of persistent plaintext localStorage)
+// Caching token
 let isSigningIn = false;
-let inMemoryAccessToken: string | null = null;
-let inMemoryTokenExpiresAt = 0;
-const SESSION_TOKEN_KEY = 'tf_gcal_session_tok';
-const GOOGLE_TOKEN_TTL_MS = 55 * 60 * 1000; // 55 minutes standard OAuth2 access token lifetime
 
-const obfuscateToken = (raw: string): string => {
-  try {
-    return btoa(encodeURIComponent(raw));
-  } catch {
-    return raw;
-  }
-};
-
-const deobfuscateToken = (encoded: string): string => {
-  try {
-    return decodeURIComponent(atob(encoded));
-  } catch {
-    return encoded;
-  }
-};
-
-// Purge any legacy plaintext token left in localStorage
-if (typeof window !== 'undefined') {
-  try {
-    localStorage.removeItem('google_access_token');
-  } catch {}
-}
-
-export const setSigningIn = (val: boolean) => (isSigningIn = val);
-
+export const setSigningIn = (val: boolean) => isSigningIn = val;
 export const setCachedAccessToken = (token: string | null) => {
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.removeItem('google_access_token');
-    } catch {}
-  }
-
   if (token) {
-    const expiresAt = Date.now() + GOOGLE_TOKEN_TTL_MS;
-    inMemoryAccessToken = token;
-    inMemoryTokenExpiresAt = expiresAt;
-    if (typeof window !== 'undefined') {
-      try {
-        sessionStorage.setItem(
-          SESSION_TOKEN_KEY,
-          JSON.stringify({ v: obfuscateToken(token), exp: expiresAt })
-        );
-      } catch {}
-    }
+    localStorage.setItem('google_access_token', token);
   } else {
-    inMemoryAccessToken = null;
-    inMemoryTokenExpiresAt = 0;
-    if (typeof window !== 'undefined') {
-      try {
-        sessionStorage.removeItem(SESSION_TOKEN_KEY);
-      } catch {}
-    }
+    localStorage.removeItem('google_access_token');
   }
 };
-
-export const getCachedAccessToken = (): string | null => {
-  const now = Date.now();
-  if (inMemoryAccessToken && now < inMemoryTokenExpiresAt) {
-    return inMemoryAccessToken;
-  }
-  if (typeof window !== 'undefined') {
-    try {
-      const raw = sessionStorage.getItem(SESSION_TOKEN_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { v?: string; exp?: number };
-        if (parsed?.v && typeof parsed.exp === 'number' && now < parsed.exp) {
-          const restored = deobfuscateToken(parsed.v);
-          inMemoryAccessToken = restored;
-          inMemoryTokenExpiresAt = parsed.exp;
-          return restored;
-        }
-        sessionStorage.removeItem(SESSION_TOKEN_KEY);
-      }
-    } catch {}
-  }
-  inMemoryAccessToken = null;
-  inMemoryTokenExpiresAt = 0;
-  return null;
+export const getCachedAccessToken = () => {
+  return localStorage.getItem('google_access_token');
 };
 
 // Khởi tạo Analytics (chỉ chạy trên trình duyệt và không lỗi trong iframe)

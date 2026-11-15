@@ -484,25 +484,25 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                         className="overflow-hidden"
                       >
                         <div className="p-8 bg-slate-50/25 border-t border-slate-100 space-y-6">
-                          {/* Teacher Feedback or Server Auto-Graded Feedback */}
-                {(cls.teacherFeedback || (cls.studentQuizSubmission && !cls.studentQuizSubmission.isDraft && (cls.studentQuizSubmission as any).autoComment)) && (
+                          {/* Teacher Feedback if graded */}
+                {cls.teacherFeedback && (
                   <div className="bg-emerald-50/40 border border-emerald-100/50 rounded-2xl p-6 space-y-4 text-left">
                     <div className="flex items-center justify-between">
                       <h5 className="text-sm font-black text-emerald-800 uppercase tracking-wider flex items-center gap-2">
                         <Star className="w-5 h-5 text-emerald-600 fill-emerald-500" />
-                        {cls.teacherFeedback ? 'Đánh giá của giáo viên' : 'Kết quả chấm tự động (Server Verified)'}
+                        Đánh giá của giáo viên
                       </h5>
-                      {(cls.teacherFeedback?.grade || cls.studentQuizSubmission?.score) && (
+                      {cls.teacherFeedback.grade && (
                         <span className="px-4 py-1.5 bg-white border border-emerald-200 text-base font-black rounded-xl text-emerald-800">
-                          Điểm: {cls.teacherFeedback?.grade || cls.studentQuizSubmission?.score}
+                          Điểm: {cls.teacherFeedback.grade}
                         </span>
                       )}
                     </div>
                     
-                    {(cls.teacherFeedback?.comment || (cls.studentQuizSubmission as any)?.autoComment) && (
+                    {cls.teacherFeedback.comment && (
                       <div className="text-base font-medium text-slate-700 pl-2 leading-relaxed text-left">
                         {(() => {
-                          const htmlStr = cls.teacherFeedback?.comment || (cls.studentQuizSubmission as any)?.autoComment || '';
+                          const htmlStr = cls.teacherFeedback.comment;
                           const hasHTML = /<[a-z][\s\S]*>/i.test(htmlStr) || htmlStr.includes('&nbsp;') || htmlStr.includes('<br>');
                           if (hasHTML) {
                             return <div className="rich-text-content" dangerouslySetInnerHTML={{ __html: htmlStr }} />;
@@ -513,7 +513,7 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
                     )}
                     
                     <div className="text-xs font-bold text-emerald-600/80 pl-2">
-                      Nhận xét lúc {new Date(cls.teacherFeedback?.feedbackAt || cls.studentQuizSubmission?.submittedAt || '').toLocaleString('vi-VN')}
+                      Nhận xét lúc {new Date(cls.teacherFeedback.feedbackAt || '').toLocaleString('vi-VN')}
                     </div>
                   </div>
                 )}

@@ -1,6 +1,5 @@
 import { ensureLearningAccess } from './utils/learningAccess';
 import { resolveChunkedQuizzes } from './lib/utils';
-import { sealQuizQuestionsViaServer, unsealQuizQuestionsViaServer } from './utils/quizSecurityUtils';
 import { NotificationMenu } from "./components/layout/NotificationMenu";
 import { UserMenu } from "./components/layout/UserMenu";
 import Onboarding from "./components/Onboarding";
@@ -11,11 +10,9 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { Student, StudentGroup, ClassSession, Transaction, Goal, FinanceHistoryRecord, SalarySlip, parseDateSafe, compareClassesDescending } from './types';
 import { Users, BookOpen, LayoutDashboard, LogOut, Wallet, History, Banknote, ChevronDown, X, Image as ImageIcon, Play, Pause, FileText, Bell, BellOff, Check, Lock, Smartphone, Plus, ArrowUpFromLine, MoreVertical, Download, Sparkles, Volume2, VolumeX, CalendarCheck } from 'lucide-react';
 import { soundEffects } from './utils/soundEffects';
-import { auth, db, storage, setCachedAccessToken } from './firebase';
+import { auth, db, setCachedAccessToken } from './firebase';
 import { onAuthStateChanged, signOut, User, updatePassword, updateProfile } from 'firebase/auth';
-import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, where, orderBy, addDoc, getDocsFromCache, getDocFromCache } from 'firebase/firestore';
-import { ref as storageRef, uploadString, getDownloadURL } from 'firebase/storage';
-import { formatDateToYYYYMMDD } from './utils/bookingScheduleUtils';
+import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, deleteField, getDoc, onSnapshot, query, orderBy, addDoc, getDocsFromCache, getDocFromCache } from 'firebase/firestore';
 import { Toaster, toast } from 'sonner';
 import { WaterDropletToastContainer, triggerSuccessToast } from './components/ui/WaterDropletToast';
 import { motion, AnimatePresence } from 'motion/react';
@@ -642,43 +639,6 @@ export default function App() {
         if (incomingClasses.length > 0) {
           incomingClasses.sort(compareClassesDescending);
           incomingClasses = await resolveChunkedQuizzes(incomingClasses, user.uid, db, getDocs, collection);
-          incomingClasses = await Promise.all(
-            incomingClasses.map(async (clsItem) => {
-              if (clsItem.homeworkQuiz && clsItem.homeworkQuiz.length > 0) {
-                const unsealed = await unsealQuizQuestionsViaServer(clsItem.homeworkQuiz);
-                return { ...clsItem, homeworkQuiz: unsealed };
-              }
-              return clsItem;
-            })
-          );
-
-          // Auto-healing: Dọn dẹp bất kỳ buổi học nhóm nào bị ghi nhận trùng lặp cho cùng một học viên
-          const seenGroupSessionKeys = new Set<string>();
-          const duplicateClassIds: string[] = [];
-          const dedupedClasses: ClassSession[] = [];
-
-          for (const cls of incomingClasses) {
-            if (cls.groupSessionId && cls.studentId && !cls.isPaid) {
-              const sessionKey = `${cls.groupSessionId}_${cls.studentId}`;
-              if (seenGroupSessionKeys.has(sessionKey)) {
-                duplicateClassIds.push(cls.id);
-                continue;
-              }
-              seenGroupSessionKeys.add(sessionKey);
-            }
-            dedupedClasses.push(cls);
-          }
-
-          if (duplicateClassIds.length > 0) {
-            incomingClasses = dedupedClasses;
-            try {
-              const cleanupBatch = writeBatch(db);
-              duplicateClassIds.forEach(dupId => {
-                cleanupBatch.delete(doc(db, `users/${user.uid}/classes`, dupId));
-              });
-              cleanupBatch.commit().catch(err => console.error("Error auto-cleaning duplicate classes:", err));
-            } catch (e) {}
-          }
         }
 
         setClasses(prev => {
@@ -729,19 +689,10 @@ export default function App() {
     const groupsCollection = collection(db, `users/${user.uid}/groups`);
     const unsubGroups = onSnapshot(groupsCollection, (snapshot) => {
       if (snapshot.empty) return;
-      const incomingGroups = snapshot.docs.map(doc => {
-        const g = doc.data() as StudentGroup;
-        return {
-          ...g,
-          studentIds: Array.from(new Set((g.studentIds || []).filter(Boolean)))
-        };
-      });
+      const incomingGroups = snapshot.docs.map(doc => doc.data() as StudentGroup);
       setGroups(prev => {
         if (incomingGroups.length === 0 && prev.length > 0) return prev;
         writeFastCache(FAST_CACHE_KEYS.groups(user.uid), incomingGroups);
-        try {
-          localStorage.setItem('tutorflow_groups', JSON.stringify(incomingGroups));
-        } catch (e) {}
         return incomingGroups;
       });
     }, (err) => {
@@ -1058,9 +1009,10 @@ export default function App() {
       console.log('Fetching data for user:', uid);
       setSyncProgress(60);
 
-      // ISS-06: students, classes, and groups are already streamed in real-time via onSnapshot listeners above.
-      // Only fetch non-streamed collections here to eliminate duplicate full-collection reads on startup.
-      const [transactionsSnap, historySnap, goalsSnap, salarySlipsSnap, settingsSnap, profileSnap] = await Promise.all([
+      const [studentsSnap, classesSnap, groupsSnap, transactionsSnap, historySnap, goalsSnap, salarySlipsSnap, settingsSnap, profileSnap] = await Promise.all([
+        safeGetDocs(collection(db, `users/${uid}/students`)),
+        safeGetDocs(collection(db, `users/${uid}/classes`)),
+        safeGetDocs(collection(db, `users/${uid}/groups`)),
         safeGetDocs(collection(db, `users/${uid}/transactions`)),
         safeGetDocs(collection(db, `users/${uid}/financeHistory`)),
         safeGetDocs(collection(db, `users/${uid}/goals`)),
@@ -1071,9 +1023,15 @@ export default function App() {
       console.log('Successfully fetched all data snaps');
       setSyncProgress(86);
 
-      const studentsData = readFastCache<Student[]>(FAST_CACHE_KEYS.students(uid), students);
-      const classesData = readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(uid), classes);
-      const groupsData = readFastCache<StudentGroup[]>(FAST_CACHE_KEYS.groups(uid), groups);
+      const studentsData = studentsSnap.docs.map(doc => doc.data() as Student);
+      let classesData = classesSnap.docs.map(doc => doc.data() as ClassSession);
+      const groupsData = groupsSnap.docs.map(doc => {
+        const g = doc.data() as StudentGroup;
+        return {
+          ...g,
+          studentIds: Array.from(new Set((g.studentIds || []).filter(Boolean)))
+        };
+      });
 
       const hasExistingData = studentsData.length > 0 || classesData.length > 0 || groupsData.length > 0 || !transactionsSnap.empty || !historySnap.empty || !goalsSnap.empty || !salarySlipsSnap.empty;
       const isLocallyOnboarded = localStorage.getItem(`tutorflow_onboarded_${uid}`) === 'true';
@@ -1102,6 +1060,39 @@ export default function App() {
         // Chỉ người dùng thực sự mới (0 học viên, 0 buổi học, 0 giao dịch và chưa có tên) mới cần qua onboarding
         setShowOnboarding(true);
       }
+      
+      // Resolve chunked quizzes
+      classesData = await resolveChunkedQuizzes(classesData, uid, db, getDocs, collection);
+
+      // Auto-healing: Dọn dẹp bất kỳ buổi học nhóm nào bị ghi nhận trùng lặp cho cùng một học viên
+      const seenGroupSessionKeys = new Set<string>();
+      const duplicateClassIds: string[] = [];
+      const sanitizedClassesData: ClassSession[] = [];
+
+      for (const cls of classesData) {
+        if (cls.groupSessionId && cls.studentId && !cls.isPaid) {
+          const sessionKey = `${cls.groupSessionId}_${cls.studentId}`;
+          if (seenGroupSessionKeys.has(sessionKey)) {
+            duplicateClassIds.push(cls.id);
+            continue;
+          }
+          seenGroupSessionKeys.add(sessionKey);
+        }
+        sanitizedClassesData.push(cls);
+      }
+
+      if (duplicateClassIds.length > 0) {
+        classesData = sanitizedClassesData;
+        try {
+          const cleanupBatch = writeBatch(db);
+          duplicateClassIds.forEach(dupId => {
+            cleanupBatch.delete(doc(db, `users/${uid}/classes`, dupId));
+          });
+          cleanupBatch.commit().then(() => {
+            toast.info(`Đã tự động dọn dẹp ${duplicateClassIds.length} buổi học nhóm bị ghi nhận trùng, số tiền học phí đã được chuẩn hóa!`);
+          }).catch(err => console.error("Error auto-cleaning duplicate classes:", err));
+        } catch (e) {}
+      }
 
       const transactionsData = transactionsSnap.docs.map(doc => doc.data() as Transaction);
       const historyData = historySnap.docs.map(doc => doc.data() as FinanceHistoryRecord);
@@ -1110,10 +1101,43 @@ export default function App() {
       const settingsData = settingsSnap.exists() ? settingsSnap.data() : { initialBalance: { cash: 0, banking: 0 } };
       
       // Bảo vệ dữ liệu: Chỉ cập nhật và ghi đè khi truy vấn thành công thực tế, không ghi đè rỗng khi gặp lỗi timeout mạng
+      const isStudentsErr = (studentsSnap as any)._isFallbackError;
+      const isClassesErr = (classesSnap as any)._isFallbackError;
+      const isGroupsErr = (groupsSnap as any)._isFallbackError;
       const isTxErr = (transactionsSnap as any)._isFallbackError;
       const isHistoryErr = (historySnap as any)._isFallbackError;
       const isGoalsErr = (goalsSnap as any)._isFallbackError;
-      const isSalaryErr = (salarySlipsSnap.docs && (salarySlipsSnap as any)._isFallbackError);
+      const isSalaryErr = (salarySlipsSnap as any)._isFallbackError;
+
+      if (studentsData.length > 0 || !isStudentsErr) {
+        setStudents(studentsData);
+        if (studentsData.length > 0) {
+          writeFastCache(FAST_CACHE_KEYS.students(uid), studentsData);
+        }
+      }
+
+      if (classesData.length > 0 || !isClassesErr) {
+        setClasses(classesData);
+        if (classesData.length > 0) {
+          const sanitizedClasses = classesData.map(c => {
+            if (c.homeworkFile?.data && c.homeworkFile.data.length > 50000) {
+              return { ...c, homeworkFile: { ...c.homeworkFile, data: '' } };
+            }
+            return c;
+          });
+          writeFastCache(FAST_CACHE_KEYS.classes(uid), sanitizedClasses);
+        }
+      }
+
+      if (groupsData.length > 0 || !isGroupsErr) {
+        setGroups(groupsData);
+        try {
+          localStorage.setItem('tutorflow_groups', JSON.stringify(groupsData));
+        } catch (e) {}
+        if (groupsData.length > 0) {
+          writeFastCache(FAST_CACHE_KEYS.groups(uid), groupsData);
+        }
+      }
 
       if (transactionsData.length > 0 || !isTxErr) {
         setTransactions(transactionsData);
@@ -1366,67 +1390,18 @@ export default function App() {
   const deleteStudent = useCallback(async (id: string) => {
     if (!user) return;
     try {
-      const batch = writeBatch(db);
-      batch.delete(doc(db, `users/${user.uid}/students`, id));
-
-      // ISS-09: Clean up deleted student ID from any StudentGroup while preserving historical classes & finance records
-      const affectedGroups = groups.filter(g => Array.isArray(g.studentIds) && g.studentIds.includes(id));
-      for (const grp of affectedGroups) {
-        const updatedStudentIds = grp.studentIds.filter(sid => sid !== id);
-        batch.set(doc(db, `users/${user.uid}/groups`, grp.id), {
-          ...grp,
-          studentIds: updatedStudentIds,
-        }, { merge: true });
-      }
-
-      // ISS-09: Release any future booked time_slots held by this student back to 'available'
-      try {
-        const todayStr = formatDateToYYYYMMDD(new Date());
-        const slotsQuery = query(
-          collection(db, 'time_slots'),
-          where('tutorId', '==', user.uid),
-          where('bookedBy', '==', id)
-        );
-        const slotsSnap = await getDocs(slotsQuery);
-        slotsSnap.forEach(slotDoc => {
-          const slotData = slotDoc.data();
-          if (slotData.status === 'booked' && (!slotData.date || slotData.date >= todayStr)) {
-            batch.update(slotDoc.ref, {
-              status: 'available',
-              bookedBy: null,
-              studentName: null,
-              cancelledAt: Date.now(),
-            });
-          }
-        });
-      } catch (slotCleanErr) {
-        console.warn('Could not release future time slots during student deletion:', slotCleanErr);
-      }
-
-      await batch.commit();
-
+      await deleteDoc(doc(db, `users/${user.uid}/students`, id));
       setStudents(prev => {
         const next = prev.filter(s => s.id !== id);
         writeFastCache(FAST_CACHE_KEYS.students(user.uid), next);
         return next;
       });
-      if (affectedGroups.length > 0) {
-        setGroups(prev => {
-          const next = prev.map(g =>
-            g.studentIds?.includes(id)
-              ? { ...g, studentIds: g.studentIds.filter(sid => sid !== id) }
-              : g
-          );
-          writeFastCache(FAST_CACHE_KEYS.groups(user.uid), next);
-          return next;
-        });
-      }
-      toast.success('Đã xóa học viên và dọn dẹp nhóm / lịch đặt tương lai (giữ nguyên lịch sử buổi học & tài chính).');
+      toast.success('Student deleted');
     } catch (error) {
       console.error("Error deleting student:", error);
       toast.error('An error occurred while deleting student');
     }
-  }, [user, groups]);
+  }, [user]);
 
   // CRUD for Groups
   const addGroup = useCallback(async (group: StudentGroup) => {
@@ -1503,83 +1478,56 @@ export default function App() {
     try {
       let cleanCls = deepClean(cls);
 
-      // ISS-11: Upload new homework files to Firebase Cloud Storage first; fallback to Firestore chunks only if Storage is unavailable
+      // Chunk file if needed to prevent 1MB Firestore limit
       if (cleanCls.homeworkFile && cleanCls.homeworkFile.data && cleanCls.homeworkFile.data.startsWith('data:')) {
         const dataStr = cleanCls.homeworkFile.data;
-        let uploadedToStorage = false;
-        let toastId: any = toast.loading('Đang tải tài liệu bài tập lên đám mây...');
+        // Large chunk size (800KB) reduces total writes while staying safely within 1MB limit
+        const chunkSize = 800000; 
+        const totalChunks = Math.ceil(dataStr.length / chunkSize);
+        
+        let toastId: any = null;
+        toastId = toast.loading(`Bắt đầu xử lý tải lên... (0/${totalChunks} phần)`);
 
-        try {
-          const safeFileName = String(cleanCls.homeworkFile.name || 'homework_file').replace(/[^a-zA-Z0-9._-]/g, '_');
-          const fileStorageRef = storageRef(storage, `users/${user.uid}/homework_files/${cls.id}/${Date.now()}_${safeFileName}`);
-          await uploadString(fileStorageRef, dataStr, 'data_url');
-          const downloadUrl = await getDownloadURL(fileStorageRef);
-          cleanCls.homeworkFile.data = downloadUrl;
-          uploadedToStorage = true;
-          if (onUploadProgress) onUploadProgress(100);
-          if (toastId) toast.dismiss(toastId);
-        } catch (storageErr) {
-          console.warn('Cloud Storage upload fallback to Firestore chunks:', storageErr);
+        // Save chunks in batches with a slight delay to allow Firestore stream to clear
+        const CHUNKS_PER_BATCH = 1;
+        const tasks = [];
+        for (let i = 0; i < totalChunks; i++) {
+          const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
+          tasks.push({ index: i, data: chunkData });
         }
 
-        if (!uploadedToStorage) {
-          // Fallback: Large chunk size (800KB) reduces total writes while staying safely within 1MB limit
-          const chunkSize = 800000; 
-          const totalChunks = Math.ceil(dataStr.length / chunkSize);
+        for (let i = 0; i < tasks.length; i += CHUNKS_PER_BATCH) {
+          const batchTasks = tasks.slice(i, i + CHUNKS_PER_BATCH);
+          const batch = writeBatch(db);
           
-          toast.loading(`Bắt đầu xử lý tải lên... (0/${totalChunks} phần)`, { id: toastId });
-
-          // Save chunks in batches with a slight delay to allow Firestore stream to clear
-          const CHUNKS_PER_BATCH = 1;
-          const tasks = [];
-          for (let i = 0; i < totalChunks; i++) {
-            const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
-            tasks.push({ index: i, data: chunkData });
-          }
-
-          for (let i = 0; i < tasks.length; i += CHUNKS_PER_BATCH) {
-            const batchTasks = tasks.slice(i, i + CHUNKS_PER_BATCH);
-            const batch = writeBatch(db);
-            
-            batchTasks.forEach(task => {
-              const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`);
-              batch.set(docRef, {
-                chunkIndex: task.index,
-                data: task.data
-              });
+          batchTasks.forEach(task => {
+            const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`);
+            batch.set(docRef, {
+              chunkIndex: task.index,
+              data: task.data
             });
-            
-            await batch.commit();
-            
-            const processedChunks = Math.min(tasks.length, i + batchTasks.length);
-            const progress = Math.min(100, Math.round((processedChunks / totalChunks) * 100));
-            toast.loading(`Đang tải lên... ${progress}% (${processedChunks}/${totalChunks} phần)`, { id: toastId });
-            if (onUploadProgress) {
-              onUploadProgress(progress);
-            }
-            if (i + CHUNKS_PER_BATCH < tasks.length) {
-              await new Promise(resolve => setTimeout(resolve, 150));
-            }
+          });
+          
+          await batch.commit();
+          
+          const processedChunks = Math.min(tasks.length, i + batchTasks.length);
+          const progress = Math.min(100, Math.round((processedChunks / totalChunks) * 100));
+          toast.loading(`Đang tải lên... ${progress}% (${processedChunks}/${totalChunks} phần)`, { id: toastId });
+          if (onUploadProgress) {
+            onUploadProgress(progress);
+          }
+          // 150ms pause to allow Firestore client outbound write stream buffers to drain
+          if (i + CHUNKS_PER_BATCH < tasks.length) {
+            await new Promise(resolve => setTimeout(resolve, 150));
           }
 
-          if (toastId) toast.dismiss(toastId);
-          cleanCls.homeworkFile.data = "chunked";
-        }
-      }
 
-      // Lưu bản gốc đáp án vào vùng dữ liệu chỉ Giáo viên được phép đọc (`quizAnswerKeys/default`)
-      // và niêm phong (seal) bằng AES-256-GCM trên Backend trước khi lưu vào tài liệu buổi học
-      if (cleanCls.homeworkQuiz && cleanCls.homeworkQuiz.length > 0) {
-        try {
-          await setDoc(doc(db, `users/${user.uid}/classes/${cls.id}/quizAnswerKeys`, 'default'), {
-            classId: cls.id,
-            questions: cleanCls.homeworkQuiz,
-            updatedAt: Date.now(),
-          });
-        } catch (keyErr) {
-          console.warn('Could not save teacher quizAnswerKeys backup:', keyErr);
         }
-        cleanCls.homeworkQuiz = await sealQuizQuestionsViaServer(cleanCls.homeworkQuiz);
+
+        if (toastId) toast.dismiss(toastId);
+
+        // Replace with placeholder
+        cleanCls.homeworkFile.data = "chunked";
       }
 
       // Handle quiz chunking if too large
@@ -1655,14 +1603,18 @@ export default function App() {
       const prevCls = classes.find(c => c.id === cls.id);
       let cleanCls = deepClean(cls);
 
-      // ISS-11: Upload updated homework files to Firebase Cloud Storage first; fallback to Firestore chunks only if Storage fails
+      // Handle chunking or clearing of files
       if (cleanCls.homeworkFile) {
         if (cleanCls.homeworkFile.data && cleanCls.homeworkFile.data.startsWith('data:')) {
           const dataStr = cleanCls.homeworkFile.data;
-          let uploadedToStorage = false;
-          let toastId: any = toast.loading('Đang tải tài liệu bài tập lên đám mây...');
+          // Large chunk size (800KB) reduces total writes while staying safely within 1MB limit
+          const chunkSize = 800000; 
+          const totalChunks = Math.ceil(dataStr.length / chunkSize);
 
-          // Clear previous chunks if any existed
+          let toastId: any = null;
+          toastId = toast.loading(`Bắt đầu xử lý tải lên... (0/${totalChunks} phần)`);
+
+          // Clear previous chunks
           try {
             const chunksRef = collection(db, `users/${user.uid}/classes/${cls.id}/chunks`);
             const snapshot = await getDocs(chunksRef);
@@ -1675,59 +1627,45 @@ export default function App() {
             console.warn("Could not clear previous chunks:", e);
           }
 
-          try {
-            const safeFileName = String(cleanCls.homeworkFile.name || 'homework_file').replace(/[^a-zA-Z0-9._-]/g, '_');
-            const fileStorageRef = storageRef(storage, `users/${user.uid}/homework_files/${cls.id}/${Date.now()}_${safeFileName}`);
-            await uploadString(fileStorageRef, dataStr, 'data_url');
-            const downloadUrl = await getDownloadURL(fileStorageRef);
-            cleanCls.homeworkFile.data = downloadUrl;
-            uploadedToStorage = true;
-            if (onUploadProgress) onUploadProgress(100);
-            if (toastId) toast.dismiss(toastId);
-          } catch (storageErr) {
-            console.warn('Cloud Storage upload fallback to Firestore chunks:', storageErr);
+          // Save new chunks sequentially with a slight delay
+          const CHUNKS_PER_BATCH = 1;
+          const tasks = [];
+          for (let i = 0; i < totalChunks; i++) {
+            const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
+            tasks.push({ index: i, data: chunkData });
           }
 
-          if (!uploadedToStorage) {
-            const chunkSize = 800000; 
-            const totalChunks = Math.ceil(dataStr.length / chunkSize);
-            toast.loading(`Bắt đầu xử lý tải lên... (0/${totalChunks} phần)`, { id: toastId });
-
-            const CHUNKS_PER_BATCH = 1;
-            const tasks = [];
-            for (let i = 0; i < totalChunks; i++) {
-              const chunkData = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
-              tasks.push({ index: i, data: chunkData });
-            }
-
-            for (let i = 0; i < tasks.length; i += CHUNKS_PER_BATCH) {
-              const batchTasks = tasks.slice(i, i + CHUNKS_PER_BATCH);
-              const batch = writeBatch(db);
-              
-              batchTasks.forEach(task => {
-                const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`);
-                batch.set(docRef, {
-                  chunkIndex: task.index,
-                  data: task.data
-                });
+          for (let i = 0; i < tasks.length; i += CHUNKS_PER_BATCH) {
+            const batchTasks = tasks.slice(i, i + CHUNKS_PER_BATCH);
+            const batch = writeBatch(db);
+            
+            batchTasks.forEach(task => {
+              const docRef = doc(db, `users/${user.uid}/classes/${cls.id}/chunks`, `chunk_${task.index}`);
+              batch.set(docRef, {
+                chunkIndex: task.index,
+                data: task.data
               });
-              
-              await batch.commit();
-              
-              const processedChunks = Math.min(tasks.length, i + batchTasks.length);
-              const progress = Math.min(100, Math.round((processedChunks / totalChunks) * 100));
-              toast.loading(`Đang tải lên... ${progress}% (${processedChunks}/${totalChunks} phần)`, { id: toastId });
-              if (onUploadProgress) {
-                onUploadProgress(progress);
-              }
-              if (i + CHUNKS_PER_BATCH < tasks.length) {
-                await new Promise(resolve => setTimeout(resolve, 150));
-              }
+            });
+            
+            await batch.commit();
+            
+            const processedChunks = Math.min(tasks.length, i + batchTasks.length);
+            const progress = Math.min(100, Math.round((processedChunks / totalChunks) * 100));
+            toast.loading(`Đang tải lên... ${progress}% (${processedChunks}/${totalChunks} phần)`, { id: toastId });
+            if (onUploadProgress) {
+              onUploadProgress(progress);
+            }
+            // 150ms pause to allow Firestore client outbound write stream buffers to drain
+            if (i + CHUNKS_PER_BATCH < tasks.length) {
+              await new Promise(resolve => setTimeout(resolve, 150));
             }
 
-            if (toastId) toast.dismiss(toastId);
-            cleanCls.homeworkFile.data = "chunked";
+
           }
+
+          if (toastId) toast.dismiss(toastId);
+
+          cleanCls.homeworkFile.data = "chunked";
         }
       } else {
         // Clear previous chunks on file removal
@@ -1757,21 +1695,6 @@ export default function App() {
         } catch (e) {
           console.warn("Could not clear student chunks on submission removal:", e);
         }
-      }
-
-      // Lưu bản gốc đáp án vào vùng dữ liệu chỉ Giáo viên được phép đọc (`quizAnswerKeys/default`)
-      // và niêm phong (seal) bằng AES-256-GCM trên Backend trước khi lưu vào tài liệu buổi học
-      if (cleanCls.homeworkQuiz && cleanCls.homeworkQuiz.length > 0) {
-        try {
-          await setDoc(doc(db, `users/${user.uid}/classes/${cls.id}/quizAnswerKeys`, 'default'), {
-            classId: cls.id,
-            questions: cleanCls.homeworkQuiz,
-            updatedAt: Date.now(),
-          });
-        } catch (keyErr) {
-          console.warn('Could not save teacher quizAnswerKeys backup:', keyErr);
-        }
-        cleanCls.homeworkQuiz = await sealQuizQuestionsViaServer(cleanCls.homeworkQuiz);
       }
 
       // Handle quiz chunking if too large
@@ -2553,7 +2476,6 @@ export default function App() {
                     students={students}
                     groups={groups}
                     classes={activeClasses}
-                    allClasses={classes}
                     archivedClasses={archivedClasses}
                     isArchiveModalOpen={isArchiveModalOpen}
                     onCloseArchiveModal={() => setIsArchiveModalOpen(false)} 
@@ -2662,7 +2584,7 @@ export default function App() {
           <p>© 2026 TutorFlow. All rights reserved.</p>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>Version v1.34.1</span>
+            <span>Version v1.33.8</span>
           </div>
         </footer>
       </main>
