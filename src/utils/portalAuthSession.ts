@@ -55,10 +55,15 @@ export async function ensurePortalAccessSession(
         updatedAt: Date.now(),
       };
 
-      await setDoc(doc(db, 'portal_sessions', currentUser.uid), record, { merge: true });
+      try {
+        await setDoc(doc(db, 'portal_sessions', currentUser.uid), record, { merge: true });
+      } catch {
+        // Ignore if live Firestore rules have not enabled top-level portal_sessions yet;
+        // anonymous auth session (currentUser.uid) remains active for standard rules.
+      }
       return record;
     } catch (err) {
-      console.warn('[PortalAuthSession] Failed to register portal_sessions document:', err);
+      console.warn('[PortalAuthSession] Failed to initialize portal session:', err);
       return null;
     } finally {
       // Allow re-verification if called again after 30 seconds
