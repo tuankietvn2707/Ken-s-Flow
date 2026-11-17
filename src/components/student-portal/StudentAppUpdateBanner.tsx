@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Rocket, Sparkles, RefreshCw, CheckCircle2, ArrowRight, ShieldCheck, Zap } from 'lucide-react';
 import { db } from '../../firebase';
@@ -182,7 +183,9 @@ export function StudentAppUpdateBanner({ tutorId, currentAppVersion = 'v1.27.9' 
     ? updateData.changelog.split('\n').filter(line => line.trim().length > 0)
     : [];
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {showModal && updateData && (
         <motion.div
@@ -281,6 +284,7 @@ export function StudentAppUpdateBanner({ tutorId, currentAppVersion = 'v1.27.9' 
         </motion.div>
       </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

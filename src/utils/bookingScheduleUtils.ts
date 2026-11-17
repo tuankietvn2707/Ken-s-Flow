@@ -59,6 +59,76 @@ export interface BookingWindowInfo {
 export const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /**
+ * Chuẩn hóa một mốc thời gian bất kỳ về múi giờ chuẩn Việt Nam (Asia/Ho_Chi_Minh, UTC+7)
+ * để đảm bảo quy tắc mở cổng 20:00 Thứ 7 và chốt lịch 19:30 Thứ 7 hoạt động đồng nhất
+ * trên mọi trình duyệt bất kể thiết bị của học viên đang đặt ở múi giờ nào (ISS-08).
+ */
+export function toHoChiMinhTime(d: Date): Date {
+  if (!d || isNaN(d.getTime())) return new Date();
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    const parts = formatter.formatToParts(d);
+    const map: Record<string, number> = {};
+    for (const part of parts) {
+      if (part.type !== 'literal') {
+        map[part.type] = Number(part.value);
+      }
+    }
+    const hour = map.hour === 24 ? 0 : map.hour;
+    return new Date(
+      map.year,
+      (map.month || 1) - 1,
+      map.day || 1,
+      hour || 0,
+      map.minute || 0,
+      map.second || 0,
+      d.getMilliseconds()
+    );
+  } catch {
+    // Fallback thủ công về UTC+7 nếu Intl không khả dụng
+    const utcMs = d.getTime() + d.getTimezoneOffset() * 60000;
+    return new Date(utcMs + 7 * 3600000);
+  }
+}
+
+/**
+ * Chuyển chuỗi giờ "HH:MM" thành tổng số phút tính từ 00:00 (ISS-10)
+ */
+export function parseTimeMinutes(timeStr: string): number {
+  const [hStr, mStr] = String(timeStr || '').trim().split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (Number.isNaN(h) || Number.isNaN(m)) return -1;
+  return h * 60 + m;
+}
+
+/**
+ * Kiểm tra xem 2 khung giờ [startA, endA) và [startB, endB) trong cùng một ngày có bị trùng hoặc giao nhau không (ISS-10)
+ */
+export function doTimeIntervalsOverlap(
+  startA: string,
+  endA: string,
+  startB: string,
+  endB: string
+): boolean {
+  const sA = parseTimeMinutes(startA);
+  const eA = parseTimeMinutes(endA);
+  const sB = parseTimeMinutes(startB);
+  const eB = parseTimeMinutes(endB);
+  if (sA < 0 || eA < 0 || sB < 0 || eB < 0) return false;
+  return sA < eB && sB < eA;
+}
+
+/**
  * Format Date object thành YYYY-MM-DD (theo giờ địa phương)
  */
 export function formatDateToYYYYMMDD(d: Date): string {
@@ -188,14 +258,14 @@ export function getStudentBookingWindow(
   now: Date = new Date(),
   config?: BookingSystemConfig | null
 ): BookingWindowInfo {
-  // 1. Xác định mốc thời gian hiệu dụng (nếu đang ở Test Mode giả lập)
-  let effectiveNow = now;
+  // 1. Xác định mốc thời gian hiệu dụng chuẩn hóa theo múi giờ Việt Nam (Asia/Ho_Chi_Minh)
+  let effectiveNow = toHoChiMinhTime(now);
   let isSimulated = false;
 
   if (config?.isTestMode && config.simulatedDate) {
     const sim = new Date(config.simulatedDate);
     if (!isNaN(sim.getTime())) {
-      effectiveNow = sim;
+      effectiveNow = toHoChiMinhTime(sim);
       isSimulated = true;
     }
   }
@@ -492,12 +562,12 @@ export function getWeekBookingStatus(
   now: Date = new Date(),
   config?: BookingSystemConfig | null
 ): WeekBookingStatus {
-  // 1. Xác định mốc thời gian hiệu dụng (nếu đang ở Test Mode giả lập)
-  let effectiveNow = now;
+  // 1. Xác định mốc thời gian hiệu dụng chuẩn hóa theo múi giờ Việt Nam (Asia/Ho_Chi_Minh)
+  let effectiveNow = toHoChiMinhTime(now);
   if (config?.isTestMode && config.simulatedDate) {
     const sim = new Date(config.simulatedDate);
     if (!isNaN(sim.getTime())) {
-      effectiveNow = sim;
+      effectiveNow = toHoChiMinhTime(sim);
     }
   }
 
@@ -756,3 +826,31 @@ export function getBatchWeeks(baseDate: Date = new Date(), count: number = 2): W
 
   return weeks;
 }
+
+/**
+ * Tính mốc thời gian UTC chuẩn (epoch milliseconds) mở cổng (20:00 Thứ 7 tuần liền trước, giờ Việt Nam UTC+7)
+ * và đóng cổng (19:30 Thứ 7 của tuần đó, giờ Việt Nam UTC+7) cho một ngày ca học YYYY-MM-DD.
+ * Phục vụ kiểm tra trực tiếp bằng `request.time.toMillis()` trong Firestore Rules và trên Backend Server.
+ */
+export function getSlotBookingWindowBoundsMs(dateStr: string): {
+  weekStartDateStr: string;
+  bookingOpensAtMs: number;
+  bookingClosesAtMs: number;
+} {
+  const slotDate = parseYYYYMMDD(dateStr);
+  const week = getWeekInfoFromDate(slotDate, slotDate);
+  const [wy, wm, wd] = week.startDateStr.split('-').map(Number);
+
+  // Thứ Hai 00:00:00 theo giờ Việt Nam (UTC+7) tương ứng với (UTC - 7 giờ)
+  // Thứ 7 tuần liền trước = Thứ Hai - 2 ngày, lúc 20:00:00 giờ VN (tức 13:00:00 UTC)
+  const bookingOpensAtMs = Date.UTC(wy, (wm || 1) - 1, (wd || 1) - 2, 20 - 7, 0, 0, 0);
+  // Thứ 7 của tuần hiện tại = Thứ Hai + 5 ngày, lúc 19:30:00 giờ VN (tức 12:30:00 UTC)
+  const bookingClosesAtMs = Date.UTC(wy, (wm || 1) - 1, (wd || 1) + 5, 19 - 7, 30, 0, 0);
+
+  return {
+    weekStartDateStr: week.startDateStr,
+    bookingOpensAtMs,
+    bookingClosesAtMs,
+  };
+}
+

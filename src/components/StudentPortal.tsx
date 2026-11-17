@@ -5,6 +5,7 @@ import { SparkleIcon } from './SparkleIcon';
 import { DefaultAvatar } from "./ui/DefaultAvatar";
 import { DataSyncSplash } from "./ui/DataSyncSplash";
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { db } from '../firebase';
 import { doc, getDoc, collection, getDocs, query, where, updateDoc, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy } from 'firebase/firestore';
 import { Student, ClassSession, PaymentSettings, formatVND, compareClassesDescending } from '../types';
@@ -2284,20 +2285,21 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
       </div>
 
       {/* Zoomed QR Modal */}
+      {typeof document !== 'undefined' && createPortal(
       <AnimatePresence>
         {zoomedQr && paymentSettings && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/80  z-[9999] flex items-center justify-center p-4"
+            className="fixed inset-0 bg-black/80 z-[9999] flex items-center justify-center p-4 overflow-y-auto"
             onClick={() => setZoomedQr(false)}
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-white/80 backdrop-blur-xl p-6 rounded-3xl max-w-sm w-full relative shadow-2xl flex flex-col items-center"
+              className="bg-white/80 backdrop-blur-xl p-6 rounded-3xl max-w-sm w-full relative shadow-2xl flex flex-col items-center my-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <button
@@ -2781,16 +2783,19 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
 
       {/* Guide Modal to Add to Home Screen (Ghim màn hình chính) */}
+      {typeof document !== 'undefined' && createPortal(
       <AnimatePresence>
         {showInstallGuide && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-950/40 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-md z-[9999] flex items-center justify-center p-4 overflow-y-auto"
             onClick={() => setShowInstallGuide(false)}
           >
             <motion.div
@@ -2798,7 +2803,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.95, y: 15, opacity: 0 }}
               transition={{ type: "spring", duration: 0.45 }}
-              className="bg-white rounded-[28px] max-w-lg w-full shadow-[0_24px_50px_rgba(0,0,0,0.12)] border border-slate-100 overflow-hidden text-left flex flex-col my-8"
+              className="bg-white rounded-[28px] max-w-lg w-full shadow-[0_24px_50px_rgba(0,0,0,0.12)] border border-slate-100 overflow-hidden text-left flex flex-col my-auto"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
@@ -3002,9 +3007,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
 
       {/* Fullscreen Interactive Quiz Overlay at Root Level to avoid list-item rendering jitters */}
+      {typeof document !== 'undefined' && createPortal(
       <AnimatePresence>
         {activeHomeworkFormType === 'quiz' && selectedHomeworkId && (
           (() => {
@@ -3028,7 +3036,9 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
             );
           })()
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
       
       {/* Floating Capsule Dock (Mobile) */}
       {!activeHomeworkFormType && !selectedHomeworkId && (
@@ -3127,12 +3137,12 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.33.8</span>
+          <span>Version v1.34.0</span>
         </div>
       </footer>
 
       {/* Student Real-time App Update Notification Modal */}
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.33.8" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.34.0" />
 
       {/* Theme Settings Modal for Student Portal */}
       <ThemeSettingsModal

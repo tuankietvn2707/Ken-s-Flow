@@ -24,6 +24,7 @@ interface ClassTrackerProps {
   students: Student[];
   groups?: StudentGroup[];
   classes: ClassSession[];
+  allClasses?: ClassSession[];
   archivedClasses?: ClassSession[];
   isArchiveModalOpen?: boolean;
   onCloseArchiveModal?: () => void;
@@ -35,7 +36,7 @@ interface ClassTrackerProps {
   onOpenThemeSettings?: () => void;
 }
 
-const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], classes, archivedClasses = [], isArchiveModalOpen, onCloseArchiveModal, addClass, updateClass, deleteClass, themeSettings, setThemeSettings, onOpenThemeSettings }: ClassTrackerProps) => {
+const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], classes, allClasses, archivedClasses = [], isArchiveModalOpen, onCloseArchiveModal, addClass, updateClass, deleteClass, themeSettings, setThemeSettings, onOpenThemeSettings }: ClassTrackerProps) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filterMonth, setFilterMonth] = useState<string>('all');
@@ -637,23 +638,29 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({ students, groups = [], clas
     availableYears.sort((a, b) => b.localeCompare(a));
   }
 
-  // Calculate Classes Bento Stats synced with Dashboard style
-  const totalClassesRecorded = classes.length;
-  const totalPaidClasses = classes.filter(c => c.isPaid).length;
-  const totalUnpaidClasses = classes.filter(c => !c.isPaid).length;
+  // Calculate Classes Bento Stats synced with FinancialTracking & Dashboard (ISS-04)
+  const kpiSourceClasses = React.useMemo(() => {
+    const combined = allClasses && allClasses.length > 0 ? allClasses : [...classes, ...archivedClasses];
+    return combined.filter(c => !c.isSupplementary);
+  }, [allClasses, classes, archivedClasses]);
+
+  const totalClassesRecorded = kpiSourceClasses.length;
+  const totalPaidClasses = kpiSourceClasses.filter(c => c.isPaid).length;
+  const totalUnpaidClasses = kpiSourceClasses.filter(c => !c.isPaid).length;
 
   const totalCollectedRevenue = React.useMemo(() => {
-    return classes.reduce((sum, cls) => {
-      if (!cls.isPaid) return sum;
+    return kpiSourceClasses.reduce((sum, cls) => {
+      if (!cls.isPaid || cls.isSupplementary) return sum;
       if (cls.type === 'exam_solve') {
         return sum + (cls.examPrice || 0);
       } else {
         const student = students.find(s => s.id === cls.studentId);
         const fee = student ? (student.fee || 0) : 0;
-        return sum + (cls.duration * fee);
+        const duration = cls.duration !== undefined ? Number(cls.duration) : 1;
+        return sum + (duration * fee);
       }
     }, 0);
-  }, [classes, students]);
+  }, [kpiSourceClasses, students]);
 
   const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
   const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;

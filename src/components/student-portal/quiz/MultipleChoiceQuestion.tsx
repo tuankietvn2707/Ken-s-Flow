@@ -2,11 +2,13 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Check, Lightbulb } from 'lucide-react';
 import { QuizQuestion } from '../../../types';
+import { isMultipleChoiceOptionCorrect, ProtectedQuizQuestion } from '../../../utils/quizSecurityUtils';
 
 interface Props {
   question: QuizQuestion;
   selectedOpt: number | null;
   checkedState: 'idle' | 'selected' | 'checked';
+  verifiedCorrectOptionIndex?: number;
   onOptionSelect: (oIndex: number) => void;
 }
 
@@ -14,6 +16,7 @@ export const MultipleChoiceQuestion: React.FC<Props> = ({
   question,
   selectedOpt,
   checkedState,
+  verifiedCorrectOptionIndex,
   onOptionSelect
 }) => {
   const options = question.options || ['', '', '', ''];
@@ -40,7 +43,11 @@ export const MultipleChoiceQuestion: React.FC<Props> = ({
         const isActive = selectedOpt === oIndex;
         const emoji = getEmojiForOption(opt);
         const isChecked = checkedState === 'checked';
-        const isCorrect = question.correctOptionIndex === oIndex;
+        const isCorrect = isMultipleChoiceOptionCorrect(
+          question as ProtectedQuizQuestion,
+          oIndex,
+          verifiedCorrectOptionIndex
+        );
 
         let cardBorder = 'border-slate-200 border-b-[6px] hover:border-sky-400 bg-white hover:bg-sky-50/30 text-slate-800';
         if (isActive) {

@@ -73,7 +73,7 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
   
   const unpaidCount = students.filter(s => {
     if (s.status === 'inactive') return false;
-    const studentClasses = classes.filter(c => c.studentId === s.id);
+    const studentClasses = classes.filter(c => c.studentId === s.id && !c.isSupplementary);
     return studentClasses.some(c => !c.isPaid);
   }).length;
 

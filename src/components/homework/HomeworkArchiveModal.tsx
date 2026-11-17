@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   X, 
@@ -172,9 +173,9 @@ export default function HomeworkArchiveModal({
     e.target.value = '';
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <motion.div 
         initial={{ opacity: 0 }} 
@@ -191,7 +192,7 @@ export default function HomeworkArchiveModal({
         initial={{ opacity: 0, scale: 0.95, y: 15 }} 
         animate={{ opacity: 1, scale: 1, y: 0 }} 
         exit={{ opacity: 0, scale: 0.95, y: 15 }} 
-        className="relative bg-white rounded-3xl shadow-2xl p-5 sm:p-7 w-full max-w-5xl border border-slate-100 flex flex-col max-h-[90vh] z-10"
+        className="relative bg-white rounded-3xl shadow-2xl p-5 sm:p-7 w-full max-w-5xl border border-slate-100 flex flex-col max-h-[90vh] my-auto z-10"
       >
         {/* Top Header */}
         <div className="flex justify-between items-center pb-4 border-b border-slate-100 shrink-0">
@@ -488,6 +489,7 @@ export default function HomeworkArchiveModal({
           </span>
         </div>
       </motion.div>
-    </div>
+    </div>,
+    document.body
   );
 }

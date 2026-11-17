@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { Volume2, VolumeX, Play, Pause, Upload, RotateCcw, Check, Music, Sparkles, X, CheckCircle2, AlertCircle } from 'lucide-react';
 import { soundEffects, SoundEventKey, SoundConfig } from '../utils/soundEffects';
@@ -176,13 +177,15 @@ export function SoundSettingsModal({ onClose }: Props) {
     }, 1200);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md overflow-y-auto">
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md overflow-y-auto">
       <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.9, y: 20 }}
-        className="relative w-full max-w-2xl bg-white rounded-[32px] border-4 border-slate-200 border-b-[10px] border-b-slate-300 shadow-2xl overflow-hidden my-8"
+        className="relative w-full max-w-2xl bg-white rounded-[32px] border-4 border-slate-200 border-b-[10px] border-b-slate-300 shadow-2xl overflow-hidden my-auto"
       >
         {/* Header */}
         <div className="p-6 bg-gradient-to-r from-indigo-500 via-sky-500 to-teal-500 text-white border-b-4 border-indigo-700 flex items-center justify-between">
@@ -402,6 +405,7 @@ export function SoundSettingsModal({ onClose }: Props) {
         </div>
 
       </motion.div>
-    </div>
+    </div>,
+    document.body
   );
 }

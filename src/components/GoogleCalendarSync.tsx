@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { Calendar as CalendarIcon, RefreshCw, Clock, ExternalLink, Plus, Trash2, X, Check, CheckCircle2, AlertTriangle, Smartphone, Users, UserCheck, BookOpenCheck, Sparkles } from 'lucide-react';
 import { getCachedAccessToken, auth, googleCalendarProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
@@ -1528,12 +1529,12 @@ export default function GoogleCalendarSync({
       </Modal>
 
       {/* Capacitor Google Calendar Sync Info Modal */}
-      {showCapacitorCalendarInfo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+      {showCapacitorCalendarInfo && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100 z-50"
+            className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100 z-50 my-auto"
           >
             <div className="p-6">
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -1590,7 +1591,8 @@ export default function GoogleCalendarSync({
               </div>
             </div>
           </motion.div>
-        </div>
+        </div>,
+        document.body
       )}
 
     </motion.div>

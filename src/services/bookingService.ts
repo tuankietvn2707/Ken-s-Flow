@@ -23,7 +23,8 @@ import {
   getDocsFromServer,
   Unsubscribe,
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { signInAnonymously } from 'firebase/auth';
+import { auth, db } from '../firebase';
 import {
   TimeSlot,
   CreateTimeSlotDTO,
@@ -32,11 +33,123 @@ import {
   BookingSystemConfig,
   DEFAULT_BOOKING_SYSTEM_CONFIG,
 } from '../types/booking';
+import {
+  getWeekInfoFromDate,
+  getWeekBookingStatus,
+  parseYYYYMMDD,
+  doTimeIntervalsOverlap,
+  getSlotBookingWindowBoundsMs,
+} from '../utils/bookingScheduleUtils';
 
 const TIME_SLOTS_COLLECTION = 'time_slots';
+const TIME_SLOT_DAYS_COLLECTION = 'time_slot_days';
 const BOOKING_CONFIGS_COLLECTION = 'booking_configs';
 
 const LOCAL_STORAGE_CONFIG_PREFIX = 'tutorflow_booking_config_';
+
+// ==========================================
+// ĐỒNG BỘ ĐỒNG HỒ SERVER ĐÁNG TIN CẬY (ISS-08)
+// Ngăn chặn học viên chỉnh giờ thiết bị để vượt rào cổng 20:00 Thứ 7
+// ==========================================
+let serverTimeOffsetMs = 0;
+let lastServerTimeSyncAt = 0;
+
+async function ensureBookingAuthReady(): Promise<void> {
+  if (auth.currentUser) return;
+  try {
+    await signInAnonymously(auth);
+  } catch {
+    // Fallback if offline or restricted
+  }
+}
+
+export async function syncTrustedServerTime(): Promise<Date> {
+  if (typeof window === 'undefined') return new Date();
+  if (Date.now() - lastServerTimeSyncAt < 60_000) {
+    return new Date(Date.now() + serverTimeOffsetMs);
+  }
+  try {
+    const t0 = Date.now();
+    const res = await fetch('/api/server-time', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      if (typeof data?.epochMs === 'number') {
+        const rttHalf = Math.round((Date.now() - t0) / 2);
+        serverTimeOffsetMs = data.epochMs + rttHalf - Date.now();
+        lastServerTimeSyncAt = Date.now();
+      }
+    }
+  } catch {
+    // Fallback giữ offset gần nhất nếu đang offline tạm thời
+  }
+  return new Date(Date.now() + serverTimeOffsetMs);
+}
+
+export function getTrustedNow(): Date {
+  return new Date(Date.now() + serverTimeOffsetMs);
+}
+
+/**
+ * Xác thực trạng thái mở/đóng cổng trực tiếp trên Backend Server (`/api/booking/verify-window`)
+ * bằng thời gian máy chủ chuẩn Việt Nam (Asia/Ho_Chi_Minh).
+ */
+export async function verifyBookingWindowViaServer(
+  slotDate: string,
+  config?: BookingSystemConfig | null
+): Promise<{ isOpen: boolean; message: string; serverEpochMs: number }> {
+  try {
+    const res = await fetch('/api/booking/verify-window', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slotDate, config }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (typeof data?.serverEpochMs === 'number') {
+        serverTimeOffsetMs = data.serverEpochMs - Date.now();
+        lastServerTimeSyncAt = Date.now();
+      }
+      return {
+        isOpen: Boolean(data?.isOpen),
+        message: String(data?.message || ''),
+        serverEpochMs: typeof data?.serverEpochMs === 'number' ? data.serverEpochMs : getTrustedNow().getTime(),
+      };
+    }
+  } catch {
+    // Nếu đang ở môi trường test offline không có HTTP server, fallback về đồng hồ đã đồng bộ
+  }
+  const trustedNow = getTrustedNow();
+  const slotWeek = getWeekInfoFromDate(parseYYYYMMDD(slotDate), trustedNow);
+  const weekStatus = getWeekBookingStatus(slotWeek, trustedNow, config);
+  return {
+    isOpen: weekStatus.isOpen,
+    message: weekStatus.message,
+    serverEpochMs: trustedNow.getTime(),
+  };
+}
+
+// Hàng đợi khóa đồng bộ (Mutex) theo từng (tutorId, date) để chống 2 request đồng thời tạo ca trùng hoặc chồng lấn
+const tutorDateSlotLocks = new Map<string, Promise<any>>();
+
+async function withTutorDateSlotLock<T>(lockKey: string, task: () => Promise<T>): Promise<T> {
+  const prev = tutorDateSlotLocks.get(lockKey) || Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => current);
+  tutorDateSlotLocks.set(lockKey, chained);
+
+  await prev;
+  try {
+    return await task();
+  } finally {
+    release();
+    if (tutorDateSlotLocks.get(lockKey) === chained) {
+      tutorDateSlotLocks.delete(lockKey);
+    }
+  }
+}
 
 /**
  * Đặt lịch học với cơ chế chống tranh chấp bằng Firebase runTransaction
@@ -58,6 +171,8 @@ export async function bookSlot(
   }
 
   const slotDocRef = doc(db, TIME_SLOTS_COLLECTION, cleanSlotId);
+  await ensureBookingAuthReady();
+  const trustedNow = await syncTrustedServerTime();
 
   try {
     const result = await runTransaction(db, async (transaction) => {
@@ -78,13 +193,45 @@ export async function bookSlot(
         throw new Error(`Rất tiếc! Khung giờ ${slotData.startTime} - ${slotData.endTime} (${slotData.date}) vừa mới được ${holderText} nhanh tay đăng ký. Vui lòng chọn khung giờ trống khác.`);
       }
 
+      // 2.5. Kiểm tra trạng thái mở cổng theo giờ Server chuẩn Việt Nam & cấu hình Giáo viên (ISS-08 + Booking Security)
+      // Sử dụng đường dẫn chuẩn `users/${tutorId}/settings/booking_config` được cấp quyền đọc trên Firestore
+      if (slotData.tutorId && slotData.date) {
+        const configDocRef = doc(db, `users/${slotData.tutorId}/settings/booking_config`);
+        const configSnap = await transaction.get(configDocRef);
+        const activeConfig: BookingSystemConfig = configSnap.exists()
+          ? { ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...(configSnap.data() as BookingSystemConfig), tutorId: slotData.tutorId }
+          : DEFAULT_BOOKING_SYSTEM_CONFIG;
+
+        const serverVerify = await verifyBookingWindowViaServer(slotData.date, activeConfig);
+        if (!serverVerify.isOpen) {
+          throw new Error(
+            serverVerify.message ||
+              'Cổng đăng ký cho tuần học này hiện đang khóa hoặc chưa đến giờ mở (20:00 Thứ Bảy).'
+          );
+        }
+
+        const effectiveCheckDate = new Date(serverVerify.serverEpochMs);
+        const slotWeek = getWeekInfoFromDate(parseYYYYMMDD(slotData.date), effectiveCheckDate);
+        const weekStatus = getWeekBookingStatus(slotWeek, effectiveCheckDate, activeConfig);
+        if (!weekStatus.isOpen) {
+          throw new Error(
+            weekStatus.message ||
+              'Cổng đăng ký cho tuần học này hiện đang khóa hoặc chưa đến giờ mở (20:00 Thứ Bảy).'
+          );
+        }
+      }
+
       // 3. Nếu còn trống (available) -> Cập nhật thành 'booked' với thông tin học viên
-      const now = Date.now();
+      const now = trustedNow.getTime();
+      const windowBounds = getSlotBookingWindowBoundsMs(slotData.date);
       transaction.update(slotDocRef, {
         status: 'booked',
         bookedBy: cleanStudentId,
         studentName: cleanStudentName,
         bookedAt: now,
+        weekStartDateStr: slotData.weekStartDateStr || windowBounds.weekStartDateStr,
+        bookingOpensAtMs: slotData.bookingOpensAtMs ?? windowBounds.bookingOpensAtMs,
+        bookingClosesAtMs: slotData.bookingClosesAtMs ?? windowBounds.bookingClosesAtMs,
       });
 
       return {
@@ -255,6 +402,7 @@ export async function cancelSlotBooking(
   }
 
   const slotDocRef = doc(db, TIME_SLOTS_COLLECTION, cleanSlotId);
+  await ensureBookingAuthReady();
 
   try {
     const result = await runTransaction(db, async (transaction) => {
@@ -361,6 +509,7 @@ export async function changeSlotBooking(
 
   const oldDocRef = doc(db, TIME_SLOTS_COLLECTION, cleanOldId);
   const newDocRef = doc(db, TIME_SLOTS_COLLECTION, cleanNewId);
+  await ensureBookingAuthReady();
 
   try {
     const txResult = await runTransaction(db, async (transaction) => {
@@ -397,7 +546,24 @@ export async function changeSlotBooking(
         throw new Error(`Rất tiếc! Ca mới (${newData.startTime} - ${newData.endTime} ngày ${newData.date}) vừa được ${holderText} nhanh tay đăng ký. Vui lòng chọn ca trống khác.`);
       }
 
-      const now = Date.now();
+      // Kiểm tra trạng thái mở cổng trên máy chủ cho ca mới nếu không phải giáo viên đổi trực tiếp
+      if (!options?.isTutor && newData.tutorId && newData.date) {
+        const configDocRef = doc(db, `users/${newData.tutorId}/settings/booking_config`);
+        const configSnap = await transaction.get(configDocRef);
+        const activeConfig: BookingSystemConfig = configSnap.exists()
+          ? { ...DEFAULT_BOOKING_SYSTEM_CONFIG, ...(configSnap.data() as BookingSystemConfig), tutorId: newData.tutorId }
+          : DEFAULT_BOOKING_SYSTEM_CONFIG;
+        const serverVerify = await verifyBookingWindowViaServer(newData.date, activeConfig);
+        if (!serverVerify.isOpen) {
+          throw new Error(
+            serverVerify.message ||
+              'Cổng đăng ký cho tuần học này hiện đang khóa hoặc chưa đến giờ mở (20:00 Thứ Bảy).'
+          );
+        }
+      }
+
+      const now = getTrustedNow().getTime();
+      const newBounds = getSlotBookingWindowBoundsMs(newData.date);
 
       // 1. Giải phóng ca cũ về 'available'
       transaction.update(oldDocRef, {
@@ -413,6 +579,9 @@ export async function changeSlotBooking(
         bookedBy: cleanStudentId,
         studentName: cleanStudentName,
         bookedAt: now,
+        weekStartDateStr: newData.weekStartDateStr || newBounds.weekStartDateStr,
+        bookingOpensAtMs: newData.bookingOpensAtMs ?? newBounds.bookingOpensAtMs,
+        bookingClosesAtMs: newData.bookingClosesAtMs ?? newBounds.bookingClosesAtMs,
       });
 
       return {
@@ -478,7 +647,24 @@ export async function changeSlotBooking(
 }
 
 /**
- * Tạo một khung giờ học mới (Dành cho Giáo viên)
+ * Kiểm tra xem khung giờ mới có bị trùng hoặc đè giờ với danh sách slot đã có trong cùng một ngày không (ISS-10)
+ */
+function findOverlappingSlot(
+  existingSlots: Array<Pick<TimeSlot, 'date' | 'startTime' | 'endTime'>>,
+  date: string,
+  startTime: string,
+  endTime: string
+): Pick<TimeSlot, 'date' | 'startTime' | 'endTime'> | undefined {
+  return existingSlots.find(
+    (s) =>
+      s.date === date &&
+      doTimeIntervalsOverlap(startTime, endTime, s.startTime, s.endTime)
+  );
+}
+
+/**
+ * Tạo một khung giờ học mới (Dành cho Giáo viên) - Chống tuyệt đối 2 yêu cầu đồng thời
+ * tạo ca trùng hoặc chồng lấn bằng Mutex + Firestore Transaction trên `time_slot_days/{tutorId}_{date}`
  */
 export async function createTimeSlot(slotData: CreateTimeSlotDTO): Promise<string> {
   if (!slotData.tutorId || !slotData.date || !slotData.startTime || !slotData.endTime) {
@@ -489,26 +675,102 @@ export async function createTimeSlot(slotData: CreateTimeSlotDTO): Promise<strin
     throw new Error('Giờ bắt đầu phải sớm hơn giờ kết thúc.');
   }
 
-  const newDocRef = doc(collection(db, TIME_SLOTS_COLLECTION));
-  const newSlot: TimeSlot = {
-    id: newDocRef.id,
-    tutorId: slotData.tutorId,
-    date: slotData.date,
-    startTime: slotData.startTime,
-    endTime: slotData.endTime,
-    status: 'available',
-    bookedBy: null,
-    studentName: null,
-    createdAt: Date.now(),
-    notes: slotData.notes || '',
-  };
+  const lockKey = `${slotData.tutorId}__${slotData.date}`;
+  return withTutorDateSlotLock(lockKey, async () => {
+    // 1. Đọc danh sách ca học hiện có trong ngày của giáo viên
+    const existingDayQuery = query(
+      collection(db, TIME_SLOTS_COLLECTION),
+      where('tutorId', '==', slotData.tutorId),
+      where('date', '==', slotData.date)
+    );
+    const existingSnap = await getDocs(existingDayQuery);
+    const existingSlots: TimeSlot[] = [];
+    existingSnap.forEach((d) => existingSlots.push(d.data() as TimeSlot));
 
-  await setDoc(newDocRef, newSlot);
-  return newDocRef.id;
+    const conflict = findOverlappingSlot(
+      existingSlots,
+      slotData.date,
+      slotData.startTime,
+      slotData.endTime
+    );
+    if (conflict) {
+      throw new Error(
+        `Khung giờ ${slotData.startTime} - ${slotData.endTime} ngày ${slotData.date} bị trùng hoặc giao nhau với ca dạy đã có (${conflict.startTime} - ${conflict.endTime}).`
+      );
+    }
+
+    const newDocRef = doc(collection(db, TIME_SLOTS_COLLECTION));
+    const dayLockRef = doc(db, `users/${slotData.tutorId}/settings/slot_lock_${slotData.date}`);
+    const windowBounds = getSlotBookingWindowBoundsMs(slotData.date);
+
+    const newSlot: TimeSlot = {
+      id: newDocRef.id,
+      tutorId: slotData.tutorId,
+      date: slotData.date,
+      startTime: slotData.startTime,
+      endTime: slotData.endTime,
+      status: 'available',
+      bookedBy: null,
+      studentName: null,
+      createdAt: Date.now(),
+      notes: slotData.notes || '',
+      weekStartDateStr: windowBounds.weekStartDateStr,
+      bookingOpensAtMs: windowBounds.bookingOpensAtMs,
+      bookingClosesAtMs: windowBounds.bookingClosesAtMs,
+    };
+
+    // 2. Thực thi Transaction nguyên tử trên `time_slot_days/{tutorId}_{date}` để chống race condition đa tiến trình
+    await runTransaction(db, async (transaction) => {
+      const dayLockSnap = await transaction.get(dayLockRef);
+      const lockedIntervals: Array<{ id: string; date: string; startTime: string; endTime: string }> =
+        dayLockSnap.exists() && Array.isArray(dayLockSnap.data()?.intervals)
+          ? dayLockSnap.data()!.intervals
+          : [];
+
+      const mergedCheckList = [
+        ...existingSlots.map((s) => ({ date: s.date, startTime: s.startTime, endTime: s.endTime })),
+        ...lockedIntervals.map((s) => ({ date: slotData.date, startTime: s.startTime, endTime: s.endTime })),
+      ];
+
+      const txConflict = findOverlappingSlot(
+        mergedCheckList,
+        slotData.date,
+        slotData.startTime,
+        slotData.endTime
+      );
+      if (txConflict) {
+        throw new Error(
+          `Khung giờ ${slotData.startTime} - ${slotData.endTime} ngày ${slotData.date} bị trùng hoặc giao nhau với ca dạy đã có (${txConflict.startTime} - ${txConflict.endTime}).`
+        );
+      }
+
+      const nextIntervals = [
+        ...lockedIntervals.filter((item) =>
+          existingSlots.some((es) => es.id === item.id) || item.id !== newDocRef.id
+        ),
+        {
+          id: newDocRef.id,
+          date: slotData.date,
+          startTime: slotData.startTime,
+          endTime: slotData.endTime,
+        },
+      ];
+
+      transaction.set(dayLockRef, {
+        tutorId: slotData.tutorId,
+        date: slotData.date,
+        intervals: nextIntervals,
+        updatedAt: Date.now(),
+      });
+      transaction.set(newDocRef, newSlot);
+    });
+
+    return newDocRef.id;
+  });
 }
 
 /**
- * Tạo hàng loạt khung giờ học cho nhiều ngày (Batch Creator cho Giáo viên)
+ * Tạo hàng loạt khung giờ học cho nhiều ngày (Batch Creator cho Giáo viên) - Bỏ qua các ca bị trùng/giao nhau (ISS-10)
  */
 export async function batchCreateTimeSlots(
   tutorId: string,
@@ -520,33 +782,54 @@ export async function batchCreateTimeSlots(
     throw new Error('Vui lòng chọn ít nhất 1 ngày và 1 khung giờ.');
   }
 
-  let count = 0;
-  const promises: Promise<void>[] = [];
+  return withTutorDateSlotLock(`${tutorId}__batch`, async () => {
+    const existingQuery = query(
+      collection(db, TIME_SLOTS_COLLECTION),
+      where('tutorId', '==', tutorId)
+    );
+    const existingSnap = await getDocs(existingQuery);
+    const trackedSlots: Array<Pick<TimeSlot, 'date' | 'startTime' | 'endTime'>> = [];
+    existingSnap.forEach((d) => {
+      const data = d.data() as TimeSlot;
+      trackedSlots.push({ date: data.date, startTime: data.startTime, endTime: data.endTime });
+    });
 
-  for (const date of dates) {
-    for (const tr of timeRanges) {
-      if (tr.startTime >= tr.endTime) continue;
+    let count = 0;
+    const promises: Promise<void>[] = [];
 
-      const newDocRef = doc(collection(db, TIME_SLOTS_COLLECTION));
-      const slot: TimeSlot = {
-        id: newDocRef.id,
-        tutorId,
-        date,
-        startTime: tr.startTime,
-        endTime: tr.endTime,
-        status: 'available',
-        bookedBy: null,
-        studentName: null,
-        createdAt: Date.now(),
-      };
+    for (const date of dates) {
+      const windowBounds = getSlotBookingWindowBoundsMs(date);
+      for (const tr of timeRanges) {
+        if (tr.startTime >= tr.endTime) continue;
+        if (findOverlappingSlot(trackedSlots, date, tr.startTime, tr.endTime)) {
+          continue;
+        }
 
-      promises.push(setDoc(newDocRef, slot));
-      count++;
+        const newDocRef = doc(collection(db, TIME_SLOTS_COLLECTION));
+        const slot: TimeSlot = {
+          id: newDocRef.id,
+          tutorId,
+          date,
+          startTime: tr.startTime,
+          endTime: tr.endTime,
+          status: 'available',
+          bookedBy: null,
+          studentName: null,
+          createdAt: Date.now(),
+          weekStartDateStr: windowBounds.weekStartDateStr,
+          bookingOpensAtMs: windowBounds.bookingOpensAtMs,
+          bookingClosesAtMs: windowBounds.bookingClosesAtMs,
+        };
+
+        trackedSlots.push({ date, startTime: tr.startTime, endTime: tr.endTime });
+        promises.push(setDoc(newDocRef, slot));
+        count++;
+      }
     }
-  }
 
-  await Promise.all(promises);
-  return count;
+    await Promise.all(promises);
+    return count;
+  });
 }
 
 /**
@@ -565,6 +848,7 @@ export async function fetchTimeSlotsFromServer(tutorId: string): Promise<TimeSlo
   const cleanTutorId = tutorId?.trim();
   if (!cleanTutorId) return [];
 
+  await ensureBookingAuthReady();
   const q = query(
     collection(db, TIME_SLOTS_COLLECTION),
     where('tutorId', '==', cleanTutorId)
@@ -678,38 +962,41 @@ export function subscribeTimeSlotsByTutor(
 
   // 3. Khởi tạo một Firestore onSnapshot DUY NHẤT dùng chung cho toàn bộ components cùng tutorId
   if (!hub.unsubFirestore) {
-    const q = query(
-      collection(db, TIME_SLOTS_COLLECTION),
-      where('tutorId', '==', cleanTutorId)
-    );
+    ensureBookingAuthReady().then(() => {
+      if (!hub || hub.subscribers.size === 0 || hub.unsubFirestore) return;
+      const q = query(
+        collection(db, TIME_SLOTS_COLLECTION),
+        where('tutorId', '==', cleanTutorId)
+      );
 
-    hub.unsubFirestore = onSnapshot(
-      q,
-      (snapshot) => {
-        const slots: TimeSlot[] = [];
-        snapshot.forEach((docSnap) => {
-          slots.push({ id: docSnap.id, ...(docSnap.data() as Omit<TimeSlot, 'id'>) });
-        });
+      hub.unsubFirestore = onSnapshot(
+        q,
+        (snapshot) => {
+          const slots: TimeSlot[] = [];
+          snapshot.forEach((docSnap) => {
+            slots.push({ id: docSnap.id, ...(docSnap.data() as Omit<TimeSlot, 'id'>) });
+          });
 
-        slots.sort((a, b) => {
-          if (a.date !== b.date) return a.date.localeCompare(b.date);
-          return a.startTime.localeCompare(b.startTime);
-        });
+          slots.sort((a, b) => {
+            if (a.date !== b.date) return a.date.localeCompare(b.date);
+            return a.startTime.localeCompare(b.startTime);
+          });
 
-        if (hub) {
-          hub.slots = slots;
-          hub.lastFetchTime = Date.now();
-          try {
-            localStorage.setItem(`tutorflow_cache_slots_${cleanTutorId}`, JSON.stringify(slots));
-          } catch {}
-          hub.subscribers.forEach((cb) => cb(slots));
+          if (hub) {
+            hub.slots = slots;
+            hub.lastFetchTime = Date.now();
+            try {
+              localStorage.setItem(`tutorflow_cache_slots_${cleanTutorId}`, JSON.stringify(slots));
+            } catch {}
+            hub.subscribers.forEach((cb) => cb(slots));
+          }
+        },
+        (err) => {
+          console.error('[BookingService] Lỗi onSnapshot danh sách slots:', err);
+          if (onError) onError(err);
         }
-      },
-      (err) => {
-        console.error('[BookingService] Lỗi onSnapshot danh sách slots:', err);
-        if (onError) onError(err);
-      }
-    );
+      );
+    });
   }
 
   // Hàm dọn dẹp trả về khi component unmount
@@ -765,33 +1052,54 @@ export async function batchCreateDirectSlots(
     return 0;
   }
 
-  let count = 0;
-  const promises: Promise<void>[] = [];
+  return withTutorDateSlotLock(`${cleanTutorId}__batch_direct`, async () => {
+    const existingQuery = query(
+      collection(db, TIME_SLOTS_COLLECTION),
+      where('tutorId', '==', cleanTutorId)
+    );
+    const existingSnap = await getDocs(existingQuery);
+    const trackedSlots: Array<Pick<TimeSlot, 'date' | 'startTime' | 'endTime'>> = [];
+    existingSnap.forEach((d) => {
+      const data = d.data() as TimeSlot;
+      trackedSlots.push({ date: data.date, startTime: data.startTime, endTime: data.endTime });
+    });
 
-  for (const s of slotsToCreate) {
-    if (!s.date || !s.startTime || !s.endTime) continue;
-    if (s.startTime >= s.endTime) continue;
+    let count = 0;
+    const promises: Promise<void>[] = [];
 
-    const newDocRef = doc(collection(db, TIME_SLOTS_COLLECTION));
-    const slot: TimeSlot = {
-      id: newDocRef.id,
-      tutorId: cleanTutorId,
-      date: s.date,
-      startTime: s.startTime,
-      endTime: s.endTime,
-      status: 'available',
-      bookedBy: null,
-      studentName: null,
-      notes: s.notes || '',
-      createdAt: Date.now(),
-    };
+    for (const s of slotsToCreate) {
+      if (!s.date || !s.startTime || !s.endTime) continue;
+      if (s.startTime >= s.endTime) continue;
+      if (findOverlappingSlot(trackedSlots, s.date, s.startTime, s.endTime)) {
+        continue;
+      }
 
-    promises.push(setDoc(newDocRef, slot));
-    count++;
-  }
+      const windowBounds = getSlotBookingWindowBoundsMs(s.date);
+      const newDocRef = doc(collection(db, TIME_SLOTS_COLLECTION));
+      const slot: TimeSlot = {
+        id: newDocRef.id,
+        tutorId: cleanTutorId,
+        date: s.date,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        status: 'available',
+        bookedBy: null,
+        studentName: null,
+        notes: s.notes || '',
+        createdAt: Date.now(),
+        weekStartDateStr: windowBounds.weekStartDateStr,
+        bookingOpensAtMs: windowBounds.bookingOpensAtMs,
+        bookingClosesAtMs: windowBounds.bookingClosesAtMs,
+      };
 
-  await Promise.all(promises);
-  return count;
+      trackedSlots.push({ date: s.date, startTime: s.startTime, endTime: s.endTime });
+      promises.push(setDoc(newDocRef, slot));
+      count++;
+    }
+
+    await Promise.all(promises);
+    return count;
+  });
 }
 
 /**
@@ -880,8 +1188,9 @@ export async function fetchBookingConfigFromServer(tutorId: string): Promise<Boo
   const cleanTutorId = tutorId?.trim();
   if (!cleanTutorId) return null;
 
-  const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
+  await ensureBookingAuthReady();
   const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
+  const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
 
   let bestConfig: BookingSystemConfig | null = null;
 
@@ -904,18 +1213,20 @@ export async function fetchBookingConfigFromServer(tutorId: string): Promise<Boo
   };
 
   try {
-    const snap1 = await getDocFromServer(docRef1).catch(() => getDoc(docRef1));
-    if (snap1.exists()) {
-      consider(snap1.data());
-    }
-  } catch {}
-
-  try {
     const snap2 = await getDocFromServer(docRef2).catch(() => getDoc(docRef2));
     if (snap2.exists()) {
       consider(snap2.data());
     }
   } catch {}
+
+  if (!bestConfig) {
+    try {
+      const snap1 = await getDocFromServer(docRef1).catch(() => getDoc(docRef1));
+      if (snap1.exists()) {
+        consider(snap1.data());
+      }
+    } catch {}
+  }
 
   if (bestConfig) {
     try {
@@ -1054,67 +1365,43 @@ export function subscribeBookingSystemConfig(
       }
     } catch {}
 
-    // Lắng nghe 2 collection Firestore docRef1 và docRef2
-    const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
+    // Lắng nghe cấu hình tại `users/${cleanTutorId}/settings/booking_config` (nguồn chính được cấp quyền trên Firestore)
     const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
 
-    let snapData1: BookingSystemConfig | null = null;
     let snapData2: BookingSystemConfig | null = null;
 
     const reconcileSnaps = () => {
-      let chosen: BookingSystemConfig | null = null;
-      if (snapData1 && snapData2) {
-        const score1 = snapData1.updatedAt || 0;
-        const score2 = snapData2.updatedAt || 0;
-        chosen = score1 >= score2 ? snapData1 : snapData2;
-      } else {
-        chosen = snapData1 || snapData2;
-      }
-
-      if (chosen) {
+      if (snapData2) {
         try {
-          localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(chosen));
+          localStorage.setItem(`${LOCAL_STORAGE_CONFIG_PREFIX}${cleanTutorId}`, JSON.stringify(snapData2));
         } catch {}
-        emitToAll(chosen, true);
+        emitToAll(snapData2, true);
       }
     };
 
-    hub.unsub1 = onSnapshot(
-      docRef1,
-      (docSnap) => {
-        if (docSnap.exists()) {
-          const remoteData = docSnap.data() as BookingSystemConfig;
-          snapData1 = {
-            ...DEFAULT_BOOKING_SYSTEM_CONFIG,
-            ...remoteData,
-            tutorId: cleanTutorId,
-          };
-          reconcileSnaps();
-        }
-      },
-      (err) => {
-        console.warn('[BookingService] onSnapshot booking_configs warning:', err);
-        if (onError) onError(err);
-      }
-    );
-
-    try {
-      hub.unsub2 = onSnapshot(
-        docRef2,
-        (docSnap2) => {
-          if (docSnap2.exists()) {
-            const remoteData = docSnap2.data() as BookingSystemConfig;
-            snapData2 = {
-              ...DEFAULT_BOOKING_SYSTEM_CONFIG,
-              ...remoteData,
-              tutorId: cleanTutorId,
-            };
-            reconcileSnaps();
+    ensureBookingAuthReady().then(() => {
+      if (!hub || hub.subscribers.size === 0) return;
+      try {
+        hub.unsub1 = onSnapshot(
+          docRef2,
+          (docSnap2) => {
+            if (docSnap2.exists()) {
+              const remoteData = docSnap2.data() as BookingSystemConfig;
+              snapData2 = {
+                ...DEFAULT_BOOKING_SYSTEM_CONFIG,
+                ...remoteData,
+                tutorId: cleanTutorId,
+              };
+              reconcileSnaps();
+            }
+          },
+          (err) => {
+            console.warn('[BookingService] onSnapshot users/settings/booking_config warning:', err);
+            if (onError) onError(err);
           }
-        },
-        () => {}
-      );
-    } catch {}
+        );
+      } catch {}
+    });
   }
 
   // Dọn dẹp an toàn khi subscriber unmount
@@ -1222,18 +1509,16 @@ export async function updateBookingSystemConfig(
   }
 
   try {
-    const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
-    savePromises.push(setDoc(docRef1, firestoreData, { merge: true }));
-  } catch (err) {
-    console.warn('[BookingService] Lưu booking_configs lỗi:', err);
-  }
-
-  try {
     const docRef2 = doc(db, `users/${cleanTutorId}/settings/booking_config`);
     savePromises.push(setDoc(docRef2, firestoreData, { merge: true }));
   } catch (err) {
     console.warn('[BookingService] Lưu users/settings/booking_config lỗi:', err);
   }
+
+  try {
+    const docRef1 = doc(db, BOOKING_CONFIGS_COLLECTION, cleanTutorId);
+    savePromises.push(setDoc(docRef1, firestoreData, { merge: true }).catch(() => {}));
+  } catch {}
 
   try {
     await Promise.allSettled(savePromises);

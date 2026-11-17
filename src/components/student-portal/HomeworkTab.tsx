@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   FileText, Calendar, Download, Send, ChevronDown, Star, Check, Mic, 
@@ -188,49 +189,52 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
       className="space-y-4 text-left relative"
     >
       {/* IMMERSIVE LOADING TRANSITION SCREEN */}
-      <AnimatePresence>
-        {isLoadingScreen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-white z-[9999] flex flex-col items-center justify-center p-6 text-center select-none"
-          >
-            <div className="max-w-md space-y-8 flex flex-col items-center">
-              {/* Pulsing Animated Book */}
-              <div className="relative w-36 h-36 flex items-center justify-center">
-                <div className="absolute inset-0 bg-emerald-50 rounded-full animate-ping opacity-25" />
-                <div className="absolute inset-2 bg-emerald-100/50 rounded-full animate-pulse" />
-                <div className="relative z-10 text-8xl filter drop-shadow-md select-none animate-bounce">
-                  📚
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {isLoadingScreen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-white z-[9999] flex flex-col items-center justify-center p-6 text-center select-none"
+            >
+              <div className="max-w-md space-y-8 flex flex-col items-center">
+                {/* Pulsing Animated Book */}
+                <div className="relative w-36 h-36 flex items-center justify-center">
+                  <div className="absolute inset-0 bg-emerald-50 rounded-full animate-ping opacity-25" />
+                  <div className="absolute inset-2 bg-emerald-100/50 rounded-full animate-pulse" />
+                  <div className="relative z-10 text-8xl filter drop-shadow-md select-none animate-bounce">
+                    📚
+                  </div>
                 </div>
-              </div>
 
-              <div className="space-y-3">
-                <h3 className="text-2xl font-black text-emerald-500 tracking-wider animate-pulse uppercase">
-                  ĐANG TẢI BÀI HỌC...
-                </h3>
-                <p className="text-xs font-black text-slate-400 tracking-widest uppercase">
-                  TutorFlow Interactive Learning Path
-                </p>
-              </div>
-
-              {/* Educational Tip Box */}
-              <div className="bg-slate-50 border border-slate-200/60 p-6 rounded-3xl max-w-sm shadow-sm text-left relative overflow-hidden">
-                <div className="absolute top-0 left-0 bg-emerald-500 text-white text-[9px] font-black uppercase px-2.5 py-1 rounded-br-xl">
-                  Mẹo hay cho bạn
+                <div className="space-y-3">
+                  <h3 className="text-2xl font-black text-emerald-500 tracking-wider animate-pulse uppercase">
+                    ĐANG TẢI BÀI HỌC...
+                  </h3>
+                  <p className="text-xs font-black text-slate-400 tracking-widest uppercase">
+                    TutorFlow Interactive Learning Path
+                  </p>
                 </div>
-                <p className="text-sm font-bold text-slate-600 leading-relaxed pt-3">
-                  "{loadingTip}"
-                </p>
-              </div>
 
-              {/* Spinner */}
-              <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                {/* Educational Tip Box */}
+                <div className="bg-slate-50 border border-slate-200/60 p-6 rounded-3xl max-w-sm shadow-sm text-left relative overflow-hidden">
+                  <div className="absolute top-0 left-0 bg-emerald-500 text-white text-[9px] font-black uppercase px-2.5 py-1 rounded-br-xl">
+                    Mẹo hay cho bạn
+                  </div>
+                  <p className="text-sm font-bold text-slate-600 leading-relaxed pt-3">
+                    "{loadingTip}"
+                  </p>
+                </div>
+
+                {/* Spinner */}
+                <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {homeworkSessions.length === 0 ? (
         <div className={

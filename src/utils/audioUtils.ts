@@ -64,9 +64,25 @@ export const playTextToSpeech = async (
 ): Promise<string | undefined> => {
   cancelCurrentAudio();
 
-  if (!text && !audioData) return;
+  let effectiveText = text || '';
+  let effectiveAudioData = audioData;
+  if (effectiveAudioData && effectiveAudioData.startsWith('tts_vault:')) {
+    // Token được mã hóa AES-256-GCM chỉ máy chủ `/api/tts` mới giải mã được
+    effectiveText = effectiveAudioData;
+    effectiveAudioData = undefined;
+  } else if (effectiveAudioData && effectiveAudioData.startsWith('tts_prompt:')) {
+    try {
+      const encoded = effectiveAudioData.slice('tts_prompt:'.length);
+      effectiveText = decodeURIComponent(atob(encoded));
+      effectiveAudioData = undefined;
+    } catch {
+      effectiveAudioData = undefined;
+    }
+  }
 
-  const normalizedKey = (text || '').trim().toLowerCase();
+  if (!effectiveText && !effectiveAudioData) return;
+
+  const normalizedKey = (effectiveText || '').trim().toLowerCase();
 
   const handleAudioEvents = (audio: HTMLAudioElement) => {
     currentGlobalAudio = audio;
@@ -122,19 +138,19 @@ export const playTextToSpeech = async (
   };
 
   // 1. Play directly from provided audioData if present
-  if (audioData) {
+  if (effectiveAudioData) {
     try {
       if (normalizedKey) {
-        audioCache.set(normalizedKey, audioData);
+        audioCache.set(normalizedKey, effectiveAudioData);
         saveCache();
       }
-      const audioUrl = audioData.startsWith('data:') || audioData.startsWith('http') ? audioData : `data:audio/wav;base64,${audioData}`;
+      const audioUrl = effectiveAudioData.startsWith('data:') || effectiveAudioData.startsWith('http') ? effectiveAudioData : `data:audio/wav;base64,${effectiveAudioData}`;
       const audio = new Audio();
       handleAudioEvents(audio);
       audio.src = audioUrl;
       audio.playbackRate = rate;
       await audio.play();
-      return audioData;
+      return effectiveAudioData;
     } catch (err) {
       console.warn('Failed to play provided audioData:', err);
     }
@@ -166,7 +182,7 @@ export const playTextToSpeech = async (
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ text, gender: nextGender, rate })
+      body: JSON.stringify({ text: effectiveText, gender: nextGender, rate })
     });
     
     if (response.ok) {
@@ -194,7 +210,7 @@ export const playTextToSpeech = async (
   // 4. Fallback to Web Speech API if API fails
   if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(effectiveText);
     utterance.lang = 'en-GB';
     utterance.rate = rate;
     

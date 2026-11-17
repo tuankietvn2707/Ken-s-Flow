@@ -3,6 +3,7 @@ import { ClientNotificationBell } from "./student-portal/ClientNotificationBell"
 import { DefaultAvatar } from "./ui/DefaultAvatar";
 import { DataSyncSplash } from "./ui/DataSyncSplash";
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { db } from '../firebase';
 import { useSystemNotifications } from '../hooks/useSystemNotifications';
 import { doc, collection, getDocs, query, where, addDoc, onSnapshot, deleteDoc, writeBatch, orderBy, updateDoc } from 'firebase/firestore';
@@ -1470,20 +1471,21 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
         <p>© 2026 TutorFlow. Tất cả quyền lợi được bảo lưu.</p>
         <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-full border border-slate-200/60 shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Version v1.32.7</span>
+          <span>Version v1.34.0</span>
         </div>
       </footer>
 
       {/* MODALS */}
+      {typeof document !== 'undefined' && createPortal(
       <AnimatePresence>
         {/* Detail Modal */}
         {showStudentDetailsModal && (
-          <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="fixed inset-0 z-[9999] overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white rounded-[32px] max-w-2xl w-full p-8 md:p-10 shadow-2xl relative border border-slate-100 text-left"
+              className="bg-white rounded-[32px] max-w-2xl w-full p-8 md:p-10 shadow-2xl relative border border-slate-100 text-left my-auto"
             >
               <button
                 type="button"
@@ -1591,12 +1593,12 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
 
         {/* Weekly Schedule Modal */}
         {showWeeklyScheduleModal && (
-          <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="fixed inset-0 z-[9999] overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white rounded-[32px] max-w-4xl w-full p-8 md:p-10 shadow-2xl relative border border-slate-100 text-left"
+              className="bg-white rounded-[32px] max-w-4xl w-full p-8 md:p-10 shadow-2xl relative border border-slate-100 text-left my-auto"
             >
               <button
                 type="button"
@@ -1721,23 +1723,14 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
           </div>
         )}
 
-        {/* Footer */}
-        <footer className="mt-12 pt-6 border-t border-slate-200/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
-          <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>Version v1.33.0</span>
-          </div>
-        </footer>
-
         {/* Zoomed QR Modal */}
         {zoomedQr && paymentSettings && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.9 }}
-              className="bg-white rounded-[32px] p-6 max-w-sm w-full shadow-2xl relative text-center"
+              className="bg-white rounded-[32px] p-6 max-w-sm w-full shadow-2xl relative text-center my-auto"
             >
               <button
                 type="button"
@@ -1774,12 +1767,12 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
 
         {/* PWA Installation Guide Modal */}
         {showInstallGuide && (
-          <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="fixed inset-0 z-[9999] overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white rounded-[32px] max-w-lg w-full p-8 shadow-2xl relative border border-slate-100 text-left"
+              className="bg-white rounded-[32px] max-w-lg w-full p-8 shadow-2xl relative border border-slate-100 text-left my-auto"
             >
               <button
                 type="button"
@@ -1850,14 +1843,16 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
             </motion.div>
           </div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
 
       {/* Version Footer */}
       <footer className="max-w-7xl mx-auto mt-16 pt-8 pb-12 border-t border-slate-200/50 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400 px-4">
         <p>© 2026 TutorFlow. Được gửi từ <span className="font-bold text-slate-500">TutorFlow Platform</span>.</p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.33.8</span>
+          <span>Version v1.34.0</span>
         </div>
       </footer>
 

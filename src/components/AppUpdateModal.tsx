@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, RefreshCw, Send, Check, X, ShieldAlert, AlertCircle, Info, Rocket } from 'lucide-react';
 import { db } from '../firebase';
@@ -13,7 +14,7 @@ interface Props {
   tutorId?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v1.33.8';
+export const CURRENT_APP_VERSION = 'v1.34.0';
 
 const getNextAppVersion = (ver: string) => {
   const clean = ver.replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);
@@ -93,7 +94,9 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
     }
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-md z-[10000] flex items-center justify-center p-4 overflow-y-auto">
         <motion.div
@@ -224,6 +227,7 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
           </form>
         </motion.div>
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

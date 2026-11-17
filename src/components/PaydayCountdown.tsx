@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { 
@@ -974,85 +975,89 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
       </div>
 
       {/* Settings Modal - Payday Day Config */}
-      <AnimatePresence>
-        {showSettingsModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-white rounded-[28px] p-6 shadow-2xl border-4 border-slate-200 text-slate-900"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-amber-100 text-amber-700 rounded-2xl">
-                    <CalendarIcon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-black">Cài Đặt Ngày Nhận Lương</h3>
-                    <p className="text-xs font-medium text-slate-500">Mặc định: Ngày 10 mỗi tháng</p>
-                  </div>
-                </div>
-                <button onClick={() => setShowSettingsModal(false)} className="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl cursor-pointer">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="space-y-4 my-4">
-                <label className="block text-xs font-black uppercase text-slate-500">Chọn ngày nhận lương:</label>
-                <div className="grid grid-cols-4 gap-2">
-                  {[1, 5, 10, 15, 20, 25, 28, 30].map((d) => (
-                    <button
-                      key={d}
-                      onClick={() => setPaydayDay(d)}
-                      className={`py-2.5 px-2 rounded-xl font-black text-xs border-2 border-b-4 transition-all cursor-pointer ${
-                        paydayDay === d
-                          ? 'bg-amber-400 border-amber-600 border-b-amber-800 text-amber-950 scale-102'
-                          : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      Ngày {d}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="pt-1">
-                  <label className="block text-xs font-black uppercase text-slate-500 mb-1">Hoặc nhập ngày tùy chỉnh (1-31):</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="31"
-                    value={paydayDay}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value, 10);
-                      if (!isNaN(val) && val >= 1 && val <= 31) setPaydayDay(val);
-                    }}
-                    className="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 font-extrabold outline-none focus:border-amber-500"
-                  />
-                </div>
-              </div>
-
-              <button
-                onClick={() => setShowSettingsModal(false)}
-                className="w-full py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 border-2 border-amber-600 border-b-4 text-amber-950 font-black cursor-pointer shadow-sm transition-transform active:scale-95"
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {showSettingsModal && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="w-full max-w-md bg-white rounded-[28px] p-6 shadow-2xl border-4 border-slate-200 text-slate-900 my-auto"
               >
-                Lưu Thay Đổi
-              </button>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 bg-amber-100 text-amber-700 rounded-2xl">
+                      <CalendarIcon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-black">Cài Đặt Ngày Nhận Lương</h3>
+                      <p className="text-xs font-medium text-slate-500">Mặc định: Ngày 10 mỗi tháng</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowSettingsModal(false)} className="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl cursor-pointer">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="space-y-4 my-4">
+                  <label className="block text-xs font-black uppercase text-slate-500">Chọn ngày nhận lương:</label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[1, 5, 10, 15, 20, 25, 28, 30].map((d) => (
+                      <button
+                        key={d}
+                        onClick={() => setPaydayDay(d)}
+                        className={`py-2.5 px-2 rounded-xl font-black text-xs border-2 border-b-4 transition-all cursor-pointer ${
+                          paydayDay === d
+                            ? 'bg-amber-400 border-amber-600 border-b-amber-800 text-amber-950 scale-102'
+                            : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        Ngày {d}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="pt-1">
+                    <label className="block text-xs font-black uppercase text-slate-500 mb-1">Hoặc nhập ngày tùy chỉnh (1-31):</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="31"
+                      value={paydayDay}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        if (!isNaN(val) && val >= 1 && val <= 31) setPaydayDay(val);
+                      }}
+                      className="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 font-extrabold outline-none focus:border-amber-500"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setShowSettingsModal(false)}
+                  className="w-full py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 border-2 border-amber-600 border-b-4 text-amber-950 font-black cursor-pointer shadow-sm transition-transform active:scale-95"
+                >
+                  Lưu Thay Đổi
+                </button>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Multi-Date Batch Check-In Modal */}
-      <AnimatePresence>
-        {isBatchModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-lg bg-white rounded-[28px] p-6 shadow-2xl border-4 border-slate-200 text-slate-900 max-h-[90vh] overflow-y-auto"
-            >
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {isBatchModalOpen && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="w-full max-w-lg bg-white rounded-[28px] p-6 shadow-2xl border-4 border-slate-200 text-slate-900 max-h-[90vh] overflow-y-auto my-auto"
+              >
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 bg-amber-100 text-amber-800 rounded-2xl">
@@ -1215,21 +1220,24 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
                   Ghi Nhận ({selectedBatchDates.length} Ngày)
                 </button>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Single Check-In Modal */}
-      <AnimatePresence>
-        {isCheckInModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-white rounded-[28px] p-6 shadow-2xl border-4 border-slate-200 text-slate-900"
-            >
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {isCheckInModalOpen && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="w-full max-w-md bg-white rounded-[28px] p-6 shadow-2xl border-4 border-slate-200 text-slate-900 my-auto"
+              >
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 bg-emerald-100 text-emerald-700 rounded-2xl">
@@ -1379,7 +1387,9 @@ export function PaydayCountdown({ isNationalDayTheme = false }: { isNationalDayT
             </motion.div>
           </div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+    )}
 
     </div>
   );

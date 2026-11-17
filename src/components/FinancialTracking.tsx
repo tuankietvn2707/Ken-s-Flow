@@ -230,13 +230,13 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
   
   const allFinancials = students.filter(s => s.status !== 'inactive').map(student => {
     const isClient = student.role === 'client';
-    const studentClasses = classes.filter(c => c.studentId === student.id && (!isClient || !c.isSupplementary));
+    const studentClasses = classes.filter(c => c.studentId === student.id && !c.isSupplementary);
     const unpaidClasses = studentClasses.filter(c => !c.isPaid);
     const hasPaidClasses = studentClasses.some(c => c.isPaid && c.paymentBatchId);
     
     const totalUnpaidSessions = isClient
       ? unpaidClasses.length
-      : unpaidClasses.reduce((sum, c) => sum + c.duration, 0);
+      : unpaidClasses.reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
 
     const totalOwed = isClient
       ? unpaidClasses.reduce((sum, c) => sum + (c.examPrice || 0), 0)
@@ -348,13 +348,14 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({ students, classes
 
   const totalCollectedRevenue = React.useMemo(() => {
     return classes.reduce((sum, cls) => {
-      if (!cls.isPaid) return sum;
+      if (!cls.isPaid || cls.isSupplementary) return sum;
       if (cls.type === 'exam_solve') {
         return sum + (cls.examPrice || 0);
       } else {
         const student = students.find(s => s.id === cls.studentId);
         const fee = student ? (student.fee || 0) : 0;
-        return sum + (cls.duration * fee);
+        const duration = cls.duration !== undefined ? Number(cls.duration) : 1;
+        return sum + (duration * fee);
       }
     }, 0);
   }, [classes, students]);

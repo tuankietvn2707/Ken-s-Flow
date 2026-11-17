@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import React, { useState, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
 import { Volume2, BookOpen, Calendar, CheckCircle2, AlertCircle, FileText, Paperclip, Check, Send, Download, HelpCircle, Star, Pencil, Trash2, X, Upload, Sparkles, Plus, Clock, Mic, RotateCcw, Edit3, ArrowLeftRight, PenTool, Headphones, FileUp, Archive } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -19,6 +19,9 @@ import { playTextToSpeech } from '../utils/audioUtils';
 import { HomeworkTextEditor } from './homework/HomeworkTextEditor';
 import { isClassHomeworkArchived, exportHomeworkPackage, exportQuizQuestionsPackage, parseHomeworkPackageJson } from '../utils/homeworkArchiveUtils';
 import HomeworkArchiveModal from './homework/HomeworkArchiveModal';
+import { QuizAgentControls } from './homework/QuizAgentControls';
+import { generateQuizInBatches, readQuizSourceFile, type QuizGenerationProgress } from '../services/quizGenerationService';
+import { MAX_AI_QUIZ_QUESTIONS, type QuizAgentMode } from '../types/quizGeneration';
 
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
 import { ThemeSettings } from './ThemeSettingsModal';
@@ -303,90 +306,80 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   const [downloadProgress, setDownloadProgress] = useState<number>(0);
 
   
-  const handleGenerateQuiz = async () => {
-    setIsGeneratingQuiz(true);
+  const [quizAgentMode, setQuizAgentMode] = useState<QuizAgentMode>('reviewed');
+  const [quizProgress, setQuizProgress] = useState<QuizGenerationProgress | null>(null);
+  const [quizAgentNotes, setQuizAgentNotes] = useState<string[]>([]);
+  const [isReadingQuizFile, setIsReadingQuizFile] = useState(false);
+  const quizAbortRef = useRef<AbortController | null>(null);
+  const sourceReadId = useRef(0);
+
+  const handleQuizSourceFile = async (file: File) => {
+    if (quizAbortRef.current) return;
+    if (quizGenFileInputRef.current) quizGenFileInputRef.current.value = '';
+    const readId = ++sourceReadId.current;
+    setIsReadingQuizFile(true);
     setAssignError('');
-    const currentTopic = isEditing ? editTopic : assignTopic;
+    setQuizGenFile(null);
     try {
-      let payloadFileData = quizGenFile?.data;
-      let payloadFileType = quizGenFile?.type;
-      
-      if (!payloadFileData && quizSourceText.trim()) {
-        payloadFileData = 'data:text/plain;charset=utf-8;base64,' + btoa(unescape(encodeURIComponent(quizSourceText.trim())));
-        payloadFileType = 'text/plain';
+      const source = await readQuizSourceFile(file);
+      if (readId === sourceReadId.current) setQuizGenFile(source);
+    } catch (error) {
+      if (readId === sourceReadId.current) {
+        const message = error instanceof Error ? error.message : 'Không đọc được file nguồn.';
+        setAssignError(message);
+        toast.error(message);
       }
-
-      const response = await fetch('/api/generate-quiz', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          topic: currentTopic,
-          fileData: payloadFileData,
-          fileType: payloadFileType,
-          count: quizQuestionCount
-        })
-      });
-
-      const responseText = await response.text();
-      let responseData;
-      try {
-        responseData = JSON.parse(responseText);
-      } catch (e) {
-        throw new Error(`Phản hồi từ server không hợp lệ (Không phải JSON): ${responseText.slice(0, 200)}...`);
-      }
-
-      if (!response.ok) {
-        throw new Error(responseData?.error || 'Failed to generate quiz');
-      }
-
-      const generatedQuestions = responseData;
-      
-      const newQuestions = generatedQuestions.map((q: any) => {
-        let opts = q.options;
-        const qType = q.type || 'multiple-choice';
-        let qText = q.questionText || '';
-        if (qType === 'ordering') {
-          if (!opts || opts.length === 0) {
-            const text = q.correctText || '';
-            opts = text.split(/\s+/).map((w: string) => w.trim().replace(/^[.,\/#!$%\^&\*;:{}=\-_`~()?]+|[.,\/#!$%\^&\*;:{}=\-_`~()?]+$/g, "")).filter((w: string) => w !== '');
-          }
-        } else if (qType === 'multiple-choice') {
-          opts = q.options || ['', '', '', ''];
-        } else if (qType === 'listen-fill') {
-          opts = [];
-          if (!qText || qText === 'Lắng nghe và sắp xếp các từ thành câu đúng:') {
-            qText = 'Lắng nghe và chép lại câu tiếng Anh chính xác:';
-          }
-        } else {
-          opts = q.options || [];
-        }
-        return {
-          id: crypto.randomUUID(),
-          type: qType,
-          questionText: qText,
-          options: opts,
-          correctOptionIndex: q.correctOptionIndex || 0,
-          correctText: q.correctText || '',
-          clozeAnswers: q.clozeAnswers || [],
-          explanation: q.explanation || '',
-          audioData: q.audioData || undefined
-        };
-      });
-
-      setQuizQuestions(prev => [...prev, ...newQuestions]);
-      toast.success('Đã tạo thành công câu hỏi bằng AI!');
-    } catch (error: any) {
-      console.error("AI Generation error:", error);
-      setAssignError(error.message);
-      toast.error(error.message);
     } finally {
-      setIsGeneratingQuiz(false);
+      if (readId === sourceReadId.current) setIsReadingQuizFile(false);
     }
   };
 
-
+  const handleGenerateQuiz = async () => {
+    // The ref closes the double-click gap before React updates disabled buttons.
+    if (quizAbortRef.current || isReadingQuizFile) return;
+    const controller = new AbortController();
+    quizAbortRef.current = controller;
+    setIsGeneratingQuiz(true);
+    setAssignError('');
+    setQuizAgentNotes([]);
+    let added = 0;
+    let reviewed = 0;
+    try {
+      await generateQuizInBatches({
+        topic: isEditing ? editTopic : assignTopic,
+        sourceText: quizSourceText, file: quizGenFile, count: quizQuestionCount,
+        mode: quizAgentMode, existingQuestions: quizQuestions, signal: controller.signal,
+        onProgress: progress => setQuizProgress(progress),
+        onBatch: (questions, response) => {
+          if (controller.signal.aborted) return;
+          added += questions.length;
+          if (response.agent.reviewStatus === 'reviewed') reviewed += questions.length;
+          setQuizQuestions(previous => [...previous, ...questions]);
+          setQuizAgentNotes(previous => Array.from(new Set([
+            ...previous.filter(note => !note.startsWith('Agent đã rà soát')),
+            ...(reviewed ? [`Agent đã rà soát ${reviewed} câu. Bạn có thể chỉnh sửa trước khi giao.`] : []),
+            ...response.agent.warnings,
+          ])));
+        },
+      });
+      toast.success(`Đã tạo ${added} câu hỏi${reviewed === added ? ' và hoàn tất agent rà soát' : ''}!`);
+    } catch (error) {
+      if (controller.signal.aborted) {
+        toast.info(added ? `Đã dừng. Giữ lại ${added} câu đã tạo.` : 'Đã dừng tạo bài tập.');
+      } else {
+        const message = error instanceof Error ? error.message : 'Chưa tạo được bài tập.';
+        const detail = added ? `${message} Đã giữ ${added} câu; hãy chọn số câu còn thiếu để bổ sung.` : message;
+        setAssignError(detail);
+        setQuizAgentNotes(previous => [...previous, detail]);
+        toast.error(detail);
+      }
+    } finally {
+      if (quizAbortRef.current === controller) {
+        quizAbortRef.current = null;
+        setIsGeneratingQuiz(false);
+      }
+    }
+  };
 
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
@@ -403,6 +396,19 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   const [editFileError, setEditFileError] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const editFileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setIsGeneratingQuiz(false);
+    setIsReadingQuizFile(false);
+    setQuizProgress(null);
+    setQuizAgentNotes([]);
+    return () => {
+      quizAbortRef.current?.abort();
+      quizAbortRef.current = null;
+      sourceReadId.current += 1;
+    };
+  }, [isEditing, showAssignModal, selectedClassId]);
+
 
   // Find class sessions with assigned homework (only for students, not clients)
   const studentMap = useMemo(() => {
@@ -1166,7 +1172,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                             </label>
                             <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs select-none">
                               <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
-                              Gemini 3.8 Flash • Free
+                              AI hỗ trợ biên soạn
                             </span>
                             
                             <button
@@ -1194,19 +1200,12 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                               type="file"
                               ref={quizGenFileInputRef}
                               className="hidden"
-                              accept=".pdf,image/*,.docx,.txt"
+                              accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,.heic,.heif"
+                              disabled={isGeneratingQuiz || isReadingQuizFile}
                               onChange={(e) => {
                                 const file = e.target.files?.[0];
                                 if (file) {
-                                  const reader = new FileReader();
-                                  reader.onload = (event) => {
-                                    setQuizGenFile({
-                                      name: file.name,
-                                      type: file.type,
-                                      data: event.target?.result as string
-                                    });
-                                  };
-                                  reader.readAsDataURL(file);
+                                  void handleQuizSourceFile(file);
                                 }
                               }}
                             />
@@ -1223,7 +1222,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                               <input
                                 type="number"
                                 min={1}
-                                max={50}
+                                max={MAX_AI_QUIZ_QUESTIONS}
                                 value={quizQuestionCount}
                                 onChange={(e) => {
                                   const val = parseInt(e.target.value, 10);
@@ -1242,7 +1241,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                                   handleGenerateQuiz();
                                 }
                               }}
-                              disabled={isGeneratingQuiz}
+                              disabled={isGeneratingQuiz || isReadingQuizFile}
                               className="px-2.5 py-1.5 text-[11px] font-bold text-sky-700 bg-sky-100 hover:bg-sky-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
                             >
                               <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
@@ -1253,7 +1252,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                               <button
                                 type="button"
                                 onClick={handleGenerateQuiz}
-                                disabled={isGeneratingQuiz || !editTopic}
+                                disabled={isGeneratingQuiz || isReadingQuizFile || !editTopic}
                                 className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
                               >
                                 <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
@@ -1264,7 +1263,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                               <button
                                 type="button"
                                 onClick={handleGenerateQuiz}
-                                disabled={isGeneratingQuiz || !editTopic}
+                                disabled={isGeneratingQuiz || isReadingQuizFile || !editTopic}
                                 className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
                               >
                                 <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
@@ -1295,6 +1294,10 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
 
 
 
+                        <QuizAgentControls mode={quizAgentMode} onModeChange={setQuizAgentMode}
+                          busy={isGeneratingQuiz} readingFile={isReadingQuizFile} progress={quizProgress}
+                          notes={quizAgentNotes} onCancel={() => quizAbortRef.current?.abort()} />
+
                         {quizQuestions.length === 0 ? (
                           <div className="space-y-3">
                             <HomeworkTextEditor
@@ -1321,21 +1324,13 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                                 e.stopPropagation();
                                 const file = e.dataTransfer.files?.[0];
                                 if (file) {
-                                  const reader = new FileReader();
-                                  reader.onload = (event) => {
-                                    setQuizGenFile({
-                                      name: file.name,
-                                      type: file.type,
-                                      data: event.target?.result as string
-                                    });
-                                  };
-                                  reader.readAsDataURL(file);
+                                  void handleQuizSourceFile(file);
                                 }
                               }}
                               onClick={() => quizGenFileInputRef.current?.click()}
                             >
                               <HelpCircle className="w-6 h-6 text-sky-300 mx-auto mb-1.5 group-hover:text-sky-500 transition-colors" />
-                              <p className="text-[11px] font-bold text-sky-900/80 group-hover:text-sky-700 transition-colors">Tải lên file (Word, PDF, Ảnh)</p>
+                              <p className="text-[11px] font-bold text-sky-900/80 group-hover:text-sky-700 transition-colors">Tải nguồn Word, PDF, TXT hoặc ảnh (tối đa 2 MB)</p>
                             </div>
                           </div>
                         ) : (
@@ -2583,9 +2578,9 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
       {createPortal(
         <AnimatePresence>
           {showAssignModal && (
-            <div className="fixed inset-0 z-[100] flex items-start justify-center p-4 overflow-y-auto sm:p-6">
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto sm:p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowAssignModal(false)} />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 w-full max-w-5xl border border-slate-100 my-4 sm:my-8">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 w-full max-w-5xl border border-slate-100 my-auto max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-center mb-5 sticky top-0 bg-white/90 backdrop-blur z-10 py-2 -mt-2">
                 <h3 className="text-xl font-extrabold text-slate-800">Assign Supplementary Homework</h3>
                 <button onClick={() => setShowAssignModal(false)} className="p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none bg-transparent">
@@ -2633,7 +2628,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                         </label>
                         <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs select-none">
                           <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
-                          Gemini 3.8 Flash • Free
+                          AI hỗ trợ biên soạn
                         </span>
                         
                         <button
@@ -2682,19 +2677,12 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                           type="file"
                           ref={quizGenFileInputRef}
                           className="hidden"
-                          accept=".pdf,image/*,.docx,.txt"
+                          accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,.heic,.heif"
+                              disabled={isGeneratingQuiz || isReadingQuizFile}
                           onChange={(e) => {
                             const file = e.target.files?.[0];
                             if (file) {
-                              const reader = new FileReader();
-                              reader.onload = (event) => {
-                                setQuizGenFile({
-                                  name: file.name,
-                                  type: file.type,
-                                  data: event.target?.result as string
-                                });
-                              };
-                              reader.readAsDataURL(file);
+                              void handleQuizSourceFile(file);
                             }
                           }}
                         />
@@ -2711,7 +2699,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                           <input
                             type="number"
                             min={1}
-                            max={50}
+                            max={MAX_AI_QUIZ_QUESTIONS}
                             value={quizQuestionCount}
                             onChange={(e) => {
                               const val = parseInt(e.target.value, 10);
@@ -2730,7 +2718,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                               handleGenerateQuiz();
                             }
                           }}
-                          disabled={isGeneratingQuiz}
+                          disabled={isGeneratingQuiz || isReadingQuizFile}
                           className="px-2.5 py-1.5 text-[11px] font-bold text-sky-700 bg-sky-100 hover:bg-sky-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
                         >
                           <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
@@ -2741,7 +2729,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                           <button
                             type="button"
                             onClick={handleGenerateQuiz}
-                            disabled={isGeneratingQuiz || !assignTopic}
+                            disabled={isGeneratingQuiz || isReadingQuizFile || !assignTopic}
                             className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
                           >
                             <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
@@ -2753,7 +2741,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                           <button
                             type="button"
                             onClick={handleGenerateQuiz}
-                            disabled={isGeneratingQuiz || !assignTopic}
+                            disabled={isGeneratingQuiz || isReadingQuizFile || !assignTopic}
                             className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 disabled:opacity-50 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-sm border-none"
                           >
                             <Sparkles className={`w-3.5 h-3.5 ${isGeneratingQuiz ? 'animate-spin' : ''}`} /> 
@@ -2784,7 +2772,11 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
 
 
 
-                    {quizQuestions.length === 0 ? (
+                    <QuizAgentControls mode={quizAgentMode} onModeChange={setQuizAgentMode}
+                          busy={isGeneratingQuiz} readingFile={isReadingQuizFile} progress={quizProgress}
+                          notes={quizAgentNotes} onCancel={() => quizAbortRef.current?.abort()} />
+
+                        {quizQuestions.length === 0 ? (
                       <div className="space-y-3">
                         <HomeworkTextEditor
                           value={quizSourceText}
@@ -2810,21 +2802,13 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
                             e.stopPropagation();
                             const file = e.dataTransfer.files?.[0];
                             if (file) {
-                              const reader = new FileReader();
-                              reader.onload = (event) => {
-                                setQuizGenFile({
-                                  name: file.name,
-                                  type: file.type,
-                                  data: event.target?.result as string
-                                });
-                              };
-                              reader.readAsDataURL(file);
+                              void handleQuizSourceFile(file);
                             }
                           }}
                           onClick={() => quizGenFileInputRef.current?.click()}
                         >
                           <HelpCircle className="w-6 h-6 text-sky-300 mx-auto mb-1.5 group-hover:scale-110 transition-transform" />
-                          <p className="text-[11px] font-bold text-sky-900/80 group-hover:text-sky-700 transition-colors">Tải lên file (Word, PDF, Ảnh)</p>
+                          <p className="text-[11px] font-bold text-sky-900/80 group-hover:text-sky-700 transition-colors">Tải nguồn Word, PDF, TXT hoặc ảnh (tối đa 2 MB)</p>
                         </div>
                       </div>
                     ) : (

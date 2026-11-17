@@ -1,0 +1,285 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  sanitizeChunkFileId,
+  resolveSafeTempFilePath,
+  createRateLimiter,
+  sealQuizArrayOnServer,
+  checkSingleQuizQuestionOnServer,
+  gradeQuizSubmissionOnServer,
+} from '../src/server/apiRoutes';
+import {
+  redactQuizQuestionForUnfinishedStudent,
+  sanitizeClassesForStudentPortal,
+  getClozeBlankCount,
+} from '../src/utils/quizSecurityUtils';
+import {
+  calculateStudentFinancialSummary,
+  calculateOverallClassStats,
+} from '../src/utils/financialCalculations';
+import {
+  toHoChiMinhTime,
+  doTimeIntervalsOverlap,
+  getWeekBookingStatus,
+  getWeekInfoFromDate,
+  parseYYYYMMDD,
+  getSlotBookingWindowBoundsMs,
+} from '../src/utils/bookingScheduleUtils';
+import type { ClassSession, Student } from '../src/types';
+
+console.log('=== KEN\'S TUTORFLOW v1.34.0 — AUTOMATED REGRESSION & SECURITY SUITE ===\n');
+
+let passed = 0;
+function test(name: string, fn: () => void) {
+  try {
+    fn();
+    passed++;
+    console.log(`  [PASS] ${name}`);
+  } catch (err: any) {
+    console.error(`  [FAIL] ${name}:`, err?.message || err);
+    process.exitCode = 1;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 1. ISS-01: Firestore Security Rules Verification
+// ---------------------------------------------------------------------------
+test('ISS-01: firestore.rules enforces portal_sessions ownership and removes all public PII reads/writes', () => {
+  const rulesPath = path.resolve(process.cwd(), 'firestore.rules');
+  const rulesContent = fs.readFileSync(rulesPath, 'utf8');
+
+  assert.equal(
+    rulesContent.includes('allow read, write: if true'),
+    false,
+    'Wildcard allow read, write: if true must be completely removed'
+  );
+  assert.equal(
+    rulesContent.includes('allow get: if true'),
+    false,
+    'Public allow get: if true must be completely removed from sensitive documents'
+  );
+  assert.ok(
+    rulesContent.includes('function isAuthorizedPortalSession(userId, targetStudentId)'),
+    'isAuthorizedPortalSession(userId, targetStudentId) helper must exist'
+  );
+  assert.ok(
+    rulesContent.includes('function isValidStudentSelfUpdate(studentId)'),
+    'isValidStudentSelfUpdate helper must protect fee, role, status, id'
+  );
+  assert.ok(
+    rulesContent.includes('function isValidStudentClassSubmissionUpdate()'),
+    'isValidStudentClassSubmissionUpdate helper must protect teacherFeedback, isPaid, fee, homeworkQuiz'
+  );
+  assert.ok(
+    rulesContent.includes('function isBookingWindowOpenOnServer(slotData)'),
+    'isBookingWindowOpenOnServer helper must enforce server time on slot bookings'
+  );
+});
+
+// ---------------------------------------------------------------------------
+// 2. ISS-02 & ISS-07: Backend Path Traversal, Rate Limiter & Unified Routes
+// ---------------------------------------------------------------------------
+test('ISS-02: sanitizeChunkFileId & resolveSafeTempFilePath block path traversal attacks', () => {
+  assert.equal(sanitizeChunkFileId('valid_file-123'), 'valid_file-123');
+  assert.equal(sanitizeChunkFileId('../../etc/passwd'), 'etcpasswd');
+  assert.equal(sanitizeChunkFileId('..\\..\\windows\\system32'), 'windowssystem32');
+
+  assert.equal(
+    resolveSafeTempFilePath('/tmp/chunk_uploads/chunk_abc_01'),
+    path.resolve('/tmp/chunk_uploads/chunk_abc_01')
+  );
+  assert.equal(resolveSafeTempFilePath('/tmp/../../etc/passwd'), null);
+  assert.equal(resolveSafeTempFilePath('/var/log/syslog'), null);
+});
+
+test('ISS-02: createRateLimiter blocks excessive requests with HTTP 429', () => {
+  const limiter = createRateLimiter({ windowMs: 60_000, maxRequests: 2, bucket: 'test_bucket' });
+  const reqMock: any = { headers: { 'x-forwarded-for': '203.0.113.99' }, ip: '203.0.113.99' };
+  let statusCode = 200;
+  let nextCalls = 0;
+  const resMock: any = {
+    setHeader: () => {},
+    status(code: number) {
+      statusCode = code;
+      return this;
+    },
+    json() {
+      return this;
+    },
+  };
+  const nextMock = () => {
+    nextCalls++;
+  };
+
+  limiter(reqMock, resMock, nextMock);
+  limiter(reqMock, resMock, nextMock);
+  limiter(reqMock, resMock, nextMock);
+
+  assert.equal(nextCalls, 2, 'First 2 requests within window should pass');
+  assert.equal(statusCode, 429, '3rd request exceeding maxRequests must return 429');
+});
+
+// ---------------------------------------------------------------------------
+// 3. ISS-05: Quiz Answer Key Server Vault Sealing & Authoritative Backend Grading
+// ---------------------------------------------------------------------------
+test('ISS-05: Unfinished student quiz strips plaintext answers and grades authoritatively on Backend Server', () => {
+  const rawQuiz = [
+    {
+      id: 'q_mc',
+      type: 'multiple-choice' as const,
+      questionText: 'Choose the correct past tense of go:',
+      options: ['goed', 'went', 'gone', 'going'],
+      correctOptionIndex: 1,
+      explanation: 'Went is the simple past of go.',
+    },
+    {
+      id: 'q_fill',
+      type: 'fill-blank' as const,
+      questionText: 'She ___ to school every day.',
+      correctText: 'goes',
+    },
+    {
+      id: 'q_cloze',
+      type: 'cloze' as const,
+      questionText: 'I [1] a book and [2] it.',
+      clozeAnswers: ['bought', 'read'],
+    },
+  ];
+
+  // Teacher seals quiz on server before storing on class document
+  const sealedQuiz = sealQuizArrayOnServer(rawQuiz);
+  const rawClasses: ClassSession[] = [
+    {
+      id: 'cls_1',
+      studentId: 'stu_1',
+      date: '2026-09-10',
+      time: '18:00',
+      topic: 'Grammar & Vocabulary Review',
+      duration: 1,
+      isPaid: false,
+      homeworkQuiz: sealedQuiz,
+    },
+  ];
+
+  const sanitized = sanitizeClassesForStudentPortal(rawClasses);
+  const qMc = sanitized[0].homeworkQuiz![0] as any;
+  const qFill = sanitized[0].homeworkQuiz![1] as any;
+  const qCloze = sanitized[0].homeworkQuiz![2] as any;
+
+  // Verify plaintext answer keys and client hashes are completely absent
+  assert.equal(qMc.correctOptionIndex, undefined, 'correctOptionIndex must be stripped');
+  assert.equal(qMc.explanation, undefined, 'explanation must be stripped before submission');
+  assert.equal(qMc.answerVerifier, undefined, 'FNV-1a answerVerifier must not exist');
+  assert.ok(typeof qMc.serverVaultToken === 'string', 'AES-256-GCM serverVaultToken must exist');
+  assert.equal(qFill.correctText, undefined, 'correctText must be stripped');
+  assert.equal(qCloze.clozeAnswers, undefined, 'clozeAnswers must be stripped');
+  assert.equal(getClozeBlankCount(qCloze), 2, 'clozeBlankCount must be preserved');
+
+  // Verify interactive checks on server
+  assert.equal(checkSingleQuizQuestionOnServer(qMc, 1).isCorrect, true);
+  assert.equal(checkSingleQuizQuestionOnServer(qMc, 0).isCorrect, false);
+  assert.equal(checkSingleQuizQuestionOnServer(qFill, 'Goes!').isCorrect, true);
+  assert.equal(checkSingleQuizQuestionOnServer(qFill, 'go').isCorrect, false);
+
+  // Verify full quiz submission evaluation on server
+  const evalRes = gradeQuizSubmissionOnServer(
+    sanitized[0].homeworkQuiz as any,
+    {
+      q_mc: 1,
+      q_fill: 'goes',
+      q_cloze: JSON.stringify({ 0: 'bought', 1: 'wrong' }),
+    },
+    'cls_1',
+    'stu_1'
+  );
+  assert.equal(evalRes.correctCount, 3);
+  assert.equal(evalRes.gradableCount, 4);
+  assert.equal(evalRes.scoreStr, '3/4');
+  assert.ok(evalRes.serverGradingSignature.length === 64, 'HMAC-SHA256 server signature must be generated');
+});
+
+// ---------------------------------------------------------------------------
+// 4. ISS-03 & ISS-04: Supplementary Session Filtering & Revenue Parity
+// ---------------------------------------------------------------------------
+test('ISS-03 & ISS-04: Supplementary classes are excluded from tuition/revenue across all modules', () => {
+  const baseStudentProps = {
+    birthYear: 2010 as const,
+    occupation: 'Học sinh',
+    currentLevel: 'B1',
+    goal: 'IELTS 6.5',
+    expectedDuration: '6 tháng',
+    status: 'active' as const,
+    feeCycle: 8,
+    schedule: 'T2-T4',
+    notes: '',
+  };
+  const students: Student[] = [
+    { ...baseStudentProps, id: 's1', name: 'Ngọc Ngà', phone: '0901', fee: 120000, role: 'student' },
+    { ...baseStudentProps, id: 'c1', name: 'Trung Tâm A', phone: '0902', fee: 200000, role: 'client' },
+  ];
+
+  const classes: ClassSession[] = [
+    { id: '1', studentId: 's1', date: '2026-09-01', time: '18:00', topic: 'Unit 1', duration: 2, isPaid: false },
+    { id: '2', studentId: 's1', date: '2026-09-02', time: '18:00', topic: 'Extra HW', duration: 1, isPaid: false, isSupplementary: true },
+    { id: '3', studentId: 's1', date: '2026-09-03', time: '18:00', topic: 'Unit 2', duration: 1, isPaid: true },
+    { id: '4', studentId: 'c1', date: '2026-09-04', time: '19:00', topic: 'Service 1', duration: 1, isPaid: false },
+    { id: '5', studentId: 'c1', date: '2026-09-05', time: '19:00', topic: 'Extra', duration: 3, isPaid: false, isSupplementary: true },
+  ];
+
+  const s1Summary = calculateStudentFinancialSummary(students[0], classes);
+  assert.equal(s1Summary.unpaidUnits, 2);
+  assert.equal(s1Summary.unpaidAmount, 240000);
+  assert.equal(s1Summary.paidAmount, 120000);
+
+  const c1Summary = calculateStudentFinancialSummary(students[1], classes);
+  assert.equal(c1Summary.unpaidUnits, 1, 'Client supplementary class must be excluded');
+  assert.equal(c1Summary.unpaidAmount, 200000);
+
+  const globalSummary = calculateOverallClassStats(classes, students);
+  assert.equal(globalSummary.paidRevenue, 120000);
+  assert.equal(globalSummary.unpaidRevenue, 440000);
+  assert.equal(globalSummary.paidSessions, 1);
+  assert.equal(globalSummary.unpaidSessions, 3);
+});
+
+// ---------------------------------------------------------------------------
+// 5. ISS-08 & ISS-10: Vietnam Timezone Normalization & Slot Overlap Detection
+// ---------------------------------------------------------------------------
+test('ISS-08: toHoChiMinhTime & getSlotBookingWindowBoundsMs enforce Saturday 20:00 in Asia/Ho_Chi_Minh (UTC+7)', () => {
+  const sat1945VN = new Date('2026-09-12T12:45:00.000Z');
+  const vnDate1945 = toHoChiMinhTime(sat1945VN);
+  assert.equal(vnDate1945.getHours(), 19);
+  assert.equal(vnDate1945.getMinutes(), 45);
+
+  const nextWeek = getWeekInfoFromDate(parseYYYYMMDD('2026-09-14'), vnDate1945);
+  const statusBefore2000 = getWeekBookingStatus(nextWeek, sat1945VN, {
+    tutorId: 't1',
+    mode: 'auto',
+    updatedAt: 0,
+  });
+  assert.equal(statusBefore2000.isOpen, false, 'Next week must NOT be open at 19:45 Vietnam time');
+
+  const sat2005VN = new Date('2026-09-12T13:05:00.000Z');
+  const statusAfter2000 = getWeekBookingStatus(nextWeek, sat2005VN, {
+    tutorId: 't1',
+    mode: 'auto',
+    updatedAt: 0,
+  });
+  assert.equal(statusAfter2000.isOpen, true, 'Next week MUST be open at 20:05 Vietnam time');
+
+  const bounds = getSlotBookingWindowBoundsMs('2026-09-14');
+  assert.equal(bounds.weekStartDateStr, '2026-09-14');
+  assert.equal(sat1945VN.getTime() < bounds.bookingOpensAtMs, true);
+  assert.equal(sat2005VN.getTime() >= bounds.bookingOpensAtMs, true);
+});
+
+test('ISS-10: doTimeIntervalsOverlap detects exact and partial time slot overlaps', () => {
+  assert.equal(doTimeIntervalsOverlap('18:00', '19:30', '18:00', '19:30'), true, 'Exact duplicate');
+  assert.equal(doTimeIntervalsOverlap('18:00', '19:30', '19:00', '20:30'), true, 'Partial overlap');
+  assert.equal(doTimeIntervalsOverlap('18:00', '20:00', '18:30', '19:00'), true, 'Contained overlap');
+  assert.equal(doTimeIntervalsOverlap('18:00', '19:30', '19:30', '21:00'), false, 'Adjacent back-to-back slots do not overlap');
+  assert.equal(doTimeIntervalsOverlap('08:00', '09:30', '18:00', '19:30'), false, 'Disjoint slots do not overlap');
+});
+
+console.log(`\nAll ${passed} test suites completed.`);
