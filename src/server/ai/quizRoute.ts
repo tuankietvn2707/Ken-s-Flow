@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Express, RequestHandler } from 'express';
-import { QuizGenerationError, runQuizAgent, validateQuestionCount, type QuizModelRunner } from './quizAgent';
-import { prepareQuizSource } from './quizSource';
-import { generateQuizModelContent } from './quizProvider';
+import { QuizGenerationError, runQuizAgent, validateQuestionCount, type QuizModelRunner } from './quizAgent.js';
+import { prepareQuizSource } from './quizSource.js';
+import { generateQuizModelContent } from './quizProvider.js';
 
 export function registerQuizGenerationRoute(app: Express, limiter: RequestHandler, dependencies: {
   generate?: QuizModelRunner; requestTimeoutMs?: number;

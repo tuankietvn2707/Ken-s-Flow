@@ -1,5 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
-import { registerQuizGenerationRoute } from "./ai/quizRoute";
+import { registerQuizGenerationRoute } from "./ai/quizRoute.js";
 import path from "path";
 import crypto from "crypto";
 import { GoogleGenAI } from "@google/genai";
@@ -12,8 +12,8 @@ import {
   getWeekBookingStatus,
   parseYYYYMMDD,
   toHoChiMinhTime,
-} from "../utils/bookingScheduleUtils";
-import { DEFAULT_BOOKING_SYSTEM_CONFIG, type BookingSystemConfig } from "../types/booking";
+} from "../utils/bookingScheduleUtils.js";
+import { DEFAULT_BOOKING_SYSTEM_CONFIG, type BookingSystemConfig } from "../types/booking.js";
 
 const upload = multer({
   dest: "/tmp/",

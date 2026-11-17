@@ -1,6 +1,6 @@
 import mammoth from 'mammoth';
-import { MAX_AI_SOURCE_BYTES, MAX_AI_SOURCE_TEXT_LENGTH } from '../../types/quizGeneration';
-import { QuizGenerationError, type QuizSource } from './quizAgent';
+import { MAX_AI_SOURCE_BYTES, MAX_AI_SOURCE_TEXT_LENGTH } from '../../types/quizGeneration.js';
+import { QuizGenerationError, type QuizSource } from './quizAgent.js';
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
