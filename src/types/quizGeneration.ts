@@ -1,4 +1,4 @@
-import type { QuizQuestion } from '../types';
+import type { QuizQuestion } from '../types.js';
 
 export const MAX_AI_QUIZ_QUESTIONS = 50;
 export const AI_QUIZ_BATCH_SIZE = 8;

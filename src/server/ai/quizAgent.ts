@@ -1,5 +1,5 @@
-import type { QuizQuestion } from '../../types';
-import { MAX_AI_QUIZ_QUESTIONS, type QuizAgentMode, type QuizAgentReport } from '../../types/quizGeneration';
+import type { QuizQuestion } from '../../types.js';
+import { MAX_AI_QUIZ_QUESTIONS, type QuizAgentMode, type QuizAgentReport } from '../../types/quizGeneration.js';
 
 export class QuizGenerationError extends Error {
   constructor(public code: string, message: string, public status = 502) {

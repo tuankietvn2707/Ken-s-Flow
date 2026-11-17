@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import OpenAI from 'openai';
-import { QuizGenerationError, type QuizModelTask } from './quizAgent';
+import { QuizGenerationError, type QuizModelTask } from './quizAgent.js';
 
 const configured = (values: Array<string | undefined>) => [...new Set(values.map(v => v?.trim()).filter((v): v is string => !!v))];
 
