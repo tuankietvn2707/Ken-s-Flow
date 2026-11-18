@@ -1,0 +1,666 @@
+import React, { useCallback } from 'react';
+import { User } from 'firebase/auth';
+import { doc, setDoc, deleteDoc, writeBatch, deleteField } from 'firebase/firestore';
+import { toast } from 'sonner';
+import { db } from '../firebase';
+import { ensureLearningAccess } from '../utils/learningAccess';
+import { FAST_CACHE_KEYS, writeFastCache, deepClean } from '../utils/appCache';
+import {
+  createStudentNotification,
+  clearClassSubcollectionChunks,
+  uploadChunkedHomeworkFile,
+  uploadChunkedQuiz,
+} from '../utils/classFirestoreHelpers';
+import { sanitizeClassesForCache } from '../utils/appDataLoader';
+import { triggerSuccessToast } from '../components/ui/WaterDropletToast';
+import {
+  Student,
+  StudentGroup,
+  ClassSession,
+  FinanceHistoryRecord,
+  SalarySlip,
+} from '../types';
+
+interface UseTutorCrudActionsParams {
+  user: User | null;
+  classes: ClassSession[];
+  notifications: any[];
+  setStudents: React.Dispatch<React.SetStateAction<Student[]>>;
+  setClasses: React.Dispatch<React.SetStateAction<ClassSession[]>>;
+  setGroups: React.Dispatch<React.SetStateAction<StudentGroup[]>>;
+  setFinanceHistory: React.Dispatch<React.SetStateAction<FinanceHistoryRecord[]>>;
+  setSalarySlips: React.Dispatch<React.SetStateAction<SalarySlip[]>>;
+  setIsProcessing: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+export function useTutorCrudActions({
+  user,
+  classes,
+  notifications,
+  setStudents,
+  setClasses,
+  setGroups,
+  setFinanceHistory,
+  setSalarySlips,
+  setIsProcessing,
+}: UseTutorCrudActionsParams) {
+  const showLoading = useCallback(() => setIsProcessing(true), [setIsProcessing]);
+  const hideLoading = useCallback(() => setIsProcessing(false), [setIsProcessing]);
+
+  const sendImmediateExpenseReminder = useCallback(async () => {
+    if (!user) return;
+    try {
+      await setDoc(
+        doc(db, `users/${user.uid}/notifications`, `expense_remind_immediate_${Date.now()}`),
+        {
+          type: 'expense_reminder',
+          studentName: 'Hệ thống',
+          message: 'Đã đến giờ cập nhật chi tiêu của bạn! Nhấn vào đây để mở trang Quản lý chi tiêu.',
+          timestamp: new Date().toISOString(),
+          read: false,
+          route: 'personal_finance',
+        }
+      );
+    } catch (err) {
+      console.error('Error sending immediate expense reminder:', err);
+    }
+  }, [user]);
+
+  const markClassesAsPaid = useCallback(
+    async (
+      studentId: string,
+      classIds: string[] | undefined,
+      studentName: string,
+      amount: number,
+      unpaidSessions: number
+    ) => {
+      if (!user) return;
+      let targetClassIds = classIds || [];
+      if (targetClassIds.length === 0) {
+        targetClassIds = classes
+          .filter((c) => c.studentId === studentId && !c.isPaid)
+          .map((c) => c.id);
+      }
+      if (targetClassIds.length === 0) return;
+
+      const batchId = Date.now();
+      try {
+        const batch = writeBatch(db);
+        targetClassIds.forEach((id) => {
+          batch.update(doc(db, `users/${user.uid}/classes`, id), {
+            isPaid: true,
+            paymentBatchId: batchId,
+          });
+        });
+
+        const newHistoryRecord: FinanceHistoryRecord = {
+          id: batchId.toString(),
+          timestamp: new Date().toISOString(),
+          studentId,
+          studentName,
+          amount,
+          unpaidSessions,
+          classIds: targetClassIds,
+        };
+        batch.set(doc(db, `users/${user.uid}/financeHistory`, newHistoryRecord.id), newHistoryRecord);
+        await batch.commit();
+
+        setClasses((prev) =>
+          prev.map((c) =>
+            targetClassIds.includes(c.id) ? { ...c, isPaid: true, paymentBatchId: batchId } : c
+          )
+        );
+        setFinanceHistory((prev) =>
+          [newHistoryRecord, ...prev].sort(
+            (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+          )
+        );
+        triggerSuccessToast(`Đã xác nhận thu học phí thành công cho ${studentName}!`, {
+          title: 'Thanh toán hoàn tất',
+          subText: `${studentName} • ${unpaidSessions} buổi học`,
+        });
+      } catch (error) {
+        console.error('Error marking classes as paid:', error);
+        toast.error('An error occurred while confirming payment');
+      }
+    },
+    [user, classes, setClasses, setFinanceHistory]
+  );
+
+  const confirmNotificationPayment = useCallback(
+    async (notification: any) => {
+      if (!user) return;
+      try {
+        setIsProcessing(true);
+        await markClassesAsPaid(
+          notification.studentId,
+          notification.classIds,
+          notification.studentName,
+          notification.amount,
+          notification.classesCount
+        );
+        await setDoc(
+          doc(db, `users/${user.uid}/notifications`, notification.id),
+          { status: 'approved' },
+          { merge: true }
+        );
+        await createStudentNotification(
+          user.uid,
+          notification.studentId,
+          'Học phí đã được xác nhận ✅',
+          `TutorFlow đã xác nhận bạn đóng thành công học phí ${new Intl.NumberFormat('vi-VN', {
+            style: 'currency',
+            currency: 'VND',
+          }).format(notification.amount)} cho ${notification.classesCount} buổi học.`,
+          'payment'
+        );
+        toast.success('Đã xác nhận đóng học phí thành công!');
+      } catch (error) {
+        console.error('Error confirming notification payment:', error);
+        toast.error('Có lỗi xảy ra khi xác nhận thanh toán');
+      } finally {
+        setIsProcessing(false);
+      }
+    },
+    [user, markClassesAsPaid, setIsProcessing]
+  );
+
+  const deleteNotification = useCallback(
+    async (notification: any) => {
+      if (!user) return;
+      try {
+        await setDoc(
+          doc(db, `users/${user.uid}/notifications`, notification.id),
+          { status: 'rejected' },
+          { merge: true }
+        );
+        await createStudentNotification(
+          user.uid,
+          notification.studentId,
+          'Yêu cầu học phí bị từ chối ❌',
+          `TutorFlow từ chối xác nhận thanh toán số tiền ${new Intl.NumberFormat('vi-VN', {
+            style: 'currency',
+            currency: 'VND',
+          }).format(notification.amount)}. Vui lòng kiểm tra lại nội dung chuyển khoản hoặc liên hệ TutorFlow.`,
+          'payment'
+        );
+        toast.success('Đã từ chối/hủy yêu cầu thanh toán');
+      } catch (error) {
+        console.error('Error rejecting notification:', error);
+        toast.error('Có lỗi xảy ra khi hủy yêu cầu');
+      }
+    },
+    [user]
+  );
+
+  const markNotificationAsRead = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      try {
+        await setDoc(doc(db, `users/${user.uid}/notifications`, id), { read: true }, { merge: true });
+      } catch (e) {
+        console.error('Error marking notification read:', e);
+      }
+    },
+    [user]
+  );
+
+  const markAllNotificationsAsRead = useCallback(async () => {
+    if (!user) return;
+    try {
+      const batch = writeBatch(db);
+      notifications.forEach((n) => {
+        if (!n.read) batch.update(doc(db, `users/${user.uid}/notifications`, n.id), { read: true });
+      });
+      await batch.commit();
+      toast.success('Đã đánh dấu tất cả là đã đọc!');
+    } catch (e) {
+      console.error('Error marking all read:', e);
+    }
+  }, [user, notifications]);
+
+  const deleteNotificationDoc = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      try {
+        await deleteDoc(doc(db, `users/${user.uid}/notifications`, id));
+        toast.success('Đã xóa thông báo khỏi danh sách');
+      } catch (e) {
+        console.error('Error deleting notification doc:', e);
+        toast.error('Có lỗi xảy ra khi xóa thông báo');
+      }
+    },
+    [user]
+  );
+
+  const addStudent = useCallback(
+    async (student: Student) => {
+      if (!user) return;
+      try {
+        await setDoc(doc(db, `users/${user.uid}/students`, student.id), deepClean(student));
+        void ensureLearningAccess(student).catch(() => undefined);
+        setStudents((prev) => {
+          const next = [...prev, student];
+          writeFastCache(FAST_CACHE_KEYS.students(user.uid), next);
+          return next;
+        });
+        toast.success('Student added successfully');
+      } catch (error) {
+        console.error('Error adding student:', error);
+        toast.error('An error occurred while adding student');
+      }
+    },
+    [user, setStudents]
+  );
+
+  const updateStudent = useCallback(
+    async (student: Student, quiet = false) => {
+      if (!user) return;
+      try {
+        await setDoc(doc(db, `users/${user.uid}/students`, student.id), deepClean(student));
+        void ensureLearningAccess(student).catch(() => undefined);
+        setStudents((prev) => {
+          const next = prev.map((s) => (s.id === student.id ? student : s));
+          writeFastCache(FAST_CACHE_KEYS.students(user.uid), next);
+          return next;
+        });
+        if (!quiet) toast.success('Student updated successfully');
+      } catch (error) {
+        console.error('Error updating student:', error);
+        if (!quiet) toast.error('An error occurred while updating student');
+      }
+    },
+    [user, setStudents]
+  );
+
+  const deleteStudent = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      try {
+        await deleteDoc(doc(db, `users/${user.uid}/students`, id));
+        setStudents((prev) => {
+          const next = prev.filter((s) => s.id !== id);
+          writeFastCache(FAST_CACHE_KEYS.students(user.uid), next);
+          return next;
+        });
+        toast.success('Student deleted');
+      } catch (error) {
+        console.error('Error deleting student:', error);
+        toast.error('An error occurred while deleting student');
+      }
+    },
+    [user, setStudents]
+  );
+
+  const addGroup = useCallback(
+    async (group: StudentGroup) => {
+      if (!user) {
+        setGroups((prev) => {
+          const next = [...prev, group];
+          try {
+            localStorage.setItem('tutorflow_groups', JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+        return;
+      }
+      try {
+        await setDoc(doc(db, `users/${user.uid}/groups`, group.id), deepClean(group));
+        setGroups((prev) => {
+          const next = [...prev, group];
+          try {
+            localStorage.setItem('tutorflow_groups', JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+      } catch (error) {
+        console.error('Error adding group:', error);
+        toast.error('Có lỗi xảy ra khi thêm nhóm');
+      }
+    },
+    [user, setGroups]
+  );
+
+  const updateGroup = useCallback(
+    async (group: StudentGroup) => {
+      if (!user) {
+        setGroups((prev) => {
+          const next = prev.map((g) => (g.id === group.id ? group : g));
+          try {
+            localStorage.setItem('tutorflow_groups', JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+        return;
+      }
+      try {
+        await setDoc(doc(db, `users/${user.uid}/groups`, group.id), deepClean(group));
+        setGroups((prev) => {
+          const next = prev.map((g) => (g.id === group.id ? group : g));
+          try {
+            localStorage.setItem('tutorflow_groups', JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+      } catch (error) {
+        console.error('Error updating group:', error);
+        toast.error('Có lỗi xảy ra khi cập nhật nhóm');
+      }
+    },
+    [user, setGroups]
+  );
+
+  const deleteGroup = useCallback(
+    async (groupId: string) => {
+      if (!user) {
+        setGroups((prev) => {
+          const next = prev.filter((g) => g.id !== groupId);
+          try {
+            localStorage.setItem('tutorflow_groups', JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+        return;
+      }
+      try {
+        await deleteDoc(doc(db, `users/${user.uid}/groups`, groupId));
+        setGroups((prev) => {
+          const next = prev.filter((g) => g.id !== groupId);
+          try {
+            localStorage.setItem('tutorflow_groups', JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+      } catch (error) {
+        console.error('Error deleting group:', error);
+        toast.error('Có lỗi xảy ra khi xóa nhóm');
+      }
+    },
+    [user, setGroups]
+  );
+
+  const addClass = useCallback(
+    async (cls: ClassSession, onUploadProgress?: (progress: number) => void) => {
+      if (!user) return;
+      try {
+        const cleanCls = deepClean(cls);
+        if (cleanCls.homeworkFile?.data?.startsWith('data:')) {
+          cleanCls.homeworkFile.data = await uploadChunkedHomeworkFile(
+            user.uid,
+            cls.id,
+            cleanCls.homeworkFile.data,
+            false,
+            onUploadProgress
+          );
+        }
+        if (cleanCls.homeworkQuiz && cleanCls.homeworkQuiz.length > 0) {
+          cleanCls.homeworkQuiz = await uploadChunkedQuiz(user.uid, cls.id, cleanCls.homeworkQuiz);
+        }
+        await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
+        const memoryCls = {
+          ...cleanCls,
+          homeworkQuiz: cls.homeworkQuiz,
+          homeworkFile: cls.homeworkFile,
+        };
+        setClasses((prev) => {
+          const next = [memoryCls, ...prev];
+          writeFastCache(FAST_CACHE_KEYS.classes(user.uid), sanitizeClassesForCache(next));
+          return next;
+        });
+      } catch (error) {
+        console.error('Error adding class:', error);
+        toast.error('An error occurred while adding class');
+        throw error;
+      }
+    },
+    [user, setClasses]
+  );
+
+  const updateClass = useCallback(
+    async (cls: ClassSession, onUploadProgress?: (progress: number) => void) => {
+      if (!user) return;
+      try {
+        const prevCls = classes.find((c) => c.id === cls.id);
+        const cleanCls = deepClean(cls);
+
+        if (cleanCls.homeworkFile) {
+          if (cleanCls.homeworkFile.data?.startsWith('data:')) {
+            cleanCls.homeworkFile.data = await uploadChunkedHomeworkFile(
+              user.uid,
+              cls.id,
+              cleanCls.homeworkFile.data,
+              true,
+              onUploadProgress
+            );
+          }
+        } else {
+          await clearClassSubcollectionChunks(user.uid, cls.id, 'chunks');
+        }
+
+        if (!cleanCls.studentSubmission || !cleanCls.studentSubmission.file) {
+          await clearClassSubcollectionChunks(user.uid, cls.id, 'studentChunks');
+        }
+
+        if (cleanCls.homeworkQuiz && cleanCls.homeworkQuiz.length > 0) {
+          cleanCls.homeworkQuiz = await uploadChunkedQuiz(user.uid, cls.id, cleanCls.homeworkQuiz);
+        }
+
+        await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
+        const memoryCls = {
+          ...cleanCls,
+          homeworkQuiz: cls.homeworkQuiz,
+          homeworkFile: cls.homeworkFile,
+        };
+        setClasses((prev) => {
+          const next = prev.map((c) => (c.id === cls.id ? memoryCls : c));
+          writeFastCache(FAST_CACHE_KEYS.classes(user.uid), sanitizeClassesForCache(next));
+          return next;
+        });
+
+        if (prevCls) {
+          const hasNewHomework =
+            (cls.homeworkFile || (cls.homeworkQuiz && cls.homeworkQuiz.length > 0)) &&
+            !prevCls.homeworkFile &&
+            (!prevCls.homeworkQuiz || prevCls.homeworkQuiz.length === 0);
+          const hasNewFeedback =
+            cls.teacherFeedback &&
+            (!prevCls.teacherFeedback ||
+              prevCls.teacherFeedback.feedbackAt !== cls.teacherFeedback.feedbackAt);
+
+          if (hasNewHomework) {
+            const isFile = !!cls.homeworkFile;
+            const title = isFile ? 'Tệp đính kèm mới 📎' : 'Thông tin môn học vừa hoàn thành 📝';
+            const message = isFile
+              ? `Tuấn Kiệt vừa gởi tệp đính kèm với môn "${cls.topic || 'Không xác định'}"`
+              : `Tuấn Kiệt vừa gởi thông tin môn học vừa hoàn thành "${cls.topic || 'Không xác định'}"`;
+            await createStudentNotification(user.uid, cls.studentId, title, message, 'homework', cls.id);
+          }
+
+          if (hasNewFeedback) {
+            await createStudentNotification(
+              user.uid,
+              cls.studentId,
+              'Môn học đã được phản hồi ⭐',
+              `Môn học ngày ${new Date(cls.date).toLocaleDateString('vi-VN')} đã được phản hồi. Đánh giá: ${cls.teacherFeedback?.grade || 'Đã đánh giá'}. Nhận xét: ${cls.teacherFeedback?.comment || 'Không có'}`,
+              'grade',
+              cls.id
+            );
+          }
+        }
+      } catch (error) {
+        console.error('Error updating class:', error);
+        toast.error('An error occurred while updating class');
+        throw error;
+      }
+    },
+    [user, classes, setClasses]
+  );
+
+  const deleteClass = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      try {
+        await deleteDoc(doc(db, `users/${user.uid}/classes`, id));
+        setClasses((prev) => {
+          const next = prev.filter((c) => c.id !== id);
+          writeFastCache(FAST_CACHE_KEYS.classes(user.uid), next);
+          return next;
+        });
+        triggerSuccessToast('Đã xóa buổi học thành công', { title: 'Xóa buổi học' });
+      } catch (error) {
+        console.error('Error deleting class:', error);
+        toast.error('An error occurred while deleting class');
+      }
+    },
+    [user, setClasses]
+  );
+
+  const deleteFinanceHistory = useCallback(
+    async (batchIdStr: string) => {
+      if (!user) return;
+      showLoading();
+      try {
+        const batchId = Number(batchIdStr);
+        const classesToUndo = classes.filter((c) => c.paymentBatchId === batchId);
+        const batch = writeBatch(db);
+        classesToUndo.forEach((c) => {
+          batch.update(doc(db, `users/${user.uid}/classes`, c.id), {
+            isPaid: false,
+            paymentBatchId: deleteField(),
+          });
+        });
+        batch.delete(doc(db, `users/${user.uid}/financeHistory`, batchIdStr));
+        await batch.commit();
+
+        setClasses((prev) =>
+          prev.map((c) =>
+            c.paymentBatchId === batchId ? { ...c, isPaid: false, paymentBatchId: undefined } : c
+          )
+        );
+        setFinanceHistory((prev) => prev.filter((h) => h.id !== batchIdStr));
+        triggerSuccessToast('Đã xóa bản ghi thanh toán và hoàn tác trạng thái buổi học!', {
+          title: 'Hoàn tác thanh toán',
+        });
+      } catch (error) {
+        console.error('Error deleting finance history:', error);
+        toast.error('An error occurred while deleting transaction history');
+      } finally {
+        hideLoading();
+      }
+    },
+    [user, classes, setClasses, setFinanceHistory, showLoading, hideLoading]
+  );
+
+  const undoLastPayment = useCallback(
+    async (studentId: string) => {
+      if (!user) return;
+      showLoading();
+      try {
+        const studentClasses = classes.filter(
+          (c) => c.studentId === studentId && c.isPaid && c.paymentBatchId
+        );
+        if (studentClasses.length === 0) return;
+
+        const latestBatchId = Math.max(...studentClasses.map((c) => c.paymentBatchId!));
+        const classesToUndo = studentClasses.filter((c) => c.paymentBatchId === latestBatchId);
+
+        const batch = writeBatch(db);
+        classesToUndo.forEach((c) => {
+          batch.update(doc(db, `users/${user.uid}/classes`, c.id), {
+            isPaid: false,
+            paymentBatchId: deleteField(),
+          });
+        });
+        batch.delete(doc(db, `users/${user.uid}/financeHistory`, latestBatchId.toString()));
+        await batch.commit();
+
+        setClasses((prev) =>
+          prev.map((c) =>
+            c.paymentBatchId === latestBatchId
+              ? { ...c, isPaid: false, paymentBatchId: undefined }
+              : c
+          )
+        );
+        setFinanceHistory((prev) => prev.filter((h) => h.id !== latestBatchId.toString()));
+        triggerSuccessToast('Đã hoàn tác khoản thanh toán gần nhất thành công!', {
+          title: 'Hoàn tác học phí',
+        });
+      } catch (error) {
+        console.error('Error undoing payment:', error);
+        toast.error('An error occurred while reversing payment');
+      } finally {
+        hideLoading();
+      }
+    },
+    [user, classes, setClasses, setFinanceHistory, showLoading, hideLoading]
+  );
+
+  const addSalarySlip = useCallback(
+    async (slip: SalarySlip) => {
+      if (!user) return;
+      try {
+        await setDoc(doc(db, `users/${user.uid}/salarySlips`, slip.id), slip);
+        setSalarySlips((prev) => [...prev, slip]);
+        toast.success('Salary slip added successfully');
+      } catch (error) {
+        console.error('Error adding salary slip:', error);
+        toast.error('An error occurred while adding salary slip');
+      }
+    },
+    [user, setSalarySlips]
+  );
+
+  const updateSalarySlip = useCallback(
+    async (slip: SalarySlip) => {
+      if (!user) return;
+      try {
+        await setDoc(doc(db, `users/${user.uid}/salarySlips`, slip.id), slip);
+        setSalarySlips((prev) => prev.map((s) => (s.id === slip.id ? slip : s)));
+        toast.success('Salary slip updated successfully');
+      } catch (error) {
+        console.error('Error updating salary slip:', error);
+        toast.error('An error occurred while updating salary slip');
+      }
+    },
+    [user, setSalarySlips]
+  );
+
+  const deleteSalarySlip = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      try {
+        await deleteDoc(doc(db, `users/${user.uid}/salarySlips`, id));
+        setSalarySlips((prev) => prev.filter((s) => s.id !== id));
+        toast.success('Salary slip deleted');
+      } catch (error) {
+        console.error('Error deleting salary slip:', error);
+        toast.error('An error occurred while deleting salary slip');
+      }
+    },
+    [user, setSalarySlips]
+  );
+
+  return {
+    sendImmediateExpenseReminder,
+    markClassesAsPaid,
+    confirmNotificationPayment,
+    deleteNotification,
+    markNotificationAsRead,
+    markAllNotificationsAsRead,
+    deleteNotificationDoc,
+    addStudent,
+    updateStudent,
+    deleteStudent,
+    addGroup,
+    updateGroup,
+    deleteGroup,
+    addClass,
+    updateClass,
+    deleteClass,
+    deleteFinanceHistory,
+    undoLastPayment,
+    addSalarySlip,
+    updateSalarySlip,
+    deleteSalarySlip,
+  };
+}

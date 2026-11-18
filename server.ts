@@ -1,10 +1,9 @@
 import express from "express";
 import path from "path";
 import dotenv from "dotenv";
-import { registerApiRoutes } from "./src/server/apiRoutes.js";
+import { registerApiRoutes } from "./src/server/apiRoutes";
 
-dotenv.config({ path: '.env.local', quiet: true });
-dotenv.config({ quiet: true });
+dotenv.config();
 
 const app = express();
 app.use(express.json({ limit: "50mb" }));
@@ -25,7 +24,7 @@ async function startServer() {
     } else {
       const distPath = path.join(process.cwd(), "dist");
       app.use(express.static(distPath));
-      app.get("/{*path}", (_req, res) => {
+      app.get("*", (_req, res) => {
         res.sendFile(path.join(distPath, "index.html"));
       });
     }

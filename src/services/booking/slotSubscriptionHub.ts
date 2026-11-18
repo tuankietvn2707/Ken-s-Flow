@@ -1,0 +1,145 @@
+import {
+  collection,
+  query,
+  where,
+  onSnapshot,
+  Unsubscribe,
+} from 'firebase/firestore';
+import { db } from '../../firebase';
+import { TimeSlot } from '../../types/booking';
+import { TIME_SLOTS_COLLECTION, ensureBookingAuthReady } from './constants';
+import { fetchTimeSlotsFromServer } from './slotManagement';
+
+interface SlotHubState {
+  slots: TimeSlot[] | null;
+  lastFetchTime: number;
+  subscribers: Set<(slots: TimeSlot[]) => void>;
+  unsubFirestore: (() => void) | null;
+  inFlightFetch: Promise<TimeSlot[]> | null;
+}
+
+const slotHubs = new Map<string, SlotHubState>();
+
+/**
+ * Lắng nghe toàn bộ danh sách slot của giáo viên theo thời gian thực (Real-time onSnapshot + Multi-subscriber Multiplexer + Cache)
+ */
+export function subscribeTimeSlotsByTutor(
+  tutorId: string,
+  onData: (slots: TimeSlot[]) => void,
+  onError?: (error: Error) => void
+): Unsubscribe {
+  const cleanTutorId = tutorId?.trim();
+  if (!cleanTutorId) {
+    onData([]);
+    return () => {};
+  }
+
+  let hub = slotHubs.get(cleanTutorId);
+  if (!hub) {
+    hub = {
+      slots: null,
+      lastFetchTime: 0,
+      subscribers: new Set(),
+      unsubFirestore: null,
+      inFlightFetch: null,
+    };
+    slotHubs.set(cleanTutorId, hub);
+  }
+
+  if (hub.slots && hub.slots.length > 0) {
+    onData(hub.slots);
+  } else {
+    try {
+      const cached = localStorage.getItem(`tutorflow_cache_slots_${cleanTutorId}`);
+      if (cached) {
+        const parsed = JSON.parse(cached) as TimeSlot[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          hub.slots = parsed;
+          onData(parsed);
+        }
+      }
+    } catch {}
+  }
+
+  hub.subscribers.add(onData);
+
+  const now = Date.now();
+  if (!hub.slots || now - hub.lastFetchTime > 60000) {
+    if (!hub.inFlightFetch) {
+      hub.inFlightFetch = fetchTimeSlotsFromServer(cleanTutorId)
+        .then((serverSlots) => {
+          if (serverSlots && serverSlots.length > 0 && hub) {
+            hub.slots = serverSlots;
+            hub.lastFetchTime = Date.now();
+            try {
+              localStorage.setItem(`tutorflow_cache_slots_${cleanTutorId}`, JSON.stringify(serverSlots));
+            } catch {}
+            hub.subscribers.forEach((cb) => cb(serverSlots));
+          }
+          return serverSlots;
+        })
+        .catch((err) => {
+          console.warn('[BookingService] Server fallback warning:', err);
+          return [];
+        })
+        .finally(() => {
+          if (hub) hub.inFlightFetch = null;
+        });
+    }
+  }
+
+  if (!hub.unsubFirestore) {
+    ensureBookingAuthReady().then(() => {
+      if (!hub || hub.subscribers.size === 0 || hub.unsubFirestore) return;
+      const q = query(
+        collection(db, TIME_SLOTS_COLLECTION),
+        where('tutorId', '==', cleanTutorId)
+      );
+
+      hub.unsubFirestore = onSnapshot(
+        q,
+        (snapshot) => {
+          const slots: TimeSlot[] = [];
+          snapshot.forEach((docSnap) => {
+            slots.push({ id: docSnap.id, ...(docSnap.data() as Omit<TimeSlot, 'id'>) });
+          });
+
+          slots.sort((a, b) => {
+            if (a.date !== b.date) return a.date.localeCompare(b.date);
+            return a.startTime.localeCompare(b.startTime);
+          });
+
+          if (hub) {
+            hub.slots = slots;
+            hub.lastFetchTime = Date.now();
+            try {
+              localStorage.setItem(`tutorflow_cache_slots_${cleanTutorId}`, JSON.stringify(slots));
+            } catch {}
+            hub.subscribers.forEach((cb) => cb(slots));
+          }
+        },
+        (err) => {
+          console.error('[BookingService] Lỗi onSnapshot danh sách slots:', err);
+          if (onError) onError(err);
+        }
+      );
+    });
+  }
+
+  return () => {
+    const currentHub = slotHubs.get(cleanTutorId);
+    if (!currentHub) return;
+
+    currentHub.subscribers.delete(onData);
+
+    if (currentHub.subscribers.size === 0) {
+      if (currentHub.unsubFirestore) {
+        try {
+          currentHub.unsubFirestore();
+        } catch {}
+        currentHub.unsubFirestore = null;
+      }
+      slotHubs.delete(cleanTutorId);
+    }
+  };
+}

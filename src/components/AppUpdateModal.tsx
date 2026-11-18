@@ -14,7 +14,7 @@ interface Props {
   tutorId?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v1.34.1';
+export const CURRENT_APP_VERSION = 'v1.34.0';
 
 const getNextAppVersion = (ver: string) => {
   const clean = ver.replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);
@@ -104,7 +104,7 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
           animate={{ scale: 1, y: 0, opacity: 1 }}
           exit={{ scale: 0.9, y: 20, opacity: 0 }}
           transition={{ type: "spring", duration: 0.4 }}
-          className="bg-white rounded-[32px] max-w-lg w-full p-6 sm:p-8 relative border border-slate-100 shadow-2xl overflow-hidden text-slate-800"
+          className="bg-white rounded-[32px] max-w-lg w-full p-6 sm:p-8 relative border border-slate-100 shadow-2xl overflow-hidden text-slate-800 my-auto"
         >
           {/* Top Decorative Banner */}
           <div className="absolute top-0 left-0 right-0 h-3 bg-gradient-to-r from-sky-400 via-indigo-500 to-amber-400" />

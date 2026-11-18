@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "1.34.1",
+  "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -14,9 +14,7 @@
     "cap:add-android": "npx cap add android",
     "cap:add-ios": "npx cap add ios",
     "cap:open-android": "npx cap open android",
-    "cap:open-ios": "npx cap open ios",
-    "test:quiz-ai": "node --import tsx --test tests/quizGeneration.test.ts tests/quizGenerationHttp.test.ts",
-    "test:vercel-runtime": "node --import tsx --test tests/vercelRuntime.test.ts"
+    "cap:open-ios": "npx cap open ios"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.2",

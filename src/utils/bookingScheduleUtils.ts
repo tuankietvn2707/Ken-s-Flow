@@ -11,7 +11,7 @@
  * 6. Tự động dọn dẹp các lịch tuần cũ sau khi đã chốt để đón tuần mới.
  */
 
-import { BookingSystemConfig, BookingSystemMode } from '../types/booking.js';
+import { BookingSystemConfig, BookingSystemMode } from '../types/booking';
 
 export interface WeekDayInfo {
   dateStr: string; // YYYY-MM-DD

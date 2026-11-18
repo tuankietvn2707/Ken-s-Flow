@@ -1,9 +1,8 @@
 import express from "express";
 import dotenv from "dotenv";
-import { registerApiRoutes } from "../src/server/apiRoutes.js";
+import { registerApiRoutes } from "../src/server/apiRoutes";
 
-dotenv.config({ path: '.env.local', quiet: true });
-dotenv.config({ quiet: true });
+dotenv.config();
 
 const app = express();
 app.use(express.json({ limit: "50mb" }));
