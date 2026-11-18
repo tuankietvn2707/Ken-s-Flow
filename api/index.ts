@@ -1,6 +1,6 @@
 import express from "express";
 import dotenv from "dotenv";
-import { registerApiRoutes } from "../src/server/apiRoutes";
+import { registerApiRoutes } from "../src/server/apiRoutes.js";
 
 dotenv.config();
 

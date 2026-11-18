@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
+import mammoth from "mammoth";
 
 function pcmToWav(
   pcmBuffer: Buffer,
@@ -122,15 +123,32 @@ export async function generateContentWithFallback(options: GenerateOptions): Pro
   const errors: string[] = [];
 
   let effectivePrompt = options.prompt;
-  if (options.fileData && options.fileType && options.fileType.startsWith("text/")) {
-    try {
-      let cleanBase64 = options.fileData;
-      if (cleanBase64.includes(",")) cleanBase64 = cleanBase64.split(",")[1];
-      const decodedText = Buffer.from(cleanBase64, "base64").toString("utf8").trim();
-      if (decodedText) {
-        effectivePrompt = `${options.prompt}\n\nNỘI DUNG TÀI LIỆU ĐÍNH KÈM:\n"""\n${decodedText.slice(0, 60000)}\n"""`;
+  if (options.fileData && options.fileType) {
+    if (options.fileType.startsWith("text/")) {
+      try {
+        let cleanBase64 = options.fileData;
+        if (cleanBase64.includes(",")) cleanBase64 = cleanBase64.split(",")[1];
+        const decodedText = Buffer.from(cleanBase64, "base64").toString("utf8").trim();
+        if (decodedText) {
+          effectivePrompt = `${options.prompt}\n\nNỘI DUNG TÀI LIỆU ĐÍNH KÈM:\n"""\n${decodedText.slice(0, 60000)}\n"""`;
+        }
+      } catch {}
+    } else if (
+      options.fileType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+      options.fileType.includes("wordprocessingml")
+    ) {
+      try {
+        let cleanBase64 = options.fileData;
+        if (cleanBase64.includes(",")) cleanBase64 = cleanBase64.split(",")[1];
+        const docBuffer = Buffer.from(cleanBase64, "base64");
+        const { value: extractedText } = await mammoth.extractRawText({ buffer: docBuffer });
+        if (extractedText && extractedText.trim()) {
+          effectivePrompt = `${options.prompt}\n\nNỘI DUNG TÀI LIỆU WORD (.DOCX) ĐÍNH KÈM:\n"""\n${extractedText.trim().slice(0, 60000)}\n"""`;
+        }
+      } catch (docxErr) {
+        console.warn("[AI Runner] Failed to extract .docx text:", docxErr);
       }
-    } catch {}
+    }
   }
 
   let contents: any[] = [];

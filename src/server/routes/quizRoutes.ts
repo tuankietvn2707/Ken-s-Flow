@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from "express";
-import { createRateLimiter } from "../utils/rateLimiter";
-import { generateContentWithFallback, generateTTSWithFallback } from "../utils/aiRunner";
+import { createRateLimiter } from "../utils/rateLimiter.js";
+import { generateContentWithFallback, generateTTSWithFallback } from "../utils/aiRunner.js";
 import {
   decryptServerVaultPayload,
   sealQuizArrayOnServer,
@@ -8,7 +8,7 @@ import {
   checkSingleQuizQuestionOnServer,
   gradeQuizSubmissionOnServer,
   verifyBookingWindowOnServer,
-} from "../utils/quizVault";
+} from "../utils/quizVault.js";
 
 export function registerQuizRoutes(app: Express): void {
   const aiRateLimit = createRateLimiter({
@@ -33,7 +33,7 @@ export function registerQuizRoutes(app: Express): void {
 
       const parsedCount = count ? parseInt(String(count), 10) : 5;
       const questionCount = Number.isFinite(parsedCount)
-        ? Math.min(Math.max(parsedCount, 1), 30)
+        ? Math.min(Math.max(parsedCount, 1), 50)
         : 5;
       const safeTopic = String(topic || "Bài tập tổng hợp").slice(0, 500);
 
@@ -117,16 +117,22 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
         quizData = (quizData as any).questions;
       }
 
-      if (Array.isArray(quizData)) {
-        for (const q of quizData) {
-          if ((q.type === "listen-fill" || q.type === "audio") && q.correctText && !q.audioData) {
+      if (Array.isArray(quizData) && quizData.length <= 15) {
+        const ttsTargets = quizData
+          .filter((q) => (q.type === "listen-fill" || q.type === "audio") && q.correctText && !q.audioData)
+          .slice(0, 3);
+        await Promise.allSettled(
+          ttsTargets.map(async (q) => {
             try {
-              q.audioData = await generateTTSWithFallback(q.correctText);
+              q.audioData = await Promise.race([
+                generateTTSWithFallback(q.correctText),
+                new Promise<string>((_, reject) => setTimeout(() => reject(new Error("TTS timeout")), 8000)),
+              ]);
             } catch (e) {
-              console.warn("TTS pre-generation failed for quiz question:", e);
+              console.warn("TTS pre-generation skipped:", e);
             }
-          }
-        }
+          })
+        );
       }
 
       res.json(quizData);
@@ -152,7 +158,7 @@ Bắt buộc trả về đúng cấu trúc mảng JSON gồm chính xác ${quest
 
       const parsedCount = count ? parseInt(String(count), 10) : 5;
       const questionCount = Number.isFinite(parsedCount)
-        ? Math.min(Math.max(parsedCount, 1), 30)
+        ? Math.min(Math.max(parsedCount, 1), 50)
         : 5;
       const safeTopic = String(topic || "Bài tập tiếng Anh tổng hợp").slice(0, 500);
 
@@ -233,14 +239,22 @@ TRẢ VỀ DUY NHẤT 1 CHUỖI JSON HỢP LỆ (không markdown backticks) theo
           ? parsed
           : [];
 
-      for (const q of questions) {
-        if ((q.type === "listen-fill" || q.type === "audio") && q.correctText && !q.audioData) {
-          try {
-            q.audioData = await generateTTSWithFallback(q.correctText);
-          } catch (e) {
-            console.warn("TTS pre-generation failed for agent homework question:", e);
-          }
-        }
+      if (questions.length <= 15) {
+        const ttsTargets = questions
+          .filter((q: any) => (q.type === "listen-fill" || q.type === "audio") && q.correctText && !q.audioData)
+          .slice(0, 3);
+        await Promise.allSettled(
+          ttsTargets.map(async (q: any) => {
+            try {
+              q.audioData = await Promise.race([
+                generateTTSWithFallback(q.correctText),
+                new Promise<string>((_, reject) => setTimeout(() => reject(new Error("TTS timeout")), 8000)),
+              ]);
+            } catch (e) {
+              console.warn("TTS pre-generation skipped for agent homework:", e);
+            }
+          })
+        );
       }
 
       res.json({

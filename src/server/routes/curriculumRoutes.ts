@@ -2,15 +2,15 @@ import type { Express, Request, Response } from "express";
 import { GoogleGenAI } from "@google/genai";
 import fs from "fs";
 import mammoth from "mammoth";
-import { createRateLimiter } from "../utils/rateLimiter";
-import { resolveSafeTempFilePath } from "../utils/uploadSecurity";
+import { createRateLimiter } from "../utils/rateLimiter.js";
+import { resolveSafeTempFilePath } from "../utils/uploadSecurity.js";
 import {
   ACTIVE_GEMINI_MODELS,
   generateContentWithFallback,
   getGeminiKeys,
   invalidGeminiKeys,
   isFatalAuthKeyError,
-} from "../utils/aiRunner";
+} from "../utils/aiRunner.js";
 
 export function registerCurriculumRoutes(app: Express): void {
   const aiRateLimit = createRateLimiter({

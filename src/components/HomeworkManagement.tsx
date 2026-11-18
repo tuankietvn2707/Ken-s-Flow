@@ -163,14 +163,22 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
       try {
         responseData = JSON.parse(responseText);
       } catch {
-        throw new Error(`Phản hồi từ server không hợp lệ (Không phải JSON): ${responseText.slice(0, 200)}...`);
+        throw new Error(
+          `Máy chủ phản hồi lỗi (${response.status || 'non-JSON'}): ${responseText.slice(0, 180)}...`
+        );
       }
 
       if (!response.ok) {
         throw new Error(responseData?.error || 'Failed to generate quiz');
       }
 
-      const newQuestions = responseData.map((q: any) => {
+      const rawList = Array.isArray(responseData)
+        ? responseData
+        : Array.isArray(responseData?.questions)
+          ? responseData.questions
+          : [];
+
+      const newQuestions = rawList.map((q: any) => {
         let opts = q.options;
         const qType = q.type || 'multiple-choice';
         let qText = q.questionText || '';

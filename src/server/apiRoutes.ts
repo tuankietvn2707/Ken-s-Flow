@@ -1,10 +1,10 @@
 import type { Express } from "express";
-import { registerUtilityRoutes } from "./routes/utilityRoutes";
-import { registerQuizRoutes } from "./routes/quizRoutes";
-import { registerCurriculumRoutes } from "./routes/curriculumRoutes";
+import { registerUtilityRoutes } from "./routes/utilityRoutes.js";
+import { registerQuizRoutes } from "./routes/quizRoutes.js";
+import { registerCurriculumRoutes } from "./routes/curriculumRoutes.js";
 
-export { createRateLimiter } from "./utils/rateLimiter";
-export { sanitizeChunkFileId, resolveSafeTempFilePath } from "./utils/uploadSecurity";
+export { createRateLimiter } from "./utils/rateLimiter.js";
+export { sanitizeChunkFileId, resolveSafeTempFilePath } from "./utils/uploadSecurity.js";
 export {
   normalizeServerQuizText,
   encryptServerVaultPayload,
@@ -16,7 +16,7 @@ export {
   checkSingleQuizQuestionOnServer,
   gradeQuizSubmissionOnServer,
   verifyBookingWindowOnServer,
-} from "./utils/quizVault";
+} from "./utils/quizVault.js";
 
 /**
  * Registers all shared API routes onto an Express app instance.

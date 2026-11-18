@@ -4,8 +4,8 @@ import {
   getWeekBookingStatus,
   parseYYYYMMDD,
   toHoChiMinhTime,
-} from "../../utils/bookingScheduleUtils";
-import { DEFAULT_BOOKING_SYSTEM_CONFIG, type BookingSystemConfig } from "../../types/booking";
+} from "../../utils/bookingScheduleUtils.js";
+import { DEFAULT_BOOKING_SYSTEM_CONFIG, type BookingSystemConfig } from "../../types/booking.js";
 
 const QUIZ_SERVER_SECRET_MATERIAL =
   process.env.QUIZ_VAULT_SECRET ||

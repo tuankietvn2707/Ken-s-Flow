@@ -2,8 +2,8 @@ import type { Express, Request, Response } from "express";
 import path from "path";
 import multer from "multer";
 import fs from "fs";
-import { createRateLimiter } from "../utils/rateLimiter";
-import { sanitizeChunkFileId } from "../utils/uploadSecurity";
+import { createRateLimiter } from "../utils/rateLimiter.js";
+import { sanitizeChunkFileId } from "../utils/uploadSecurity.js";
 
 const upload = multer({
   dest: "/tmp/",
