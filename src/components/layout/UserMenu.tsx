@@ -38,8 +38,17 @@ export function UserMenu({
         setIsOpen(false);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const [imgError, setImgError] = useState(false);
@@ -68,14 +77,15 @@ export function UserMenu({
       <AnimatePresence>
         {isOpen && (
           <motion.div
+            data-no-swipe="true"
             initial={{ opacity: 0, y: 10, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute right-0 mt-2 w-76 sm:w-80 bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden z-50 origin-top-right select-none"
+            className="fixed right-3 top-[4.25rem] sm:absolute sm:right-0 sm:top-full sm:mt-2 w-[calc(100vw-24px)] max-w-[320px] sm:w-80 bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden z-50 origin-top-right select-none flex flex-col max-h-[calc(100dvh-5.5rem)]"
           >
             {/* User Profile Header */}
-            <div className="p-4 bg-slate-50/50 border-b border-slate-100 flex items-center gap-3">
+            <div className="shrink-0 p-4 bg-slate-50/50 border-b border-slate-100 flex items-center gap-3">
               {user?.photoURL && !imgError ? (
                 <img 
                   src={user.photoURL} 
@@ -101,7 +111,7 @@ export function UserMenu({
             </div>
 
             {/* Menu Items List */}
-            <div className="p-2 space-y-1">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-2 space-y-1">
               {/* Activity History */}
               <button
                 onClick={() => {
@@ -263,7 +273,7 @@ export function UserMenu({
             </div>
 
             {/* Logout Section */}
-            <div className="p-2 border-t border-slate-100">
+            <div className="shrink-0 p-2 border-t border-slate-100 bg-white">
               <button
                 onClick={handleLogout}
                 className="w-full flex items-center gap-3 px-3 py-2 text-sm font-bold text-rose-600 hover:bg-rose-50/80 hover:text-rose-700 rounded-xl transition-colors cursor-pointer border-none bg-transparent text-left"

@@ -256,7 +256,7 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
         </p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.34.1</span>
+          <span>Version v1.34.4</span>
         </div>
       </footer>
     </div>
