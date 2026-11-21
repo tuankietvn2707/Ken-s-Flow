@@ -112,7 +112,7 @@ export const HomeworkQuizReviewList: React.FC<HomeworkQuizReviewListProps> = ({ 
       <div className="space-y-4">
         {cls.homeworkQuiz.map((q, qIndex) => {
           const rawType = q.type || 'multiple-choice';
-          const qType = ['multiple-choice', 'fill-blank', 'cloze', 'ordering', 'essay', 'audio'].includes(rawType)
+          const qType = ['multiple-choice', 'fill-blank', 'cloze', 'ordering', 'listen-fill', 'essay', 'audio'].includes(rawType)
             ? rawType
             : 'multiple-choice';
           const studentAnswer = submission.answers?.[q.id];
@@ -205,7 +205,7 @@ export const HomeworkQuizReviewList: React.FC<HomeworkQuizReviewListProps> = ({ 
             );
           }
 
-          if (qType === 'ordering') {
+          if (qType === 'ordering' || qType === 'listen-fill') {
             const studentAns = String(studentAnswer || '').trim();
             const correctAns = String(q.correctText || '').trim();
             const normalize = (str: string) =>
@@ -224,7 +224,9 @@ export const HomeworkQuizReviewList: React.FC<HomeworkQuizReviewListProps> = ({ 
                 }`}
               >
                 <p className="text-sm font-bold text-slate-800 flex gap-1.5 mb-2">
-                  <span className="text-slate-400 font-extrabold">Câu {qIndex + 1} (Sắp xếp câu):</span>
+                  <span className="text-slate-400 font-extrabold">
+                    Câu {qIndex + 1} ({qType === 'listen-fill' ? 'Nghe & Chép' : 'Sắp xếp câu'}):
+                  </span>
                   <span className="whitespace-pre-wrap">{q.questionText}</span>
                 </p>
                 <div className="space-y-1.5 text-xs font-semibold text-left">

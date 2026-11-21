@@ -53,6 +53,8 @@ export const HomeworkQuizBuilder: React.FC<HomeworkQuizBuilderProps> = ({
   onImportJsonClick,
   assignFile,
 }) => {
+  const [loadingAudioId, setLoadingAudioId] = React.useState<string | null>(null);
+
   return (
     <div className={`space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10 ${maxScrollHeight ? `${maxScrollHeight} overflow-y-auto` : ''}`}>
       <div className="flex flex-col gap-2.5 bg-white/90 backdrop-blur-xl p-3 rounded-2xl border border-sky-100/50 sticky top-0 z-10 shadow-sm sm:flex-row sm:justify-between sm:items-center">
@@ -462,29 +464,41 @@ export const HomeworkQuizBuilder: React.FC<HomeworkQuizBuilderProps> = ({
                           <button
                             type="button"
                             onClick={async () => {
-                              const newAudio = await playTextToSpeech(q.correctText || '', 1.0, q.audioData);
-                              if (newAudio && !q.audioData && typeof newAudio === 'string' && !newAudio.startsWith('blob:')) {
-                                setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
+                              if (loadingAudioId) return;
+                              setLoadingAudioId(`${q.id}_normal`);
+                              try {
+                                const newAudio = await playTextToSpeech(q.correctText || '', 1.0, q.audioData);
+                                if (newAudio && !q.audioData && typeof newAudio === 'string' && !newAudio.startsWith('blob:')) {
+                                  setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
+                                }
+                              } finally {
+                                setLoadingAudioId(null);
                               }
                             }}
-                            disabled={!q.correctText}
+                            disabled={!q.correctText || loadingAudioId === `${q.id}_normal`}
                             className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 disabled:opacity-40 text-white font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
                           >
-                            <Volume2 className="w-3.5 h-3.5" />
-                            ▶ Nghe thử
+                            <Volume2 className={`w-3.5 h-3.5 ${loadingAudioId === `${q.id}_normal` ? 'animate-spin' : ''}`} />
+                            {loadingAudioId === `${q.id}_normal` ? 'Đang tạo...' : '▶ Nghe thử'}
                           </button>
                           <button
                             type="button"
                             onClick={async () => {
-                              const newAudio = await playTextToSpeech(q.correctText || '', 0.5, q.audioData);
-                              if (newAudio && !q.audioData && typeof newAudio === 'string' && !newAudio.startsWith('blob:')) {
-                                setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
+                              if (loadingAudioId) return;
+                              setLoadingAudioId(`${q.id}_slow`);
+                              try {
+                                const newAudio = await playTextToSpeech(q.correctText || '', 0.5, q.audioData);
+                                if (newAudio && !q.audioData && typeof newAudio === 'string' && !newAudio.startsWith('blob:')) {
+                                  setQuizQuestions(prev => prev.map(item => item.id === q.id ? { ...item, audioData: newAudio } : item));
+                                }
+                              } finally {
+                                setLoadingAudioId(null);
                               }
                             }}
-                            disabled={!q.correctText}
+                            disabled={!q.correctText || loadingAudioId === `${q.id}_slow`}
                             className="px-2.5 py-1.5 bg-sky-100 hover:bg-sky-200 disabled:opacity-40 text-sky-700 font-bold text-xs rounded-lg transition-all flex items-center gap-1 cursor-pointer active:scale-95"
                           >
-                            🐢 Chậm
+                            {loadingAudioId === `${q.id}_slow` ? '⏳ Đang tạo...' : '🐢 Chậm'}
                           </button>
                         </div>
                       </div>
@@ -502,7 +516,12 @@ export const HomeworkQuizBuilder: React.FC<HomeworkQuizBuilderProps> = ({
                             : [];
                           setQuizQuestions(prev => prev.map((item, idx) => {
                             if (idx === qIndex) {
-                              return { ...item, correctText: text, options: words };
+                              return {
+                                ...item,
+                                correctText: text,
+                                options: words,
+                                audioData: item.correctText !== text ? undefined : item.audioData,
+                              };
                             }
                             return item;
                           }));

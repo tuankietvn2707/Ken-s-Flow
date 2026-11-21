@@ -11,7 +11,7 @@ import { EssayQuestion } from './quiz/EssayQuestion';
 import { AudioQuestion } from './quiz/AudioQuestion';
 import { QuizFooter } from './quiz/QuizFooter';
 import { QuizHeader } from './quiz/QuizHeader';
-import { playTextToSpeech } from '../../utils/audioUtils';
+import { playTextToSpeech, cancelCurrentAudio } from '../../utils/audioUtils';
 import {
   isStudentQuestionAnswerCorrect,
   checkSingleQuestionViaServer,
@@ -72,7 +72,8 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   });
 
   const [currentMascotMessage, setCurrentMascotMessage] = useState(MOTIVATIONAL_MESSAGES[0]);
-  const [checkedState, setCheckedState] = useState<'idle' | 'selected' | 'checked'>('idle');
+  const [isChecked, setIsChecked] = useState<boolean>(false);
+  const [isCheckingAnswer, setIsCheckingAnswer] = useState<boolean>(false);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean>(true);
   const [wrongDetails, setWrongDetails] = useState<string>('');
   const [currentPraise, setCurrentPraise] = useState<string>('');
@@ -194,16 +195,16 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   };
 
   useEffect(() => {
-    setCheckedState('idle');
+    setIsChecked(false);
+    setIsCheckingAnswer(false);
     setIsAnswerCorrect(true);
     setWrongDetails('');
   }, [currentIndex, activeQuestions]);
 
-  useEffect(() => {
-    if (checkedState !== 'checked') {
-      setCheckedState(isQuestionAnswered(currentQuestion) ? 'selected' : 'idle');
-    }
-  }, [currentIndex, activeQuestions, quizAnswers, checkedState]);
+  const checkedState: 'idle' | 'selected' | 'checked' = useMemo(() => {
+    if (isChecked) return 'checked';
+    return isQuestionAnswered(currentQuestion) ? 'selected' : 'idle';
+  }, [isChecked, currentQuestion, quizAnswers]);
 
   useEffect(() => {
     if (!isPlaying && visualizerRefs.current) {
@@ -235,6 +236,9 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
         );
       }
     }
+    return () => {
+      cancelCurrentAudio();
+    };
   }, [currentIndex, currentQuestion?.id]);
 
   const currentType = useMemo(() => {
@@ -246,11 +250,52 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   }, [currentQuestion]);
 
   const checkCurrentAnswer = async () => {
-    if (!currentQuestion) return;
+    if (!currentQuestion || isCheckingAnswer) return;
     const protectedQ = currentQuestion as ProtectedQuizQuestion;
     const studentAns = quizAnswers[currentQuestion.id];
 
-    const checkRes = await checkSingleQuestionViaServer(protectedQ, studentAns);
+    const hasPlaintextLocally =
+      ['essay', 'audio'].includes(currentType) ||
+      typeof protectedQ.correctOptionIndex === 'number' ||
+      Boolean(protectedQ.correctText) ||
+      (Array.isArray(protectedQ.clozeAnswers) && protectedQ.clozeAnswers.length > 0);
+
+    let checkRes: ServerSingleQuestionCheckResult;
+    if (hasPlaintextLocally || !protectedQ.serverVaultToken) {
+      const localCorrect = isStudentQuestionAnswerCorrect(protectedQ, studentAns);
+      let details = '';
+      if (!localCorrect) {
+        if (currentType === 'multiple-choice' && typeof protectedQ.correctOptionIndex === 'number') {
+          const idx = protectedQ.correctOptionIndex;
+          const optText = protectedQ.options?.[idx];
+          if (optText !== undefined) {
+            details = `Đáp án đúng là: ${String.fromCharCode(65 + idx)}. ${optText}`;
+          }
+        } else if (currentType === 'cloze' && Array.isArray(protectedQ.clozeAnswers)) {
+          details = `Đáp án đúng theo thứ tự là: ${protectedQ.clozeAnswers
+            .map((w, i) => `[${i + 1}] ${w}`)
+            .join(', ')}`;
+        } else if (protectedQ.correctText) {
+          details = `Đáp án đúng là: "${protectedQ.correctText}"`;
+        }
+      }
+      checkRes = {
+        isCorrect: localCorrect,
+        details: details || (localCorrect ? 'Chính xác tuyệt vời!' : 'Câu trả lời chưa chính xác, hãy kiểm tra lại nhé!'),
+        explanation: protectedQ.explanation,
+        correctOptionIndex: protectedQ.correctOptionIndex,
+        correctText: protectedQ.correctText,
+        clozeAnswers: protectedQ.clozeAnswers,
+      };
+    } else {
+      setIsCheckingAnswer(true);
+      try {
+        checkRes = await checkSingleQuestionViaServer(protectedQ, studentAns);
+      } finally {
+        setIsCheckingAnswer(false);
+      }
+    }
+
     const correct = checkRes.isCorrect;
 
     setVerifiedRevealMap((prev) => ({ ...prev, [currentQuestion.id]: checkRes }));
@@ -259,7 +304,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
 
     setIsAnswerCorrect(correct);
     setWrongDetails(checkRes.details || '');
-    setCheckedState('checked');
+    setIsChecked(true);
 
     if (correct) {
       playSynthSound('correct');
@@ -282,23 +327,25 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   useEffect(() => {
     if (!currentQuestion) return;
     setCurrentMascotMessage(MOTIVATIONAL_MESSAGES[Math.floor(Math.random() * MOTIVATIONAL_MESSAGES.length)]);
-    playSynthSound('popup');
   }, [currentIndex, activeQuestions]);
 
   useEffect(() => {
     if (!showScoreCard) return;
-    setAnimatedCorrectCount(0);
     const target = firstAttemptCorrectAutoGradedCount;
-    if (target === 0) return;
+    if (target <= 0) {
+      setAnimatedCorrectCount(0);
+      return;
+    }
 
-    let current = 0;
-    const stepTime = Math.max(Math.floor(1200 / target), 40);
+    const totalSteps = Math.min(target, 12);
+    let step = 0;
+    setAnimatedCorrectCount(0);
     const timer = setInterval(() => {
-      current += 1;
-      setAnimatedCorrectCount(current);
-      playSynthSound('click');
-      if (current >= target) clearInterval(timer);
-    }, stepTime);
+      step += 1;
+      const nextValue = step >= totalSteps ? target : Math.round((step / totalSteps) * target);
+      setAnimatedCorrectCount(nextValue);
+      if (step >= totalSteps) clearInterval(timer);
+    }, 38);
     return () => clearInterval(timer);
   }, [showScoreCard, firstAttemptCorrectAutoGradedCount]);
 
@@ -407,18 +454,16 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   const remainingCount = Math.max(0, totalUniqueQuestions - answeredCount);
 
   const slideVariants = {
-    enter: (dir: 'forward' | 'backward') => ({ x: dir === 'forward' ? 300 : -300, opacity: 0, scale: 0.95 }),
+    enter: (dir: 'forward' | 'backward') => ({ x: dir === 'forward' ? 40 : -40, opacity: 0 }),
     center: {
       x: 0,
       opacity: 1,
-      scale: 1,
-      transition: { type: 'spring' as const, stiffness: 300, damping: 25 },
+      transition: { duration: 0.14, ease: 'easeOut' as const },
     },
     exit: (dir: 'forward' | 'backward') => ({
-      x: dir === 'forward' ? -300 : 300,
+      x: dir === 'forward' ? -40 : 40,
       opacity: 0,
-      scale: 0.95,
-      transition: { duration: 0.2 },
+      transition: { duration: 0.1, ease: 'easeIn' as const },
     }),
   };
 
@@ -498,7 +543,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                     onOptionSelect={(oIndex) => {
                       playSynthSound('click');
                       setQuizAnswers((prev) => ({ ...prev, [currentQuestion.id]: oIndex }));
-                      setCheckedState('selected');
+                      setIsChecked(false);
                     }}
                   />
                 )}
@@ -587,7 +632,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
             explanation={currentQuestion.explanation || verifiedRevealMap[currentQuestion.id]?.explanation}
             isLastQuestion={currentIndex === totalQuestions - 1}
             onContinue={() => {
-              setCheckedState('idle');
+              setIsChecked(false);
               proceedNextWithBreakCheck();
             }}
           />
@@ -599,6 +644,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
               checkedState={checkedState}
               currentType={currentType}
               submittingAnswer={submittingAnswer}
+              isChecking={isCheckingAnswer}
               handlePrev={handlePrev}
               handleNext={proceedNextWithBreakCheck}
               checkCurrentAnswer={checkCurrentAnswer}

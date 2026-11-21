@@ -9,6 +9,7 @@ interface Props {
   checkedState: 'idle' | 'selected' | 'checked';
   currentType: string;
   submittingAnswer: boolean;
+  isChecking?: boolean;
   handlePrev: () => void;
   handleNext: () => void;
   checkCurrentAnswer: () => void;
@@ -22,6 +23,7 @@ export const QuizFooter: React.FC<Props> = ({
   checkedState,
   currentType,
   submittingAnswer,
+  isChecking = false,
   handlePrev,
   handleNext,
   checkCurrentAnswer,
@@ -68,10 +70,15 @@ export const QuizFooter: React.FC<Props> = ({
       {checkedState === 'selected' ? (
         <button
           type="button"
+          disabled={isChecking}
           onClick={checkCurrentAnswer}
-          className="px-5 sm:px-10 py-3.5 sm:py-4 rounded-2xl font-black text-[13px] sm:text-sm bg-emerald-500 hover:bg-emerald-600 border-2 border-emerald-600 border-b-4 border-b-emerald-700 hover:shadow-md text-white transition-all flex items-center justify-center whitespace-nowrap gap-1.5 cursor-pointer active:border-b-2 active:translate-y-1"
+          className="px-5 sm:px-10 py-3.5 sm:py-4 rounded-2xl font-black text-[13px] sm:text-sm bg-emerald-500 hover:bg-emerald-600 disabled:opacity-70 disabled:cursor-wait border-2 border-emerald-600 border-b-4 border-b-emerald-700 hover:shadow-md text-white transition-all flex items-center justify-center whitespace-nowrap gap-1.5 cursor-pointer active:border-b-2 active:translate-y-1"
         >
-          {currentType === 'essay' || currentType === 'audio' ? 'LƯU ĐÁP ÁN' : 'KIỂM TRA ĐÁP ÁN'}
+          {isChecking
+            ? 'ĐANG KIỂM TRA...'
+            : currentType === 'essay' || currentType === 'audio'
+            ? 'LƯU ĐÁP ÁN'
+            : 'KIỂM TRA ĐÁP ÁN'}
           <Check className="w-4 h-4 stroke-[2.5]" />
         </button>
       ) : (

@@ -21,6 +21,10 @@ import {
   gradeStudentQuizSubmission,
   saveAutoDraftSubmission,
 } from '../components/student-portal/studentHomeworkActions';
+import {
+  gradeQuizSubmissionViaServer,
+  ProtectedQuizQuestion,
+} from '../utils/quizSecurityUtils';
 import { QR_SESSION_SECONDS, STUDENT_CLASSES_PER_PAGE } from './useStudentPortalSync';
 
 interface UseStudentPortalActionsParams {
@@ -125,6 +129,9 @@ export function useStudentPortalActions({
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isSavingRef = useRef(false);
+  const classesRef = useRef(classes);
+  classesRef.current = classes;
+  const lastSavedDraftSignatureRef = useRef<string>('');
   const studentTouchStartRef = useRef<{ x: number; y: number; time: number; valid: boolean }>({
     x: 0,
     y: 0,
@@ -134,10 +141,11 @@ export function useStudentPortalActions({
 
   useEffect(() => {
     if (!selectedHomeworkId) {
+      lastSavedDraftSignatureRef.current = '';
       setAutoSaveStatus('idle');
       return;
     }
-    const cls = classes.find((c) => c.id === selectedHomeworkId);
+    const cls = classesRef.current.find((c) => c.id === selectedHomeworkId);
     if (!cls) return;
 
     const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
@@ -150,42 +158,61 @@ export function useStudentPortalActions({
     if (!isQuiz && !answerText.trim() && !answerFile && !answerAudio) return;
     if (isQuiz && Object.keys(quizAnswers).length === 0) return;
 
-    setAutoSaveStatus('saving');
+    const draftSignature = JSON.stringify({
+      id: selectedHomeworkId,
+      isQuiz,
+      text: isQuiz ? '' : answerText,
+      quiz: isQuiz ? quizAnswers : null,
+      file: answerFile ? `${answerFile.name}:${answerFile.size}` : null,
+      audio: answerAudio ? `${answerAudio.name}:${answerAudio.size}` : null,
+    });
+
+    if (draftSignature === lastSavedDraftSignatureRef.current) {
+      return;
+    }
+
     const timer = setTimeout(async () => {
       if (isSavingRef.current) return;
+      const latestCls = classesRef.current.find((c) => c.id === selectedHomeworkId);
+      if (!latestCls) return;
+
       isSavingRef.current = true;
+      setAutoSaveStatus('saving');
       try {
         const result = await saveAutoDraftSubmission(
           tutorId,
-          cls,
+          latestCls,
           answerText,
           quizAnswers,
           answerFile,
           answerAudio
         );
+        lastSavedDraftSignatureRef.current = draftSignature;
         if (result.type === 'quiz') {
           setClasses((prev) =>
             prev.map((c) =>
-              c.id === cls.id ? { ...c, studentQuizSubmission: result.quizSubmission } : c
+              c.id === latestCls.id ? { ...c, studentQuizSubmission: result.quizSubmission } : c
             )
           );
         } else {
           setClasses((prev) =>
-            prev.map((c) => (c.id === cls.id ? { ...c, studentSubmission: result.submission } : c))
+            prev.map((c) =>
+              c.id === latestCls.id ? { ...c, studentSubmission: result.submission } : c
+            )
           );
         }
         setAutoSaveStatus('saved');
-        setTimeout(() => setAutoSaveStatus('idle'), 3000);
+        setTimeout(() => setAutoSaveStatus((prev) => (prev === 'saved' ? 'idle' : prev)), 2500);
       } catch (err) {
         console.error('Error auto-saving draft:', err);
         setAutoSaveStatus('error');
       } finally {
         isSavingRef.current = false;
       }
-    }, 2000);
+    }, 2200);
 
     return () => clearTimeout(timer);
-  }, [answerText, quizAnswers, selectedHomeworkId, answerFile, answerAudio, classes, tutorId, setClasses]);
+  }, [answerText, quizAnswers, selectedHomeworkId, answerFile, answerAudio, tutorId, setClasses]);
 
   const bookingWindow = useMemo(
     () => getStudentBookingWindow(currentBookingTime, bookingConfig),
@@ -489,15 +516,6 @@ export function useStudentPortalActions({
       await updateDoc(classRef, { studentSubmission: sanitizeForFirestore(submission) });
       if (toastId) toast.dismiss(toastId);
 
-      await createStudentTutorNotification(
-        tutorId,
-        studentId,
-        student?.name || 'Học sinh',
-        cls,
-        isDraft ? 'homework_draft' : 'homework_submit',
-        !!answerFile
-      );
-
       setClasses((prev) =>
         prev.map((c) => (c.id === cls.id ? { ...c, studentSubmission: submission } : c))
       );
@@ -507,6 +525,16 @@ export function useStudentPortalActions({
       setAnswerFile(null);
       setAnswerAudio(null);
       toast.success(isDraft ? 'Đã lưu bản nháp thành công!' : 'Đã nộp bài thành công!');
+
+      // Gửi thông báo cho giáo viên ở nền để không làm chậm thao tác đóng form
+      void createStudentTutorNotification(
+        tutorId,
+        studentId,
+        student?.name || 'Học sinh',
+        cls,
+        isDraft ? 'homework_draft' : 'homework_submit',
+        !!answerFile
+      );
     } catch (err: any) {
       console.error('Error submitting answer:', err);
       let errMsg = err?.message || '';
@@ -523,13 +551,14 @@ export function useStudentPortalActions({
   };
 
   const handleSubmitQuiz = async (cls: ClassSession, isDraft: boolean = false) => {
-    if (!cls.homeworkQuiz) return;
+    if (!cls.homeworkQuiz || submittingAnswer) return;
     setSubmittingAnswer(true);
     setFileError('');
     try {
       const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
       let quizSubmission: any;
       let autoFeedback: any = null;
+      let revealedQuestions: any[] | null = null;
 
       if (isDraft) {
         const safeAnswers = Object.fromEntries(
@@ -542,22 +571,56 @@ export function useStudentPortalActions({
           isDraft: true,
         };
       } else {
-        const graded = gradeStudentQuizSubmission(cls, quizAnswers);
-        quizSubmission = graded.quizSubmission;
-        autoFeedback = graded.autoFeedback;
+        const hasSealedQuestions = cls.homeworkQuiz.some((q) => {
+          const pq = q as ProtectedQuizQuestion;
+          return (
+            Boolean(pq.serverVaultToken) &&
+            typeof q.correctOptionIndex !== 'number' &&
+            !q.correctText &&
+            (!Array.isArray(q.clozeAnswers) || q.clozeAnswers.length === 0)
+          );
+        });
+
+        if (hasSealedQuestions) {
+          const safeAnswers: Record<string, number | string> = Object.fromEntries(
+            Object.entries(quizAnswers).filter(
+              (entry): entry is [string, number | string] => entry[1] !== undefined
+            )
+          );
+          const serverGrade = await gradeQuizSubmissionViaServer(
+            cls.homeworkQuiz as ProtectedQuizQuestion[],
+            safeAnswers,
+            cls.id,
+            studentId
+          );
+          quizSubmission = {
+            answers: safeAnswers,
+            submittedAt: new Date().toISOString(),
+            score: serverGrade.scoreStr,
+            isDraft: false,
+            serverGradingSignature: serverGrade.serverGradingSignature,
+          };
+          autoFeedback = {
+            comment: serverGrade.commentStr,
+            grade: serverGrade.scoreStr,
+            feedbackAt: new Date().toISOString(),
+            isAutoGraded: true,
+          };
+          if (Array.isArray(serverGrade.revealedQuestions) && serverGrade.revealedQuestions.length > 0) {
+            revealedQuestions = serverGrade.revealedQuestions;
+          }
+        } else {
+          const graded = gradeStudentQuizSubmission(cls, quizAnswers);
+          quizSubmission = graded.quizSubmission;
+          autoFeedback = graded.autoFeedback;
+        }
       }
 
       const updateData: any = { studentQuizSubmission: quizSubmission };
       if (autoFeedback) updateData.teacherFeedback = autoFeedback;
+      if (revealedQuestions) updateData.homeworkQuiz = revealedQuestions;
 
       await updateDoc(classRef, sanitizeForFirestore(updateData));
-      await createStudentTutorNotification(
-        tutorId,
-        studentId,
-        student?.name || 'Học sinh',
-        cls,
-        isDraft ? 'homework_draft' : 'homework_submit'
-      );
 
       setClasses((prev) =>
         prev.map((c) =>
@@ -566,6 +629,7 @@ export function useStudentPortalActions({
                 ...c,
                 studentQuizSubmission: quizSubmission,
                 ...(autoFeedback ? { teacherFeedback: autoFeedback } : {}),
+                ...(revealedQuestions ? { homeworkQuiz: revealedQuestions } : {}),
               }
             : c
         )
@@ -574,6 +638,15 @@ export function useStudentPortalActions({
       setSelectedHomeworkId(null);
       setActiveHomeworkFormType(null);
       toast.success(isDraft ? 'Đã lưu bản nháp thành công!' : 'Đã nộp bài thành công!');
+
+      // Gửi thông báo cho giáo viên ở nền để không làm chậm trải nghiệm nộp bài
+      void createStudentTutorNotification(
+        tutorId,
+        studentId,
+        student?.name || 'Học sinh',
+        cls,
+        isDraft ? 'homework_draft' : 'homework_submit'
+      );
     } catch (err: any) {
       console.error('Error submitting quiz answers:', err);
       setFileError(

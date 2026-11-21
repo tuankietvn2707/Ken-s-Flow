@@ -311,9 +311,70 @@ export async function generateContentWithFallback(options: GenerateOptions): Pro
   );
 }
 
+function sanitizeTextForTTS(input: string): string {
+  return String(input || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isWavBuffer(buf: Buffer): boolean {
+  return (
+    buf.length >= 44 &&
+    buf.toString("ascii", 0, 4) === "RIFF" &&
+    buf.toString("ascii", 8, 12) === "WAVE"
+  );
+}
+
+function isMp3OrOggBuffer(buf: Buffer): boolean {
+  if (buf.length < 4) return false;
+  const head3 = buf.toString("ascii", 0, 3);
+  const head4 = buf.toString("ascii", 0, 4);
+  if (head3 === "ID3" || head4 === "OggS" || head4 === "fLaC") return true;
+  // MPEG Audio frame sync (11 set bits: 0xFF followed by 0xE0 mask)
+  if (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) return true;
+  return false;
+}
+
+function parseSampleRateFromMime(mimeType?: string): number {
+  if (!mimeType) return 24000;
+  const match = mimeType.match(/rate=(\d+)/i);
+  const parsed = match ? parseInt(match[1], 10) : NaN;
+  return Number.isFinite(parsed) && parsed >= 8000 && parsed <= 96000 ? parsed : 24000;
+}
+
+function applyPcmEdgeFade(pcmBuffer: Buffer, sampleRate: number): Buffer {
+  // Align to 16-bit (2-byte) samples so an odd byte length never scrambles sample phase
+  const evenLen = pcmBuffer.length - (pcmBuffer.length % 2);
+  if (evenLen <= 4) return pcmBuffer.subarray(0, evenLen);
+
+  const aligned = Buffer.from(pcmBuffer.subarray(0, evenLen));
+  const totalSamples = evenLen / 2;
+  const fadeSamples = Math.min(Math.floor(sampleRate * 0.004), Math.floor(totalSamples / 4));
+
+  for (let i = 0; i < fadeSamples; i++) {
+    const gain = i / fadeSamples;
+    const startSample = aligned.readInt16LE(i * 2);
+    aligned.writeInt16LE(Math.round(startSample * gain), i * 2);
+
+    const endIdx = (totalSamples - 1 - i) * 2;
+    const endSample = aligned.readInt16LE(endIdx);
+    aligned.writeInt16LE(Math.round(endSample * gain), endIdx);
+  }
+  return aligned;
+}
+
 export async function generateTTSWithFallback(text: string, gender?: string): Promise<string> {
   const geminiKeys = getGeminiKeys();
   const openaiKeys = getOpenAIKeys();
+
+  const cleanText = sanitizeTextForTTS(text);
+  if (!cleanText) {
+    throw new Error("Văn bản TTS trống.");
+  }
 
   const voiceName = gender === "Male" ? "Charon" : "Aoede";
   const errors: string[] = [];
@@ -335,7 +396,7 @@ export async function generateTTSWithFallback(text: string, gender?: string): Pr
       try {
         const ttsResp = await ai.models.generateContent({
           model: ttsModel,
-          contents: [{ parts: [{ text }] }],
+          contents: [{ role: "user", parts: [{ text: cleanText }] }],
           config: {
             responseModalities: ["AUDIO"],
             speechConfig: {
@@ -345,10 +406,18 @@ export async function generateTTSWithFallback(text: string, gender?: string): Pr
             },
           },
         });
-        const inlineData = ttsResp.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+        const audioPart = ttsResp.candidates?.[0]?.content?.parts?.find(
+          (p: any) => p?.inlineData?.data
+        );
+        const inlineData = audioPart?.inlineData;
         if (inlineData?.data) {
-          const pcmBuffer = Buffer.from(inlineData.data, "base64");
-          const wavBuffer = pcmToWav(pcmBuffer, 24000, 1, 16);
+          const rawBuffer = Buffer.from(inlineData.data, "base64");
+          if (isWavBuffer(rawBuffer) || isMp3OrOggBuffer(rawBuffer)) {
+            return rawBuffer.toString("base64");
+          }
+          const sampleRate = parseSampleRateFromMime(inlineData.mimeType);
+          const cleanPcm = applyPcmEdgeFade(rawBuffer, sampleRate);
+          const wavBuffer = pcmToWav(cleanPcm, sampleRate, 1, 16);
           return wavBuffer.toString("base64");
         }
       } catch (err: any) {
@@ -374,7 +443,7 @@ export async function generateTTSWithFallback(text: string, gender?: string): Pr
       const mp3Response = await openai.audio.speech.create({
         model: "tts-1",
         voice,
-        input: text,
+        input: cleanText,
       });
       const buffer = Buffer.from(await mp3Response.arrayBuffer());
       return buffer.toString("base64");

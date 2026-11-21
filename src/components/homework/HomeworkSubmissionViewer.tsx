@@ -21,6 +21,7 @@ import { downloadUnifiedFile } from '../../lib/fileReader';
 import RichTextEditor from '../ui/RichTextEditor';
 import { auth, db } from '../../firebase';
 import { normalizeHomeworkText } from './homeworkQuizUtils';
+import { getAudioPlaybackSrc } from '../../utils/audioUtils';
 
 interface HomeworkSubmissionViewerProps {
   selectedClass: ClassSession;
@@ -431,9 +432,9 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                         <p className="font-bold text-slate-800 mb-1.5">
                           Câu {qIndex + 1} ({typeLabel}): {q.questionText}
                         </p>
-                        {qType === 'listen-fill' && q.audioData && (
+                        {qType === 'listen-fill' && q.audioData && !q.audioData.startsWith('tts_vault:') && (
                           <div className="mb-2">
-                            <audio src={q.audioData} controls className="w-full h-8" />
+                            <audio src={getAudioPlaybackSrc(q.audioData)} controls className="w-full h-8" />
                           </div>
                         )}
                         <div className="space-y-1 text-[11px]">

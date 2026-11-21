@@ -66,6 +66,8 @@ export function calculateQuizSize(quiz?: any[]): number {
   }
 }
 
+const resolvedChunkedQuizMemoryCache = new Map<string, { raw: string; parsed: any[] }>();
+
 export async function resolveChunkedQuizzes(
   classesData: any[],
   tutorId: string,
@@ -81,12 +83,18 @@ export async function resolveChunkedQuizzes(
   await Promise.all(
     chunkedClasses.map(async (cls) => {
       const cacheKey = `tf_cache_quiz_${cls.id}`;
-      // 1. Thử đọc ngay từ bộ nhớ đệm cục bộ để hiện tức thì không cần đợi mạng
+      // 1. Thử đọc ngay từ bộ nhớ đệm RAM / cục bộ để hiện tức thì không cần đợi mạng hay parse lại JSON lớn
       try {
         const cached = localStorage.getItem(cacheKey);
         if (cached) {
+          const memEntry = resolvedChunkedQuizMemoryCache.get(cls.id);
+          if (memEntry && memEntry.raw === cached) {
+            cls.homeworkQuiz = memEntry.parsed;
+            return;
+          }
           const parsed = JSON.parse(cached);
           if (Array.isArray(parsed) && parsed.length > 0) {
+            resolvedChunkedQuizMemoryCache.set(cls.id, { raw: cached, parsed });
             cls.homeworkQuiz = parsed;
             return;
           }
@@ -102,6 +110,7 @@ export async function resolveChunkedQuizzes(
           sortedChunks.sort((a: any, b: any) => a.chunkIndex - b.chunkIndex);
           const fullQuizString = sortedChunks.map((c: any) => c.data).join('');
           const resolved = JSON.parse(fullQuizString);
+          resolvedChunkedQuizMemoryCache.set(cls.id, { raw: fullQuizString, parsed: resolved });
           cls.homeworkQuiz = resolved;
           try {
             localStorage.setItem(cacheKey, fullQuizString);
@@ -113,7 +122,9 @@ export async function resolveChunkedQuizzes(
         try {
           const fallback = localStorage.getItem(cacheKey);
           if (fallback) {
-            cls.homeworkQuiz = JSON.parse(fallback);
+            const parsed = JSON.parse(fallback);
+            resolvedChunkedQuizMemoryCache.set(cls.id, { raw: fallback, parsed });
+            cls.homeworkQuiz = parsed;
           }
         } catch (err) {}
       }

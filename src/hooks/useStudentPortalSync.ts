@@ -405,6 +405,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
       }
     );
 
+    let classesCacheTimer: ReturnType<typeof setTimeout> | null = null;
     const classesQuery = query(
       collection(db, `users/${tutorId}/classes`),
       where('studentId', '==', studentId)
@@ -420,9 +421,16 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
         classesData.sort(compareClassesDescending);
         classesData = await resolveChunkedQuizzes(classesData, tutorId, db, getDocs, collection);
         setClasses(classesData);
-        try {
-          localStorage.setItem(`tutorflow_cache_classes_${studentId}`, JSON.stringify(classesData));
-        } catch {}
+        if (classesCacheTimer) clearTimeout(classesCacheTimer);
+        const cacheSnapshot = classesData;
+        classesCacheTimer = setTimeout(() => {
+          try {
+            localStorage.setItem(
+              `tutorflow_cache_classes_${studentId}`,
+              JSON.stringify(cacheSnapshot)
+            );
+          } catch {}
+        }, 120);
         setSyncStatusText('Đã đồng bộ 100% lịch học & bài tập!');
         setSyncSteps((prev) => (prev.classes ? prev : { ...prev, classes: true }));
       },
@@ -464,6 +472,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     );
 
     return () => {
+      if (classesCacheTimer) clearTimeout(classesCacheTimer);
       unsubStudent();
       unsubPayment();
       unsubClasses();

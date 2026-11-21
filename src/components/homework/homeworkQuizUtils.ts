@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { storage } from '../../firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { detectAudioMimeType } from '../../utils/audioUtils';
 
 export const QUESTION_TYPE_CONFIG: Record<string, {
   label: string;
@@ -116,12 +117,17 @@ export const normalizeHomeworkText = (text: string) => {
   return text.trim().toLowerCase().replace(/[.,/#!$%^&*;:{}=\-_`~()?"']/g, "").replace(/\s{2,}/g, " ");
 };
 
+function getExtFromAudioMime(mimeType: string): string {
+  if (mimeType.includes('wav')) return 'wav';
+  if (mimeType.includes('ogg')) return 'ogg';
+  if (mimeType.includes('webm')) return 'webm';
+  return 'mp3';
+}
+
 export const ensureQuizAudioData = async (questions: QuizQuestion[]): Promise<QuizQuestion[]> => {
   if (!questions || questions.length === 0) return questions;
 
-  const processedQuestions: QuizQuestion[] = [];
-
-  for (const q of questions) {
+  const processSingleQuestion = async (q: QuizQuestion): Promise<QuizQuestion> => {
     const textToPlay = q.correctText || q.questionText;
     let currentAudioData = q.audioData;
 
@@ -141,47 +147,52 @@ export const ensureQuizAudioData = async (questions: QuizQuestion[]): Promise<Qu
       } catch (e) {
         console.warn('Could not pre-generate audio for question:', e);
       }
-      await new Promise(resolve => setTimeout(resolve, 500));
     }
 
-    if (currentAudioData && currentAudioData.startsWith('data:audio')) {
+    const isInlineBase64Audio =
+      Boolean(currentAudioData) &&
+      !currentAudioData!.startsWith('http') &&
+      !currentAudioData!.startsWith('blob:') &&
+      !currentAudioData!.startsWith('tts_vault:') &&
+      !currentAudioData!.startsWith('tts_prompt:');
+
+    if (currentAudioData && (currentAudioData.startsWith('data:audio') || isInlineBase64Audio)) {
       try {
-        let base64String = currentAudioData;
-        if (base64String.startsWith('data:audio/mp3;base64,')) {
-          base64String = base64String.replace('data:audio/mp3;base64,', '');
-        } else if (base64String.startsWith('data:audio/mpeg;base64,')) {
-          base64String = base64String.replace('data:audio/mpeg;base64,', '');
-        } else if (base64String.startsWith('data:audio/webm;base64,')) {
-          base64String = base64String.replace('data:audio/webm;base64,', '');
-        }
+        const detectedMime = detectAudioMimeType(currentAudioData);
+        const commaIdx = currentAudioData.indexOf(',');
+        const base64String = commaIdx >= 0 ? currentAudioData.slice(commaIdx + 1) : currentAudioData;
 
-        const parts = currentAudioData.split(',');
-        if (parts.length === 2 && parts[0].includes('base64')) {
-          base64String = parts[1];
-        }
-
-        const byteCharacters = atob(base64String);
-        const byteNumbers = new Array(byteCharacters.length);
+        const cleanB64 = base64String.replace(/\s+/g, '');
+        const byteCharacters = atob(cleanB64);
+        const byteArray = new Uint8Array(byteCharacters.length);
         for (let i = 0; i < byteCharacters.length; i++) {
-          byteNumbers[i] = byteCharacters.charCodeAt(i);
+          byteArray[i] = byteCharacters.charCodeAt(i);
         }
-        const byteArray = new Uint8Array(byteNumbers);
-        const blob = new Blob([byteArray], { type: 'audio/mp3' });
+        const blob = new Blob([byteArray], { type: detectedMime });
+        const ext = getExtFromAudioMime(detectedMime);
 
-        const storageRef = ref(storage, `quiz_audio/${Date.now()}_${Math.random().toString(36).substring(7)}.mp3`);
+        const storageRef = ref(storage, `quiz_audio/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`);
         const snapshot = await uploadBytes(storageRef, blob);
         const downloadUrl = await getDownloadURL(snapshot.ref);
 
-        processedQuestions.push({ ...q, audioData: downloadUrl });
-        continue;
+        return { ...q, audioData: downloadUrl };
       } catch (uploadError) {
         console.error('Error uploading TTS audio to Storage:', uploadError);
-        processedQuestions.push({ ...q, audioData: currentAudioData });
-        continue;
+        return { ...q, audioData: currentAudioData };
       }
     }
 
-    processedQuestions.push({ ...q, audioData: currentAudioData });
+    return { ...q, audioData: currentAudioData };
+  };
+
+  const processedQuestions: QuizQuestion[] = new Array(questions.length);
+  const CONCURRENCY = 3;
+  for (let i = 0; i < questions.length; i += CONCURRENCY) {
+    const batch = questions.slice(i, i + CONCURRENCY);
+    const results = await Promise.all(batch.map((q) => processSingleQuestion(q)));
+    results.forEach((res, offset) => {
+      processedQuestions[i + offset] = res;
+    });
   }
 
   return processedQuestions;
