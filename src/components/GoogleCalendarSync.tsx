@@ -1,40 +1,170 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion } from 'motion/react';
-import { Calendar as CalendarIcon } from 'lucide-react';
+import { Calendar as CalendarIcon, ChevronDown, ChevronUp, Sparkles, Wand2 } from 'lucide-react';
 import { getCachedAccessToken, auth, googleCalendarProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
 import { signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider } from 'firebase/auth';
 import { doc, updateDoc, getDoc, setDoc, getDocFromCache } from 'firebase/firestore';
 import { Student, StudentGroup, ClassSession, SyncedEvent } from '../types';
 import { getGoogleCalendarColorId } from './StudentManagementUtils';
 import { toast } from 'sonner';
-import { CalendarEvent, getMatchedGroup, getMatchedStudent, getWeekStart } from './google-calendar/gcalTypes';
+import {
+  CalendarAiMatch,
+  CalendarEvent,
+  CalendarMatchSource,
+  getWeekStart,
+  matchCalendarEventSmart,
+} from './google-calendar/gcalTypes';
 import { GoogleCalendarHeader } from './google-calendar/GoogleCalendarHeader';
-import { GoogleCalendarDayGrid } from './google-calendar/GoogleCalendarDayGrid';
+import { GoogleCalendarDayGrid, MatchedEventItem } from './google-calendar/GoogleCalendarDayGrid';
 import { GoogleCalendarModals } from './google-calendar/GoogleCalendarModals';
 
 interface Props {
   students?: Student[];
   groups?: StudentGroup[];
   classes?: ClassSession[];
+  tutorName?: string;
   addClass?: (cls: ClassSession) => Promise<void>;
   updateStudent?: (student: Student, quiet?: boolean) => Promise<void>;
   isNationalDayTheme?: boolean;
   isChristmasTheme?: boolean;
 }
 
+interface ManualMatchOverride {
+  matchType: 'group' | 'student' | 'none';
+  targetId: string | null;
+}
+
+const AI_CACHE_STORAGE_PREFIX = 'tf_gcal_ai_matches_v2_';
+const MANUAL_CACHE_STORAGE_PREFIX = 'tf_gcal_manual_matches_v1_';
+
+function resolveEventTarget(
+  event: CalendarEvent,
+  students: Student[],
+  groups: StudentGroup[],
+  aiMatchMap: Record<string, CalendarAiMatch>,
+  manualMatchMap: Record<string, ManualMatchOverride>,
+  tutorName?: string
+): {
+  matchedGroup: StudentGroup | null;
+  matchedStudent: Student | null;
+  matchSource: CalendarMatchSource | null;
+  matchReason: string;
+  needsAi: boolean;
+} {
+  // 1. Explicit manual assignment or ignore by teacher
+  const manual = manualMatchMap[event.id];
+  if (manual) {
+    if (manual.matchType === 'none') {
+      return {
+        matchedGroup: null,
+        matchedStudent: null,
+        matchSource: 'manual',
+        matchReason: 'Đã ẩn khỏi lịch dạy',
+        needsAi: false,
+      };
+    }
+    if (manual.matchType === 'group' && manual.targetId) {
+      const grp = groups.find((g) => g.id === manual.targetId) || null;
+      if (grp) {
+        return {
+          matchedGroup: grp,
+          matchedStudent: null,
+          matchSource: 'manual',
+          matchReason: `Đã gán thủ công vào nhóm "${grp.name}"`,
+          needsAi: false,
+        };
+      }
+    } else if (manual.matchType === 'student' && manual.targetId) {
+      const std = students.find((s) => s.id === manual.targetId) || null;
+      if (std) {
+        return {
+          matchedGroup: null,
+          matchedStudent: std,
+          matchSource: 'manual',
+          matchReason: `Đã gán thủ công cho ${std.name}`,
+          needsAi: false,
+        };
+      }
+    }
+  }
+
+  // 2. Smart deterministic matching (handles group names, token sets, multi-member inference, and personal chore guard)
+  const smart = matchCalendarEventSmart(event, students, groups, { tutorName });
+  if (!smart.needsAi && (smart.matchedGroup || smart.matchedStudent)) {
+    return {
+      matchedGroup: smart.matchedGroup,
+      matchedStudent: smart.matchedStudent,
+      matchSource: smart.matchSource,
+      matchReason: smart.reason,
+      needsAi: false,
+    };
+  }
+
+  // 3. AI matching result (resolves ambiguous names, nicknames, abbreviations, no-diacritic text)
+  const aiMatch = aiMatchMap[event.id];
+  if (aiMatch) {
+    if (aiMatch.matchType === 'group' && aiMatch.targetId) {
+      const grp = groups.find((g) => g.id === aiMatch.targetId) || null;
+      if (grp) {
+        return {
+          matchedGroup: grp,
+          matchedStudent: null,
+          matchSource: 'ai',
+          matchReason: aiMatch.reason || `AI ghép nhóm "${grp.name}"`,
+          needsAi: false,
+        };
+      }
+    }
+    if (aiMatch.matchType === 'student' && aiMatch.targetId) {
+      const std = students.find((s) => s.id === aiMatch.targetId) || null;
+      if (std) {
+        return {
+          matchedGroup: null,
+          matchedStudent: std,
+          matchSource: 'ai',
+          matchReason: aiMatch.reason || `AI nhận diện học viên ${std.name}`,
+          needsAi: false,
+        };
+      }
+    }
+  }
+
+  // 4. Fallback to smart match candidate if available
+  if (smart.matchedGroup || smart.matchedStudent) {
+    return {
+      matchedGroup: smart.matchedGroup,
+      matchedStudent: smart.matchedStudent,
+      matchSource: smart.matchSource,
+      matchReason: smart.reason,
+      needsAi: smart.needsAi,
+    };
+  }
+
+  return {
+    matchedGroup: null,
+    matchedStudent: null,
+    matchSource: null,
+    matchReason: '',
+    needsAi: smart.needsAi,
+  };
+}
+
 export default function GoogleCalendarSync({
   students = [],
   groups = [],
   classes = [],
+  tutorName = '',
   addClass,
   updateStudent,
   isNationalDayTheme = false,
   isChristmasTheme = false,
 }: Props) {
+  const effectiveTutorName = tutorName || auth.currentUser?.displayName || '';
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [firestoreLoading, setFirestoreLoading] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [isAiMatching, setIsAiMatching] = useState(false);
   const [error, setError] = useState('');
   const [accessToken, setAccessToken] = useState<string | null>(getCachedAccessToken());
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -44,6 +174,11 @@ export default function GoogleCalendarSync({
   const [newStartTime, setNewStartTime] = useState('');
   const [newEndTime, setNewEndTime] = useState('');
   const [showCapacitorCalendarInfo, setShowCapacitorCalendarInfo] = useState(false);
+  const [showUnmatchedPanel, setShowUnmatchedPanel] = useState(false);
+
+  const [aiMatchMap, setAiMatchMap] = useState<Record<string, CalendarAiMatch>>({});
+  const [manualMatchMap, setManualMatchMap] = useState<Record<string, ManualMatchOverride>>({});
+  const lastAutoAiSignatureRef = useRef<string>('');
 
   const [recordingEvent, setRecordingEvent] = useState<{
     event: CalendarEvent;
@@ -55,15 +190,324 @@ export default function GoogleCalendarSync({
   const [recordDuration, setRecordDuration] = useState(1);
   const [isRecordingSubmitting, setIsRecordingSubmitting] = useState(false);
 
-  const matchedEventsWithMeta = useMemo(() => {
-    return events
-      .map((event) => {
-        const matchedGroup = getMatchedGroup(groups, event.summary);
-        const matchedStudent = !matchedGroup ? getMatchedStudent(students, event.summary) : null;
-        return { event, matchedGroup, matchedStudent };
-      })
-      .filter((item) => Boolean(item.matchedGroup || item.matchedStudent));
-  }, [events, students, groups]);
+  // Load cached AI & manual mappings for current tutor
+  useEffect(() => {
+    const uid = auth.currentUser?.uid || localStorage.getItem('tf_last_uid') || '';
+    if (!uid) return;
+    try {
+      const savedAi = localStorage.getItem(`${AI_CACHE_STORAGE_PREFIX}${uid}`);
+      if (savedAi) {
+        const parsed = JSON.parse(savedAi);
+        if (parsed && typeof parsed === 'object') setAiMatchMap(parsed);
+      }
+      const savedManual = localStorage.getItem(`${MANUAL_CACHE_STORAGE_PREFIX}${uid}`);
+      if (savedManual) {
+        const parsed = JSON.parse(savedManual);
+        if (parsed && typeof parsed === 'object') setManualMatchMap(parsed);
+      }
+    } catch {}
+  }, []);
+
+  const persistAiMap = useCallback((nextMap: Record<string, CalendarAiMatch>) => {
+    const uid = auth.currentUser?.uid || localStorage.getItem('tf_last_uid') || '';
+    if (!uid) return;
+    try {
+      localStorage.setItem(`${AI_CACHE_STORAGE_PREFIX}${uid}`, JSON.stringify(nextMap));
+    } catch {}
+  }, []);
+
+  const persistManualMap = useCallback((nextMap: Record<string, ManualMatchOverride>) => {
+    const uid = auth.currentUser?.uid || localStorage.getItem('tf_last_uid') || '';
+    if (!uid) return;
+    try {
+      localStorage.setItem(`${MANUAL_CACHE_STORAGE_PREFIX}${uid}`, JSON.stringify(nextMap));
+    } catch {}
+  }, []);
+
+  const resolvedEvents = useMemo(() => {
+    return events.map((event) => ({
+      event,
+      ...resolveEventTarget(event, students, groups, aiMatchMap, manualMatchMap, effectiveTutorName),
+    }));
+  }, [events, students, groups, aiMatchMap, manualMatchMap, effectiveTutorName]);
+
+  const matchedEventsWithMeta: MatchedEventItem[] = useMemo(() => {
+    return resolvedEvents
+      .filter((item) => Boolean(item.matchedGroup || item.matchedStudent))
+      .map(({ event, matchedGroup, matchedStudent, matchSource, matchReason }) => ({
+        event,
+        matchedGroup,
+        matchedStudent,
+        matchSource,
+        matchReason,
+      }));
+  }, [resolvedEvents]);
+
+  const unmatchedEvents = useMemo(() => {
+    return resolvedEvents
+      .filter((item) => !item.matchedGroup && !item.matchedStudent)
+      .map((item) => item.event);
+  }, [resolvedEvents]);
+
+  const aiMatchedCount = useMemo(() => {
+    return matchedEventsWithMeta.filter((m) => m.matchSource === 'ai' || m.matchSource === 'smart_group').length;
+  }, [matchedEventsWithMeta]);
+
+  const syncMatchedEventsToStudents = useCallback(
+    async (
+      targetEvents: CalendarEvent[],
+      overrideAiMap: Record<string, CalendarAiMatch> = aiMatchMap,
+      overrideManualMap: Record<string, ManualMatchOverride> = manualMatchMap
+    ) => {
+      if (!auth.currentUser || students.length === 0) return;
+      const currentWeekStart = getWeekStart(new Date());
+
+      if (targetEvents.length === 0) {
+        for (const s of students) {
+          const existingSyncedEvents = s.syncedEvents || [];
+          const otherWeeksExisting = existingSyncedEvents.filter((e) => e.weekStart !== currentWeekStart);
+          if (existingSyncedEvents.length !== otherWeeksExisting.length) {
+            try {
+              if (updateStudent) {
+                await updateStudent({ ...s, syncedEvents: otherWeeksExisting }, true);
+              } else if (auth.currentUser) {
+                await updateDoc(doc(db, 'users', auth.currentUser.uid, 'students', s.id), {
+                  syncedEvents: otherWeeksExisting,
+                });
+              }
+            } catch (fbErr) {
+              console.error(`Error clearing synced events for student ${s.id}:`, fbErr);
+            }
+          }
+        }
+        return;
+      }
+
+      const matchedEventsByStudentId: Record<string, CalendarEvent[]> = {};
+      targetEvents.forEach((event) => {
+        const resolved = resolveEventTarget(
+          event,
+          students,
+          groups,
+          overrideAiMap,
+          overrideManualMap,
+          effectiveTutorName
+        );
+        if (resolved.matchedGroup) {
+          (resolved.matchedGroup.studentIds || []).forEach((sId) => {
+            if (!matchedEventsByStudentId[sId]) matchedEventsByStudentId[sId] = [];
+            if (!matchedEventsByStudentId[sId].some((e) => e.id === event.id)) {
+              matchedEventsByStudentId[sId].push(event);
+            }
+          });
+        } else if (resolved.matchedStudent) {
+          const sId = resolved.matchedStudent.id;
+          if (!matchedEventsByStudentId[sId]) matchedEventsByStudentId[sId] = [];
+          if (!matchedEventsByStudentId[sId].some((e) => e.id === event.id)) {
+            matchedEventsByStudentId[sId].push(event);
+          }
+        }
+      });
+
+      for (const s of students) {
+        const matchedEventsForThisStudent = matchedEventsByStudentId[s.id] || [];
+        const existingSyncedEvents = s.syncedEvents || [];
+        const currentWeekExisting = existingSyncedEvents.filter((e) => e.weekStart === currentWeekStart);
+        const otherWeeksExisting = existingSyncedEvents.filter((e) => e.weekStart !== currentWeekStart);
+
+        const currentWeekNewSynced: SyncedEvent[] = matchedEventsForThisStudent.map((event) => {
+          const existing = currentWeekExisting.find((e) => e.id === event.id);
+          return {
+            id: event.id,
+            summary: event.summary,
+            startDateTime: event.start.dateTime || event.start.date || '',
+            endDateTime: event.end.dateTime || event.end.date || '',
+            confirmed: existing ? existing.confirmed || false : false,
+            confirmedAt: existing ? existing.confirmedAt || '' : '',
+            weekStart: currentWeekStart,
+          };
+        });
+
+        const newSyncedEvents = [...otherWeeksExisting, ...currentWeekNewSynced];
+        if (JSON.stringify(newSyncedEvents) !== JSON.stringify(existingSyncedEvents)) {
+          try {
+            if (updateStudent) {
+              await updateStudent({ ...s, syncedEvents: newSyncedEvents }, true);
+            } else if (auth.currentUser) {
+              await updateDoc(doc(db, 'users', auth.currentUser.uid, 'students', s.id), {
+                syncedEvents: newSyncedEvents,
+              });
+            }
+          } catch (fbErr) {
+            console.error(`Error writing synced events for student ${s.id}:`, fbErr);
+          }
+        }
+      }
+    },
+    [students, groups, aiMatchMap, manualMatchMap, updateStudent]
+  );
+
+  const runAiEventMatching = useCallback(
+    async (
+      targetEvents: CalendarEvent[],
+      options: { forceAi?: boolean; silent?: boolean } = {}
+    ): Promise<Record<string, CalendarAiMatch>> => {
+      const { forceAi = false, silent = false } = options;
+      if (targetEvents.length === 0 || (students.length === 0 && groups.length === 0)) {
+        return aiMatchMap;
+      }
+
+      const candidates = forceAi
+        ? targetEvents
+        : targetEvents.filter((evt) => {
+            if (manualMatchMap[evt.id]) return false;
+            const smart = matchCalendarEventSmart(evt, students, groups, {
+              tutorName: effectiveTutorName,
+            });
+            if (!smart.needsAi && (smart.matchedGroup || smart.matchedStudent || smart.reason)) return false;
+            return !aiMatchMap[evt.id];
+          });
+
+      if (candidates.length === 0) {
+        if (!silent) {
+          toast.info('Tất cả sự kiện trong tuần đã được đối soát xong.');
+        }
+        return aiMatchMap;
+      }
+
+      setIsAiMatching(true);
+      try {
+        const res = await fetch('/api/calendar/match-events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            events: candidates.map((e) => ({
+              id: e.id,
+              summary: e.summary || '',
+              description: e.description || '',
+              location: e.location || '',
+              start: e.start?.dateTime || e.start?.date || '',
+              end: e.end?.dateTime || e.end?.date || '',
+            })),
+            groups: groups.map((g) => ({
+              id: g.id,
+              name: g.name,
+              studentIds: g.studentIds || [],
+              notes: g.notes || '',
+            })),
+            students: students.map((s) => ({
+              id: s.id,
+              name: s.name,
+              firstName: s.firstName,
+              lastName: s.lastName,
+              classCode: s.classCode,
+              goal: s.goal,
+              schedule: s.schedule,
+              notes: s.notes,
+              status: s.status,
+              role: s.role,
+            })),
+            tutorName: effectiveTutorName,
+            forceAi,
+          }),
+        });
+
+        if (!res.ok) {
+          throw new Error('Không thể kết nối dịch vụ AI nhận diện lịch.');
+        }
+
+        const data = await res.json();
+        const returnedMatches: CalendarAiMatch[] = Array.isArray(data?.matches) ? data.matches : [];
+
+        const nextAiMap = { ...aiMatchMap };
+        let newlyFoundCount = 0;
+        for (const m of returnedMatches) {
+          if (!m?.eventId) continue;
+          const prev = nextAiMap[m.eventId];
+          if (m.matchType !== 'none' && m.targetId && (!prev || prev.targetId !== m.targetId)) {
+            newlyFoundCount++;
+          }
+          nextAiMap[m.eventId] = m;
+        }
+
+        setAiMatchMap(nextAiMap);
+        persistAiMap(nextAiMap);
+
+        await syncMatchedEventsToStudents(targetEvents, nextAiMap, manualMatchMap);
+
+        if (!silent) {
+          if (newlyFoundCount > 0) {
+            toast.success(`AI đã nhận diện thêm ${newlyFoundCount} lịch học mới!`);
+          } else {
+            toast.info('AI đã quét xong — không phát hiện thêm lịch học trùng khớp mới.');
+          }
+        }
+        return nextAiMap;
+      } catch (err: any) {
+        console.warn('[Calendar AI Match] Error:', err);
+        if (!silent) {
+          toast.error(err?.message || 'Lỗi khi quét nhận diện lịch bằng AI.');
+        }
+        return aiMatchMap;
+      } finally {
+        setIsAiMatching(false);
+      }
+    },
+    [students, groups, aiMatchMap, manualMatchMap, persistAiMap, syncMatchedEventsToStudents]
+  );
+
+  // Auto-run AI matching whenever events or roster changes and there are unmatched/ambiguous events
+  useEffect(() => {
+    if (firestoreLoading || loading || events.length === 0) return;
+    if (students.length === 0 && groups.length === 0) return;
+
+    const pendingEvents = events.filter((evt) => {
+      if (manualMatchMap[evt.id]) return false;
+      const smart = matchCalendarEventSmart(evt, students, groups, {
+        tutorName: effectiveTutorName,
+      });
+      if (!smart.needsAi && (smart.matchedGroup || smart.matchedStudent || smart.reason)) return false;
+      return !aiMatchMap[evt.id];
+    });
+
+    if (pendingEvents.length === 0) return;
+
+    const sig = `${pendingEvents.map((e) => `${e.id}:${e.summary}`).join('|')}__S${students.length}_G${groups.length}`;
+    if (lastAutoAiSignatureRef.current === sig) return;
+    lastAutoAiSignatureRef.current = sig;
+
+    runAiEventMatching(events, { forceAi: false, silent: true });
+  }, [events, students, groups, firestoreLoading, loading, aiMatchMap, manualMatchMap, runAiEventMatching]);
+
+  const handleIgnoreMatchedEvent = async (e: React.MouseEvent, eventId: string) => {
+    e.stopPropagation();
+    const nextManualMap: Record<string, ManualMatchOverride> = {
+      ...manualMatchMap,
+      [eventId]: { matchType: 'none', targetId: null },
+    };
+    setManualMatchMap(nextManualMap);
+    persistManualMap(nextManualMap);
+
+    await syncMatchedEventsToStudents(events, aiMatchMap, nextManualMap);
+    toast.success('Đã ẩn sự kiện cá nhân khỏi lịch dạy.');
+  };
+
+  const handleAssignUnmatchedEvent = async (eventId: string, selectedValue: string) => {
+    if (!selectedValue) return;
+    let override: ManualMatchOverride | null = null;
+    if (selectedValue.startsWith('group:')) {
+      override = { matchType: 'group', targetId: selectedValue.slice('group:'.length) };
+    } else {
+      override = { matchType: 'student', targetId: selectedValue };
+    }
+
+    const nextManualMap = { ...manualMatchMap, [eventId]: override };
+    setManualMatchMap(nextManualMap);
+    persistManualMap(nextManualMap);
+
+    await syncMatchedEventsToStudents(events, aiMatchMap, nextManualMap);
+    toast.success('Đã gán lịch học vào hệ thống thành công!');
+  };
 
   const handleToggleConfirmEvent = async (
     eventId: string,
@@ -213,7 +657,7 @@ export default function GoogleCalendarSync({
         throw new Error('Lỗi đồng bộ dữ liệu: ' + res.status);
       }
       const data = await res.json();
-      const fetchedItems = data.items || [];
+      const fetchedItems: CalendarEvent[] = data.items || [];
       setEvents(fetchedItems);
 
       if (auth.currentUser) {
@@ -227,82 +671,20 @@ export default function GoogleCalendarSync({
         }
       }
 
-      const currentWeekStart = getWeekStart(new Date());
-
-      if (fetchedItems.length > 0 && students.length > 0 && auth.currentUser) {
-        const matchedEventsByStudentId: Record<string, CalendarEvent[]> = {};
-        fetchedItems.forEach((event: CalendarEvent) => {
-          const matchedGroup = getMatchedGroup(groups, event.summary);
-          if (matchedGroup) {
-            matchedGroup.studentIds.forEach((sId) => {
-              if (!matchedEventsByStudentId[sId]) matchedEventsByStudentId[sId] = [];
-              if (!matchedEventsByStudentId[sId].some((e) => e.id === event.id)) {
-                matchedEventsByStudentId[sId].push(event);
-              }
-            });
-          } else {
-            const matchedStudent = getMatchedStudent(students, event.summary);
-            if (matchedStudent) {
-              if (!matchedEventsByStudentId[matchedStudent.id]) matchedEventsByStudentId[matchedStudent.id] = [];
-              if (!matchedEventsByStudentId[matchedStudent.id].some((e) => e.id === event.id)) {
-                matchedEventsByStudentId[matchedStudent.id].push(event);
-              }
-            }
-          }
+      // Sync smart matches immediately, then let AI resolve any remaining ambiguous/unmatched events
+      await syncMatchedEventsToStudents(fetchedItems, aiMatchMap, manualMatchMap);
+      const hasPendingAi = fetchedItems.some((evt) => {
+        if (manualMatchMap[evt.id]) return false;
+        const smart = matchCalendarEventSmart(evt, students, groups, {
+          tutorName: effectiveTutorName,
         });
-
-        for (const s of students) {
-          const matchedEventsForThisStudent = matchedEventsByStudentId[s.id] || [];
-          const existingSyncedEvents = s.syncedEvents || [];
-          const currentWeekExisting = existingSyncedEvents.filter((e) => e.weekStart === currentWeekStart);
-          const otherWeeksExisting = existingSyncedEvents.filter((e) => e.weekStart !== currentWeekStart);
-
-          const currentWeekNewSynced: SyncedEvent[] = matchedEventsForThisStudent.map((event) => {
-            const existing = currentWeekExisting.find((e) => e.id === event.id);
-            return {
-              id: event.id,
-              summary: event.summary,
-              startDateTime: event.start.dateTime || event.start.date || '',
-              endDateTime: event.end.dateTime || event.end.date || '',
-              confirmed: existing ? existing.confirmed || false : false,
-              confirmedAt: existing ? existing.confirmedAt || '' : '',
-              weekStart: currentWeekStart,
-            };
-          });
-
-          const newSyncedEvents = [...otherWeeksExisting, ...currentWeekNewSynced];
-          if (JSON.stringify(newSyncedEvents) !== JSON.stringify(existingSyncedEvents)) {
-            try {
-              if (updateStudent) {
-                await updateStudent({ ...s, syncedEvents: newSyncedEvents }, true);
-              } else if (auth.currentUser) {
-                await updateDoc(doc(db, 'users', auth.currentUser.uid, 'students', s.id), {
-                  syncedEvents: newSyncedEvents,
-                });
-              }
-            } catch (fbErr) {
-              console.error(`Error writing synced events for student ${s.id}:`, fbErr);
-            }
-          }
-        }
-      } else if (fetchedItems.length === 0 && students.length > 0 && auth.currentUser) {
-        for (const s of students) {
-          const existingSyncedEvents = s.syncedEvents || [];
-          const otherWeeksExisting = existingSyncedEvents.filter((e) => e.weekStart !== currentWeekStart);
-          if (existingSyncedEvents.length !== otherWeeksExisting.length) {
-            try {
-              if (updateStudent) {
-                await updateStudent({ ...s, syncedEvents: otherWeeksExisting }, true);
-              } else if (auth.currentUser) {
-                await updateDoc(doc(db, 'users', auth.currentUser.uid, 'students', s.id), {
-                  syncedEvents: otherWeeksExisting,
-                });
-              }
-            } catch (fbErr) {
-              console.error(`Error clearing synced events for student ${s.id}:`, fbErr);
-            }
-          }
-        }
+        return (
+          (smart.needsAi || (!smart.matchedGroup && !smart.matchedStudent && !smart.reason)) &&
+          !aiMatchMap[evt.id]
+        );
+      });
+      if (hasPendingAi) {
+        await runAiEventMatching(fetchedItems, { forceAi: false, silent: true });
       }
     } catch (err: any) {
       console.error(err);
@@ -391,9 +773,16 @@ export default function GoogleCalendarSync({
     try {
       const startDateTime = new Date(`${newDate}T${newStartTime}`);
       const endDateTime = new Date(`${newDate}T${newEndTime}`);
-      const matchedStudent = selectedStudentId
-        ? students.find((s) => s.id === selectedStudentId)
-        : getMatchedStudent(students, newSummary);
+
+      const smart = matchCalendarEventSmart(newSummary, students, groups);
+      const isExplicitGroup = selectedStudentId.startsWith('group:');
+      const matchedStudent = !isExplicitGroup
+        ? selectedStudentId
+          ? students.find((s) => s.id === selectedStudentId)
+          : !smart.matchedGroup
+          ? smart.matchedStudent
+          : undefined
+        : undefined;
       const gcalColorId = getGoogleCalendarColorId(matchedStudent?.targetColor);
 
       const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events`, {
@@ -407,7 +796,7 @@ export default function GoogleCalendarSync({
         }),
       });
       if (!res.ok) throw new Error('Không thể thêm sự kiện');
-      toast.success('Đã thêm sự kiện với màu Pastel tương ứng lên Google Calendar!');
+      toast.success('Đã thêm sự kiện lên Google Calendar!');
       setIsAddModalOpen(false);
       setSelectedStudentId('');
       setNewSummary('');
@@ -658,7 +1047,7 @@ export default function GoogleCalendarSync({
             <div>
               <h3 className="text-lg font-black text-slate-800 tracking-tight">Đồng bộ Google Calendar</h3>
               <p className="text-slate-500 text-sm mt-1 font-medium">
-                Kết nối tài khoản Google để tự động lọc và hiển thị lịch dạy học viên/nhóm trong tuần.
+                Kết nối tài khoản Google để tự động lọc và nhận diện lịch dạy học viên/nhóm bằng AI trong tuần.
               </p>
             </div>
           </div>
@@ -704,14 +1093,19 @@ export default function GoogleCalendarSync({
         accessToken={accessToken}
         lastSyncedAt={lastSyncedAt}
         loading={loading}
+        isAiMatching={isAiMatching}
+        aiMatchedCount={aiMatchedCount}
+        unmatchedCount={unmatchedEvents.length}
+        totalEventsCount={events.length}
         matchedCount={matchedEventsWithMeta.length}
         scheduleStats={scheduleStats}
         onOpenAddModal={() => setIsAddModalOpen(true)}
         onSyncOrConnect={accessToken ? fetchEvents : handleConnectGoogle}
+        onRunAiMatch={() => runAiEventMatching(events, { forceAi: true, silent: false })}
         onConfirmAllEvents={handleConfirmAllEvents}
       />
 
-      <div className="p-3 sm:p-6 bg-slate-50/40">
+      <div className="p-3 sm:p-6 bg-slate-50/40 space-y-4">
         {loading && events.length === 0 ? (
           <div className="flex justify-center py-8">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
@@ -731,6 +1125,17 @@ export default function GoogleCalendarSync({
             <p className="text-slate-400 text-xs sm:text-sm mt-1 max-w-md mx-auto">
               Các lịch cá nhân hoặc việc cần làm không chứa tên Học viên / Nhóm học tập đã được tự động ẩn để bảng lịch luôn gọn gàng.
             </p>
+            {events.length > 0 && (
+              <button
+                type="button"
+                onClick={() => runAiEventMatching(events, { forceAi: true, silent: false })}
+                disabled={isAiMatching}
+                className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+              >
+                <Wand2 className="w-3.5 h-3.5" />
+                <span>{isAiMatching ? 'Đang quét AI...' : 'Nhận diện lịch dạy bằng AI'}</span>
+              </button>
+            )}
           </div>
         ) : (
           <GoogleCalendarDayGrid
@@ -744,8 +1149,110 @@ export default function GoogleCalendarSync({
             canRecord={Boolean(addClass)}
             onOpenRecordModal={openRecordModal}
             onDeleteEvent={deleteEvent}
+            onIgnoreEvent={handleIgnoreMatchedEvent}
             onToggleConfirmEvent={handleToggleConfirmEvent}
           />
+        )}
+
+        {/* Collapsible Unmatched Events Bar — ensures no group/student schedule silently disappears */}
+        {unmatchedEvents.length > 0 && (
+          <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowUnmatchedPanel((prev) => !prev)}
+              className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/80 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Sparkles className="w-4 h-4 text-violet-500 shrink-0" />
+                <span className="text-xs font-extrabold text-slate-700 truncate">
+                  Có {unmatchedEvents.length} sự kiện Google Calendar chưa ghép nhóm/học viên (đang tạm ẩn)
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 text-xs font-bold text-indigo-600">
+                <span>{showUnmatchedPanel ? 'Thu gọn' : 'Xem & gán nhanh'}</span>
+                {showUnmatchedPanel ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </div>
+            </button>
+
+            {showUnmatchedPanel && (
+              <div className="border-t border-slate-100 p-3 sm:p-4 bg-slate-50/50 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Nếu có lịch dạy bị sót, bạn có thể bấm quét AI hoặc chọn trực tiếp Nhóm / Học viên để ghim vào bảng lịch.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => runAiEventMatching(events, { forceAi: true, silent: false })}
+                    disabled={isAiMatching}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-extrabold transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    <span>{isAiMatching ? 'Đang quét AI...' : 'Quét lại tất cả bằng AI'}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {unmatchedEvents.map((evt) => {
+                    const startStr = evt.start?.dateTime || evt.start?.date || '';
+                    const dObj = startStr ? new Date(startStr) : null;
+                    const dateLabel =
+                      dObj && !isNaN(dObj.getTime())
+                        ? `${dObj.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' })}${
+                            evt.start?.dateTime
+                              ? ` · ${dObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
+                              : ''
+                          }`
+                        : '';
+
+                    return (
+                      <div
+                        key={evt.id}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200/80"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold text-slate-800 truncate">
+                            {evt.summary || '(Không có tiêu đề)'}
+                          </div>
+                          <div className="text-[11px] font-semibold text-slate-400 truncate">
+                            {dateLabel}
+                            {evt.description ? ` — ${evt.description}` : ''}
+                          </div>
+                        </div>
+
+                        <select
+                          defaultValue=""
+                          onChange={(e) => handleAssignUnmatchedEvent(evt.id, e.target.value)}
+                          className="text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 shrink-0 max-w-[200px] cursor-pointer focus:outline-none focus:border-indigo-400"
+                        >
+                          <option value="" disabled>
+                            -- Gán Nhóm / Học viên --
+                          </option>
+                          {groups.length > 0 && (
+                            <optgroup label="Nhóm học">
+                              {groups.map((g) => (
+                                <option key={g.id} value={`group:${g.id}`}>
+                                  [Nhóm] {g.name}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          <optgroup label="Học viên">
+                            {students
+                              .filter((s) => s.status !== 'inactive')
+                              .map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.name}
+                                </option>
+                              ))}
+                          </optgroup>
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
@@ -761,6 +1268,7 @@ export default function GoogleCalendarSync({
         isAddModalOpen={isAddModalOpen}
         setIsAddModalOpen={setIsAddModalOpen}
         students={students}
+        groups={groups}
         selectedStudentId={selectedStudentId}
         setSelectedStudentId={setSelectedStudentId}
         newSummary={newSummary}

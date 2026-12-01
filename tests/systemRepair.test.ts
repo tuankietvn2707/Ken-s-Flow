@@ -26,7 +26,8 @@ import {
   parseYYYYMMDD,
   getSlotBookingWindowBoundsMs,
 } from '../src/utils/bookingScheduleUtils';
-import type { ClassSession, Student } from '../src/types';
+import { matchCalendarEventSmart } from '../src/components/google-calendar/gcalTypes';
+import type { ClassSession, Student, StudentGroup } from '../src/types';
 
 console.log('=== KEN\'S TUTORFLOW v1.34.0 — AUTOMATED REGRESSION & SECURITY SUITE ===\n');
 
@@ -280,6 +281,152 @@ test('ISS-10: doTimeIntervalsOverlap detects exact and partial time slot overlap
   assert.equal(doTimeIntervalsOverlap('18:00', '20:00', '18:30', '19:00'), true, 'Contained overlap');
   assert.equal(doTimeIntervalsOverlap('18:00', '19:30', '19:30', '21:00'), false, 'Adjacent back-to-back slots do not overlap');
   assert.equal(doTimeIntervalsOverlap('08:00', '09:30', '18:00', '19:30'), false, 'Disjoint slots do not overlap');
+});
+
+test('GCal Smart Group Matcher recognizes group classes like Thư & Linh by group name, tokens, or member names', () => {
+  const students: Student[] = [
+    {
+      id: 'stu_thu',
+      name: 'Nguyễn Minh Thư',
+      firstName: 'Thư',
+      lastName: 'Nguyễn Minh',
+      birthYear: 2010,
+      occupation: 'Student',
+      currentLevel: 'B1',
+      goal: 'Speaking',
+      fee: 150000,
+      feeCycle: 8,
+      schedule: '',
+      notes: '',
+      status: 'active',
+    },
+    {
+      id: 'stu_linh',
+      name: 'Trần Khánh Linh',
+      firstName: 'Linh',
+      lastName: 'Trần Khánh',
+      birthYear: 2010,
+      occupation: 'Student',
+      currentLevel: 'B1',
+      goal: 'Speaking',
+      fee: 150000,
+      feeCycle: 8,
+      schedule: '',
+      notes: '',
+      status: 'active',
+    },
+    {
+      id: 'stu_khang',
+      name: 'Lê Minh Khang',
+      birthYear: 2012,
+      occupation: 'Student',
+      currentLevel: 'A2',
+      goal: 'Grammar',
+      fee: 120000,
+      feeCycle: 8,
+      schedule: '',
+      notes: '',
+      status: 'active',
+    },
+  ];
+
+  const groups: StudentGroup[] = [
+    {
+      id: 'grp_thu_linh',
+      name: 'Nhóm Thư - Linh',
+      studentIds: ['stu_thu', 'stu_linh'],
+      createdAt: '',
+    },
+  ];
+
+  // Case 1: Group name written differently ("Học nhóm Thư và Linh")
+  const m1 = matchCalendarEventSmart({ summary: 'Học nhóm Thư và Linh 19h', description: '' }, students, groups);
+  assert.equal(m1.matchedGroup?.id, 'grp_thu_linh', 'Should match group via core tokens Thư + Linh');
+
+  // Case 2: Group name unrelated to members ("IELTS Speaking A1"), event only says "Thu & Linh"
+  const unrelatedNamedGroups: StudentGroup[] = [
+    { id: 'grp_ielts', name: 'IELTS Speaking A1', studentIds: ['stu_thu', 'stu_linh'], createdAt: '' },
+  ];
+  const m2 = matchCalendarEventSmart({ summary: 'Thu & Linh 19:00', description: '' }, students, unrelatedNamedGroups);
+  assert.equal(m2.matchedGroup?.id, 'grp_ielts', 'Should infer group from co-occurring members Thu & Linh');
+
+  // Case 3: Generic title with members listed in description
+  const m3 = matchCalendarEventSmart(
+    { summary: 'English Group Class', description: 'Học viên: Nguyễn Minh Thư, Khánh Linh' },
+    students,
+    unrelatedNamedGroups
+  );
+  assert.equal(m3.matchedGroup?.id, 'grp_ielts', 'Should match group from event description');
+
+  // Case 4: Single student event still matches single student (not group)
+  const m4 = matchCalendarEventSmart({ summary: 'Lớp Khang 18h', description: '' }, students, unrelatedNamedGroups);
+  assert.equal(m4.matchedGroup, null);
+  assert.equal(m4.matchedStudent?.id, 'stu_khang');
+});
+
+test('GCal Personal Chore Guard & Tutor Self-Name Protection prevent false matches like Trực Nhật -> Ngô Quốc Kiệt', () => {
+  const students: Student[] = [
+    {
+      id: 'stu_kiet',
+      name: 'Ngô Quốc Kiệt',
+      firstName: 'Kiệt',
+      lastName: 'Ngô Quốc',
+      birthYear: 2010,
+      occupation: 'Student',
+      currentLevel: 'B1',
+      goal: 'English',
+      fee: 150000,
+      feeCycle: 8,
+      schedule: '',
+      notes: '',
+      status: 'active',
+    },
+  ];
+
+  // Chore event mentioning tutor's own name ("Kiệt" / "Tuấn Kiệt") in description must NOT match student Ngô Quốc Kiệt
+  const chore1 = matchCalendarEventSmart(
+    {
+      summary: 'CÔNG VIỆC TRỰC NHẬT – NHẶT LÁ',
+      description: 'Người phụ trách: Kiệt',
+    },
+    students,
+    [],
+    { tutorName: 'Võ Nguyễn Tuấn Kiệt' }
+  );
+  assert.equal(chore1.matchedStudent, null, 'Chore event must not match Ngô Quốc Kiệt');
+  assert.equal(chore1.needsAi, false, 'Chore event should not trigger AI matching');
+
+  const chore2 = matchCalendarEventSmart(
+    {
+      summary: 'CÔNG VIỆC TRỰC NHẬT – LAU NHÀ + PHÒNG HỌP',
+      description: 'Phân công trực nhật hàng tuần - Tuấn Kiệt',
+    },
+    students,
+    [],
+    { tutorName: 'Võ Nguyễn Tuấn Kiệt' }
+  );
+  assert.equal(chore2.matchedStudent, null);
+
+  // Even for non-chore generic events, a 1-word mention in description alone must NOT match a student
+  const descOnly = matchCalendarEventSmart(
+    {
+      summary: 'Họp gia đình cuối tuần',
+      description: 'Liên hệ Kiệt trước 18h',
+    },
+    students,
+    [],
+    { tutorName: 'Võ Nguyễn Tuấn Kiệt' }
+  );
+  assert.equal(descOnly.matchedStudent, null);
+
+  // Real lesson for Ngô Quốc Kiệt in summary DOES still match
+  const realLesson = matchCalendarEventSmart(
+    { summary: 'Ngô Quốc Kiệt · English Lesson', description: '' },
+    students,
+    [],
+    { tutorName: 'Võ Nguyễn Tuấn Kiệt' }
+  );
+  assert.equal(realLesson.matchedStudent?.id, 'stu_kiet');
 });
 
 console.log(`\nAll ${passed} test suites completed.`);

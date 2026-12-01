@@ -493,6 +493,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         <GoogleCalendarSync 
           students={students} 
           groups={groups}
+          tutorName={displayName}
           addClass={addClass} 
           classes={classes} 
           updateStudent={updateStudent} 

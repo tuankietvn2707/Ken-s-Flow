@@ -1,13 +1,15 @@
 import React from 'react';
-import { Check, CheckCircle2, Clock, ExternalLink, Trash2, Users } from 'lucide-react';
+import { Check, CheckCircle2, Clock, ExternalLink, EyeOff, Sparkles, Trash2, Users } from 'lucide-react';
 import { ClassSession, Student, StudentGroup } from '../../types';
 import { getPastelColorConfig, PASTEL_PALETTE } from '../StudentManagementUtils';
-import { CalendarEvent, WeekDayInfo } from './gcalTypes';
+import { CalendarEvent, CalendarMatchSource, WeekDayInfo } from './gcalTypes';
 
-interface MatchedEventItem {
+export interface MatchedEventItem {
   event: CalendarEvent;
   matchedGroup: StudentGroup | null;
   matchedStudent: Student | null;
+  matchSource?: CalendarMatchSource | null;
+  matchReason?: string;
 }
 
 interface GoogleCalendarDayGridProps {
@@ -26,6 +28,7 @@ interface GoogleCalendarDayGridProps {
     dateObj: Date
   ) => void;
   onDeleteEvent: (e: React.MouseEvent, eventId: string) => void;
+  onIgnoreEvent?: (e: React.MouseEvent, eventId: string) => void;
   onToggleConfirmEvent: (eventId: string, studentOrGroupId: string, confirmed: boolean, isGroup?: boolean) => void;
 }
 
@@ -40,6 +43,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
   canRecord,
   onOpenRecordModal,
   onDeleteEvent,
+  onIgnoreEvent,
   onToggleConfirmEvent,
 }) => {
   const groupedEvents = Array.from({ length: 7 }, () => [] as MatchedEventItem[]);
@@ -116,7 +120,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                   <span className="text-[11px] md:text-xs font-bold text-slate-400">Trống lịch dạy</span>
                 </div>
               ) : (
-                dayItems.map(({ event, matchedGroup, matchedStudent }) => {
+                dayItems.map(({ event, matchedGroup, matchedStudent, matchSource, matchReason }) => {
                   const startStr = event.start.dateTime || event.start.date;
                   const dateObj = startStr ? new Date(startStr) : new Date();
                   const isAllDay = !event.start.dateTime;
@@ -170,6 +174,20 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                         .join('')
                     : '';
 
+                  const groupMemberShortNames = matchedGroup
+                    ? (matchedGroup.studentIds || [])
+                        .map((id) => {
+                          const m = students.find((s) => s.id === id);
+                          if (!m) return null;
+                          return m.firstName || m.name.split(/\s+/).slice(-1)[0];
+                        })
+                        .filter(Boolean)
+                        .join(', ')
+                    : '';
+
+                  const showSmartBadge =
+                    matchSource === 'ai' || matchSource === 'smart_group' || matchSource === 'smart_student' || matchSource === 'manual';
+
                   return (
                     <div
                       key={event.id}
@@ -198,12 +216,19 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                       <div className="relative z-10 flex flex-col gap-2">
                         <div className="flex items-start justify-between gap-1.5">
                           {matchedGroup ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100/95 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wide leading-tight">
-                              <Users className="w-3 h-3 shrink-0 text-amber-700" />
-                              <span className="truncate max-w-[115px]">
-                                {matchedGroup.name} ({matchedGroup.studentIds.length})
+                            <div className="flex flex-col gap-1 min-w-0 flex-1">
+                              <span className="inline-flex items-start gap-1 px-2 py-0.5 rounded-lg bg-amber-100/95 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wide leading-tight w-fit max-w-full">
+                                <Users className="w-3 h-3 shrink-0 text-amber-700 mt-0.5" />
+                                <span className="line-clamp-2 break-words">
+                                  {matchedGroup.name} ({matchedGroup.studentIds.length})
+                                </span>
                               </span>
-                            </span>
+                              {groupMemberShortNames && (
+                                <span className="text-[10px] font-bold text-amber-800/85 truncate pl-0.5">
+                                  {groupMemberShortNames}
+                                </span>
+                              )}
+                            </div>
                           ) : matchedStudent ? (
                             <div className="inline-flex items-center gap-1.5 min-w-0">
                               <span
@@ -225,6 +250,19 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                           ) : null}
 
                           <div className="flex items-center gap-0.5 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity">
+                            {onIgnoreEvent && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onIgnoreEvent(e, event.id);
+                                }}
+                                className="p-1 rounded-lg hover:bg-amber-50 text-slate-400 hover:text-amber-700 transition-colors cursor-pointer"
+                                title="Ẩn lịch cá nhân (không phải buổi dạy)"
+                              >
+                                <EyeOff className="w-3 h-3" />
+                              </button>
+                            )}
                             <a
                               href={event.htmlLink}
                               onClick={(e) => e.stopPropagation()}
@@ -256,6 +294,22 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                         >
                           {event.summary || '(Không có tiêu đề)'}
                         </h4>
+
+                        {showSmartBadge && (
+                          <div
+                            className="inline-flex items-center gap-1 text-[9.5px] font-extrabold text-violet-700 bg-violet-50/90 border border-violet-200/80 px-1.5 py-0.5 rounded-md w-fit max-w-full"
+                            title={matchReason || 'Nhận diện thông minh'}
+                          >
+                            <Sparkles className="w-2.5 h-2.5 shrink-0 text-violet-500" />
+                            <span className="truncate">
+                              {matchSource === 'ai'
+                                ? 'AI nhận diện'
+                                : matchSource === 'manual'
+                                ? 'Đã gán thủ công'
+                                : 'Khớp thông minh'}
+                            </span>
+                          </div>
+                        )}
 
                         <div className="bg-white/85 rounded-xl px-2.5 py-1.5 border border-black/5 flex flex-col gap-1 shadow-2xs">
                           <div className="flex items-center justify-between gap-1 text-[11px] font-bold text-slate-700">
@@ -290,11 +344,11 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                         </div>
 
                         {matchedGroup ? (
-                          <div className="pt-1 flex items-center justify-between gap-1.5">
+                          <div className="pt-1 flex items-center justify-between gap-1 flex-wrap">
                             {isConfirmed ? (
                               <>
-                                <div className="flex items-center gap-1 bg-amber-600 text-white text-[10px] font-black px-2.5 py-1 rounded-xl shadow-2xs">
-                                  <Check className="w-3 h-3 stroke-[3]" />
+                                <div className="flex items-center gap-1 bg-amber-600 text-white text-[10px] font-black px-2 py-1 rounded-xl shadow-2xs whitespace-nowrap">
+                                  <Check className="w-3 h-3 stroke-[3] shrink-0" />
                                   <span>Đã chốt nhóm</span>
                                 </div>
                                 <button
@@ -302,7 +356,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                                     e.stopPropagation();
                                     onToggleConfirmEvent(event.id, matchedGroup.id, false, true);
                                   }}
-                                  className="text-[10px] text-slate-500 hover:text-rose-600 font-extrabold px-1.5 py-0.5 rounded-lg hover:bg-white/60 transition-colors cursor-pointer"
+                                  className="text-[10px] text-slate-500 hover:text-rose-600 font-extrabold px-1.5 py-0.5 rounded-lg hover:bg-white/60 transition-colors cursor-pointer whitespace-nowrap"
                                 >
                                   Hoàn tác
                                 </button>
@@ -321,11 +375,11 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                             )}
                           </div>
                         ) : matchedStudent ? (
-                          <div className="pt-1 flex items-center justify-between gap-1.5">
+                          <div className="pt-1 flex items-center justify-between gap-1 flex-wrap">
                             {isConfirmed ? (
                               <>
-                                <div className="flex items-center gap-1 bg-emerald-600 text-white text-[10px] font-black px-2.5 py-1 rounded-xl shadow-2xs">
-                                  <Check className="w-3 h-3 stroke-[3]" />
+                                <div className="flex items-center gap-1 bg-emerald-600 text-white text-[10px] font-black px-2 py-1 rounded-xl shadow-2xs whitespace-nowrap">
+                                  <Check className="w-3 h-3 stroke-[3] shrink-0" />
                                   <span>Đã xác nhận</span>
                                 </div>
                                 <button
@@ -333,7 +387,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                                     e.stopPropagation();
                                     onToggleConfirmEvent(event.id, matchedStudent.id, false);
                                   }}
-                                  className="text-[10px] text-slate-500 hover:text-rose-600 font-extrabold px-1.5 py-0.5 rounded-lg hover:bg-white/60 transition-colors cursor-pointer"
+                                  className="text-[10px] text-slate-500 hover:text-rose-600 font-extrabold px-1.5 py-0.5 rounded-lg hover:bg-white/60 transition-colors cursor-pointer whitespace-nowrap"
                                 >
                                   Hoàn tác
                                 </button>

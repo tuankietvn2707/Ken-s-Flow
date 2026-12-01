@@ -34,6 +34,7 @@ interface GoogleCalendarModalsProps {
   isAddModalOpen: boolean;
   setIsAddModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   students: Student[];
+  groups?: StudentGroup[];
   selectedStudentId: string;
   setSelectedStudentId: React.Dispatch<React.SetStateAction<string>>;
   newSummary: string;
@@ -61,6 +62,7 @@ export const GoogleCalendarModals: React.FC<GoogleCalendarModalsProps> = ({
   isAddModalOpen,
   setIsAddModalOpen,
   students,
+  groups = [],
   selectedStudentId,
   setSelectedStudentId,
   newSummary,
@@ -75,6 +77,11 @@ export const GoogleCalendarModals: React.FC<GoogleCalendarModalsProps> = ({
   showCapacitorCalendarInfo,
   setShowCapacitorCalendarInfo,
 }) => {
+  const isGroupSelected = selectedStudentId.startsWith('group:');
+  const selectedGroupObj = isGroupSelected
+    ? groups.find((g) => g.id === selectedStudentId.slice('group:'.length))
+    : undefined;
+
   return (
     <>
       <Modal
@@ -148,28 +155,59 @@ export const GoogleCalendarModals: React.FC<GoogleCalendarModalsProps> = ({
         <form onSubmit={onAddEvent} className="p-1 space-y-4">
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1">
-              Chọn Học Viên (Tự động gán màu Pastel & Tiêu đề)
+              Chọn Nhóm hoặc Học Viên (Tự động gán màu Pastel & Tiêu đề)
             </label>
             <Select
               value={selectedStudentId}
               onChange={(e) => {
-                const sId = e.target.value;
-                setSelectedStudentId(sId);
-                if (sId) {
-                  const std = students.find((s) => s.id === sId);
+                const val = e.target.value;
+                setSelectedStudentId(val);
+                if (val.startsWith('group:')) {
+                  const grp = groups.find((g) => g.id === val.slice('group:'.length));
+                  if (grp) {
+                    const memberNames = (grp.studentIds || [])
+                      .map((id) => {
+                        const m = students.find((s) => s.id === id);
+                        return m?.firstName || m?.name.split(/\s+/).slice(-1)[0];
+                      })
+                      .filter(Boolean)
+                      .join(' & ');
+                    setNewSummary(memberNames ? `${grp.name} (${memberNames})` : grp.name);
+                  }
+                } else if (val) {
+                  const std = students.find((s) => s.id === val);
                   if (std) setNewSummary(`Lớp học: ${std.name}`);
                 }
               }}
             >
-              <option value="">-- Tự động nhận diện từ Tiêu đề hoặc chọn học viên --</option>
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} {s.goal ? `(${s.goal})` : ''}
-                </option>
-              ))}
+              <option value="">-- Tự động nhận diện từ Tiêu đề hoặc chọn đối tượng --</option>
+              {groups.length > 0 && (
+                <optgroup label="Nhóm học">
+                  {groups.map((g) => (
+                    <option key={g.id} value={`group:${g.id}`}>
+                      [Nhóm] {g.name} ({g.studentIds.length} học viên)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="Học viên">
+                {students.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} {s.goal ? `(${s.goal})` : ''}
+                  </option>
+                ))}
+              </optgroup>
             </Select>
 
+            {selectedGroupObj && (
+              <div className="mt-2 flex items-center justify-between gap-2 p-2.5 rounded-xl border border-amber-200 bg-amber-50/70 text-xs font-bold text-amber-900">
+                <span>Nhóm học: {selectedGroupObj.name}</span>
+                <span>{selectedGroupObj.studentIds.length} thành viên</span>
+              </div>
+            )}
+
             {selectedStudentId &&
+              !isGroupSelected &&
               (() => {
                 const std = students.find((s) => s.id === selectedStudentId);
                 const pastel = getPastelColorConfig(std?.targetColor);
@@ -200,7 +238,7 @@ export const GoogleCalendarModals: React.FC<GoogleCalendarModalsProps> = ({
             <Input
               value={newSummary}
               onChange={(e) => setNewSummary(e.target.value)}
-              placeholder="Nhập tiêu đề hoặc tên học viên..."
+              placeholder="Nhập tiêu đề, tên nhóm hoặc tên học viên (vd: Thư & Linh)..."
               required
             />
           </div>
