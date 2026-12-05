@@ -14,6 +14,7 @@ import {
   writeFastCache,
 } from './utils/appCache';
 import { parseDateSafe } from './types';
+import { recordDevStartupPerf } from './utils/tutorQueryHelpers';
 import { useTutorSyncAndNavigation } from './hooks/useTutorSyncAndNavigation';
 import { useTutorCrudActions } from './hooks/useTutorCrudActions';
 import { DataSyncSplash } from './components/ui/DataSyncSplash';
@@ -80,11 +81,16 @@ export default function App() {
     setStudents,
     classes,
     setClasses,
+    revenueHistoryClasses,
     groups,
     setGroups,
     transactions,
     financeHistory,
     setFinanceHistory,
+    loadingFinanceHistory,
+    financeHistoryError,
+    ensureFinanceHistoryLoaded,
+    ensureDeferredFinanceLoaded,
     goals,
     salarySlips,
     setSalarySlips,
@@ -103,6 +109,24 @@ export default function App() {
     handleLogout,
     handleSplashComplete,
   } = useTutorSyncAndNavigation({ isAnyModalOpen });
+
+  React.useEffect(() => {
+    if (import.meta.env.DEV && !loadingAuth && !showSplash && user) {
+      recordDevStartupPerf('dashboardUnoccluded', { loadingData });
+    }
+  }, [loadingAuth, showSplash, loadingData, user]);
+
+  React.useEffect(() => {
+    if (isGlobalHistoryOpen && user) {
+      ensureFinanceHistoryLoaded().catch(() => {});
+    }
+  }, [isGlobalHistoryOpen, user, ensureFinanceHistoryLoaded]);
+
+  React.useEffect(() => {
+    if (isExportDataModalOpen && user) {
+      ensureDeferredFinanceLoaded().catch(() => {});
+    }
+  }, [isExportDataModalOpen, user, ensureDeferredFinanceLoaded]);
 
   const {
     sendImmediateExpenseReminder,
@@ -159,7 +183,7 @@ export default function App() {
   return (
     <>
       <AnimatePresence>
-        {(loadingAuth || showSplash) && (
+        {(loadingAuth || (Boolean(user) && showSplash)) && (
           <DataSyncSplash
             key="apple-keynote-splash"
             progress={syncProgress}
@@ -170,7 +194,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {!loadingAuth && !user ? (
+      {loadingAuth ? null : !user ? (
         isLoggingIn ? (
           <Login onBackToHome={() => setIsLoggingIn(false)} />
         ) : (
@@ -178,7 +202,7 @@ export default function App() {
             <LandingPage onStartLogin={() => setIsLoggingIn(true)} />
           </React.Suspense>
         )
-      ) : !loadingAuth && showOnboarding && !showSplash ? (
+      ) : showOnboarding && !showSplash ? (
         <Onboarding onSave={handleSaveProfile} />
       ) : (
         <div
@@ -270,6 +294,7 @@ export default function App() {
               students={students}
               groups={groups}
               classes={classes}
+              revenueHistoryClasses={revenueHistoryClasses}
               activeClasses={activeClasses}
               archivedClasses={archivedClasses}
               salarySlips={salarySlips}
@@ -300,7 +325,7 @@ export default function App() {
               <p>© 2026 TutorFlow. All rights reserved.</p>
               <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span>Version v1.34.4</span>
+                <span>Version v1.34.5</span>
               </div>
             </footer>
           </main>
@@ -323,6 +348,9 @@ export default function App() {
             setShowInstallGuide={setShowInstallGuide}
             isGlobalHistoryOpen={isGlobalHistoryOpen}
             setIsGlobalHistoryOpen={setIsGlobalHistoryOpen}
+            loadingFinanceHistory={loadingFinanceHistory}
+            financeHistoryError={financeHistoryError}
+            onRetryFinanceHistory={() => ensureFinanceHistoryLoaded(true)}
             isNotificationSettingsOpen={isNotificationSettingsOpen}
             setIsNotificationSettingsOpen={setIsNotificationSettingsOpen}
             isAppUpdateModalOpen={isAppUpdateModalOpen}

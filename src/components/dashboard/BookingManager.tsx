@@ -124,10 +124,10 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, student
         viewingWeek={s.viewingWeek}
         currentWeek={s.currentWeek}
         nextWeek={s.nextWeek}
-        totalSlotsCount={s.slots.length}
+        totalSlotsCount={s.totalSlotsAllWeeksCount}
         viewingWeekSlotsCount={s.viewingWeekSlots.length}
-        currentWeekSlotsCount={s.currentWeekSlots.length}
-        nextWeekSlotsCount={s.nextWeekSlots.length}
+        currentWeekSlotsCount={s.currentWeekSlotsCount}
+        nextWeekSlotsCount={s.nextWeekSlotsCount}
         bookingConfig={s.bookingConfig}
         filterByViewingWeek={s.filterByViewingWeek}
         setFilterByViewingWeek={s.setFilterByViewingWeek}
@@ -144,7 +144,7 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, student
 
       <BookingBentoStatsGrid
         stats={s.stats}
-        totalSlotsCount={s.slots.length}
+        totalSlotsCount={s.totalSlotsAllWeeksCount}
         viewingWeekSlotsCount={s.viewingWeekSlots.length}
         viewingWeekNumber={s.viewingWeek.weekNumber}
         totalBookedAllWeeks={s.totalBookedAllWeeks}
@@ -204,9 +204,10 @@ export const BookingManager: React.FC<BookingManagerProps> = ({ tutorId, student
 
       <BookingSlotsView
         slots={s.slots}
+        totalSlotsCount={s.totalSlotsAllWeeksCount}
         filteredSlots={s.filteredSlots}
         groupedSlotsByDate={s.groupedSlotsByDate}
-        nextWeekSlotsCount={s.nextWeekSlots.length}
+        nextWeekSlotsCount={s.nextWeekSlotsCount}
         stats={s.stats}
         viewingWeek={s.viewingWeek}
         nextWeek={s.nextWeek}

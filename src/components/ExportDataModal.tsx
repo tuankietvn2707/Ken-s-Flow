@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { FileSpreadsheet, Download, CheckCircle2, Users, BookOpen, Layers, Receipt, Wallet, DollarSign, Target, ShieldCheck, Sparkles, Clock } from 'lucide-react';
 import { Student, ClassSession, StudentGroup, Transaction, FinanceHistoryRecord, SalarySlip, Goal } from '../types';
 import { exportAccountDataToExcel } from '../utils/exportAccountToExcel';
+import { loadAllClassesForExport, loadFinanceHistoryOnDemand, loadFinancialGoalsOnDemand, loadTransactionsOnDemand } from '../services/tutorDetailService';
 import { triggerSuccessToast } from './ui/WaterDropletToast';
 import confetti from 'canvas-confetti';
 
@@ -35,41 +36,75 @@ export function ExportDataModal({
   initialBalance = { cash: 0, banking: 0 }
 }: ExportDataModalProps) {
   const [isExporting, setIsExporting] = useState(false);
+  const [fullClasses, setFullClasses] = useState<ClassSession[] | null>(null);
 
-  const unpaidCount = classes.filter(c => !c.isPaid && !c.isSupplementary).length;
-  const paidCount = classes.filter(c => c.isPaid && !c.isSupplementary).length;
+  useEffect(() => {
+    if (!isOpen || !user?.uid) {
+      setFullClasses(null);
+      return;
+    }
+    let cancelled = false;
+    loadAllClassesForExport(user.uid)
+      .then((all) => {
+        if (!cancelled) setFullClasses(all);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, user?.uid]);
 
-  const handleExport = () => {
+  const effectiveClasses = fullClasses || classes;
+  const unpaidCount = effectiveClasses.filter(c => !c.isPaid && !c.isSupplementary).length;
+  const paidCount = effectiveClasses.filter(c => c.isPaid && !c.isSupplementary).length;
+
+  const handleExport = async () => {
     setIsExporting(true);
     try {
-      setTimeout(() => {
-        exportAccountDataToExcel({
-          user,
-          students,
-          classes,
-          groups,
-          transactions,
-          financeHistory,
-          salarySlips,
-          goals,
-          initialBalance,
-          appVersion: 'v1.32.7'
-        });
+      let exportClasses = fullClasses || classes;
+      let exportTransactions = transactions;
+      let exportHistory = financeHistory;
+      let exportGoals = goals;
 
-        setIsExporting(false);
-        try {
-          confetti({
-            particleCount: 50,
-            spread: 60,
-            origin: { y: 0.7 }
-          });
-        } catch (e) {}
+      if (user?.uid) {
+        const [allCls, allTx, allHist, allGoals] = await Promise.all([
+          fullClasses ? Promise.resolve(fullClasses) : loadAllClassesForExport(user.uid),
+          transactions.length > 0 ? Promise.resolve(transactions) : loadTransactionsOnDemand(user.uid),
+          financeHistory.length > 0 ? Promise.resolve(financeHistory) : loadFinanceHistoryOnDemand(user.uid),
+          goals.length > 0 ? Promise.resolve(goals) : loadFinancialGoalsOnDemand(user.uid),
+        ]);
+        exportClasses = allCls;
+        exportTransactions = allTx;
+        exportHistory = allHist;
+        exportGoals = allGoals;
+      }
 
-        triggerSuccessToast('Đã xuất file Excel backup thành công!', {
-          title: 'Xuất dữ liệu Excel',
-          subText: `Đã sao lưu ${students.length} học viên & ${classes.length} buổi học.`
+      exportAccountDataToExcel({
+        user,
+        students,
+        classes: exportClasses,
+        groups,
+        transactions: exportTransactions,
+        financeHistory: exportHistory,
+        salarySlips,
+        goals: exportGoals,
+        initialBalance,
+        appVersion: 'v1.34.5'
+      });
+
+      setIsExporting(false);
+      try {
+        confetti({
+          particleCount: 50,
+          spread: 60,
+          origin: { y: 0.7 }
         });
-      }, 350);
+      } catch (e) {}
+
+      triggerSuccessToast('Đã xuất file Excel backup thành công!', {
+        title: 'Xuất dữ liệu Excel',
+        subText: `Đã sao lưu ${students.length} học viên & ${exportClasses.length} buổi học.`
+      });
     } catch (err) {
       console.error('Error exporting excel:', err);
       setIsExporting(false);
@@ -88,7 +123,7 @@ export function ExportDataModal({
       icon: BookOpen,
       color: 'bg-indigo-50 text-indigo-600 border-indigo-100',
       label: 'Nhật ký buổi học',
-      count: classes.length,
+      count: effectiveClasses.length,
       unit: `buổi (${unpaidCount} nợ, ${paidCount} thu)`
     },
     {

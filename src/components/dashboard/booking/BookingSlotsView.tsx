@@ -21,6 +21,7 @@ import { soundEffects } from '../../../utils/soundEffects';
 
 interface BookingSlotsViewProps {
   slots: TimeSlot[];
+  totalSlotsCount: number;
   filteredSlots: TimeSlot[];
   groupedSlotsByDate: Array<{ dateStr: string; slots: TimeSlot[] }>;
   nextWeekSlotsCount: number;
@@ -50,6 +51,7 @@ interface BookingSlotsViewProps {
 
 export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
   slots,
+  totalSlotsCount,
   filteredSlots,
   groupedSlotsByDate,
   nextWeekSlotsCount,
@@ -94,7 +96,7 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Tất cả ({slots.length})
+              Tất cả ({stats.total})
             </button>
             <button
               type="button"
@@ -220,20 +222,20 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
       ) : filteredSlots.length === 0 ? (
         <div
           className={`py-14 text-center border-2 border-dashed rounded-[24px] p-6 space-y-3 ${
-            slots.length > 0 ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200 bg-slate-50/50'
+            totalSlotsCount > 0 ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200 bg-slate-50/50'
           }`}
         >
-          <Calendar className={`w-12 h-12 mx-auto ${slots.length > 0 ? 'text-amber-500' : 'text-slate-300'}`} />
+          <Calendar className={`w-12 h-12 mx-auto ${totalSlotsCount > 0 ? 'text-amber-500' : 'text-slate-300'}`} />
           <h3 className="text-base font-black text-slate-800">
-            {slots.length > 0
+            {totalSlotsCount > 0
               ? `Không có ca nào trong Tuần ${viewingWeek.weekNumber}`
               : 'Chưa có khung giờ dạy nào trong hệ thống'}
           </h3>
           <p className="text-slate-600 text-xs sm:text-sm max-w-md mx-auto">
-            {slots.length > 0 ? (
+            {totalSlotsCount > 0 ? (
               <>
                 Dữ liệu của bạn được bảo vệ an toàn! Bạn hiện đang có{' '}
-                <strong className="text-indigo-700 font-bold">{slots.length} ca dạy</strong> ở các tuần khác
+                <strong className="text-indigo-700 font-bold">{totalSlotsCount} ca dạy</strong> ở các tuần khác
                 {nextWeekSlotsCount > 0 ? ` (Tuần ${nextWeek.weekNumber} có ${nextWeekSlotsCount} ca)` : ''}.
               </>
             ) : (
@@ -250,7 +252,7 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
                 <Calendar className="w-3.5 h-3.5" /> Chuyển sang Tuần {nextWeek.weekNumber} ({nextWeekSlotsCount} ca)
               </button>
             )}
-            {filterByViewingWeek && slots.length > 0 && (
+            {filterByViewingWeek && totalSlotsCount > 0 && (
               <button
                 type="button"
                 onClick={() => {
@@ -259,7 +261,7 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
                 }}
                 className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 active:scale-95 transition-all cursor-pointer shadow-xs"
               >
-                Xem tất cả các tuần ({slots.length} ca)
+                Xem tất cả các tuần ({totalSlotsCount} ca)
               </button>
             )}
             <button

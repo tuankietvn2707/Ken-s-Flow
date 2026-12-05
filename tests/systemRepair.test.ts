@@ -27,6 +27,17 @@ import {
   getSlotBookingWindowBoundsMs,
 } from '../src/utils/bookingScheduleUtils';
 import { matchCalendarEventSmart } from '../src/components/google-calendar/gcalTypes';
+import {
+  formatLocalDateISO,
+  getInitialClassesCutoffDateStr,
+  getArchiveCutoffDateStr,
+  mergeAndSortClasses,
+  filterSlotsByDateRange,
+  isMissingIndexError,
+  RequestSequenceGuard,
+  toLightweightClassSummary,
+  isClassSummaryStub,
+} from '../src/utils/tutorQueryHelpers';
 import type { ClassSession, Student, StudentGroup } from '../src/types';
 
 console.log('=== KEN\'S TUTORFLOW v1.34.0 — AUTOMATED REGRESSION & SECURITY SUITE ===\n');
@@ -427,6 +438,113 @@ test('GCal Personal Chore Guard & Tutor Self-Name Protection prevent false match
     { tutorName: 'Võ Nguyễn Tuấn Kiệt' }
   );
   assert.equal(realLesson.matchedStudent?.id, 'stu_kiet');
+});
+
+test('Demand-driven query helpers: cutoffs, slot range filtering, merge preserving chunks, and stale request cancellation', () => {
+  const baseDate = new Date(2026, 11, 5); // 2026-12-05
+  assert.equal(formatLocalDateISO(baseDate), '2026-12-05');
+  assert.equal(getInitialClassesCutoffDateStr(6, baseDate), '2026-06-01');
+  assert.equal(getArchiveCutoffDateStr(3, baseDate), '2026-09-01');
+
+  const slots: any[] = [
+    { id: '1', tutorId: 't1', date: '2026-11-29', startTime: '08:00', endTime: '09:00', status: 'available', createdAt: 1, updatedAt: 1 },
+    { id: '2', tutorId: 't1', date: '2026-11-30', startTime: '08:00', endTime: '09:00', status: 'available', createdAt: 1, updatedAt: 1 },
+    { id: '3', tutorId: 't1', date: '2026-12-06', startTime: '08:00', endTime: '09:00', status: 'available', createdAt: 1, updatedAt: 1 },
+    { id: '4', tutorId: 't1', date: '2026-12-07', startTime: '08:00', endTime: '09:00', status: 'available', createdAt: 1, updatedAt: 1 },
+  ];
+  const weekSlots = filterSlotsByDateRange(slots, '2026-11-30', '2026-12-06');
+  assert.deepEqual(
+    weekSlots.map((s) => s.id),
+    ['2', '3']
+  );
+
+  const existing: ClassSession[] = [
+    {
+      id: 'c1',
+      studentId: 's1',
+      date: '2026-12-01',
+      topic: 'Grammar',
+      duration: 1,
+      isPaid: false,
+      createdAt: '',
+      homeworkQuiz: [{ id: 'q1', type: 'multiple-choice', questionText: 'Test?', options: ['A', 'B'], correctOptionIndex: 0 }],
+    },
+  ];
+  const incomingSummary: ClassSession[] = [
+    {
+      id: 'c1',
+      studentId: 's1',
+      date: '2026-12-01',
+      topic: 'Grammar Updated',
+      duration: 1,
+      isPaid: true,
+      createdAt: '',
+      homeworkQuiz: [{ id: 'chunked_quiz', type: 'multiple-choice', questionText: '', options: [], correctOptionIndex: 0 }],
+    },
+    {
+      id: 'c2',
+      studentId: 's1',
+      date: '2026-12-05',
+      topic: 'Speaking',
+      duration: 1,
+      isPaid: false,
+      createdAt: '',
+    },
+  ];
+  const merged = mergeAndSortClasses(existing, incomingSummary);
+  assert.deepEqual(
+    merged.map((m) => m.id),
+    ['c2', 'c1']
+  );
+  assert.equal(merged[1].topic, 'Grammar Updated');
+  assert.equal(merged[1].homeworkQuiz?.length, 1, 'Resolved quiz must survive incoming summary overwrite');
+
+  const guard = new RequestSequenceGuard();
+  const token1 = guard.next();
+  const token2 = guard.next();
+  assert.equal(guard.isCurrent(token1), false, 'Older request token must become stale');
+  assert.equal(guard.isCurrent(token2), true);
+  guard.invalidate();
+  assert.equal(guard.isCurrent(token2), false, 'Invalidate on close must cancel in-flight token');
+
+  assert.equal(isMissingIndexError({ code: 'failed-precondition', message: 'The query requires an index' }), true);
+  assert.equal(isMissingIndexError({ code: 'permission-denied', message: 'Denied' }), false);
+
+  // Lightweight summary stripping preserves KPI & Homework flags while removing heavy blobs
+  const heavyClass: ClassSession = {
+    id: 'heavy-1',
+    studentId: 'stu-1',
+    date: '2026-12-02',
+    topic: 'IELTS Writing Task 2',
+    duration: 1.5,
+    isPaid: false,
+    notes: 'Very long pedagogical notes'.repeat(50),
+    homeworkFile: { name: 'worksheet.pdf', type: 'application/pdf', size: 120000, data: 'data:application/pdf;base64,' + 'A'.repeat(20000) },
+    homeworkQuiz: [
+      { id: 'q1', type: 'essay', questionText: 'Write an essay...', correctOptionIndex: undefined },
+      { id: 'q2', type: 'multiple-choice', questionText: 'Pick one', options: ['A', 'B'], correctOptionIndex: 0 },
+    ],
+    studentQuizSubmission: {
+      answers: { q1: 'B'.repeat(20000) },
+      submittedAt: '2026-12-03T10:00:00Z',
+      score: '1/1',
+      isDraft: false,
+    },
+    teacherFeedback: { grade: '9/10', comment: 'Good', feedbackAt: '2026-12-03T12:00:00Z' },
+  };
+  const light = toLightweightClassSummary(heavyClass);
+  assert.equal(isClassSummaryStub(light), true);
+  assert.equal(isClassSummaryStub(heavyClass), false);
+  assert.equal(light.homeworkQuiz?.length, 1);
+  assert.equal(light.homeworkQuiz?.[0]?.type, 'essay', 'Essay flag must remain preserved for review status');
+  assert.equal(light.homeworkFile?.data, 'deferred');
+  assert.equal(light.studentQuizSubmission?.submittedAt, '2026-12-03T10:00:00Z');
+  assert.equal(JSON.stringify(light).length < 1000, true, 'Lightweight summary must drop multi-KB/MB payloads');
+
+  // Hydrated full record survives incoming summary snapshot updates
+  const mergedBack = mergeAndSortClasses([heavyClass], [light]);
+  assert.equal(mergedBack[0].homeworkQuiz?.length, 2, 'Hydrated full quiz must survive lightweight snapshot update');
+  assert.equal(isClassSummaryStub(mergedBack[0]), false);
 });
 
 console.log(`\nAll ${passed} test suites completed.`);

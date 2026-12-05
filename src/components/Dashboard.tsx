@@ -12,12 +12,14 @@ import GoogleCalendarSync from './GoogleCalendarSync';
 import NationalDayThemeBanner, { NationalDaySubStyle, SharpStar } from './dashboard/NationalDayThemeBanner';
 import ChristmasThemeBanner, { ChristmasSubStyle } from './dashboard/ChristmasThemeBanner';
 import { ThemeSettings } from '../types/theme';
+import type { ChartClassSummary } from '../services/tutorDetailService';
 import { Palette } from 'lucide-react';
 
 interface DashboardProps {
   students: Student[];
   groups?: StudentGroup[];
   classes: ClassSession[];
+  revenueHistoryClasses?: ChartClassSummary[];
   salarySlips?: SalarySlip[];
   setActiveTab?: (tab: string) => void;
   displayName?: string;
@@ -43,6 +45,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   students,
   groups = [],
   classes,
+  revenueHistoryClasses = [],
   salarySlips = [],
   setActiveTab,
   displayName,
@@ -92,10 +95,20 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   }, [setThemeSettings]);
 
-  // 1. Filter classes for selected month (Memoized)
+  const chartSourceClasses = useMemo(() => {
+    if (revenueHistoryClasses.length === 0) return classes;
+    const seen = new Set(classes.map((c) => c.id));
+    const merged: Array<ClassSession | ChartClassSummary> = [...classes];
+    for (const h of revenueHistoryClasses) {
+      if (!seen.has(h.id)) merged.push(h);
+    }
+    return merged;
+  }, [classes, revenueHistoryClasses]);
+
+  // 1. Filter classes for selected month (Memoized, using chartSourceClasses so older months selected in MonthPicker also stay exact)
   const monthClasses = useMemo(() => {
-    return classes.filter(c => c.date && c.date.startsWith(selectedMonth));
-  }, [classes, selectedMonth]);
+    return chartSourceClasses.filter(c => c.date && c.date.startsWith(selectedMonth));
+  }, [chartSourceClasses, selectedMonth]);
 
   // 2. Weekly classes count (Memoized)
   const classesThisWeek = useMemo(() => {
@@ -189,7 +202,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       let tuitionPaid = 0;
       let tuitionPending = 0;
 
-      classes.forEach(cls => {
+      chartSourceClasses.forEach(cls => {
         if (cls.date && cls.date.startsWith(monthKey)) {
           if (cls.isSupplementary) return;
           const student = students.find(s => s.id === cls.studentId);
@@ -234,7 +247,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
 
     return result;
-  }, [classes, salarySlips, selectedMonth, students]);
+  }, [chartSourceClasses, salarySlips, selectedMonth, students]);
 
   // 4. Salary calculations for selected month (Memoized)
   const selectedMonthNetSalary = useMemo(() => {

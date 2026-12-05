@@ -1,5 +1,8 @@
-import React, { useState, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
+import { auth } from '../firebase';
+import { fetchAndHydrateClassDetail } from '../services/tutorDetailService';
+import { isClassSummaryStub, RequestSequenceGuard } from '../utils/tutorQueryHelpers';
 import { Upload, Plus, Archive } from 'lucide-react';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
@@ -89,6 +92,16 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   const [, setEditFile] = useState<{ name: string; type: string; size: number; data: string } | null>(null);
   const [editFileError, setEditFileError] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [resolvedClassMap, setResolvedClassMap] = useState<Record<string, ClassSession>>({});
+  const [isLoadingSelectedClass, setIsLoadingSelectedClass] = useState(false);
+  const [selectedClassError, setSelectedClassError] = useState<string | null>(null);
+  const detailGuardRef = useRef(new RequestSequenceGuard());
+
+  useEffect(() => {
+    return () => {
+      detailGuardRef.current.invalidate();
+    };
+  }, []);
 
   const handleImportHomeworkFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -321,22 +334,50 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     [classes, selectedClassId]
   );
 
-  const handleSelectClass = useCallback((cls: ClassSession) => {
-    setSelectedClassId(cls.id);
-    setComment(cls.teacherFeedback?.comment || '');
-    setGrade(cls.teacherFeedback?.grade || '');
-    setEssayGrades((cls.studentQuizSubmission as any)?.essayGrades || {});
-    setIsEditing(false);
-    setShowDeleteConfirm(false);
-    setEditTopic('');
-    setEditFile(null);
-    setQuizSourceText('');
-    setQuizGenFile(null);
-    setEditFileError('');
+  const loadSelectedClassDetail = useCallback(async (cls: ClassSession) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    const seq = detailGuardRef.current.next();
+    setIsLoadingSelectedClass(true);
+    setSelectedClassError(null);
+    try {
+      const hydrated = await fetchAndHydrateClassDetail(uid, cls.id, cls);
+      if (!detailGuardRef.current.isCurrent(seq) || !hydrated) return;
+      setResolvedClassMap((prev) => ({ ...prev, [cls.id]: hydrated }));
+      setComment(hydrated.teacherFeedback?.comment || '');
+      setGrade(hydrated.teacherFeedback?.grade || '');
+      setEssayGrades((hydrated.studentQuizSubmission as any)?.essayGrades || {});
+    } catch (err) {
+      if (!detailGuardRef.current.isCurrent(seq)) return;
+      setSelectedClassError(err instanceof Error ? err.message : 'Không thể tải chi tiết bài tập.');
+    } finally {
+      if (detailGuardRef.current.isCurrent(seq)) {
+        setIsLoadingSelectedClass(false);
+      }
+    }
   }, []);
 
+  const handleSelectClass = useCallback(
+    (cls: ClassSession) => {
+      setSelectedClassId(cls.id);
+      setComment(cls.teacherFeedback?.comment || '');
+      setGrade(cls.teacherFeedback?.grade || '');
+      setEssayGrades((cls.studentQuizSubmission as any)?.essayGrades || {});
+      setIsEditing(false);
+      setShowDeleteConfirm(false);
+      setEditTopic('');
+      setEditFile(null);
+      setQuizSourceText('');
+      setQuizGenFile(null);
+      setEditFileError('');
+      void loadSelectedClassDetail(cls);
+    },
+    [loadSelectedClassDetail]
+  );
+
   const handleStartEdit = () => {
-    const cls = classes.find((c) => c.id === selectedClassId);
+    const baseCls = classes.find((c) => c.id === selectedClassId);
+    const cls = selectedClassId ? resolvedClassMap[selectedClassId] || baseCls : baseCls;
     if (!cls) return;
     setEditTopic(cls.topic);
     setEditFile(cls.homeworkFile || null);
@@ -574,7 +615,14 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     });
   }, [homeworkSessions, searchQuery, filterStatus, getStudentName, getSubmissionStatus]);
 
-  const selectedClass = useMemo(() => classes.find((c) => c.id === selectedClassId), [classes, selectedClassId]);
+  const selectedClass = useMemo(() => {
+    if (!selectedClassId) return undefined;
+    const base = classes.find((c) => c.id === selectedClassId);
+    const resolved = resolvedClassMap[selectedClassId];
+    if (!base) return resolved;
+    if (!resolved) return base;
+    return isClassSummaryStub(base) ? { ...base, ...resolved } : { ...resolved, ...base };
+  }, [classes, resolvedClassMap, selectedClassId]);
 
   const { totalHomeworks, pendingHomeworks, reviewedHomeworks, noSubmissionHomeworks } = useMemo(() => {
     let pending = 0;
@@ -746,7 +794,25 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
           />
         </div>
 
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 space-y-3">
+          {isLoadingSelectedClass && (
+            <div className="px-4 py-2.5 bg-sky-50 text-sky-700 text-xs font-semibold rounded-2xl border border-sky-200 flex items-center gap-2">
+              <div className="w-3.5 h-3.5 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
+              <span>Đang tải câu hỏi & dữ liệu chi tiết buổi học...</span>
+            </div>
+          )}
+          {selectedClassError && selectedClass && (
+            <div className="px-4 py-2.5 bg-rose-50 text-rose-700 text-xs font-semibold rounded-2xl border border-rose-200 flex items-center justify-between gap-2">
+              <span>{selectedClassError}</span>
+              <button
+                type="button"
+                onClick={() => void loadSelectedClassDetail(selectedClass)}
+                className="underline font-bold cursor-pointer bg-transparent border-none text-rose-700"
+              >
+                Thử lại
+              </button>
+            </div>
+          )}
           <HomeworkDetailPanel
             selectedClass={selectedClass}
             studentName={selectedClass ? getStudentName(selectedClass.studentId) : ''}

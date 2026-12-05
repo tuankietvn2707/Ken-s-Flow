@@ -6,6 +6,7 @@ import {
   where,
   deleteDoc,
   setDoc,
+  getCountFromServer,
   getDocs,
   getDocsFromServer,
 } from 'firebase/firestore';
@@ -20,6 +21,7 @@ import {
   getSlotBookingWindowBoundsMs,
 } from '../../utils/bookingScheduleUtils';
 import { TIME_SLOTS_COLLECTION, ensureBookingAuthReady } from './constants';
+import { filterSlotsByDateRange, isMissingIndexError } from '../../utils/tutorQueryHelpers';
 
 const tutorDateSlotLocks = new Map<string, Promise<any>>();
 
@@ -232,36 +234,149 @@ export async function deleteTimeSlot(slotId: string): Promise<void> {
   await deleteDoc(slotDocRef);
 }
 
+let knownMissingTimeSlotsDateIndex = false;
+
+export function isTimeSlotsDateIndexKnownMissing(): boolean {
+  return knownMissingTimeSlotsDateIndex;
+}
+
+export function markTimeSlotsDateIndexMissing(): void {
+  knownMissingTimeSlotsDateIndex = true;
+}
+
 /**
- * Tải trực tiếp danh sách ca học từ Firestore Server qua HTTP (bỏ qua cache IndexedDB của WebView/Zalo)
+ * Tải danh sách ca học từ Firestore Server qua HTTP (hỗ trợ giới hạn theo khoảng ngày).
  */
-export async function fetchTimeSlotsFromServer(tutorId: string): Promise<TimeSlot[]> {
+export async function fetchTimeSlotsFromServer(
+  tutorId: string,
+  startDateStr?: string,
+  endDateStr?: string
+): Promise<TimeSlot[]> {
   const cleanTutorId = tutorId?.trim();
   if (!cleanTutorId) return [];
 
   await ensureBookingAuthReady();
-  const q = query(
-    collection(db, TIME_SLOTS_COLLECTION),
-    where('tutorId', '==', cleanTutorId)
-  );
+  const slotsCol = collection(db, TIME_SLOTS_COLLECTION);
+  const ranged = Boolean(startDateStr && endDateStr) && !knownMissingTimeSlotsDateIndex;
+  const q = ranged
+    ? query(
+        slotsCol,
+        where('tutorId', '==', cleanTutorId),
+        where('date', '>=', startDateStr),
+        where('date', '<=', endDateStr)
+      )
+    : query(slotsCol, where('tutorId', '==', cleanTutorId));
 
-  try {
-    const snapshot = await getDocsFromServer(q).catch(() => getDocs(q));
+  const mapAndSort = (snapshot: Awaited<ReturnType<typeof getDocs>>, applyClientRange: boolean) => {
     const slots: TimeSlot[] = [];
     snapshot.forEach((docSnap) => {
       slots.push({ id: docSnap.id, ...(docSnap.data() as Omit<TimeSlot, 'id'>) });
     });
-
-    slots.sort((a, b) => {
+    const scoped =
+      applyClientRange && startDateStr && endDateStr
+        ? filterSlotsByDateRange(slots, startDateStr, endDateStr)
+        : slots;
+    scoped.sort((a, b) => {
       if (a.date !== b.date) return a.date.localeCompare(b.date);
       return a.startTime.localeCompare(b.startTime);
     });
+    return scoped;
+  };
 
-    return slots;
+  try {
+    const snapshot = await getDocsFromServer(q).catch(() => getDocs(q));
+    return mapAndSort(snapshot, Boolean(startDateStr && endDateStr) && knownMissingTimeSlotsDateIndex);
   } catch (err) {
+    if (Boolean(startDateStr && endDateStr) && isMissingIndexError(err)) {
+      knownMissingTimeSlotsDateIndex = true;
+      const fallbackQ = query(slotsCol, where('tutorId', '==', cleanTutorId));
+      const fallbackSnap = await getDocsFromServer(fallbackQ).catch(() => getDocs(fallbackQ));
+      return mapAndSort(fallbackSnap, true);
+    }
     console.warn('[BookingService] fetchTimeSlotsFromServer warning:', err);
     return [];
   }
+}
+
+export interface BookingSummaryCounts {
+  currentWeekCount: number;
+  nextWeekCount: number;
+  totalSlotsCount: number;
+  totalBookedCount: number;
+}
+
+/**
+ * Đếm số ca cho Tuần hiện tại, Tuần sau và Tổng số ca bằng getCountFromServer
+ * để giữ chính xác nút "Tuần này (Txx)" và "Tuần sau (Tyy)" khi xem tuần khác mà không cần tải toàn bộ slot.
+ */
+export async function fetchBookingSummaryCounts(
+  tutorId: string,
+  currentWeekStartStr: string,
+  currentWeekEndStr: string,
+  nextWeekStartStr: string,
+  nextWeekEndStr: string
+): Promise<BookingSummaryCounts> {
+  const cleanTutorId = tutorId?.trim();
+  if (!cleanTutorId) {
+    return { currentWeekCount: 0, nextWeekCount: 0, totalSlotsCount: 0, totalBookedCount: 0 };
+  }
+
+  await ensureBookingAuthReady();
+  const slotsCol = collection(db, TIME_SLOTS_COLLECTION);
+
+  if (!knownMissingTimeSlotsDateIndex) {
+    try {
+      const [curAgg, nxtAgg, totalAgg, bookedAgg] = await Promise.all([
+        getCountFromServer(
+          query(
+            slotsCol,
+            where('tutorId', '==', cleanTutorId),
+            where('date', '>=', currentWeekStartStr),
+            where('date', '<=', currentWeekEndStr)
+          )
+        ),
+        getCountFromServer(
+          query(
+            slotsCol,
+            where('tutorId', '==', cleanTutorId),
+            where('date', '>=', nextWeekStartStr),
+            where('date', '<=', nextWeekEndStr)
+          )
+        ),
+        getCountFromServer(query(slotsCol, where('tutorId', '==', cleanTutorId))),
+        getCountFromServer(
+          query(slotsCol, where('tutorId', '==', cleanTutorId), where('status', '==', 'booked'))
+        ),
+      ]);
+
+      return {
+        currentWeekCount: curAgg.data().count,
+        nextWeekCount: nxtAgg.data().count,
+        totalSlotsCount: totalAgg.data().count,
+        totalBookedCount: bookedAgg.data().count,
+      };
+    } catch (err) {
+      if (!isMissingIndexError(err)) throw err;
+      knownMissingTimeSlotsDateIndex = true;
+    }
+  }
+
+  const snap = await getDocs(query(slotsCol, where('tutorId', '==', cleanTutorId)));
+  let currentWeekCount = 0;
+  let nextWeekCount = 0;
+  let totalBookedCount = 0;
+  snap.forEach((docSnap) => {
+    const s = docSnap.data() as TimeSlot;
+    if (s.date >= currentWeekStartStr && s.date <= currentWeekEndStr) currentWeekCount++;
+    if (s.date >= nextWeekStartStr && s.date <= nextWeekEndStr) nextWeekCount++;
+    if (s.status === 'booked') totalBookedCount++;
+  });
+  return {
+    currentWeekCount,
+    nextWeekCount,
+    totalSlotsCount: snap.size,
+    totalBookedCount,
+  };
 }
 
 /**

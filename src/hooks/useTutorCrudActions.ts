@@ -1,6 +1,23 @@
 import React, { useCallback } from 'react';
 import { User } from 'firebase/auth';
-import { doc, setDoc, deleteDoc, writeBatch, deleteField } from 'firebase/firestore';
+import {
+  collection,
+  deleteDoc,
+  deleteField,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { isClassSummaryStub } from '../utils/tutorQueryHelpers';
+import {
+  clearTutorDetailMemoryCaches,
+  invalidateStudentDetailCache,
+  primeStudentDetailCache,
+} from '../services/tutorDetailService';
 import { toast } from 'sonner';
 import { db } from '../firebase';
 import { ensureLearningAccess } from '../utils/learningAccess';
@@ -105,6 +122,7 @@ export function useTutorCrudActions({
         batch.set(doc(db, `users/${user.uid}/financeHistory`, newHistoryRecord.id), newHistoryRecord);
         await batch.commit();
 
+        invalidateStudentDetailCache(user.uid, studentId);
         setClasses((prev) =>
           prev.map((c) =>
             targetClassIds.includes(c.id) ? { ...c, isPaid: true, paymentBatchId: batchId } : c
@@ -238,6 +256,7 @@ export function useTutorCrudActions({
       if (!user) return;
       try {
         await setDoc(doc(db, `users/${user.uid}/students`, student.id), deepClean(student));
+        primeStudentDetailCache(user.uid, student);
         void ensureLearningAccess(student).catch(() => undefined);
         setStudents((prev) => {
           const next = [...prev, student];
@@ -258,6 +277,7 @@ export function useTutorCrudActions({
       if (!user) return;
       try {
         await setDoc(doc(db, `users/${user.uid}/students`, student.id), deepClean(student));
+        primeStudentDetailCache(user.uid, student);
         void ensureLearningAccess(student).catch(() => undefined);
         setStudents((prev) => {
           const next = prev.map((s) => (s.id === student.id ? student : s));
@@ -421,7 +441,42 @@ export function useTutorCrudActions({
       if (!user) return;
       try {
         const prevCls = classes.find((c) => c.id === cls.id);
-        const cleanCls = deepClean(cls);
+        let mergedCls: ClassSession = cls;
+
+        // Safety guard: if caller passed a lightweight startup summary stub, restore full stored blobs
+        // from Firestore before persisting so deferred fields are never overwritten by summary stubs.
+        if (isClassSummaryStub(cls)) {
+          const snap = await getDoc(doc(db, `users/${user.uid}/classes`, cls.id)).catch(() => null);
+          if (snap && snap.exists()) {
+            const fullStored = { ...(snap.data() as ClassSession), id: snap.id };
+            mergedCls = { ...cls };
+            if (cls.homeworkQuiz?.[0]?.id === 'summary_quiz') {
+              mergedCls.homeworkQuiz = fullStored.homeworkQuiz;
+            }
+            if (cls.homeworkFile?.data === 'deferred') {
+              mergedCls.homeworkFile = fullStored.homeworkFile;
+            }
+            if ((cls.studentQuizSubmission as { __isSummary?: boolean } | null)?.__isSummary) {
+              mergedCls.studentQuizSubmission = fullStored.studentQuizSubmission;
+            }
+            if ((cls.studentSubmission as { __isSummary?: boolean } | null)?.__isSummary) {
+              mergedCls.studentSubmission = fullStored.studentSubmission;
+            }
+            if ((cls as ClassSession & { __detailsDeferred?: boolean }).__detailsDeferred) {
+              if (mergedCls.notes === undefined) mergedCls.notes = fullStored.notes;
+              if (mergedCls.strengths === undefined) mergedCls.strengths = fullStored.strengths;
+              if (mergedCls.weaknesses === undefined) mergedCls.weaknesses = fullStored.weaknesses;
+              if (mergedCls.mistakes === undefined) mergedCls.mistakes = fullStored.mistakes;
+              if (mergedCls.remedies === undefined) mergedCls.remedies = fullStored.remedies;
+              if (mergedCls.nextLessonPrep === undefined)
+                mergedCls.nextLessonPrep = fullStored.nextLessonPrep;
+              if (mergedCls.homework === undefined) mergedCls.homework = fullStored.homework;
+            }
+            delete (mergedCls as ClassSession & { __detailsDeferred?: boolean }).__detailsDeferred;
+          }
+        }
+
+        const cleanCls = deepClean(mergedCls);
 
         if (cleanCls.homeworkFile) {
           if (cleanCls.homeworkFile.data?.startsWith('data:')) {
@@ -448,8 +503,8 @@ export function useTutorCrudActions({
         await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
         const memoryCls = {
           ...cleanCls,
-          homeworkQuiz: cls.homeworkQuiz,
-          homeworkFile: cls.homeworkFile,
+          homeworkQuiz: mergedCls.homeworkQuiz,
+          homeworkFile: mergedCls.homeworkFile,
         };
         setClasses((prev) => {
           const next = prev.map((c) => (c.id === cls.id ? memoryCls : c));
@@ -521,10 +576,16 @@ export function useTutorCrudActions({
       showLoading();
       try {
         const batchId = Number(batchIdStr);
-        const classesToUndo = classes.filter((c) => c.paymentBatchId === batchId);
+        const batchSnap = await getDocs(
+          query(collection(db, `users/${user.uid}/classes`), where('paymentBatchId', '==', batchId))
+        ).catch(() => null);
+        const remoteIds = batchSnap ? batchSnap.docs.map((d) => d.id) : [];
+        const localIds = classes.filter((c) => c.paymentBatchId === batchId).map((c) => c.id);
+        const allIds = Array.from(new Set([...localIds, ...remoteIds]));
+
         const batch = writeBatch(db);
-        classesToUndo.forEach((c) => {
-          batch.update(doc(db, `users/${user.uid}/classes`, c.id), {
+        allIds.forEach((clsId) => {
+          batch.update(doc(db, `users/${user.uid}/classes`, clsId), {
             isPaid: false,
             paymentBatchId: deleteField(),
           });
@@ -532,6 +593,7 @@ export function useTutorCrudActions({
         batch.delete(doc(db, `users/${user.uid}/financeHistory`, batchIdStr));
         await batch.commit();
 
+        clearTutorDetailMemoryCaches();
         setClasses((prev) =>
           prev.map((c) =>
             c.paymentBatchId === batchId ? { ...c, isPaid: false, paymentBatchId: undefined } : c
@@ -556,13 +618,21 @@ export function useTutorCrudActions({
       if (!user) return;
       showLoading();
       try {
-        const studentClasses = classes.filter(
+        let studentPaidClasses = classes.filter(
           (c) => c.studentId === studentId && c.isPaid && c.paymentBatchId
         );
-        if (studentClasses.length === 0) return;
+        if (studentPaidClasses.length === 0) {
+          const allStudentSnap = await getDocs(
+            query(collection(db, `users/${user.uid}/classes`), where('studentId', '==', studentId))
+          );
+          studentPaidClasses = allStudentSnap.docs
+            .map((d) => ({ ...(d.data() as ClassSession), id: d.id }))
+            .filter((c) => c.isPaid && c.paymentBatchId);
+        }
+        if (studentPaidClasses.length === 0) return;
 
-        const latestBatchId = Math.max(...studentClasses.map((c) => c.paymentBatchId!));
-        const classesToUndo = studentClasses.filter((c) => c.paymentBatchId === latestBatchId);
+        const latestBatchId = Math.max(...studentPaidClasses.map((c) => c.paymentBatchId!));
+        const classesToUndo = studentPaidClasses.filter((c) => c.paymentBatchId === latestBatchId);
 
         const batch = writeBatch(db);
         classesToUndo.forEach((c) => {
@@ -574,6 +644,7 @@ export function useTutorCrudActions({
         batch.delete(doc(db, `users/${user.uid}/financeHistory`, latestBatchId.toString()));
         await batch.commit();
 
+        invalidateStudentDetailCache(user.uid, studentId);
         setClasses((prev) =>
           prev.map((c) =>
             c.paymentBatchId === latestBatchId

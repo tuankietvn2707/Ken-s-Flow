@@ -2,6 +2,7 @@ import React from 'react';
 import { User } from 'firebase/auth';
 import Dashboard from '../Dashboard';
 import { Student, StudentGroup, ClassSession, SalarySlip } from '../../types';
+import type { ChartClassSummary } from '../../services/tutorDetailService';
 import type { ThemeSettings } from '../ThemeSettingsModal';
 
 const StudentManagement = React.lazy(() => import('../StudentManagement'));
@@ -20,6 +21,7 @@ interface AppActiveTabContentProps {
   students: Student[];
   groups: StudentGroup[];
   classes: ClassSession[];
+  revenueHistoryClasses?: ChartClassSummary[];
   activeClasses: ClassSession[];
   archivedClasses: ClassSession[];
   salarySlips: SalarySlip[];
@@ -61,6 +63,7 @@ export function AppActiveTabContent({
   students,
   groups,
   classes,
+  revenueHistoryClasses = [],
   activeClasses,
   archivedClasses,
   salarySlips,
@@ -114,6 +117,7 @@ export function AppActiveTabContent({
             students={students}
             groups={groups}
             classes={classes}
+            revenueHistoryClasses={revenueHistoryClasses}
             salarySlips={salarySlips}
             setActiveTab={setActiveTab}
             displayName={displayName}

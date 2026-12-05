@@ -1,8 +1,19 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Archive, Calendar, Edit2, Trash2, X } from 'lucide-react';
+import { QueryDocumentSnapshot } from 'firebase/firestore';
 import { ClassSession, Student, formatVND } from '../../types';
+import { auth } from '../../firebase';
+import {
+  fetchArchivedClassesCount,
+  fetchArchivedClassesPage,
+} from '../../services/tutorDetailService';
+import {
+  getArchiveCutoffDateStr,
+  mergeAndSortClasses,
+  RequestSequenceGuard,
+} from '../../utils/tutorQueryHelpers';
 
 interface ClassArchiveModalProps {
   isOpen: boolean;
@@ -15,6 +26,8 @@ interface ClassArchiveModalProps {
   onDeleteClass: (id: string) => void;
 }
 
+const ARCHIVE_PAGE_SIZE = 15;
+
 export const ClassArchiveModal: React.FC<ClassArchiveModalProps> = ({
   isOpen,
   onClose,
@@ -25,12 +38,111 @@ export const ClassArchiveModal: React.FC<ClassArchiveModalProps> = ({
   onEditClass,
   onDeleteClass,
 }) => {
+  const requestGuardRef = useRef(new RequestSequenceGuard());
+  const [archiveCount, setArchiveCount] = useState<number>(archivedClasses.length);
+  const [pagedArchive, setPagedArchive] = useState<ClassSession[]>([]);
+  const [archiveCursor, setArchiveCursor] = useState<QueryDocumentSnapshot | null>(null);
+  const [hasMoreArchive, setHasMoreArchive] = useState(false);
+  const [isLoadingArchive, setIsLoadingArchive] = useState(false);
+  const [isLoadingMoreArchive, setIsLoadingMoreArchive] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      requestGuardRef.current.invalidate();
+      return;
+    }
+    const uid = auth.currentUser?.uid;
+    if (!uid) {
+      setArchiveCount(archivedClasses.length);
+      return;
+    }
+    const seq = requestGuardRef.current.next();
+    fetchArchivedClassesCount(uid, getArchiveCutoffDateStr(3))
+      .then((count) => {
+        if (requestGuardRef.current.isCurrent(seq)) {
+          setArchiveCount(Math.max(count, archivedClasses.length));
+        }
+      })
+      .catch(() => {
+        if (requestGuardRef.current.isCurrent(seq)) {
+          setArchiveCount(archivedClasses.length);
+        }
+      });
+
+    return () => {
+      requestGuardRef.current.invalidate();
+    };
+  }, [isOpen, archivedClasses.length]);
+
+  const loadFirstArchivePage = useCallback(async () => {
+    setIsArchiveLoaded(true);
+    const uid = auth.currentUser?.uid;
+    if (!uid) {
+      setPagedArchive(archivedClasses);
+      setHasMoreArchive(false);
+      return;
+    }
+
+    const seq = requestGuardRef.current.next();
+    setIsLoadingArchive(true);
+    setArchiveError(null);
+    try {
+      const page = await fetchArchivedClassesPage(uid, getArchiveCutoffDateStr(3), ARCHIVE_PAGE_SIZE, null);
+      if (!requestGuardRef.current.isCurrent(seq)) return;
+      setPagedArchive(page.items.length > 0 ? page.items : archivedClasses);
+      setArchiveCursor(page.cursor);
+      setHasMoreArchive(page.hasMore);
+    } catch (err) {
+      if (!requestGuardRef.current.isCurrent(seq)) return;
+      setArchiveError(err instanceof Error ? err.message : 'Không thể tải danh sách lưu trữ.');
+    } finally {
+      if (requestGuardRef.current.isCurrent(seq)) {
+        setIsLoadingArchive(false);
+      }
+    }
+  }, [archivedClasses, setIsArchiveLoaded]);
+
+  const loadMoreArchive = useCallback(async () => {
+    const uid = auth.currentUser?.uid;
+    if (!uid || !archiveCursor || isLoadingMoreArchive) return;
+    const seq = requestGuardRef.current.next();
+    setIsLoadingMoreArchive(true);
+    setArchiveError(null);
+    try {
+      const page = await fetchArchivedClassesPage(
+        uid,
+        getArchiveCutoffDateStr(3),
+        ARCHIVE_PAGE_SIZE,
+        archiveCursor
+      );
+      if (!requestGuardRef.current.isCurrent(seq)) return;
+      setPagedArchive((prev) => mergeAndSortClasses(prev, page.items));
+      setArchiveCursor(page.cursor);
+      setHasMoreArchive(page.hasMore);
+    } catch (err) {
+      if (!requestGuardRef.current.isCurrent(seq)) return;
+      setArchiveError(err instanceof Error ? err.message : 'Không thể tải thêm lưu trữ.');
+    } finally {
+      if (requestGuardRef.current.isCurrent(seq)) {
+        setIsLoadingMoreArchive(false);
+      }
+    }
+  }, [archiveCursor, isLoadingMoreArchive]);
+
   if (typeof document === 'undefined') return null;
 
   const handleClose = () => {
+    requestGuardRef.current.invalidate();
     onClose();
     setIsArchiveLoaded(false);
+    setPagedArchive([]);
+    setArchiveCursor(null);
+    setHasMoreArchive(false);
+    setArchiveError(null);
   };
+
+  const displayedArchive = pagedArchive.length > 0 ? pagedArchive : archivedClasses;
 
   return createPortal(
     <AnimatePresence>
@@ -76,29 +188,45 @@ export const ClassArchiveModal: React.FC<ClassArchiveModalProps> = ({
                 <div className="flex flex-col items-center justify-center h-full py-12">
                   <Archive className="w-16 h-16 text-slate-300 mb-4" />
                   <p className="text-slate-500 mb-6 font-medium text-center max-w-sm">
-                    Bạn đang có <strong className="text-indigo-600">{archivedClasses.length}</strong>{' '}
+                    Bạn đang có <strong className="text-indigo-600">{archiveCount}</strong>{' '}
                     lớp & dịch vụ đã được đưa vào lưu trữ (hơn 3 tháng).
                     <br />
                     <br />
                     Lưu trữ giúp giảm thiểu độ lag. Các số liệu tổng vẫn được tính đầy đủ.
                   </p>
                   <button
-                    onClick={() => setIsArchiveLoaded(true)}
+                    onClick={() => void loadFirstArchivePage()}
                     className="flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-200 transition-all active:scale-95 cursor-pointer border-none"
                   >
                     Tải danh sách lưu trữ
                   </button>
                 </div>
+              ) : isLoadingArchive && displayedArchive.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-slate-500 gap-2">
+                  <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                  <p className="text-sm font-semibold">Đang tải danh sách lưu trữ...</p>
+                </div>
+              ) : archiveError && displayedArchive.length === 0 ? (
+                <div className="text-center py-10 space-y-3">
+                  <p className="text-rose-600 font-semibold text-sm">{archiveError}</p>
+                  <button
+                    onClick={() => void loadFirstArchivePage()}
+                    className="px-4 py-2 bg-rose-600 text-white rounded-xl text-xs font-bold cursor-pointer border-none"
+                  >
+                    Thử lại
+                  </button>
+                </div>
               ) : (
                 <div className="space-y-3">
-                  {archivedClasses.length === 0 ? (
+                  {displayedArchive.length === 0 ? (
                     <div className="text-center py-10 text-slate-500">
                       Không có lớp nào trong lưu trữ.
                     </div>
                   ) : (
-                    [...archivedClasses]
-                      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-                      .map((cls) => {
+                    <>
+                      {[...displayedArchive]
+                        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                        .map((cls) => {
                         const student = students.find((s) => s.id === cls.studentId);
                         return (
                           <div
@@ -165,7 +293,20 @@ export const ClassArchiveModal: React.FC<ClassArchiveModalProps> = ({
                             </div>
                           </div>
                         );
-                      })
+                      })}
+                      {hasMoreArchive && (
+                        <div className="pt-2 flex justify-center">
+                          <button
+                            type="button"
+                            disabled={isLoadingMoreArchive}
+                            onClick={() => void loadMoreArchive()}
+                            className="px-5 py-2.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold cursor-pointer"
+                          >
+                            {isLoadingMoreArchive ? 'Đang tải thêm...' : 'Xem thêm buổi lưu trữ'}
+                          </button>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               )}

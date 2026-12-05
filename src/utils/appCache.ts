@@ -1,6 +1,7 @@
 export const FAST_CACHE_KEYS = {
   students: (uid: string) => `tf_cache_${uid}_students`,
   classes: (uid: string) => `tf_cache_${uid}_classes`,
+  chartClasses: (uid: string) => `tf_cache_${uid}_chart_classes`,
   groups: (uid: string) => `tf_cache_${uid}_groups`,
   transactions: (uid: string) => `tf_cache_${uid}_transactions`,
   financeHistory: (uid: string) => `tf_cache_${uid}_history`,

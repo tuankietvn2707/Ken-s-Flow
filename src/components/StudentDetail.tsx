@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, QueryDocumentSnapshot, updateDoc } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { QRCodeSVG } from 'qrcode.react';
 import { Student, ClassSession } from '../types';
@@ -11,6 +11,15 @@ import { auth, db } from '../firebase';
 import { CurriculumTracker } from './curriculum/CurriculumTracker';
 import { StudentDetailHeroCard, StudentDetailTabKey } from './student-detail/StudentDetailHeroCard';
 import { StudentDetailTabs } from './student-detail/StudentDetailTabs';
+import {
+  fetchStudentClassesCounts,
+  fetchStudentDetailDoc,
+  fetchStudentPaidHistoryPage,
+  fetchStudentUnpaidClasses,
+  invalidateStudentDetailCache,
+  primeStudentDetailCache,
+} from '../services/tutorDetailService';
+import { mergeAndSortClasses, RequestSequenceGuard } from '../utils/tutorQueryHelpers';
 
 interface Props {
   student: Student;
@@ -26,6 +35,8 @@ interface Props {
     unpaidSessions: number
   ) => void;
 }
+
+const HISTORY_PAGE_SIZE = 10;
 
 export default function StudentDetail({
   student,
@@ -46,8 +57,149 @@ export default function StudentDetail({
   const [teacherNotes, setTeacherNotes] = useState(student.notes || '');
   const [isSavingNotes, setIsSavingNotes] = useState(false);
 
+  // Demand-driven per-student detail & paginated history states
+  const requestGuardRef = useRef(new RequestSequenceGuard());
+  const [isLoadingProfileDetail, setIsLoadingProfileDetail] = useState(false);
+  const [profileDetailError, setProfileDetailError] = useState<string | null>(null);
+  const [remoteUnpaidClasses, setRemoteUnpaidClasses] = useState<ClassSession[] | null>(null);
+  const [paidHistory, setPaidHistory] = useState<ClassSession[]>([]);
+  const [paidTotalCount, setPaidTotalCount] = useState<number>(0);
+  const [paidCursor, setPaidCursor] = useState<QueryDocumentSnapshot | null>(null);
+  const [hasMoreHistory, setHasMoreHistory] = useState(false);
+  const [fallbackRemainingPaid, setFallbackRemainingPaid] = useState<ClassSession[] | null>(null);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [isLoadingMoreHistory, setIsLoadingMoreHistory] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const loadStudentOnOpen = useCallback(
+    async (targetStudent: Student) => {
+      const uid = auth.currentUser?.uid;
+      const seq = requestGuardRef.current.next();
+      setCurrentStudent(targetStudent);
+      setTeacherNotes(targetStudent.notes || '');
+      setExpandedMonths({});
+      setSessionSearch('');
+      setRemoteUnpaidClasses(null);
+      setPaidHistory([]);
+      setPaidCursor(null);
+      setHasMoreHistory(false);
+      setFallbackRemainingPaid(null);
+      setProfileDetailError(null);
+      setHistoryError(null);
+
+      if (!uid) return;
+
+      setIsLoadingProfileDetail(true);
+      setIsLoadingHistory(true);
+      try {
+        const [freshStudent, unpaidList, counts, firstPaidPage] = await Promise.all([
+          fetchStudentDetailDoc(uid, targetStudent.id),
+          fetchStudentUnpaidClasses(uid, targetStudent.id),
+          fetchStudentClassesCounts(uid, targetStudent.id),
+          fetchStudentPaidHistoryPage(uid, targetStudent.id, HISTORY_PAGE_SIZE, null),
+        ]);
+
+        // Discard late response if user closed modal or switched to another student
+        if (!requestGuardRef.current.isCurrent(seq)) return;
+
+        if (freshStudent) {
+          setCurrentStudent(freshStudent);
+          setTeacherNotes(freshStudent.notes || '');
+        }
+        setRemoteUnpaidClasses(unpaidList);
+        setPaidTotalCount(counts.paidCount);
+        setPaidHistory(firstPaidPage.items);
+        setPaidCursor(firstPaidPage.cursor);
+        setHasMoreHistory(firstPaidPage.hasMore);
+        if (firstPaidPage.fallbackAllItems) {
+          setFallbackRemainingPaid(firstPaidPage.fallbackAllItems.slice(HISTORY_PAGE_SIZE));
+        }
+      } catch (err) {
+        if (!requestGuardRef.current.isCurrent(seq)) return;
+        const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu học viên.';
+        setProfileDetailError(msg);
+        setHistoryError(msg);
+      } finally {
+        if (requestGuardRef.current.isCurrent(seq)) {
+          setIsLoadingProfileDetail(false);
+          setIsLoadingHistory(false);
+        }
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    void loadStudentOnOpen(student);
+    return () => {
+      // Cancel/ignore any in-flight detail loads when modal closes or student changes
+      requestGuardRef.current.invalidate();
+    };
+  }, [student.id, loadStudentOnOpen]);
+
+  const handleLoadMoreHistory = useCallback(async () => {
+    const uid = auth.currentUser?.uid;
+    if (!uid || isLoadingMoreHistory || !hasMoreHistory) return;
+
+    const activeStudentId = currentStudent.id;
+
+    if (fallbackRemainingPaid) {
+      const nextChunk = fallbackRemainingPaid.slice(0, HISTORY_PAGE_SIZE);
+      const rest = fallbackRemainingPaid.slice(HISTORY_PAGE_SIZE);
+      setPaidHistory((prev) => mergeAndSortClasses(prev, nextChunk));
+      setFallbackRemainingPaid(rest);
+      setHasMoreHistory(rest.length > 0);
+      return;
+    }
+
+    if (!paidCursor) {
+      setHasMoreHistory(false);
+      return;
+    }
+
+    setIsLoadingMoreHistory(true);
+    setHistoryError(null);
+    const guardToken = requestGuardRef.current.next();
+    try {
+      const nextPage = await fetchStudentPaidHistoryPage(
+        uid,
+        activeStudentId,
+        HISTORY_PAGE_SIZE,
+        paidCursor
+      );
+      if (!requestGuardRef.current.isCurrent(guardToken)) return;
+      setPaidHistory((prev) => mergeAndSortClasses(prev, nextPage.items));
+      setPaidCursor(nextPage.cursor);
+      setHasMoreHistory(nextPage.hasMore);
+    } catch (err) {
+      if (!requestGuardRef.current.isCurrent(guardToken)) return;
+      setHistoryError(err instanceof Error ? err.message : 'Không thể tải thêm lịch sử.');
+    } finally {
+      if (requestGuardRef.current.isCurrent(guardToken)) {
+        setIsLoadingMoreHistory(false);
+      }
+    }
+  }, [currentStudent.id, fallbackRemainingPaid, hasMoreHistory, isLoadingMoreHistory, paidCursor]);
+
+  // If user searches inside history while older pages remain unloaded, load remaining pages automatically
+  // so search results always reflect the student's full history scope.
+  useEffect(() => {
+    if (
+      activeTab === 'history' &&
+      sessionSearch.trim().length > 0 &&
+      hasMoreHistory &&
+      !isLoadingMoreHistory &&
+      !isLoadingHistory
+    ) {
+      void handleLoadMoreHistory();
+    }
+  }, [activeTab, sessionSearch, hasMoreHistory, isLoadingMoreHistory, isLoadingHistory, handleLoadMoreHistory]);
+
   const handleUpdateStudentInternal = (updated: Student) => {
     setCurrentStudent(updated);
+    if (auth.currentUser?.uid) {
+      primeStudentDetailCache(auth.currentUser.uid, updated);
+    }
     if (onUpdateStudent) onUpdateStudent(updated);
   };
 
@@ -106,8 +258,34 @@ export default function StudentDetail({
       ? `${currentStudent.lastName} ${currentStudent.firstName}`
       : currentStudent.name || 'Học viên';
 
-  const unpaidClasses = classes.filter((c) => c.studentId === currentStudent.id && !c.isPaid);
-  const paidClasses = classes.filter((c) => c.studentId === currentStudent.id && c.isPaid);
+  const unpaidClasses =
+    remoteUnpaidClasses !== null
+      ? remoteUnpaidClasses
+      : classes.filter((c) => c.studentId === currentStudent.id && !c.isPaid);
+  const fallbackRecentPaid = classes.filter((c) => c.studentId === currentStudent.id && c.isPaid);
+  const paidClasses = paidHistory.length > 0 ? paidHistory : isLoadingHistory ? [] : fallbackRecentPaid;
+  const effectivePaidTotalCount = Math.max(paidTotalCount, paidClasses.length);
+
+  const handleMarkClassesAsPaidWrapped = markClassesAsPaid
+    ? (
+        studentId: string,
+        classIds: string[],
+        studentName: string,
+        amount: number,
+        unpaidSessions: number
+      ) => {
+        markClassesAsPaid(studentId, classIds, studentName, amount, unpaidSessions);
+        if (auth.currentUser?.uid) {
+          invalidateStudentDetailCache(auth.currentUser.uid, studentId);
+        }
+        const paidNow = unpaidClasses
+          .filter((c) => classIds.includes(c.id))
+          .map((c) => ({ ...c, isPaid: true }));
+        setRemoteUnpaidClasses((prev) => (prev ? prev.filter((c) => !classIds.includes(c.id)) : prev));
+        setPaidHistory((prev) => mergeAndSortClasses(paidNow, prev));
+        setPaidTotalCount((prev) => prev + paidNow.length);
+      }
+    : undefined;
 
   const totalUnpaidDuration = unpaidClasses.reduce(
     (sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1),
@@ -148,7 +326,7 @@ export default function StudentDetail({
             onEdit(currentStudent);
           }}
           unpaidClasses={unpaidClasses}
-          paidClassesCount={paidClasses.length}
+          paidClassesCount={effectivePaidTotalCount}
           totalUnpaidAmount={totalUnpaidAmount}
           curriculumsCount={curriculums.length}
           totalUnits={totalUnits}
@@ -159,6 +337,24 @@ export default function StudentDetail({
         />
 
         <div>
+          {isLoadingProfileDetail && (
+            <div className="mb-3 flex items-center gap-2 text-xs text-sky-600 font-semibold px-1">
+              <div className="w-3.5 h-3.5 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
+              <span>Đang cập nhật hồ sơ & số liệu mới nhất...</span>
+            </div>
+          )}
+          {profileDetailError && (
+            <div className="mb-3 flex items-center justify-between gap-2 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2 text-xs text-rose-700">
+              <span>{profileDetailError}</span>
+              <button
+                type="button"
+                onClick={() => void loadStudentOnOpen(currentStudent)}
+                className="font-bold underline cursor-pointer shrink-0"
+              >
+                Thử lại
+              </button>
+            </div>
+          )}
           {activeTab === 'curriculum' ? (
             <div className="space-y-6">
               <CurriculumTracker student={currentStudent} onUpdateStudent={handleUpdateStudentInternal} />
@@ -171,9 +367,16 @@ export default function StudentDetail({
               studentAge={studentAge}
               unpaidClasses={unpaidClasses}
               paidClasses={paidClasses}
+              paidTotalCount={effectivePaidTotalCount}
+              hasMoreHistory={hasMoreHistory}
+              isLoadingHistory={isLoadingHistory}
+              isLoadingMoreHistory={isLoadingMoreHistory}
+              historyError={historyError}
+              onLoadMoreHistory={handleLoadMoreHistory}
+              onRetryHistory={() => void loadStudentOnOpen(currentStudent)}
               totalUnpaidDuration={totalUnpaidDuration}
               totalUnpaidAmount={totalUnpaidAmount}
-              markClassesAsPaid={markClassesAsPaid}
+              markClassesAsPaid={handleMarkClassesAsPaidWrapped}
               sessionSearch={sessionSearch}
               setSessionSearch={setSessionSearch}
               expandedMonths={expandedMonths}

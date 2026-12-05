@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Student,
   StudentGroup,
@@ -8,11 +8,13 @@ import {
   compareClassesDescending,
 } from '../types';
 import { db, auth } from '../firebase';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getCountFromServer, getDocs, query, where } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { triggerSuccessToast } from '../components/ui/WaterDropletToast';
 import { downloadBase64File } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
+import { fetchAndHydrateClassDetail } from '../services/tutorDetailService';
+import { RequestSequenceGuard } from '../utils/tutorQueryHelpers';
 import {
   ClassFormData,
   formatThousandSeparator,
@@ -85,6 +87,32 @@ export const useClassTrackerController = ({
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
   const [fileError, setFileError] = useState('');
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isLoadingClassDetail, setIsLoadingClassDetail] = useState(false);
+  const [classDetailError, setClassDetailError] = useState<string | null>(null);
+  const detailGuardRef = useRef(new RequestSequenceGuard());
+  const [serverTotals, setServerTotals] = useState<{ total?: number; paid?: number }>({});
+
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    let cancelled = false;
+    const classesCol = collection(db, `users/${uid}/classes`);
+    Promise.all([
+      getCountFromServer(query(classesCol)),
+      getCountFromServer(query(classesCol, where('isPaid', '==', true))),
+    ])
+      .then(([allAgg, paidAgg]) => {
+        if (cancelled) return;
+        setServerTotals({
+          total: allAgg.data().count,
+          paid: paidAgg.data().count,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [classes.length]);
 
   const selectedStudentForForm = students.find((s) => s.id === formData.studentId);
   const isClientForForm = selectedStudentForForm?.role === 'client';
@@ -163,10 +191,13 @@ export const useClassTrackerController = ({
   };
 
   const closeForm = () => {
+    detailGuardRef.current.invalidate();
     setIsFormOpen(false);
     setTimeout(() => {
       setEditingId(null);
       setFormError('');
+      setClassDetailError(null);
+      setIsLoadingClassDetail(false);
       setFormData({ ...DEFAULT_FORM_DATA, date: new Date().toISOString().split('T')[0] });
       setHomeworkFile(null);
       setHasHomeworkFile(false);
@@ -375,6 +406,37 @@ export const useClassTrackerController = ({
     }
   };
 
+  const hydrateClassOnEdit = useCallback(async (cls: ClassSession) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    const seq = detailGuardRef.current.next();
+    setIsLoadingClassDetail(true);
+    setClassDetailError(null);
+    try {
+      const hydrated = await fetchAndHydrateClassDetail(uid, cls.id, cls);
+      if (!detailGuardRef.current.isCurrent(seq) || !hydrated) return;
+      setHomeworkFile(hydrated.homeworkFile || null);
+      setQuizQuestions(hydrated.homeworkQuiz || []);
+      setHasHomeworkFile(!!hydrated.homeworkFile);
+      setHasHomeworkQuiz(Boolean(hydrated.homeworkQuiz && hydrated.homeworkQuiz.length > 0));
+      setFormData((prev) => ({
+        ...prev,
+        strengths: hydrated.strengths || prev.strengths,
+        weaknesses: hydrated.weaknesses || prev.weaknesses,
+        mistakes: hydrated.mistakes || prev.mistakes,
+        remedies: hydrated.remedies || prev.remedies,
+        nextLessonPrep: hydrated.nextLessonPrep || prev.nextLessonPrep,
+      }));
+    } catch (err) {
+      if (!detailGuardRef.current.isCurrent(seq)) return;
+      setClassDetailError(err instanceof Error ? err.message : 'Không thể tải chi tiết buổi học.');
+    } finally {
+      if (detailGuardRef.current.isCurrent(seq)) {
+        setIsLoadingClassDetail(false);
+      }
+    }
+  }, []);
+
   const editClass = (cls: ClassSession) => {
     soundEffects.playOpen();
     const effectiveStudentId = cls.groupId ? `group_${cls.groupId}` : cls.studentId;
@@ -398,6 +460,7 @@ export const useClassTrackerController = ({
     setHasHomeworkQuiz(Boolean(cls.homeworkQuiz && cls.homeworkQuiz.length > 0));
     setEditingId(cls.id);
     setIsFormOpen(true);
+    void hydrateClassOnEdit(cls);
   };
 
   const confirmDelete = async () => {
@@ -514,8 +577,11 @@ export const useClassTrackerController = ({
     return combined.filter((c) => !c.isSupplementary);
   }, [allClasses, classes, archivedClasses]);
 
-  const totalClassesRecorded = kpiSourceClasses.length;
-  const totalPaidClasses = kpiSourceClasses.filter((c) => c.isPaid).length;
+  const totalClassesRecorded = Math.max(kpiSourceClasses.length, serverTotals.total ?? 0);
+  const totalPaidClasses = Math.max(
+    kpiSourceClasses.filter((c) => c.isPaid).length,
+    serverTotals.paid ?? 0
+  );
   const totalUnpaidClasses = kpiSourceClasses.filter((c) => !c.isPaid).length;
 
   const totalCollectedRevenue = useMemo(() => {
@@ -560,6 +626,9 @@ export const useClassTrackerController = ({
     fileError,
     setFileError,
     isDownloading,
+    isLoadingClassDetail,
+    classDetailError,
+    hydrateClassOnEdit,
     isClientForForm,
     getStudentName,
     getStudentRole,

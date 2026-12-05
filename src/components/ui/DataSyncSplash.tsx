@@ -40,9 +40,8 @@ export const DataSyncSplash: React.FC<DataSyncSplashProps> = ({
       const target = targetProgressRef.current;
 
       if (current < target) {
-        // Apple-style damped velocity: glides smoothly, taking ~1.4s minimum for a full 0->100 sweep
         const distance = target - current;
-        const baseSpeed = target >= 100 ? Math.max(0.065, distance * 0.0042) : Math.max(0.025, distance * 0.0028);
+        const baseSpeed = target >= 100 ? Math.max(0.28, distance * 0.016) : Math.max(0.04, distance * 0.004);
         const next = Math.min(target, current + baseSpeed * dt);
         currentProgressRef.current = next;
         setSmoothProgress(Math.round(next));

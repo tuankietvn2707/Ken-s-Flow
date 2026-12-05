@@ -1,27 +1,34 @@
 import type React from 'react';
-import { collection, doc, getDocs, getDocsFromCache, getDocFromCache, setDoc, writeBatch } from 'firebase/firestore';
-import { toast } from 'sonner';
+import {
+  collection,
+  doc,
+  getDocsFromCache,
+  getDocFromCache,
+  query,
+  setDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
 import { db } from '../firebase';
-import { resolveChunkedQuizzes } from '../lib/utils';
 import {
   Student,
   StudentGroup,
   ClassSession,
+  SalarySlip,
   Transaction,
   Goal,
   FinanceHistoryRecord,
-  SalarySlip,
 } from '../types';
 import { FAST_CACHE_KEYS, writeFastCache } from './appCache';
 import { safeGetDoc, safeGetDocs } from './classFirestoreHelpers';
+import {
+  getInitialClassesCutoffDateStr,
+  mergeAndSortClasses,
+  toLightweightClassSummary,
+} from './tutorQueryHelpers';
 
 export const sanitizeClassesForCache = (classesList: ClassSession[]): ClassSession[] =>
-  classesList.map((c) => {
-    if (c.homeworkFile?.data && c.homeworkFile.data.length > 50000) {
-      return { ...c, homeworkFile: { ...c.homeworkFile, data: '' } };
-    }
-    return c;
-  });
+  classesList.map((c) => toLightweightClassSummary(c));
 
 export interface AppDataCallbacks {
   setStudents: React.Dispatch<React.SetStateAction<Student[]>>;
@@ -39,23 +46,22 @@ export interface AppDataCallbacks {
 
 export const hydrateFromFirestoreCache = async (uid: string, cb: AppDataCallbacks) => {
   try {
+    const cutoffDateStr = getInitialClassesCutoffDateStr(1);
+    const classesCol = collection(db, `users/${uid}/classes`);
+
     const [
       cachedStudents,
-      cachedClasses,
+      cachedRecentClasses,
+      cachedUnpaidClasses,
       cachedGroups,
-      cachedTx,
-      cachedHistory,
-      cachedGoals,
       cachedSalary,
       cachedSettings,
       cachedProfile,
     ] = await Promise.all([
       getDocsFromCache(collection(db, `users/${uid}/students`)).catch(() => null),
-      getDocsFromCache(collection(db, `users/${uid}/classes`)).catch(() => null),
+      getDocsFromCache(query(classesCol, where('date', '>=', cutoffDateStr))).catch(() => null),
+      getDocsFromCache(query(classesCol, where('isPaid', '==', false))).catch(() => null),
       getDocsFromCache(collection(db, `users/${uid}/groups`)).catch(() => null),
-      getDocsFromCache(collection(db, `users/${uid}/transactions`)).catch(() => null),
-      getDocsFromCache(collection(db, `users/${uid}/financeHistory`)).catch(() => null),
-      getDocsFromCache(collection(db, `users/${uid}/goals`)).catch(() => null),
       getDocsFromCache(collection(db, `users/${uid}/salarySlips`)).catch(() => null),
       getDocFromCache(doc(db, `users/${uid}/settings/finance`)).catch(() => null),
       getDocFromCache(doc(db, `users/${uid}/profile/info`)).catch(() => null),
@@ -69,23 +75,38 @@ export const hydrateFromFirestoreCache = async (uid: string, cb: AppDataCallback
       } catch {}
     }
 
+    const recentClasses = cachedRecentClasses
+      ? cachedRecentClasses.docs.map((d) =>
+          toLightweightClassSummary({ ...(d.data() as ClassSession), id: d.id })
+        )
+      : [];
+    const unpaidClasses = cachedUnpaidClasses
+      ? cachedUnpaidClasses.docs.map((d) =>
+          toLightweightClassSummary({ ...(d.data() as ClassSession), id: d.id })
+        )
+      : [];
+    const mergedCachedClasses = mergeAndSortClasses(recentClasses, unpaidClasses);
+
     if (
-      cachedStudents &&
-      cachedClasses &&
-      (!cachedStudents.empty || !cachedClasses.empty || (cachedTx && !cachedTx.empty))
+      (cachedStudents && !cachedStudents.empty) ||
+      mergedCachedClasses.length > 0
     ) {
       if (cachedProfile && cachedProfile.exists()) {
         cb.setDisplayName(cachedProfile.data().displayName || '');
         cb.setShowOnboarding(false);
       }
-      cb.setStudents(cachedStudents.docs.map((d) => d.data() as Student));
-      cb.setClasses(cachedClasses.docs.map((d) => d.data() as ClassSession));
-      if (cachedGroups) cb.setGroups(cachedGroups.docs.map((d) => d.data() as StudentGroup));
-      if (cachedTx) cb.setTransactions(cachedTx.docs.map((d) => d.data() as Transaction));
-      if (cachedHistory)
-        cb.setFinanceHistory(cachedHistory.docs.map((d) => d.data() as FinanceHistoryRecord));
-      if (cachedGoals) cb.setGoals(cachedGoals.docs.map((d) => d.data() as Goal));
-      if (cachedSalary) cb.setSalarySlips(cachedSalary.docs.map((d) => d.data() as SalarySlip));
+      if (cachedStudents) {
+        cb.setStudents(cachedStudents.docs.map((d) => ({ ...(d.data() as Student), id: d.id })));
+      }
+      if (mergedCachedClasses.length > 0) {
+        cb.setClasses(mergedCachedClasses);
+      }
+      if (cachedGroups) {
+        cb.setGroups(cachedGroups.docs.map((d) => ({ ...(d.data() as StudentGroup), id: d.id })));
+      }
+      if (cachedSalary) {
+        cb.setSalarySlips(cachedSalary.docs.map((d) => d.data() as SalarySlip));
+      }
       if (cachedSettings && cachedSettings.exists()) {
         cb.setInitialBalance(cachedSettings.data().initialBalance || { cash: 0, banking: 0 });
       }
@@ -103,23 +124,10 @@ export const fetchRemoteTutorData = async (
 ) => {
   cb.setSyncProgress(60);
 
-  const [
-    studentsSnap,
-    classesSnap,
-    groupsSnap,
-    transactionsSnap,
-    historySnap,
-    goalsSnap,
-    salarySlipsSnap,
-    settingsSnap,
-    profileSnap,
-  ] = await Promise.all([
-    safeGetDocs(collection(db, `users/${uid}/students`)),
-    safeGetDocs(collection(db, `users/${uid}/classes`)),
-    safeGetDocs(collection(db, `users/${uid}/groups`)),
-    safeGetDocs(collection(db, `users/${uid}/transactions`)),
-    safeGetDocs(collection(db, `users/${uid}/financeHistory`)),
-    safeGetDocs(collection(db, `users/${uid}/goals`)),
+  // Only fetch non-realtime summary metadata at startup.
+  // Students, groups, and recent/unpaid classes are streamed once via scoped onSnapshot listeners.
+  // Transactions, financeHistory, and goals are deferred until History / Export is opened.
+  const [salarySlipsSnap, settingsSnap, profileSnap] = await Promise.all([
     safeGetDocs(collection(db, `users/${uid}/salarySlips`)),
     safeGetDoc(doc(db, `users/${uid}/settings/finance`)),
     safeGetDoc(doc(db, `users/${uid}/profile/info`)),
@@ -127,24 +135,12 @@ export const fetchRemoteTutorData = async (
 
   cb.setSyncProgress(86);
 
-  const studentsData = studentsSnap.docs.map((d: any) => d.data() as Student);
-  let classesData = classesSnap.docs.map((d: any) => d.data() as ClassSession);
-  const groupsData = groupsSnap.docs.map((d: any) => {
-    const g = d.data() as StudentGroup;
-    return {
-      ...g,
-      studentIds: Array.from(new Set((g.studentIds || []).filter(Boolean))),
-    };
-  });
+  const salarySlipsData = salarySlipsSnap.docs.map((d: any) => d.data() as SalarySlip);
+  const settingsData = settingsSnap.exists()
+    ? settingsSnap.data()
+    : { initialBalance: { cash: 0, banking: 0 } };
 
-  const hasExistingData =
-    studentsData.length > 0 ||
-    classesData.length > 0 ||
-    groupsData.length > 0 ||
-    !transactionsSnap.empty ||
-    !historySnap.empty ||
-    !goalsSnap.empty ||
-    !salarySlipsSnap.empty;
+  const hasExistingData = !salarySlipsSnap.empty || settingsSnap.exists();
   const isLocallyOnboarded = localStorage.getItem(`tutorflow_onboarded_${uid}`) === 'true';
   const hasExistingName = Boolean(displayName || userDisplayName);
 
@@ -172,88 +168,6 @@ export const fetchRemoteTutorData = async (
     cb.setShowOnboarding(true);
   }
 
-  classesData = await resolveChunkedQuizzes(classesData, uid, db, getDocs, collection);
-
-  // Auto-healing duplicate group classes
-  const seenGroupSessionKeys = new Set<string>();
-  const duplicateClassIds: string[] = [];
-  const sanitizedClassesData: ClassSession[] = [];
-
-  for (const cls of classesData) {
-    if (cls.groupSessionId && cls.studentId && !cls.isPaid) {
-      const sessionKey = `${cls.groupSessionId}_${cls.studentId}`;
-      if (seenGroupSessionKeys.has(sessionKey)) {
-        duplicateClassIds.push(cls.id);
-        continue;
-      }
-      seenGroupSessionKeys.add(sessionKey);
-    }
-    sanitizedClassesData.push(cls);
-  }
-
-  if (duplicateClassIds.length > 0) {
-    classesData = sanitizedClassesData;
-    try {
-      const cleanupBatch = writeBatch(db);
-      duplicateClassIds.forEach((dupId) => {
-        cleanupBatch.delete(doc(db, `users/${uid}/classes`, dupId));
-      });
-      cleanupBatch
-        .commit()
-        .then(() => {
-          toast.info(
-            `Đã tự động dọn dẹp ${duplicateClassIds.length} buổi học nhóm bị ghi nhận trùng, số tiền học phí đã được chuẩn hóa!`
-          );
-        })
-        .catch((err) => console.error('Error auto-cleaning duplicate classes:', err));
-    } catch {}
-  }
-
-  const transactionsData = transactionsSnap.docs.map((d: any) => d.data() as Transaction);
-  const historyData = historySnap.docs.map((d: any) => d.data() as FinanceHistoryRecord);
-  const goalsData = goalsSnap.docs.map((d: any) => d.data() as Goal);
-  const salarySlipsData = salarySlipsSnap.docs.map((d: any) => d.data() as SalarySlip);
-  const settingsData = settingsSnap.exists()
-    ? settingsSnap.data()
-    : { initialBalance: { cash: 0, banking: 0 } };
-
-  if (studentsData.length > 0 || !studentsSnap._isFallbackError) {
-    cb.setStudents(studentsData);
-    if (studentsData.length > 0) writeFastCache(FAST_CACHE_KEYS.students(uid), studentsData);
-  }
-
-  if (classesData.length > 0 || !classesSnap._isFallbackError) {
-    cb.setClasses(classesData);
-    if (classesData.length > 0) {
-      writeFastCache(FAST_CACHE_KEYS.classes(uid), sanitizeClassesForCache(classesData));
-    }
-  }
-
-  if (groupsData.length > 0 || !groupsSnap._isFallbackError) {
-    cb.setGroups(groupsData);
-    try {
-      localStorage.setItem('tutorflow_groups', JSON.stringify(groupsData));
-    } catch {}
-    if (groupsData.length > 0) writeFastCache(FAST_CACHE_KEYS.groups(uid), groupsData);
-  }
-
-  if (transactionsData.length > 0 || !transactionsSnap._isFallbackError) {
-    cb.setTransactions(transactionsData);
-    if (transactionsData.length > 0)
-      writeFastCache(FAST_CACHE_KEYS.transactions(uid), transactionsData);
-  }
-
-  if (historyData.length > 0 || !historySnap._isFallbackError) {
-    cb.setFinanceHistory(historyData);
-    if (historyData.length > 0)
-      writeFastCache(FAST_CACHE_KEYS.financeHistory(uid), historyData);
-  }
-
-  if (goalsData.length > 0 || !goalsSnap._isFallbackError) {
-    cb.setGoals(goalsData);
-    if (goalsData.length > 0) writeFastCache(FAST_CACHE_KEYS.goals(uid), goalsData);
-  }
-
   if (salarySlipsData.length > 0 || !salarySlipsSnap._isFallbackError) {
     cb.setSalarySlips(salarySlipsData);
     if (salarySlipsData.length > 0)
@@ -272,16 +186,32 @@ export const fetchRemoteTutorData = async (
     writeFastCache(FAST_CACHE_KEYS.profile(uid), profileSnap.data());
   }
 
-  await migrateLocalDataToFirestore(uid, {
-    studentsEmpty: studentsData.length === 0,
-    classesEmpty: classesData.length === 0,
-    groupsEmpty: groupsData.length === 0,
-    historyEmpty: historyData.length === 0,
-    salarySlipsEmpty: salarySlipsData.length === 0,
-    transactionsEmpty: transactionsData.length === 0,
-    goalsEmpty: goalsData.length === 0,
-    settingsSnap,
-  }, cb);
+  const hasLegacyKeys = [
+    'tutorflow_students',
+    'tutorflow_classes',
+    'tutorflow_groups',
+    'tutorflow_transactions',
+    'pf_transactions',
+    'tutorflow_goals',
+    'pf_goals',
+  ].some((k) => Boolean(localStorage.getItem(k)));
+
+  if (hasLegacyKeys) {
+    await migrateLocalDataToFirestore(
+      uid,
+      {
+        studentsEmpty: false,
+        classesEmpty: false,
+        groupsEmpty: false,
+        historyEmpty: false,
+        salarySlipsEmpty: salarySlipsData.length === 0,
+        transactionsEmpty: false,
+        goalsEmpty: false,
+        settingsSnap,
+      },
+      cb
+    );
+  }
 };
 
 const migrateLocalDataToFirestore = async (

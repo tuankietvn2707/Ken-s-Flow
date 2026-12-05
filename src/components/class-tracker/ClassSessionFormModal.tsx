@@ -40,6 +40,9 @@ interface ClassSessionFormModalProps {
   handleFileChange: (file: File) => void;
   handleDownloadFile: () => void;
   isDownloading: boolean;
+  isLoadingClassDetail?: boolean;
+  classDetailError?: string | null;
+  onRetryClassDetail?: () => void;
   uploadProgress: number | null;
 }
 
@@ -64,6 +67,9 @@ export const ClassSessionFormModal: React.FC<ClassSessionFormModalProps> = ({
   handleFileChange,
   handleDownloadFile,
   isDownloading,
+  isLoadingClassDetail = false,
+  classDetailError = null,
+  onRetryClassDetail,
   uploadProgress,
 }) => {
   const selectPresetTime = (t: string) => {
@@ -126,6 +132,26 @@ export const ClassSessionFormModal: React.FC<ClassSessionFormModalProps> = ({
             </div>
 
             <div className="flex-1">
+              {isLoadingClassDetail && (
+                <div className="mb-4 px-4 py-2.5 bg-sky-50 text-sky-700 text-xs font-semibold rounded-2xl border border-sky-200 flex items-center gap-2">
+                  <div className="w-3.5 h-3.5 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
+                  <span>Đang tải chi tiết buổi học & bài tập...</span>
+                </div>
+              )}
+              {classDetailError && (
+                <div className="mb-4 px-4 py-2.5 bg-rose-50 text-rose-700 text-xs font-semibold rounded-2xl border border-rose-200 flex items-center justify-between gap-2">
+                  <span>{classDetailError}</span>
+                  {onRetryClassDetail && (
+                    <button
+                      type="button"
+                      onClick={onRetryClassDetail}
+                      className="underline font-bold cursor-pointer bg-transparent border-none text-rose-700"
+                    >
+                      Thử lại
+                    </button>
+                  )}
+                </div>
+              )}
               {formError && (
                 <div className="mb-6 p-4 bg-rose-50/80 text-rose-700 text-sm rounded-2xl border border-rose-200/60 shadow-sm animate-pulse-once">
                   <div className="flex items-center gap-2">

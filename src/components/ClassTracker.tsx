@@ -157,6 +157,12 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({
         handleFileChange={c.handleFileChange}
         handleDownloadFile={c.handleDownloadFile}
         isDownloading={c.isDownloading}
+        isLoadingClassDetail={c.isLoadingClassDetail}
+        classDetailError={c.classDetailError}
+        onRetryClassDetail={() => {
+          const target = classes.find((item) => item.id === c.editingId);
+          if (target) void c.hydrateClassOnEdit(target);
+        }}
         uploadProgress={c.uploadProgress}
       />
 

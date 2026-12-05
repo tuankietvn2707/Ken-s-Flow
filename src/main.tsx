@@ -4,7 +4,7 @@ import './index.css';
 import ErrorBoundary from './components/ErrorBoundary';
 
 import App from './App.tsx';
-import StudentPortal from './components/StudentPortal';
+const StudentPortal = lazy(() => import('./components/StudentPortal'));
 const PrivacyPolicy = lazy(() => import('./components/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./components/TermsOfService'));
 

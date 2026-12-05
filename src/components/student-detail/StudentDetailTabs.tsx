@@ -19,6 +19,13 @@ interface StudentDetailTabsProps {
   studentAge: number | null;
   unpaidClasses: ClassSession[];
   paidClasses: ClassSession[];
+  paidTotalCount?: number;
+  hasMoreHistory?: boolean;
+  isLoadingHistory?: boolean;
+  isLoadingMoreHistory?: boolean;
+  historyError?: string | null;
+  onLoadMoreHistory?: () => void;
+  onRetryHistory?: () => void;
   totalUnpaidDuration: number;
   totalUnpaidAmount: number;
   markClassesAsPaid?: (
@@ -50,6 +57,13 @@ export const StudentDetailTabs: React.FC<StudentDetailTabsProps> = ({
   studentAge,
   unpaidClasses,
   paidClasses,
+  paidTotalCount,
+  hasMoreHistory = false,
+  isLoadingHistory = false,
+  isLoadingMoreHistory = false,
+  historyError = null,
+  onLoadMoreHistory,
+  onRetryHistory,
   totalUnpaidDuration,
   totalUnpaidAmount,
   markClassesAsPaid,
@@ -171,11 +185,11 @@ export const StudentDetailTabs: React.FC<StudentDetailTabsProps> = ({
             </p>
           </div>
           <span className="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-full border border-slate-200">
-            {paidClasses.length} buổi đã học
+            {paidTotalCount ?? paidClasses.length} buổi đã học
           </span>
         </div>
 
-        {paidClasses.length > 3 && (
+        {(paidClasses.length > 3 || (paidTotalCount ?? 0) > 3 || sessionSearch.trim().length > 0) && (
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -188,7 +202,22 @@ export const StudentDetailTabs: React.FC<StudentDetailTabsProps> = ({
           </div>
         )}
 
-        {paidClasses.length === 0 ? (
+        {isLoadingHistory && paidClasses.length === 0 ? (
+          <div className="text-center py-14 bg-slate-50/80 rounded-3xl border border-slate-200 space-y-2">
+            <div className="w-8 h-8 border-4 border-sky-500 border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-slate-600 font-bold text-sm">Đang tải lịch sử buổi học...</p>
+          </div>
+        ) : historyError && paidClasses.length === 0 ? (
+          <div className="text-center py-12 bg-rose-50/70 rounded-3xl border border-rose-200 space-y-3">
+            <p className="text-rose-700 font-bold text-sm">Không thể tải lịch sử buổi học</p>
+            <p className="text-xs text-rose-500">{historyError}</p>
+            {onRetryHistory && (
+              <Button variant="secondary" onClick={onRetryHistory} className="text-xs px-4 py-2 rounded-xl cursor-pointer">
+                Thử lại
+              </Button>
+            )}
+          </div>
+        ) : paidClasses.length === 0 ? (
           <div className="text-center py-14 bg-slate-50/80 rounded-3xl border border-slate-200 border-dashed space-y-2">
             <Calendar className="w-10 h-10 text-slate-300 mx-auto" />
             <p className="text-slate-600 font-bold text-sm">Chưa có lịch sử các buổi học đã đóng phí.</p>
@@ -232,6 +261,23 @@ export const StudentDetailTabs: React.FC<StudentDetailTabsProps> = ({
                 )}
               </div>
             ))}
+
+            {(hasMoreHistory || isLoadingMoreHistory) && onLoadMoreHistory && (
+              <div className="pt-2 flex flex-col items-center gap-2">
+                <p className="text-xs text-slate-400">
+                  Đang hiển thị {paidClasses.length} / {paidTotalCount ?? paidClasses.length} buổi đã thanh toán
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={isLoadingMoreHistory}
+                  onClick={onLoadMoreHistory}
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold border border-slate-200 bg-white hover:bg-slate-50 text-sky-700 cursor-pointer"
+                >
+                  {isLoadingMoreHistory ? 'Đang tải thêm...' : 'Xem thêm buổi học cũ'}
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>

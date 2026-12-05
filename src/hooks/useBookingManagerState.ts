@@ -10,7 +10,10 @@ import {
 } from '../types/booking';
 import {
   subscribeTimeSlotsByTutor,
+  subscribeTimeSlotsByDateRange,
   subscribeBookingSystemConfig,
+  fetchBookingSummaryCounts,
+  type BookingSummaryCounts,
   updateBookingSystemConfig,
   createTimeSlot,
   batchCreateDirectSlots,
@@ -217,25 +220,58 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
     setSelectedWeekDate(d);
   };
 
+  const subscriptionRange = useMemo(() => {
+    if (!filterByViewingWeek) return null;
+    const isCurrentOrNext =
+      (viewingWeek.year === currentWeek.year && viewingWeek.weekNumber === currentWeek.weekNumber) ||
+      (viewingWeek.year === nextWeek.year && viewingWeek.weekNumber === nextWeek.weekNumber);
+    if (isCurrentOrNext) {
+      return {
+        startDateStr: currentWeek.startDateStr,
+        endDateStr: nextWeek.endDateStr,
+      };
+    }
+    return {
+      startDateStr: viewingWeek.startDateStr,
+      endDateStr: viewingWeek.endDateStr,
+    };
+  }, [filterByViewingWeek, viewingWeek, currentWeek, nextWeek]);
+
   useEffect(() => {
     if (!tutorId) {
       setIsLoading(false);
       return;
     }
+    let cancelled = false;
     setIsLoading(true);
-    const unsubscribe = subscribeTimeSlotsByTutor(
-      tutorId,
-      (incomingSlots) => {
-        setSlots(incomingSlots);
-        setIsLoading(false);
-      },
-      (err) => {
-        setErrorMsg('Không thể tải danh sách lịch học: ' + err.message);
-        setIsLoading(false);
-      }
-    );
-    return () => unsubscribe();
-  }, [tutorId]);
+    setErrorMsg(null);
+
+    const onSlotsData = (incomingSlots: TimeSlot[]) => {
+      if (cancelled) return;
+      setSlots(incomingSlots);
+      setIsLoading(false);
+    };
+    const onSlotsError = (err: Error) => {
+      if (cancelled) return;
+      setErrorMsg('Không thể tải danh sách lịch học: ' + err.message);
+      setIsLoading(false);
+    };
+
+    const unsubscribe = subscriptionRange
+      ? subscribeTimeSlotsByDateRange(
+          tutorId,
+          subscriptionRange.startDateStr,
+          subscriptionRange.endDateStr,
+          onSlotsData,
+          onSlotsError
+        )
+      : subscribeTimeSlotsByTutor(tutorId, onSlotsData, onSlotsError);
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [tutorId, subscriptionRange]);
 
   useEffect(() => {
     if (successMsg) {
@@ -250,6 +286,39 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
       return () => clearTimeout(t);
     }
   }, [errorMsg]);
+
+  const [summaryCounts, setSummaryCounts] = useState<BookingSummaryCounts>({
+    currentWeekCount: 0,
+    nextWeekCount: 0,
+    totalSlotsCount: 0,
+    totalBookedCount: 0,
+  });
+
+  useEffect(() => {
+    if (!tutorId) return;
+    let cancelled = false;
+    fetchBookingSummaryCounts(
+      tutorId,
+      currentWeek.startDateStr,
+      currentWeek.endDateStr,
+      nextWeek.startDateStr,
+      nextWeek.endDateStr
+    )
+      .then((counts) => {
+        if (!cancelled) setSummaryCounts(counts);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    tutorId,
+    currentWeek.startDateStr,
+    currentWeek.endDateStr,
+    nextWeek.startDateStr,
+    nextWeek.endDateStr,
+    slots.length,
+  ]);
 
   const viewingWeekSlots = useMemo(
     () => slots.filter((s) => isDateInWeek(s.date, viewingWeek)),
@@ -267,6 +336,28 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
     () => slots.filter((s) => s.status === 'booked').length,
     [slots]
   );
+
+  const isRangeCoveringCurrentWeek =
+    !subscriptionRange ||
+    (subscriptionRange.startDateStr <= currentWeek.startDateStr &&
+      subscriptionRange.endDateStr >= currentWeek.endDateStr);
+  const isRangeCoveringNextWeek =
+    !subscriptionRange ||
+    (subscriptionRange.startDateStr <= nextWeek.startDateStr &&
+      subscriptionRange.endDateStr >= nextWeek.endDateStr);
+
+  const currentWeekSlotsCount = isRangeCoveringCurrentWeek
+    ? currentWeekSlots.length
+    : summaryCounts.currentWeekCount;
+  const nextWeekSlotsCount = isRangeCoveringNextWeek
+    ? nextWeekSlots.length
+    : summaryCounts.nextWeekCount;
+  const totalSlotsAllWeeksCount = !filterByViewingWeek
+    ? slots.length
+    : Math.max(slots.length, summaryCounts.totalSlotsCount);
+  const effectiveTotalBookedAllWeeks = !filterByViewingWeek
+    ? totalBookedAllWeeks
+    : Math.max(totalBookedAllWeeks, summaryCounts.totalBookedCount);
 
   const hasAutoSwitchedToWeekWithSlotsRef = useRef(false);
   useEffect(() => {
@@ -803,7 +894,10 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
     viewingWeekSlots,
     currentWeekSlots,
     nextWeekSlots,
-    totalBookedAllWeeks,
+    currentWeekSlotsCount,
+    nextWeekSlotsCount,
+    totalSlotsAllWeeksCount,
+    totalBookedAllWeeks: effectiveTotalBookedAllWeeks,
     stats,
     filteredSlots,
     groupedSlotsByDate,

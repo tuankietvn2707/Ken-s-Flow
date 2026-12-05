@@ -14,8 +14,9 @@ import { soundEffects } from '../utils/soundEffects';
 import { christmasMusic } from '../utils/christmasMusic';
 import {
   subscribeBookingSystemConfig,
-  subscribeTimeSlotsByTutor,
+  subscribeTimeSlotsByDateRange,
 } from '../services/bookingService';
+import { getWeekInfoFromDate, getNextWeekInfo } from '../utils/bookingScheduleUtils';
 import { BookingSystemConfig, DEFAULT_BOOKING_SYSTEM_CONFIG, TimeSlot } from '../types/booking';
 import { syncStudentPortalPwaState } from '../utils/studentPortalPwa';
 import { ThemeSettings } from '../components/ThemeSettingsModal';
@@ -162,12 +163,24 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
 
   useEffect(() => {
     if (!tutorId) return;
-    const unsubCfg = subscribeBookingSystemConfig(tutorId, (cfg) => setBookingConfig(cfg));
-    const unsubSlots = subscribeTimeSlotsByTutor(tutorId, (slots) => {
-      setTutorSlots(slots);
-      setSyncSteps((prev) => (prev.booking ? prev : { ...prev, booking: true }));
+    let cancelled = false;
+    const activeWeek = getWeekInfoFromDate(new Date());
+    const followingWeek = getNextWeekInfo(activeWeek);
+    const unsubCfg = subscribeBookingSystemConfig(tutorId, (cfg) => {
+      if (!cancelled) setBookingConfig(cfg);
     });
+    const unsubSlots = subscribeTimeSlotsByDateRange(
+      tutorId,
+      activeWeek.startDateStr,
+      followingWeek.endDateStr,
+      (slots) => {
+        if (cancelled) return;
+        setTutorSlots(slots);
+        setSyncSteps((prev) => (prev.booking ? prev : { ...prev, booking: true }));
+      }
+    );
     return () => {
+      cancelled = true;
       unsubCfg();
       unsubSlots();
     };

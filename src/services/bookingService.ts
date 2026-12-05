@@ -32,12 +32,17 @@ export {
   batchCreateTimeSlots,
   deleteTimeSlot,
   fetchTimeSlotsFromServer,
+  fetchBookingSummaryCounts,
+  type BookingSummaryCounts,
   batchCreateDirectSlots,
   cleanupPastClosedSlots,
   cleanupWeekSlots,
 } from './booking/slotManagement';
 
-export { subscribeTimeSlotsByTutor } from './booking/slotSubscriptionHub';
+export {
+  subscribeTimeSlotsByTutor,
+  subscribeTimeSlotsByDateRange,
+} from './booking/slotSubscriptionHub';
 
 export {
   fetchBookingConfigFromServer,

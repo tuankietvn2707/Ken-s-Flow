@@ -7,13 +7,18 @@ import { getLearningLaunchUrl } from '../utils/learningAccess';
 
 import { DataSyncSplash } from './ui/DataSyncSplash';
 import { WaterDropletToastContainer } from './ui/WaterDropletToast';
-import ClientPortal from './ClientPortal';
-import { ThemeSettingsModal } from './ThemeSettingsModal';
 import { SharpStar } from './dashboard/NationalDayThemeBanner';
-import Fireworks from './dashboard/Fireworks';
-import Snowfall from './dashboard/Snowfall';
-import ChristmasAtmosphere from './dashboard/ChristmasAtmosphere';
-import ChristmasMusicFloatingWidget from './dashboard/ChristmasMusicFloatingWidget';
+
+const ClientPortal = React.lazy(() => import('./ClientPortal'));
+const ThemeSettingsModal = React.lazy(() =>
+  import('./ThemeSettingsModal').then((m) => ({ default: m.ThemeSettingsModal }))
+);
+const Fireworks = React.lazy(() => import('./dashboard/Fireworks'));
+const Snowfall = React.lazy(() => import('./dashboard/Snowfall'));
+const ChristmasAtmosphere = React.lazy(() => import('./dashboard/ChristmasAtmosphere'));
+const ChristmasMusicFloatingWidget = React.lazy(
+  () => import('./dashboard/ChristmasMusicFloatingWidget')
+);
 
 import { DashboardTab } from './student-portal/DashboardTab';
 import { ProfileTab } from './student-portal/ProfileTab';
@@ -75,7 +80,11 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
   }
 
   if (s.student.role === 'client') {
-    return <ClientPortal tutorId={tutorId} studentId={studentId} initialSynced={true} />;
+    return (
+      <React.Suspense fallback={<div className="min-h-screen bg-[#FBFBFD]" />}>
+        <ClientPortal tutorId={tutorId} studentId={studentId} initialSynced={true} />
+      </React.Suspense>
+    );
   }
 
   return (
@@ -98,12 +107,16 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               <SharpStar className="w-[120vw] h-[120vw] sm:w-[80vw] sm:h-[80vw] max-w-[1000px] max-h-[1000px] text-[#ffff00] fill-[#ffff00] opacity-25" />
             </div>
           </div>
-          {s.themeSettings.enableFireworks !== false && <Fireworks zIndex={1} />}
+          {s.themeSettings.enableFireworks !== false && (
+            <React.Suspense fallback={null}>
+              <Fireworks zIndex={1} />
+            </React.Suspense>
+          )}
         </>
       )}
 
       {s.isChristmasActive && (
-        <>
+        <React.Suspense fallback={null}>
           <ChristmasAtmosphere subStyle={s.themeSettings.christmasSubStyle || 'forest-pine'} />
           {s.themeSettings.enableSnowfall !== false && <Snowfall zIndex={40} density={24} />}
           {s.themeSettings.enableChristmasMusic !== false && (
@@ -113,7 +126,7 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
               onOpenSettings={() => s.setIsThemeSettingsOpen(true)}
             />
           )}
-        </>
+        </React.Suspense>
       )}
 
       <StudentPortalHeader
@@ -458,23 +471,27 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
         </p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.34.4</span>
+          <span>Version v1.34.5</span>
         </div>
       </footer>
 
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.34.4" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.34.5" />
 
-      <ThemeSettingsModal
-        isOpen={s.isThemeSettingsOpen}
-        onClose={() => s.setIsThemeSettingsOpen(false)}
-        themeSettings={s.themeSettings}
-        setThemeSettings={s.setThemeSettings}
-        studentName={s.student?.name}
-        onNavigateToProfile={() => {
-          s.setActivePortalTab('profile');
-          s.setIsThemeSettingsOpen(false);
-        }}
-      />
+      {s.isThemeSettingsOpen && (
+        <React.Suspense fallback={null}>
+          <ThemeSettingsModal
+            isOpen={s.isThemeSettingsOpen}
+            onClose={() => s.setIsThemeSettingsOpen(false)}
+            themeSettings={s.themeSettings}
+            setThemeSettings={s.setThemeSettings}
+            studentName={s.student?.name}
+            onNavigateToProfile={() => {
+              s.setActivePortalTab('profile');
+              s.setIsThemeSettingsOpen(false);
+            }}
+          />
+        </React.Suspense>
+      )}
     </div>
   );
 }

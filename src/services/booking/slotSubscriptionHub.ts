@@ -8,7 +8,12 @@ import {
 import { db } from '../../firebase';
 import { TimeSlot } from '../../types/booking';
 import { TIME_SLOTS_COLLECTION, ensureBookingAuthReady } from './constants';
-import { fetchTimeSlotsFromServer } from './slotManagement';
+import {
+  fetchTimeSlotsFromServer,
+  isTimeSlotsDateIndexKnownMissing,
+  markTimeSlotsDateIndexMissing,
+} from './slotManagement';
+import { filterSlotsByDateRange, isMissingIndexError } from '../../utils/tutorQueryHelpers';
 
 interface SlotHubState {
   slots: TimeSlot[] | null;
@@ -140,6 +145,166 @@ export function subscribeTimeSlotsByTutor(
         currentHub.unsubFirestore = null;
       }
       slotHubs.delete(cleanTutorId);
+    }
+  };
+}
+
+/**
+ * Lắng nghe danh sách slot của giáo viên theo đúng khoảng ngày [startDateStr, endDateStr]
+ * (tránh tải toàn bộ lịch sử slot các tuần/tháng trước). Tự động fallback nếu thiếu index Firestore.
+ */
+export function subscribeTimeSlotsByDateRange(
+  tutorId: string,
+  startDateStr: string,
+  endDateStr: string,
+  onData: (slots: TimeSlot[]) => void,
+  onError?: (error: Error) => void
+): Unsubscribe {
+  const cleanTutorId = tutorId?.trim();
+  if (!cleanTutorId || !startDateStr || !endDateStr) {
+    onData([]);
+    return () => {};
+  }
+
+  const hubKey = `${cleanTutorId}__${startDateStr}__${endDateStr}`;
+  const cacheStorageKey = `tutorflow_cache_slots_${cleanTutorId}_${startDateStr}_${endDateStr}`;
+
+  let hub = slotHubs.get(hubKey);
+  if (!hub) {
+    hub = {
+      slots: null,
+      lastFetchTime: 0,
+      subscribers: new Set(),
+      unsubFirestore: null,
+      inFlightFetch: null,
+    };
+    slotHubs.set(hubKey, hub);
+  }
+
+  if (hub.slots) {
+    onData(hub.slots);
+  } else {
+    try {
+      const cached = localStorage.getItem(cacheStorageKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as TimeSlot[];
+        if (Array.isArray(parsed)) {
+          hub.slots = parsed;
+          onData(parsed);
+        }
+      }
+    } catch {}
+  }
+
+  hub.subscribers.add(onData);
+
+  const now = Date.now();
+  if (!hub.slots || now - hub.lastFetchTime > 60000) {
+    if (!hub.inFlightFetch) {
+      hub.inFlightFetch = fetchTimeSlotsFromServer(cleanTutorId, startDateStr, endDateStr)
+        .then((serverSlots) => {
+          const activeHub = slotHubs.get(hubKey);
+          if (activeHub) {
+            activeHub.slots = serverSlots;
+            activeHub.lastFetchTime = Date.now();
+            try {
+              localStorage.setItem(cacheStorageKey, JSON.stringify(serverSlots));
+            } catch {}
+            activeHub.subscribers.forEach((cb) => cb(serverSlots));
+          }
+          return serverSlots;
+        })
+        .catch((err) => {
+          console.warn('[BookingService] Ranged server fallback warning:', err);
+          return [];
+        })
+        .finally(() => {
+          const activeHub = slotHubs.get(hubKey);
+          if (activeHub) activeHub.inFlightFetch = null;
+        });
+    }
+  }
+
+  const attachSnapshot = (useClientFilterFallback: boolean) => {
+    const activeHub = slotHubs.get(hubKey);
+    if (!activeHub || activeHub.subscribers.size === 0 || activeHub.unsubFirestore) return;
+
+    const slotsCol = collection(db, TIME_SLOTS_COLLECTION);
+    const q = useClientFilterFallback
+      ? query(slotsCol, where('tutorId', '==', cleanTutorId))
+      : query(
+          slotsCol,
+          where('tutorId', '==', cleanTutorId),
+          where('date', '>=', startDateStr),
+          where('date', '<=', endDateStr)
+        );
+
+    activeHub.unsubFirestore = onSnapshot(
+      q,
+      (snapshot) => {
+        const rawSlots: TimeSlot[] = [];
+        snapshot.forEach((docSnap) => {
+          rawSlots.push({ id: docSnap.id, ...(docSnap.data() as Omit<TimeSlot, 'id'>) });
+        });
+        const scoped = useClientFilterFallback
+          ? filterSlotsByDateRange(rawSlots, startDateStr, endDateStr)
+          : rawSlots;
+        scoped.sort((a, b) => {
+          if (a.date !== b.date) return a.date.localeCompare(b.date);
+          return a.startTime.localeCompare(b.startTime);
+        });
+
+        const currentHub = slotHubs.get(hubKey);
+        if (currentHub) {
+          currentHub.slots = scoped;
+          currentHub.lastFetchTime = Date.now();
+          try {
+            localStorage.setItem(cacheStorageKey, JSON.stringify(scoped));
+          } catch {}
+          currentHub.subscribers.forEach((cb) => cb(scoped));
+        }
+      },
+      (err) => {
+        if (!useClientFilterFallback && isMissingIndexError(err)) {
+          markTimeSlotsDateIndexMissing();
+          const currentHub = slotHubs.get(hubKey);
+          if (currentHub) {
+            if (currentHub.unsubFirestore) {
+              try {
+                currentHub.unsubFirestore();
+              } catch {}
+              currentHub.unsubFirestore = null;
+            }
+            attachSnapshot(true);
+          }
+          return;
+        }
+        console.error('[BookingService] Lỗi onSnapshot slots theo khoảng ngày:', err);
+        if (onError) onError(err);
+      }
+    );
+  };
+
+  if (!hub.unsubFirestore) {
+    ensureBookingAuthReady().then(() => {
+      attachSnapshot(isTimeSlotsDateIndexKnownMissing());
+    });
+  }
+
+  return () => {
+    const currentHub = slotHubs.get(hubKey);
+    if (!currentHub) return;
+
+    currentHub.subscribers.delete(onData);
+
+    if (currentHub.subscribers.size === 0) {
+      if (currentHub.unsubFirestore) {
+        try {
+          currentHub.unsubFirestore();
+        } catch {}
+        currentHub.unsubFirestore = null;
+      }
+      slotHubs.delete(hubKey);
     }
   };
 }

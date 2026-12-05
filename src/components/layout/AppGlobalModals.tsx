@@ -50,6 +50,9 @@ interface AppGlobalModalsProps {
   setShowInstallGuide: (open: boolean) => void;
   isGlobalHistoryOpen: boolean;
   setIsGlobalHistoryOpen: (open: boolean) => void;
+  loadingFinanceHistory?: boolean;
+  financeHistoryError?: string | null;
+  onRetryFinanceHistory?: () => Promise<any>;
   isNotificationSettingsOpen: boolean;
   setIsNotificationSettingsOpen: (open: boolean) => void;
   isAppUpdateModalOpen: boolean;
@@ -81,6 +84,9 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
   setShowInstallGuide,
   isGlobalHistoryOpen,
   setIsGlobalHistoryOpen,
+  loadingFinanceHistory = false,
+  financeHistoryError = null,
+  onRetryFinanceHistory,
   isNotificationSettingsOpen,
   setIsNotificationSettingsOpen,
   isAppUpdateModalOpen,
@@ -125,7 +131,26 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
         title="Transaction History"
       >
         <div className="mb-4">
-          {financeHistory.length > 0 ? (
+          {loadingFinanceHistory && financeHistory.length === 0 ? (
+            <div className="text-center py-20 bg-sky-50/50 rounded-[32px] border border-sky-100/50">
+              <div className="w-10 h-10 border-4 border-sky-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+              <p className="text-sky-800 font-semibold text-base">Đang tải lịch sử giao dịch...</p>
+            </div>
+          ) : financeHistoryError && financeHistory.length === 0 ? (
+            <div className="text-center py-16 bg-rose-50/50 rounded-[32px] border border-rose-100">
+              <p className="text-rose-700 font-bold mb-2">Không thể tải lịch sử giao dịch</p>
+              <p className="text-rose-500 text-sm mb-4">{financeHistoryError}</p>
+              {onRetryFinanceHistory && (
+                <button
+                  type="button"
+                  onClick={() => onRetryFinanceHistory().catch(() => {})}
+                  className="px-4 py-2 bg-rose-600 text-white rounded-xl text-sm font-bold hover:bg-rose-700 transition-colors cursor-pointer"
+                >
+                  Thử lại
+                </button>
+              )}
+            </div>
+          ) : financeHistory.length > 0 ? (
             <React.Suspense fallback={<div className="p-8 text-center text-slate-400">Loading history...</div>}>
               <FinanceHistory
                 financeHistory={financeHistory}

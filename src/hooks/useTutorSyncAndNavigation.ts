@@ -3,15 +3,15 @@ import { onAuthStateChanged, signOut, User, updateProfile } from 'firebase/auth'
 import {
   collection,
   doc,
-  setDoc,
-  getDocs,
+  limit,
   onSnapshot,
-  query,
   orderBy,
+  query,
+  setDoc,
+  where,
 } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { auth, db, setCachedAccessToken } from '../firebase';
-import { resolveChunkedQuizzes } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
 import { christmasMusic } from '../utils/christmasMusic';
 import {
@@ -32,6 +32,21 @@ import {
   sanitizeClassesForCache,
 } from '../utils/appDataLoader';
 import {
+  getInitialClassesCutoffDateStr,
+  mergeAndSortClasses,
+  recordDevStartupPerf,
+  toLightweightClassSummary,
+} from '../utils/tutorQueryHelpers';
+import {
+  ChartClassSummary,
+  clearTutorDetailMemoryCaches,
+  fetchClassesSummaryWindow,
+  fetchDashboardChartHistorySummaries,
+  loadFinanceHistoryOnDemand,
+  loadFinancialGoalsOnDemand,
+  loadTransactionsOnDemand,
+} from '../services/tutorDetailService';
+import {
   Student,
   StudentGroup,
   ClassSession,
@@ -39,7 +54,6 @@ import {
   Goal,
   FinanceHistoryRecord,
   SalarySlip,
-  compareClassesDescending,
 } from '../types';
 import type { ThemeSettings } from '../components/ThemeSettingsModal';
 
@@ -79,20 +93,23 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
   const [classes, setClasses] = useState<ClassSession[]>(() =>
     initialUid ? readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(initialUid), []) : []
   );
+  const [revenueHistoryClasses, setRevenueHistoryClasses] = useState<ChartClassSummary[]>(() =>
+    initialUid
+      ? readFastCache<{ items?: ChartClassSummary[] }>(
+          FAST_CACHE_KEYS.chartClasses(initialUid),
+          {}
+        ).items || []
+      : []
+  );
+  const hasLoadedThreeMonthClassesRef = useRef<string | null>(null);
   const [groups, setGroups] = useState<StudentGroup[]>(() =>
     initialUid ? readFastCache<StudentGroup[]>(FAST_CACHE_KEYS.groups(initialUid), []) : []
   );
-  const [transactions, setTransactions] = useState<Transaction[]>(() =>
-    initialUid ? readFastCache<Transaction[]>(FAST_CACHE_KEYS.transactions(initialUid), []) : []
-  );
-  const [financeHistory, setFinanceHistory] = useState<FinanceHistoryRecord[]>(() =>
-    initialUid
-      ? readFastCache<FinanceHistoryRecord[]>(FAST_CACHE_KEYS.financeHistory(initialUid), [])
-      : []
-  );
-  const [goals, setGoals] = useState<Goal[]>(() =>
-    initialUid ? readFastCache<Goal[]>(FAST_CACHE_KEYS.goals(initialUid), []) : []
-  );
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [financeHistory, setFinanceHistory] = useState<FinanceHistoryRecord[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [loadingFinanceHistory, setLoadingFinanceHistory] = useState(false);
+  const [financeHistoryError, setFinanceHistoryError] = useState<string | null>(null);
   const [salarySlips, setSalarySlips] = useState<SalarySlip[]>(() =>
     initialUid ? readFastCache<SalarySlip[]>(FAST_CACHE_KEYS.salarySlips(initialUid), []) : []
   );
@@ -163,11 +180,9 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
     maxTimerRef.current = setTimeout(() => {
       setSyncProgress(100);
       setSyncStatusText('Đã tải dữ liệu ngoại tuyến (Offline Mode)');
-      setTimeout(() => {
-        setLoadingData(false);
-        setShowSplash(false);
-      }, 250);
-    }, 15000);
+      setLoadingData(false);
+      setShowSplash(false);
+    }, 3500);
     return () => {
       if (maxTimerRef.current) clearTimeout(maxTimerRef.current);
     };
@@ -360,11 +375,28 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
         setSyncProgress,
       };
 
+      const tHydrateStart = performance.now();
       await hydrateFromFirestoreCache(uid, dataCallbacks);
-      setLoadingData(true);
+      if (import.meta.env.DEV) {
+        recordDevStartupPerf('hydrateCache', { dtMs: Math.round(performance.now() - tHydrateStart) });
+      }
+
+      const hasCachedSummary =
+        readFastCache<Student[]>(FAST_CACHE_KEYS.students(uid), []).length > 0 ||
+        readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(uid), []).length > 0;
+      if (hasCachedSummary) {
+        setLoadingData(false);
+        setShowSplash(false);
+      } else {
+        setLoadingData(true);
+      }
 
       try {
+        const tRemoteStart = performance.now();
         await fetchRemoteTutorData(uid, displayName, user?.displayName, dataCallbacks);
+        if (import.meta.env.DEV) {
+          recordDevStartupPerf('fetchRemote', { dtMs: Math.round(performance.now() - tRemoteStart) });
+        }
       } catch (error) {
         console.error('Error fetching data:', error);
       } finally {
@@ -376,49 +408,123 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
     [displayName, user?.displayName]
   );
 
+  const ensureFinanceHistoryLoaded = useCallback(
+    async (forceRefresh = false): Promise<FinanceHistoryRecord[]> => {
+      if (!user) return [];
+      setLoadingFinanceHistory(true);
+      setFinanceHistoryError(null);
+      try {
+        const records = await loadFinanceHistoryOnDemand(user.uid, forceRefresh);
+        setFinanceHistory(records);
+        return records;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Không thể tải lịch sử giao dịch';
+        setFinanceHistoryError(msg);
+        throw err;
+      } finally {
+        setLoadingFinanceHistory(false);
+      }
+    },
+    [user]
+  );
+
+  const ensureDeferredFinanceLoaded = useCallback(async () => {
+    if (!user) return { transactions: [] as Transaction[], financeHistory: [] as FinanceHistoryRecord[], goals: [] as Goal[] };
+    const [txs, hist, gList] = await Promise.all([
+      loadTransactionsOnDemand(user.uid),
+      loadFinanceHistoryOnDemand(user.uid),
+      loadFinancialGoalsOnDemand(user.uid),
+    ]);
+    setTransactions(txs);
+    setFinanceHistory(hist);
+    setGoals(gList);
+    return { transactions: txs, financeHistory: hist, goals: gList };
+  }, [user]);
+
   useEffect(() => {
+    const tAuthReg = performance.now();
+    if (import.meta.env.DEV) {
+      recordDevStartupPerf('authStart', { initialHasCache });
+    }
+    let settled = false;
+
+    const resolveAuthState = (currentUser: User | null, source: string) => {
+      if (settled && auth.currentUser?.uid === currentUser?.uid) return;
+      settled = true;
+      clearTimeout(authTimeout);
+      if (import.meta.env.DEV) {
+        recordDevStartupPerf('onAuthStateChanged', {
+          user: Boolean(currentUser),
+          source,
+          dtMs: Math.round(performance.now() - tAuthReg),
+        });
+      }
+      setUser(currentUser);
+      if (!currentUser) {
+        setCachedAccessToken(null);
+        setSyncProgress(100);
+        setShowSplash(false);
+        setLoadingData(false);
+        setLoadingAuth(false);
+      } else {
+        const cachedS = readFastCache<Student[]>(FAST_CACHE_KEYS.students(currentUser.uid), []);
+        const cachedC = readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(currentUser.uid), []);
+        const hasCacheNow = cachedS.length > 0 || cachedC.length > 0;
+        setSyncProgress(hasCacheNow ? 100 : 28);
+        if (hasCacheNow) {
+          setShowSplash(false);
+          setLoadingData(false);
+        }
+        try {
+          localStorage.setItem(FAST_CACHE_KEYS.lastUid, currentUser.uid);
+          localStorage.setItem('tf_last_active_mode', 'tutor');
+        } catch {}
+        if (currentUser.displayName) {
+          setDisplayName((prev) => prev || currentUser.displayName || '');
+          setShowOnboarding(false);
+        }
+        const cachedProf = readFastCache<{ displayName?: string }>(
+          FAST_CACHE_KEYS.profile(currentUser.uid),
+          {}
+        );
+        if (cachedProf.displayName) {
+          setDisplayName((prev) => prev || cachedProf.displayName || '');
+          setShowOnboarding(false);
+        }
+        if (localStorage.getItem(`tutorflow_onboarded_${currentUser.uid}`) === 'true') {
+          setShowOnboarding(false);
+        }
+        setLoadingAuth(false);
+      }
+    };
+
+    // Resolve promptly once local Auth persistence finishes, without stalling on slow remote calls
     const authTimeout = setTimeout(() => {
-      console.warn('Firebase Auth listener timed out. Forcing loadingAuth to false.');
-      setLoadingAuth(false);
-      if (!auth.currentUser) setSyncProgress(100);
-    }, 6000);
+      if (import.meta.env.DEV) {
+        recordDevStartupPerf('authTimeout', { currentUser: Boolean(auth.currentUser) });
+      }
+      resolveAuthState(auth.currentUser, 'timeout');
+    }, 2500);
+
+    if (typeof (auth as { authStateReady?: () => Promise<void> }).authStateReady === 'function') {
+      (auth as { authStateReady: () => Promise<void> })
+        .authStateReady()
+        .then(() => {
+          resolveAuthState(auth.currentUser, 'authStateReady');
+        })
+        .catch(() => {});
+    }
 
     const unsubscribe = onAuthStateChanged(
       auth,
       (currentUser) => {
-        clearTimeout(authTimeout);
-        setUser(currentUser);
-        if (!currentUser) {
-          setCachedAccessToken(null);
-          setSyncProgress(100);
-          setLoadingAuth(false);
-        } else {
-          setSyncProgress(28);
-          try {
-            localStorage.setItem(FAST_CACHE_KEYS.lastUid, currentUser.uid);
-            localStorage.setItem('tf_last_active_mode', 'tutor');
-          } catch {}
-          if (currentUser.displayName) {
-            setDisplayName((prev) => prev || currentUser.displayName || '');
-            setShowOnboarding(false);
-          }
-          const cachedProf = readFastCache<{ displayName?: string }>(
-            FAST_CACHE_KEYS.profile(currentUser.uid),
-            {}
-          );
-          if (cachedProf.displayName) {
-            setDisplayName((prev) => prev || cachedProf.displayName || '');
-            setShowOnboarding(false);
-          }
-          if (localStorage.getItem(`tutorflow_onboarded_${currentUser.uid}`) === 'true') {
-            setShowOnboarding(false);
-          }
-          setLoadingAuth(false);
-        }
+        settled = false;
+        resolveAuthState(currentUser, 'onAuthStateChanged');
       },
       (error) => {
         clearTimeout(authTimeout);
         console.error('Auth state change error:', error);
+        setShowSplash(false);
         setLoadingAuth(false);
         setSyncProgress(100);
       }
@@ -431,20 +537,17 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
 
   useEffect(() => {
     if (user) {
-      setShowSplash(true);
-      setLoadingData(true);
-      setSyncProgress(35);
       const cachedS = readFastCache<Student[]>(FAST_CACHE_KEYS.students(user.uid), []);
       const cachedC = readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(user.uid), []);
-      if (cachedS.length > 0 || cachedC.length > 0) {
+      const hasCachedSummary = cachedS.length > 0 || cachedC.length > 0;
+      setShowSplash(!hasCachedSummary);
+      setLoadingData(!hasCachedSummary);
+      setSyncProgress(hasCachedSummary ? 100 : 35);
+
+      if (hasCachedSummary) {
         setStudents(cachedS);
         setClasses(cachedC);
         setGroups(readFastCache<StudentGroup[]>(FAST_CACHE_KEYS.groups(user.uid), []));
-        setTransactions(readFastCache<Transaction[]>(FAST_CACHE_KEYS.transactions(user.uid), []));
-        setFinanceHistory(
-          readFastCache<FinanceHistoryRecord[]>(FAST_CACHE_KEYS.financeHistory(user.uid), [])
-        );
-        setGoals(readFastCache<Goal[]>(FAST_CACHE_KEYS.goals(user.uid), []));
         setSalarySlips(readFastCache<SalarySlip[]>(FAST_CACHE_KEYS.salarySlips(user.uid), []));
         setInitialBalance(
           readFastCache(FAST_CACHE_KEYS.settings(user.uid), { cash: 0, banking: 0 })
@@ -458,9 +561,13 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
       }
       fetchData(user.uid);
     } else {
+      clearTutorDetailMemoryCaches();
       setStudents([]);
       setClasses([]);
       setGroups([]);
+      setTransactions([]);
+      setFinanceHistory([]);
+      setGoals([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
@@ -470,7 +577,11 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
       setNotifications([]);
       return;
     }
-    const q = query(collection(db, `users/${user.uid}/notifications`), orderBy('timestamp', 'desc'));
+    const q = query(
+      collection(db, `users/${user.uid}/notifications`),
+      orderBy('timestamp', 'desc'),
+      limit(30)
+    );
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
@@ -485,63 +596,117 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
 
   useEffect(() => {
     if (!user) return;
-    const unsubClasses = onSnapshot(
-      collection(db, `users/${user.uid}/classes`),
-      async (snapshot) => {
-        try {
-          let incomingClasses = snapshot.docs.map((d) => {
-            const data = d.data() as ClassSession;
-            return { ...data, id: data.id || d.id };
+    // Startup realtime scope: only current + previous month + all unpaid classes,
+    // converted to lightweight summary objects (<50 KB total instead of ~19.8 MB).
+    const recentCutoffDateStr = getInitialClassesCutoffDateStr(1);
+    const sixMonthsCutoffDateStr = getInitialClassesCutoffDateStr(6);
+    const classesCol = collection(db, `users/${user.uid}/classes`);
+    let recentClasses: ClassSession[] = [];
+    let unpaidClasses: ClassSession[] = [];
+    let hasRecentSnap = false;
+    let hasUnpaidSnap = false;
+
+    const cachedChart = readFastCache<{ items?: ChartClassSummary[] }>(
+      FAST_CACHE_KEYS.chartClasses(user.uid),
+      {}
+    );
+    if (Array.isArray(cachedChart.items) && cachedChart.items.length > 0) {
+      setRevenueHistoryClasses(cachedChart.items);
+    }
+
+    fetchDashboardChartHistorySummaries(user.uid, sixMonthsCutoffDateStr, recentCutoffDateStr)
+      .then((items) => {
+        setRevenueHistoryClasses(items);
+        if (import.meta.env.DEV) {
+          recordDevStartupPerf('chartHistorySummary', {
+            count: items.length,
+            bytes: JSON.stringify(items).length,
           });
-          if (incomingClasses.length > 0) {
-            incomingClasses.sort(compareClassesDescending);
-            incomingClasses = await resolveChunkedQuizzes(
-              incomingClasses,
-              user.uid,
-              db,
-              getDocs,
-              collection
-            );
-          }
-          setClasses((prev) => {
-            if (snapshot.empty && prev.length > 0) return prev;
-            const merged = incomingClasses.map((inc) => {
-              const existing = prev.find((p) => p.id === inc.id);
-              if (
-                existing?.homeworkQuiz &&
-                existing.homeworkQuiz.length > 1 &&
-                inc.homeworkQuiz?.length === 1 &&
-                inc.homeworkQuiz[0]?.id === 'chunked_quiz'
-              ) {
-                return { ...inc, homeworkQuiz: existing.homeworkQuiz };
-              }
-              if (
-                existing?.homeworkFile?.data &&
-                existing.homeworkFile.data !== 'chunked' &&
-                inc.homeworkFile?.data === 'chunked'
-              ) {
-                return { ...inc, homeworkFile: existing.homeworkFile };
-              }
-              return inc;
-            });
-            const sanitized = sanitizeClassesForCache(merged);
-            if (sanitized.length > 0) writeFastCache(FAST_CACHE_KEYS.classes(user.uid), sanitized);
-            return merged;
-          });
-        } catch (snapshotErr) {
-          console.warn('Real-time classes processing error:', snapshotErr);
         }
+      })
+      .catch(() => {});
+
+    const applyMergedClasses = () => {
+      if (!hasRecentSnap && !hasUnpaidSnap) return;
+      const incomingMerged = mergeAndSortClasses(recentClasses, unpaidClasses);
+      setClasses((prev) => {
+        const merged = mergeAndSortClasses(
+          prev.filter((p) => incomingMerged.some((inc) => inc.id === p.id)),
+          incomingMerged
+        );
+        const sanitized = sanitizeClassesForCache(merged);
+        if (sanitized.length > 0) writeFastCache(FAST_CACHE_KEYS.classes(user.uid), sanitized);
+        return merged;
+      });
+    };
+
+    const unsubRecentClasses = onSnapshot(
+      query(classesCol, where('date', '>=', recentCutoffDateStr)),
+      (snapshot) => {
+        hasRecentSnap = true;
+        recentClasses = snapshot.docs.map((d) =>
+          toLightweightClassSummary({ ...(d.data() as ClassSession), id: d.id })
+        );
+        if (import.meta.env.DEV) {
+          const totalBytes = JSON.stringify(recentClasses).length;
+          const byField: Record<string, number> = {};
+          const byMonth: Record<string, number> = {};
+          recentClasses.forEach((cls) => {
+            const mKey = (cls.date || '').slice(0, 7) || 'unknown';
+            byMonth[mKey] = (byMonth[mKey] || 0) + 1;
+            Object.entries(cls).forEach(([k, v]) => {
+              if (v !== undefined && v !== null) {
+                byField[k] = (byField[k] || 0) + JSON.stringify(v).length;
+              }
+            });
+          });
+          recordDevStartupPerf(
+            snapshot.metadata.fromCache ? 'recentClassesCache' : 'recentClassesServer',
+            {
+              count: recentClasses.length,
+              bytes: totalBytes,
+              cutoffDateStr: recentCutoffDateStr,
+              byMonth,
+              topFields: Object.entries(byField)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10),
+            }
+          );
+        }
+        applyMergedClasses();
       },
-      (err) => console.warn('Real-time classes snapshot warning:', err)
+      (err) => console.warn('Real-time recent classes snapshot warning:', err)
+    );
+
+    const unsubUnpaidClasses = onSnapshot(
+      query(classesCol, where('isPaid', '==', false)),
+      (snapshot) => {
+        hasUnpaidSnap = true;
+        unpaidClasses = snapshot.docs.map((d) =>
+          toLightweightClassSummary({ ...(d.data() as ClassSession), id: d.id })
+        );
+        if (import.meta.env.DEV) {
+          recordDevStartupPerf(
+            snapshot.metadata.fromCache ? 'unpaidClassesCache' : 'unpaidClassesServer',
+            { count: unpaidClasses.length, bytes: JSON.stringify(unpaidClasses).length }
+          );
+        }
+        applyMergedClasses();
+      },
+      (err) => console.warn('Real-time unpaid classes snapshot warning:', err)
     );
 
     const unsubStudents = onSnapshot(
       collection(db, `users/${user.uid}/students`),
       (snapshot) => {
-        if (snapshot.empty) return;
-        const incomingStudents = snapshot.docs.map((d) => d.data() as Student);
+        const incomingStudents = snapshot.docs.map((d) => ({
+          ...(d.data() as Student),
+          id: d.id,
+        }));
         setStudents((prev) => {
-          if (incomingStudents.length === 0 && prev.length > 0) return prev;
+          if (incomingStudents.length === 0 && prev.length > 0 && snapshot.metadata.fromCache) {
+            return prev;
+          }
           writeFastCache(FAST_CACHE_KEYS.students(user.uid), incomingStudents);
           return incomingStudents;
         });
@@ -552,11 +717,22 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
     const unsubGroups = onSnapshot(
       collection(db, `users/${user.uid}/groups`),
       (snapshot) => {
-        if (snapshot.empty) return;
-        const incomingGroups = snapshot.docs.map((d) => d.data() as StudentGroup);
+        const incomingGroups = snapshot.docs.map((d) => {
+          const g = d.data() as StudentGroup;
+          return {
+            ...g,
+            id: g.id || d.id,
+            studentIds: Array.from(new Set((g.studentIds || []).filter(Boolean))),
+          };
+        });
         setGroups((prev) => {
-          if (incomingGroups.length === 0 && prev.length > 0) return prev;
+          if (incomingGroups.length === 0 && prev.length > 0 && snapshot.metadata.fromCache) {
+            return prev;
+          }
           writeFastCache(FAST_CACHE_KEYS.groups(user.uid), incomingGroups);
+          try {
+            localStorage.setItem('tutorflow_groups', JSON.stringify(incomingGroups));
+          } catch {}
           return incomingGroups;
         });
       },
@@ -564,7 +740,8 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
     );
 
     return () => {
-      unsubClasses();
+      unsubRecentClasses();
+      unsubUnpaidClasses();
       unsubStudents();
       unsubGroups();
     };
@@ -680,8 +857,34 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
     }
   };
 
+  // Lazily expand recent classes window to 3 months only when visiting Classes & Services or Homework tabs
+  useEffect(() => {
+    if (!user) {
+      hasLoadedThreeMonthClassesRef.current = null;
+      return;
+    }
+    if (activeTab !== 'classes' && activeTab !== 'homework') return;
+    if (hasLoadedThreeMonthClassesRef.current === user.uid) return;
+    hasLoadedThreeMonthClassesRef.current = user.uid;
+
+    const threeMonthsCutoff = getInitialClassesCutoffDateStr(3);
+    const oneMonthCutoff = getInitialClassesCutoffDateStr(1);
+    let cancelled = false;
+    fetchClassesSummaryWindow(user.uid, threeMonthsCutoff, oneMonthCutoff)
+      .then((olderActive) => {
+        if (cancelled || olderActive.length === 0) return;
+        setClasses((prev) => mergeAndSortClasses(prev, olderActive));
+      })
+      .catch(() => {
+        if (!cancelled) hasLoadedThreeMonthClassesRef.current = null;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, activeTab]);
+
   const handleSplashComplete = useCallback(() => {
-    setTimeout(() => setShowSplash(false), 260);
+    setShowSplash(false);
   }, []);
 
   return {
@@ -701,11 +904,16 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
     setStudents,
     classes,
     setClasses,
+    revenueHistoryClasses,
     groups,
     setGroups,
     transactions,
     financeHistory,
     setFinanceHistory,
+    loadingFinanceHistory,
+    financeHistoryError,
+    ensureFinanceHistoryLoaded,
+    ensureDeferredFinanceLoaded,
     goals,
     salarySlips,
     setSalarySlips,
