@@ -86,6 +86,7 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
   const [syncStatusText, setSyncStatusText] = useState<string>('Đang xác thực phiên đăng nhập...');
   const [, setFontLoaded] = useState(false);
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wasLoggedInRef = useRef(false);
 
   const [students, setStudents] = useState<Student[]>(() =>
     initialUid ? readFastCache<Student[]>(FAST_CACHE_KEYS.students(initialUid), []) : []
@@ -446,12 +447,33 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
     if (import.meta.env.DEV) {
       recordDevStartupPerf('authStart', { initialHasCache });
     }
-    let settled = false;
+    let mounted = true;
+    let authResolved = false;
 
     const resolveAuthState = (currentUser: User | null, source: string) => {
-      if (settled && auth.currentUser?.uid === currentUser?.uid) return;
-      settled = true;
+      if (!mounted) return;
       clearTimeout(authTimeout);
+      authResolved = true;
+
+      // Anonymous sessions are strictly for Student/Client Portal and must never enter Tutor Dashboard
+      // (nor leave an empty dashboard with avatar "U" and 0 stats).
+      if (currentUser?.isAnonymous) {
+        if (import.meta.env.DEV) {
+          recordDevStartupPerf('onAuthStateChanged_anonRejected', {
+            source,
+            dtMs: Math.round(performance.now() - tAuthReg),
+          });
+        }
+        setUser(null);
+        setCachedAccessToken(null);
+        setSyncProgress(100);
+        setShowSplash(false);
+        setLoadingData(false);
+        setLoadingAuth(false);
+        void signOut(auth).catch(() => {});
+        return;
+      }
+
       if (import.meta.env.DEV) {
         recordDevStartupPerf('onAuthStateChanged', {
           user: Boolean(currentUser),
@@ -467,6 +489,7 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
         setLoadingData(false);
         setLoadingAuth(false);
       } else {
+        wasLoggedInRef.current = true;
         const cachedS = readFastCache<Student[]>(FAST_CACHE_KEYS.students(currentUser.uid), []);
         const cachedC = readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(currentUser.uid), []);
         const hasCacheNow = cachedS.length > 0 || cachedC.length > 0;
@@ -498,19 +521,24 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
       }
     };
 
-    // Resolve promptly once local Auth persistence finishes, without stalling on slow remote calls
+    // High safety timeout only in case browser blocks IndexedDB storage completely.
+    // Never expire a slow IndexedDB session after just 2.5s.
     const authTimeout = setTimeout(() => {
+      if (authResolved) return;
       if (import.meta.env.DEV) {
         recordDevStartupPerf('authTimeout', { currentUser: Boolean(auth.currentUser) });
       }
       resolveAuthState(auth.currentUser, 'timeout');
-    }, 2500);
+    }, 10000);
 
-    if (typeof (auth as { authStateReady?: () => Promise<void> }).authStateReady === 'function') {
-      (auth as { authStateReady: () => Promise<void> })
+    const authWithReady = auth as typeof auth & { authStateReady?: () => Promise<void> };
+    if (typeof authWithReady.authStateReady === 'function') {
+      authWithReady
         .authStateReady()
         .then(() => {
-          resolveAuthState(auth.currentUser, 'authStateReady');
+          if (!authResolved) {
+            resolveAuthState(auth.currentUser, 'authStateReady');
+          }
         })
         .catch(() => {});
     }
@@ -518,7 +546,6 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
     const unsubscribe = onAuthStateChanged(
       auth,
       (currentUser) => {
-        settled = false;
         resolveAuthState(currentUser, 'onAuthStateChanged');
       },
       (error) => {
@@ -530,6 +557,7 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
       }
     );
     return () => {
+      mounted = false;
       clearTimeout(authTimeout);
       unsubscribe();
     };
@@ -537,6 +565,7 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
 
   useEffect(() => {
     if (user) {
+      wasLoggedInRef.current = true;
       const cachedS = readFastCache<Student[]>(FAST_CACHE_KEYS.students(user.uid), []);
       const cachedC = readFastCache<ClassSession[]>(FAST_CACHE_KEYS.classes(user.uid), []);
       const hasCachedSummary = cachedS.length > 0 || cachedC.length > 0;
@@ -560,7 +589,9 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
         } catch {}
       }
       fetchData(user.uid);
-    } else {
+    } else if (wasLoggedInRef.current) {
+      // Only wipe cached data on real sign-out, never during initial mount while auth is still restoring.
+      wasLoggedInRef.current = false;
       clearTutorDetailMemoryCaches();
       setStudents([]);
       setClasses([]);
@@ -605,6 +636,8 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
     let unpaidClasses: ClassSession[] = [];
     let hasRecentSnap = false;
     let hasUnpaidSnap = false;
+    let recentFromCache = true;
+    let unpaidFromCache = true;
 
     const cachedChart = readFastCache<{ items?: ChartClassSummary[] }>(
       FAST_CACHE_KEYS.chartClasses(user.uid),
@@ -630,6 +663,13 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
       if (!hasRecentSnap && !hasUnpaidSnap) return;
       const incomingMerged = mergeAndSortClasses(recentClasses, unpaidClasses);
       setClasses((prev) => {
+        if (
+          incomingMerged.length === 0 &&
+          prev.length > 0 &&
+          (recentFromCache || unpaidFromCache || !hasRecentSnap || !hasUnpaidSnap)
+        ) {
+          return prev;
+        }
         const merged = mergeAndSortClasses(
           prev.filter((p) => incomingMerged.some((inc) => inc.id === p.id)),
           incomingMerged
@@ -644,6 +684,7 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
       query(classesCol, where('date', '>=', recentCutoffDateStr)),
       (snapshot) => {
         hasRecentSnap = true;
+        recentFromCache = snapshot.metadata.fromCache;
         recentClasses = snapshot.docs.map((d) =>
           toLightweightClassSummary({ ...(d.data() as ClassSession), id: d.id })
         );
@@ -682,6 +723,7 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
       query(classesCol, where('isPaid', '==', false)),
       (snapshot) => {
         hasUnpaidSnap = true;
+        unpaidFromCache = snapshot.metadata.fromCache;
         unpaidClasses = snapshot.docs.map((d) =>
           toLightweightClassSummary({ ...(d.data() as ClassSession), id: d.id })
         );

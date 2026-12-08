@@ -77,7 +77,7 @@ export const LandingHeroStage: React.FC<LandingHeroStageProps> = ({
           <span aria-hidden="true" className="text-indigo-300">·</span>
           <span className="text-sky-600">Đồng bộ đám mây thời gian thực</span>
           <span aria-hidden="true" className="text-indigo-300">·</span>
-          <span className="text-violet-600 tabular-nums">Phiên bản v1.34.5</span>
+          <span className="text-violet-600 tabular-nums">Phiên bản v1.34.6</span>
         </motion.div>
 
         <motion.h1

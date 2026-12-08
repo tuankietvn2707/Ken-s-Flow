@@ -46,6 +46,28 @@ export function getWeekDateBounds(weekStartDate: Date): { startDateStr: string; 
 }
 
 /**
+ * Determines whether the current browser location belongs to a public Student/Client Portal route.
+ * Anonymous Firebase Auth fallback is ONLY safe on portal routes and must NEVER run on tutor routes,
+ * otherwise `signInAnonymously` can overwrite a tutor's Google/Email session in IndexedDB during reload.
+ */
+export function isStudentOrClientPortalRoute(
+  pathname: string = typeof window !== 'undefined' ? window.location.pathname : '/',
+  search: string = typeof window !== 'undefined' ? window.location.search : ''
+): boolean {
+  if (/^\/(shared|student|client|portal)(\/|$)/i.test(pathname)) {
+    return true;
+  }
+  try {
+    const params = new URLSearchParams(search);
+    const hasTutor = Boolean(params.get('tutorId') || params.get('tutor') || params.get('uid'));
+    const hasStudent = Boolean(params.get('studentId') || params.get('student') || params.get('sid'));
+    return hasTutor && hasStudent;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Checks whether a class record in memory only carries lightweight summary stubs for heavy nested blobs.
  */
 export function isClassSummaryStub(cls?: ClassSession | null): boolean {

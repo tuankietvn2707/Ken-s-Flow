@@ -32,6 +32,11 @@ export async function ensurePortalAccessSession(
 
   const sessionPromise = (async (): Promise<PortalSessionRecord | null> => {
     try {
+      const authWithReady = auth as typeof auth & { authStateReady?: () => Promise<void> };
+      if (typeof authWithReady.authStateReady === 'function') {
+        await authWithReady.authStateReady().catch(() => {});
+      }
+
       let currentUser = auth.currentUser;
 
       // If the teacher is already signed in as `tutorId`, they already have full owner access,

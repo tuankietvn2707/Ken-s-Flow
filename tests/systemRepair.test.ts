@@ -37,6 +37,7 @@ import {
   RequestSequenceGuard,
   toLightweightClassSummary,
   isClassSummaryStub,
+  isStudentOrClientPortalRoute,
 } from '../src/utils/tutorQueryHelpers';
 import type { ClassSession, Student, StudentGroup } from '../src/types';
 
@@ -545,6 +546,14 @@ test('Demand-driven query helpers: cutoffs, slot range filtering, merge preservi
   const mergedBack = mergeAndSortClasses([heavyClass], [light]);
   assert.equal(mergedBack[0].homeworkQuiz?.length, 2, 'Hydrated full quiz must survive lightweight snapshot update');
   assert.equal(isClassSummaryStub(mergedBack[0]), false);
+
+  // Anonymous booking auth must NEVER trigger on tutor routes
+  assert.equal(isStudentOrClientPortalRoute('/', ''), false);
+  assert.equal(isStudentOrClientPortalRoute('/booking', ''), false);
+  assert.equal(isStudentOrClientPortalRoute('/students', ''), false);
+  assert.equal(isStudentOrClientPortalRoute('/shared/tutor1/stu1', ''), true);
+  assert.equal(isStudentOrClientPortalRoute('/student/tutor1/stu1', ''), true);
+  assert.equal(isStudentOrClientPortalRoute('/', '?tutorId=t1&studentId=s1'), true);
 });
 
 console.log(`\nAll ${passed} test suites completed.`);
