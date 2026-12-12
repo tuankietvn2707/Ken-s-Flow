@@ -126,6 +126,7 @@ export interface ClassSession {
   time?: string;
   topic: string; // Môn học / Tên buổi học
   duration: number; // For exam_solve, this can be 1 (quantity)
+  unitFee?: number; // Đơn giá học phí chốt tại thời điểm ghi nhận buổi học
   examPrice?: number; // Đơn giá giải đề
   isPaid: boolean;
   paymentBatchId?: number;

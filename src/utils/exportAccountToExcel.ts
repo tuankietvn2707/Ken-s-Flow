@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { Student, ClassSession, StudentGroup, Transaction, FinanceHistoryRecord, SalarySlip, Goal } from '../types';
+import { calculateSessionFee } from './financialCalculations';
 
 export interface ExportAccountDataParams {
   user?: { email?: string | null; displayName?: string | null; uid?: string } | null;
@@ -46,9 +47,8 @@ export function exportAccountDataToExcel(params: ExportAccountDataParams): void 
   const paidClasses = classes.filter(c => c.isPaid && !c.isSupplementary);
   
   const totalUnpaidOwed = unpaidClasses.reduce((sum, c) => {
-    if (c.type === 'exam_solve') return sum + (c.examPrice || 0);
     const std = studentMap.get(c.studentId);
-    return sum + (std?.fee || 0) * (c.duration !== undefined ? Number(c.duration) : 1);
+    return sum + calculateSessionFee(c, std);
   }, 0);
 
   const totalPaidRevenue = financeHistory.reduce((sum, h) => sum + (h.amount || 0), 0);
@@ -172,12 +172,7 @@ export function exportAccountDataToExcel(params: ExportAccountDataParams): void 
     const studentName = std?.name || 'Không xác định';
     const groupName = c.groupName || (c.groupId ? groupMap.get(c.groupId)?.name : '') || '';
     
-    let price = 0;
-    if (c.type === 'exam_solve') {
-      price = c.examPrice || 0;
-    } else {
-      price = (std?.fee || 0) * (c.duration !== undefined ? Number(c.duration) : 1);
-    }
+    const price = calculateSessionFee(c, std);
 
     return [
       idx + 1,

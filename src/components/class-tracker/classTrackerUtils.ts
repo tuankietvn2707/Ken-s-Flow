@@ -66,6 +66,7 @@ export interface ClassFormData {
   time: string;
   topic: string;
   duration: string;
+  unitFee: string;
   examPrice: string;
   strengths: string;
   weaknesses: string;

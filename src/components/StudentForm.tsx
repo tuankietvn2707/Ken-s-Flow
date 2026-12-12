@@ -451,6 +451,11 @@ export default function StudentForm({ editingId, initialData, students, onClose,
                     </div>
                   </div>
                   {fieldErrors.fee && <p className="mt-1 text-xs text-rose-500">{fieldErrors.fee}</p>}
+                  {initialData && (
+                    <p className="mt-1.5 text-[11px] font-medium text-sky-700/80 leading-relaxed">
+                      Thay đổi học phí chỉ áp dụng cho các buổi mới. Toàn bộ buổi đã ghi nhận trước đó sẽ tự động giữ nguyên đơn giá cũ.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-sky-900 mb-1">Payment Cycle</label>

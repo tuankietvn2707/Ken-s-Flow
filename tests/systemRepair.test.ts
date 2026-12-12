@@ -15,6 +15,9 @@ import {
   getClozeBlankCount,
 } from '../src/utils/quizSecurityUtils';
 import {
+  getSessionUnitFee,
+  calculateSessionFee,
+  summarizeSessionUnitFees,
   calculateStudentFinancialSummary,
   calculateOverallClassStats,
 } from '../src/utils/financialCalculations';
@@ -511,13 +514,14 @@ test('Demand-driven query helpers: cutoffs, slot range filtering, merge preservi
   assert.equal(isMissingIndexError({ code: 'failed-precondition', message: 'The query requires an index' }), true);
   assert.equal(isMissingIndexError({ code: 'permission-denied', message: 'Denied' }), false);
 
-  // Lightweight summary stripping preserves KPI & Homework flags while removing heavy blobs
+  // Lightweight summary stripping preserves KPI, unitFee & Homework flags while removing heavy blobs
   const heavyClass: ClassSession = {
     id: 'heavy-1',
     studentId: 'stu-1',
     date: '2026-12-02',
     topic: 'IELTS Writing Task 2',
     duration: 1.5,
+    unitFee: 80000,
     isPaid: false,
     notes: 'Very long pedagogical notes'.repeat(50),
     homeworkFile: { name: 'worksheet.pdf', type: 'application/pdf', size: 120000, data: 'data:application/pdf;base64,' + 'A'.repeat(20000) },
@@ -536,6 +540,7 @@ test('Demand-driven query helpers: cutoffs, slot range filtering, merge preservi
   const light = toLightweightClassSummary(heavyClass);
   assert.equal(isClassSummaryStub(light), true);
   assert.equal(isClassSummaryStub(heavyClass), false);
+  assert.equal(light.unitFee, 80000, 'Lightweight summary must preserve locked per-session unitFee');
   assert.equal(light.homeworkQuiz?.length, 1);
   assert.equal(light.homeworkQuiz?.[0]?.type, 'essay', 'Essay flag must remain preserved for review status');
   assert.equal(light.homeworkFile?.data, 'deferred');
@@ -554,6 +559,87 @@ test('Demand-driven query helpers: cutoffs, slot range filtering, merge preservi
   assert.equal(isStudentOrClientPortalRoute('/shared/tutor1/stu1', ''), true);
   assert.equal(isStudentOrClientPortalRoute('/student/tutor1/stu1', ''), true);
   assert.equal(isStudentOrClientPortalRoute('/', '?tutorId=t1&studentId=s1'), true);
+});
+
+test('Historical Tuition Snapshot (unitFee) — Mid-month Fee Change Isolation & Mixed Bill Summary', () => {
+  const studentWithUpdatedFee: Student = {
+    id: 'thu-1',
+    name: 'Thư',
+    role: 'student',
+    birthYear: 2010,
+    occupation: 'Student',
+    currentLevel: 'B1',
+    goal: 'Speaking',
+    fee: 65000,
+    feeCycle: 8,
+    schedule: '',
+    notes: '',
+  };
+
+  // 1. Direct unit fee resolution rules
+  assert.equal(
+    getSessionUnitFee({ unitFee: 80000, type: 'class' }, studentWithUpdatedFee),
+    80000,
+    'Locked unitFee on session must take precedence over current student.fee'
+  );
+  assert.equal(
+    getSessionUnitFee({ type: 'class' }, studentWithUpdatedFee),
+    65000,
+    'Legacy session without unitFee falls back to current student.fee'
+  );
+  assert.equal(
+    getSessionUnitFee({ unitFee: 80000, type: 'exam_solve', examPrice: 50000 }, studentWithUpdatedFee),
+    50000,
+    'Exam solve session must use examPrice instead of student.fee or unitFee'
+  );
+  assert.equal(
+    calculateSessionFee(
+      { duration: 1.5, unitFee: 80000, isSupplementary: true, type: 'class' },
+      studentWithUpdatedFee
+    ),
+    0,
+    'Supplementary session must cost 0 regardless of unitFee'
+  );
+  assert.equal(
+    calculateSessionFee(
+      { duration: 2, unitFee: 80000, isSupplementary: false, type: 'class' },
+      studentWithUpdatedFee
+    ),
+    160000,
+    'Session fee must multiply units * locked unitFee'
+  );
+
+  // 2. Group scenario: 3 sessions at 80k before Thiện joined + 2 sessions at 65k after fee lowered to 65k
+  const mixedSessions: ClassSession[] = [
+    { id: 'c1', studentId: 'thu-1', date: '2026-12-01', topic: 'B1', duration: 1, unitFee: 80000, isPaid: false },
+    { id: 'c2', studentId: 'thu-1', date: '2026-12-03', topic: 'B2', duration: 1, unitFee: 80000, isPaid: false },
+    { id: 'c3', studentId: 'thu-1', date: '2026-12-05', topic: 'B3', duration: 1, unitFee: 80000, isPaid: false },
+    { id: 'c4', studentId: 'thu-1', date: '2026-12-10', topic: 'B4', duration: 1, unitFee: 65000, isPaid: false },
+    { id: 'c5', studentId: 'thu-1', date: '2026-12-12', topic: 'B5', duration: 1, unitFee: 65000, isPaid: false },
+  ];
+
+  const summary = calculateStudentFinancialSummary(studentWithUpdatedFee, mixedSessions);
+  assert.equal(summary.unpaidAmount, 370000, '3*80k + 2*65k must equal 370,000 instead of 325,000');
+  assert.equal(summary.unpaidUnits, 5);
+
+  const unitSummary = summarizeSessionUnitFees(mixedSessions, studentWithUpdatedFee);
+  assert.deepEqual(unitSummary, {
+    isMixed: true,
+    singleFee: 65000,
+    minFee: 65000,
+    maxFee: 80000,
+  });
+
+  const singleRateSummary = summarizeSessionUnitFees(mixedSessions.slice(0, 3), studentWithUpdatedFee);
+  assert.deepEqual(singleRateSummary, {
+    isMixed: false,
+    singleFee: 80000,
+    minFee: 80000,
+    maxFee: 80000,
+  });
+
+  const overall = calculateOverallClassStats(mixedSessions, [studentWithUpdatedFee]);
+  assert.equal(overall.unpaidRevenue, 370000);
 });
 
 console.log(`\nAll ${passed} test suites completed.`);

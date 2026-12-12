@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { ClassSession, Student, DuplicateSessionCandidateGroup } from '../types';
+import { calculateSessionFee } from '../utils/financialCalculations';
 import { AlertTriangle, BookOpen, CheckCircle, FileText, HelpCircle, Layers, MessageSquare, ShieldAlert } from 'lucide-react';
 
 export type { DuplicateSessionCandidateGroup };
@@ -28,10 +29,7 @@ export function DuplicateSessionsAuditModal({
   };
 
   const getSessionFee = (cls: ClassSession, student?: Student): number => {
-    if (cls.type === 'exam_solve') {
-      return (cls.examPrice || 0) * (cls.duration || 1);
-    }
-    return student?.fee || 0;
+    return calculateSessionFee(cls, student);
   };
 
   const formatCurrency = (val?: number) => {

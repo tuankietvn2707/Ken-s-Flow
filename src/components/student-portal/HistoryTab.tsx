@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Search, BookOpen, Check, Clock, FileText, Paperclip } from 'lucide-react';
 import { Student, ClassSession } from '../../types';
 import { formatFileSize, calculateQuizSize } from '../../lib/utils';
+import { calculateSessionFee } from '../../utils/financialCalculations';
 
 interface HistoryTabProps {
   searchQuery: string;
@@ -96,9 +97,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
           {paginatedClasses.map((cls, idx) => {
             const classIndex = sortedClasses.length - sortedClasses.findIndex(c => c.id === cls.id);
             const isExam = cls.type === 'exam_solve';
-            const classPrice = isExam 
-              ? (Number(cls.examPrice) || 0) 
-              : ((cls.duration !== undefined ? Number(cls.duration) : 1) * (student.fee || 0));
+            const classPrice = calculateSessionFee(cls, student);
 
             const weekdayName = (() => {
               const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];

@@ -7,6 +7,7 @@ import { isSlotOwnedByStudent } from '../services/bookingService';
 import { getStudentBookingWindow } from '../utils/bookingScheduleUtils';
 import { BookingSystemConfig, TimeSlot } from '../types/booking';
 import { prepareStudentPortalUrlForHomeScreenPin } from '../utils/studentPortalPwa';
+import { calculateSessionFee } from '../utils/financialCalculations';
 import {
   PortalTabType,
   STUDENT_PORTAL_TAB_ORDER,
@@ -281,10 +282,7 @@ export function useStudentPortalActions({
     if (!student) return 0;
     return classes
       .filter((c) => !c.isPaid)
-      .reduce((sum, c) => {
-        if (c.type === 'exam_solve') return sum + (Number(c.examPrice) || 0);
-        return sum + (c.duration !== undefined ? Number(c.duration) : 1) * (student.fee || 0);
-      }, 0);
+      .reduce((sum, c) => sum + calculateSessionFee(c, student), 0);
   }, [classes, student]);
 
   const getTransferNote = (suffix?: string) =>

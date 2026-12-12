@@ -20,6 +20,7 @@ import {
   primeStudentDetailCache,
 } from '../services/tutorDetailService';
 import { mergeAndSortClasses, RequestSequenceGuard } from '../utils/tutorQueryHelpers';
+import { calculateSessionFee } from '../utils/financialCalculations';
 
 interface Props {
   student: Student;
@@ -291,7 +292,10 @@ export default function StudentDetail({
     (sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1),
     0
   );
-  const totalUnpaidAmount = totalUnpaidDuration * (currentStudent.fee || 0);
+  const totalUnpaidAmount = unpaidClasses.reduce(
+    (sum, c) => sum + calculateSessionFee(c, currentStudent),
+    0
+  );
 
   const currentYear = new Date().getFullYear();
   const studentAge = currentStudent.birthYear ? currentYear - Number(currentStudent.birthYear) : null;

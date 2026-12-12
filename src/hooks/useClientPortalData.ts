@@ -11,6 +11,7 @@ import {
   prepareStudentPortalUrlForHomeScreenPin,
 } from '../utils/studentPortalPwa';
 import { getVietQrBankId } from '../components/student-portal/StudentPortalUtils';
+import { calculateSessionFee } from '../utils/financialCalculations';
 
 export type ClientTabType = 'history' | 'payment';
 
@@ -432,10 +433,7 @@ export const useClientPortalData = (
     if (!student) return 0;
     return classes
       .filter((c) => !c.isPaid)
-      .reduce((sum, c) => {
-        if (c.type === 'exam_solve') return sum + (Number(c.examPrice) || 0);
-        return sum + (c.duration !== undefined ? Number(c.duration) : 1) * (student.fee || 0);
-      }, 0);
+      .reduce((sum, c) => sum + calculateSessionFee(c, student), 0);
   }, [classes, student]);
 
   const getTransferNote = (suffix?: string) => {

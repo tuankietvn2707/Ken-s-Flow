@@ -15,6 +15,7 @@ import { FinancialEntry, POPULAR_BANKS, getVietQrBankId } from './finance/financ
 import { FinanceKpiCards } from './finance/FinanceKpiCards';
 import { FinanceRosterSection } from './finance/FinanceRosterSection';
 import { FinancePaymentSettingsCard } from './finance/FinancePaymentSettingsCard';
+import { calculateSessionFee } from '../utils/financialCalculations';
 
 interface FinancialTrackingProps {
   students: Student[];
@@ -201,9 +202,10 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
         ? unpaidClasses.length
         : unpaidClasses.reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0);
 
-      const totalOwed = isClient
-        ? unpaidClasses.reduce((sum, c) => sum + (c.examPrice || 0), 0)
-        : totalUnpaidSessions * (student.fee || 0);
+      const totalOwed = unpaidClasses.reduce(
+        (sum, c) => sum + calculateSessionFee(c, student),
+        0
+      );
 
       const feeCycle = student.feeCycle || 8;
       const potentialRevenue = isClient
@@ -291,13 +293,8 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
   const totalCollectedRevenue = React.useMemo(() => {
     return classes.reduce((sum, cls) => {
       if (!cls.isPaid || cls.isSupplementary) return sum;
-      if (cls.type === 'exam_solve') {
-        return sum + (cls.examPrice || 0);
-      }
       const student = students.find((s) => s.id === cls.studentId);
-      const fee = student ? student.fee || 0 : 0;
-      const duration = cls.duration !== undefined ? Number(cls.duration) : 1;
-      return sum + duration * fee;
+      return sum + calculateSessionFee(cls, student);
     }, 0);
   }, [classes, students]);
 

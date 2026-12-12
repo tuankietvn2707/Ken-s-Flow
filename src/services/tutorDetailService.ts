@@ -250,9 +250,17 @@ export interface ChartClassSummary {
   date: string;
   duration: number;
   type?: 'class' | 'exam_solve';
+  unitFee?: number;
   examPrice?: number;
   isPaid: boolean;
   isSupplementary?: boolean;
+}
+
+export function invalidateChartHistoryCache(uid: string): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(FAST_CACHE_KEYS.chartClasses(uid));
+  } catch {}
 }
 
 /**
@@ -290,6 +298,9 @@ export async function fetchDashboardChartHistorySummaries(
       date: data.date,
       duration: data.duration !== undefined ? Number(data.duration) : 1,
       type: data.type,
+      ...(data.unitFee !== undefined && data.unitFee !== null
+        ? { unitFee: Number(data.unitFee) }
+        : {}),
       examPrice: data.examPrice,
       isPaid: Boolean(data.isPaid),
       isSupplementary: Boolean(data.isSupplementary),

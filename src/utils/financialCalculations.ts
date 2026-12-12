@@ -5,14 +5,14 @@ import { ClassSession, Student } from '../types';
  * Buổi học phụ trợ (isSupplementary === true, ví dụ giao bài tập riêng không tính buổi)
  * luôn được loại trừ khỏi số buổi học và công nợ cho cả Học viên lẫn Khách hàng (ISS-03).
  */
-export function isBillableSession(cls: ClassSession): boolean {
+export function isBillableSession(cls: Pick<ClassSession, 'isSupplementary'>): boolean {
   return !cls.isSupplementary;
 }
 
 /**
  * Lấy hệ số buổi học (duration), mặc định là 1 nếu không có hoặc không hợp lệ.
  */
-export function getSessionDurationUnits(cls: ClassSession): number {
+export function getSessionDurationUnits(cls: Pick<ClassSession, 'duration'>): number {
   if (cls.duration !== undefined && cls.duration !== null) {
     const parsed = Number(cls.duration);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : 1;
@@ -21,16 +21,71 @@ export function getSessionDurationUnits(cls: ClassSession): number {
 }
 
 /**
- * Tính học phí / phí dịch vụ của 1 buổi học cụ thể dựa trên loại buổi học và đơn giá học viên (ISS-03 & ISS-04).
+ * Trả về đơn giá hiệu lực cho 1 buổi học:
+ * ưu tiên đơn giá đã chốt trên buổi học (`unitFee`), chỉ fallback về `student.fee` đối với dữ liệu cũ chưa có snapshot.
  */
-export function calculateSessionFee(cls: ClassSession, student?: Student | null): number {
+export function getSessionUnitFee(
+  cls: Pick<ClassSession, 'unitFee' | 'type' | 'examPrice'>,
+  student?: Pick<Student, 'fee'> | null
+): number {
+  if (cls.type === 'exam_solve') {
+    return Number(cls.examPrice) || 0;
+  }
+  if (cls.unitFee !== undefined && cls.unitFee !== null) {
+    const parsed = Number(cls.unitFee);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      return parsed;
+    }
+  }
+  return Number(student?.fee) || 0;
+}
+
+/**
+ * Tính học phí / phí dịch vụ của 1 buổi học cụ thể dựa trên loại buổi học và đơn giá lịch sử của buổi (ISS-03 & ISS-04).
+ */
+export function calculateSessionFee(
+  cls: Pick<ClassSession, 'isSupplementary' | 'type' | 'examPrice' | 'duration' | 'unitFee'>,
+  student?: Pick<Student, 'fee'> | null
+): number {
   if (!isBillableSession(cls)) return 0;
   if (cls.type === 'exam_solve') {
     return Number(cls.examPrice) || 0;
   }
   const units = getSessionDurationUnits(cls);
-  const feePerSession = Number(student?.fee) || 0;
+  const feePerSession = getSessionUnitFee(cls, student);
   return units * feePerSession;
+}
+
+export interface SessionUnitFeeSummary {
+  isMixed: boolean;
+  singleFee: number;
+  minFee: number;
+  maxFee: number;
+}
+
+/**
+ * Tổng hợp đơn giá của danh sách buổi học (nhận diện hóa đơn có nhiều mức giá khác nhau trong cùng đợt thu).
+ */
+export function summarizeSessionUnitFees(
+  classes: Array<Pick<ClassSession, 'isSupplementary' | 'type' | 'examPrice' | 'unitFee'>>,
+  student?: Pick<Student, 'fee'> | null
+): SessionUnitFeeSummary {
+  const uniqueFees = new Set<number>();
+  for (const cls of classes) {
+    if (!isBillableSession(cls) || cls.type === 'exam_solve') continue;
+    uniqueFees.add(getSessionUnitFee(cls, student));
+  }
+  if (uniqueFees.size === 0) {
+    const fallback = Number(student?.fee) || 0;
+    return { isMixed: false, singleFee: fallback, minFee: fallback, maxFee: fallback };
+  }
+  const values = Array.from(uniqueFees).sort((a, b) => a - b);
+  return {
+    isMixed: values.length > 1,
+    singleFee: values[0],
+    minFee: values[0],
+    maxFee: values[values.length - 1],
+  };
 }
 
 export interface StudentFinancialSummary {

@@ -9,6 +9,7 @@ import { Student, ClassSession, formatVND, parseDateSafe } from '../../types';
 import { Button } from '../ui/Button';
 import { auth, db } from '../../firebase';
 import { downloadBase64File } from '../../lib/utils';
+import { calculateSessionFee, getSessionUnitFee } from '../../utils/financialCalculations';
 
 const calculateTimeRange = (startTime: string | undefined, durationSessions: number): string => {
   if (!startTime) return '';
@@ -86,7 +87,14 @@ export const StudentDetailClassCard: React.FC<StudentDetailClassCardProps> = ({
         <div className="flex items-center gap-2.5">
           <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">
             {cls.duration} {cls.type === 'exam_solve' ? 'khoá' : 'buổi'} (
-            {formatVND((cls.duration || 1) * (currentStudent.fee || 0))})
+            {formatVND(calculateSessionFee(cls, currentStudent))})
+            {cls.unitFee !== undefined &&
+              cls.unitFee !== currentStudent.fee &&
+              cls.type !== 'exam_solve' && (
+                <span className="ml-1 text-[10px] text-slate-500 font-semibold">
+                  • {formatVND(getSessionUnitFee(cls, currentStudent))}/buổi
+                </span>
+              )}
           </span>
           <span
             className={`text-xs font-extrabold px-3 py-1 rounded-full ${
@@ -255,18 +263,19 @@ export const StudentDetailClassCard: React.FC<StudentDetailClassCardProps> = ({
               size="sm"
               onClick={() => {
                 const duration = cls.duration !== undefined ? Number(cls.duration) : 1;
+                const amount = calculateSessionFee(cls, currentStudent);
                 markClassesAsPaid(
                   currentStudent.id,
                   [cls.id],
                   currentStudent.name,
-                  duration * (currentStudent.fee || 0),
+                  amount,
                   duration
                 );
               }}
               className="text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200 cursor-pointer rounded-xl"
             >
               <Check className="w-3.5 h-3.5 mr-1" />
-              Đánh dấu đã thu phí buổi này ({formatVND((cls.duration || 1) * (currentStudent.fee || 0))})
+              Đánh dấu đã thu phí buổi này ({formatVND(calculateSessionFee(cls, currentStudent))})
             </Button>
           </div>
         )}

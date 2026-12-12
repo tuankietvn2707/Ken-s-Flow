@@ -23,6 +23,11 @@ import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { toast } from 'sonner';
 import { soundEffects } from '../utils/soundEffects';
+import {
+  calculateSessionFee,
+  getSessionUnitFee,
+  summarizeSessionUnitFees,
+} from '../utils/financialCalculations';
 
 interface ReceiptData {
   student: Student;
@@ -246,6 +251,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
   const sortedClasses = [...receiptData.unpaidClasses].sort((a, b) => {
     return parseDateSafe(a.date).getTime() - parseDateSafe(b.date).getTime();
   });
+  const unitFeeSummary = summarizeSessionUnitFees(sortedClasses, receiptData.student);
 
   const formattedSessions = formatSessionUnits(receiptData.totalUnpaidSessions);
   const feeCycle = receiptData.student.feeCycle || 8;
@@ -470,7 +476,9 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                       <div className="text-sm font-extrabold text-slate-900 tabular-nums">
                         {isClient && receiptData.student.fee <= 0
                           ? 'Theo từng bài'
-                          : formatVND(receiptData.student.fee)}
+                          : unitFeeSummary.isMixed
+                            ? `${formatVND(unitFeeSummary.minFee)} – ${formatVND(unitFeeSummary.maxFee)}`
+                            : formatVND(unitFeeSummary.singleFee)}
                       </div>
                     </div>
 
@@ -528,10 +536,10 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                         const durationUnits =
                           c.duration !== undefined ? Number(c.duration) : 1;
                         const safeUnits = Number.isFinite(durationUnits) ? durationUnits : 1;
-                        const lineAmount =
-                          c.type === 'exam_solve' || isClient
-                            ? Number(c.examPrice) || 0
-                            : Math.round(safeUnits * (Number(receiptData.student.fee) || 0));
+                        const sessionUnitFee = getSessionUnitFee(c, receiptData.student);
+                        const lineAmount = Math.round(
+                          calculateSessionFee(c, receiptData.student)
+                        );
 
                         return (
                           <div
@@ -564,8 +572,9 @@ export default function ReceiptModal({ isOpen, onClose, receiptData, getPronoun 
                                 {formatVND(lineAmount)}
                               </div>
                               <div className="text-[10px] font-bold text-slate-400 tabular-nums mt-0.5">
-                                {formatSessionUnits(safeUnits)}{' '}
-                                {c.type === 'exam_solve' ? 'bài' : 'buổi'}
+                                {unitFeeSummary.isMixed && c.type !== 'exam_solve' && !isClient
+                                  ? `${formatSessionUnits(safeUnits)} buổi × ${formatVND(sessionUnitFee)}`
+                                  : `${formatSessionUnits(safeUnits)} ${c.type === 'exam_solve' ? 'bài' : 'buổi'}`}
                               </div>
                             </div>
                           </div>

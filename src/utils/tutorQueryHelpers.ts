@@ -101,6 +101,7 @@ export function toLightweightClassSummary(cls: ClassSession): ClassSession {
   if (cls.groupName !== undefined) summary.groupName = cls.groupName;
   if (cls.groupSessionId !== undefined) summary.groupSessionId = cls.groupSessionId;
   if (cls.type !== undefined) summary.type = cls.type;
+  if (cls.unitFee !== undefined) summary.unitFee = cls.unitFee;
   if (cls.examPrice !== undefined) summary.examPrice = cls.examPrice;
   if (cls.time !== undefined) summary.time = cls.time;
   if (cls.paymentBatchId !== undefined) summary.paymentBatchId = cls.paymentBatchId;

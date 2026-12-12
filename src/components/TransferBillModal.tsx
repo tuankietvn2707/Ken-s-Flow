@@ -12,6 +12,7 @@ import {
   renderReceiptCanvasPng,
 } from './transfer-bill/vietQrReceiptCanvas';
 import { TransferBillReceiptCard } from './transfer-bill/TransferBillReceiptCard';
+import { summarizeSessionUnitFees } from '../utils/financialCalculations';
 
 interface ReceiptData {
   student: Student;
@@ -157,10 +158,15 @@ export default function TransferBillModal({
   const col1Value = isCustom
     ? customBillData?.category || 'Chi phí khác'
     : `${receiptData?.totalUnpaidSessions || 0} buổi`;
+  const unitFeeSummary = receiptData
+    ? summarizeSessionUnitFees(receiptData.unpaidClasses, receiptData.student)
+    : null;
   const col2Label = isCustom ? 'ĐƠN GIÁ' : 'UNIT RATE';
   const col2Value = isCustom
     ? formatVND(amountDue)
-    : formatVND(receiptData?.student.fee || 0);
+    : unitFeeSummary?.isMixed
+      ? `${formatVND(unitFeeSummary.minFee)} - ${formatVND(unitFeeSummary.maxFee)}`
+      : formatVND(unitFeeSummary?.singleFee ?? receiptData?.student.fee ?? 0);
 
   const handleCopyNote = () => {
     navigator.clipboard.writeText(transferNote);

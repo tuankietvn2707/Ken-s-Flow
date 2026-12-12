@@ -14,6 +14,7 @@ import {
   mergeAndSortClasses,
   RequestSequenceGuard,
 } from '../../utils/tutorQueryHelpers';
+import { calculateSessionFee } from '../../utils/financialCalculations';
 
 interface ClassArchiveModalProps {
   isOpen: boolean;
@@ -256,10 +257,10 @@ export const ClassArchiveModal: React.FC<ClassArchiveModalProps> = ({
                             <div className="flex items-center gap-4 shrink-0">
                               <div className="text-right">
                                 <p className="text-sm font-bold text-slate-700">
-                                  {cls.type === 'exam_solve'
-                                    ? formatVND((cls.examPrice || 0) * cls.duration)
-                                    : student
-                                      ? formatVND(student.fee)
+                                  {student
+                                    ? formatVND(calculateSessionFee(cls, student))
+                                    : cls.type === 'exam_solve'
+                                      ? formatVND((cls.examPrice || 0) * cls.duration)
                                       : '0'}
                                 </p>
                                 <p

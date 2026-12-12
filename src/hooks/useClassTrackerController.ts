@@ -14,6 +14,7 @@ import { triggerSuccessToast } from '../components/ui/WaterDropletToast';
 import { downloadBase64File } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
 import { fetchAndHydrateClassDetail } from '../services/tutorDetailService';
+import { calculateSessionFee } from '../utils/financialCalculations';
 import { RequestSequenceGuard } from '../utils/tutorQueryHelpers';
 import {
   ClassFormData,
@@ -27,6 +28,7 @@ const DEFAULT_FORM_DATA: ClassFormData = {
   time: '',
   topic: '',
   duration: '1',
+  unitFee: '',
   examPrice: '',
   strengths: '',
   weaknesses: '',
@@ -233,6 +235,9 @@ export const useClassTrackerController = ({
       const isGroup = formData.studentId.startsWith('group_');
       const groupId = isGroup ? formData.studentId.replace('group_', '') : undefined;
       const targetGroup = isGroup ? (groups || []).find((g) => g.id === groupId) : undefined;
+      const parsedUnitFee = formData.unitFee.trim()
+        ? Number(formData.unitFee.replace(/[^0-9]/g, ''))
+        : undefined;
 
       if (editingId) {
         const existingCls = classes.find((c) => c.id === editingId);
@@ -243,6 +248,8 @@ export const useClassTrackerController = ({
 
         if (existingCls.groupSessionId) {
           const linked = classes.filter((c) => c.groupSessionId === existingCls.groupSessionId);
+          const didChangeUnitFee =
+            parsedUnitFee !== undefined && parsedUnitFee !== existingCls.unitFee;
           for (let i = 0; i < linked.length; i++) {
             const item = linked[i];
             const payload: any = {
@@ -255,6 +262,7 @@ export const useClassTrackerController = ({
               time: formData.time,
               topic: formData.topic,
               duration: Number(formData.duration),
+              unitFee: didChangeUnitFee ? parsedUnitFee : item.unitFee,
               strengths: formData.strengths,
               weaknesses: formData.weaknesses,
               mistakes: formData.mistakes,
@@ -294,6 +302,12 @@ export const useClassTrackerController = ({
             time: formData.time,
             topic: formData.topic,
             duration: formData.type === 'exam_solve' ? 1 : Number(formData.duration),
+            unitFee:
+              formData.type === 'exam_solve'
+                ? undefined
+                : parsedUnitFee !== undefined
+                  ? parsedUnitFee
+                  : existingCls.unitFee,
             strengths: formData.strengths,
             weaknesses: formData.weaknesses,
             mistakes: formData.mistakes,
@@ -330,6 +344,7 @@ export const useClassTrackerController = ({
         const nowIso = new Date().toISOString();
         for (let i = 0; i < uniqueMemberIds.length; i++) {
           const mId = uniqueMemberIds[i];
+          const memberFee = students.find((s) => s.id === mId)?.fee || 0;
           const studentPayload: any = {
             id: crypto.randomUUID(),
             studentId: mId,
@@ -341,6 +356,7 @@ export const useClassTrackerController = ({
             time: formData.time,
             topic: formData.topic,
             duration: Number(formData.duration),
+            unitFee: parsedUnitFee !== undefined ? parsedUnitFee : memberFee,
             isPaid: false,
             createdAt: nowIso,
             strengths: formData.strengths,
@@ -373,6 +389,12 @@ export const useClassTrackerController = ({
           time: formData.time,
           topic: formData.topic,
           duration: formData.type === 'exam_solve' ? 1 : Number(formData.duration),
+          unitFee:
+            formData.type === 'exam_solve'
+              ? undefined
+              : parsedUnitFee !== undefined
+                ? parsedUnitFee
+                : selectedStudentForForm?.fee || 0,
           isPaid: false,
           createdAt: new Date().toISOString(),
           strengths: formData.strengths,
@@ -448,6 +470,10 @@ export const useClassTrackerController = ({
       time: cls.time || '',
       topic: cls.topic,
       duration: cls.duration.toString(),
+      unitFee:
+        cls.unitFee !== undefined && cls.unitFee !== null
+          ? formatThousandSeparator(cls.unitFee)
+          : '',
       strengths: cls.strengths || '',
       weaknesses: cls.weaknesses || '',
       mistakes: cls.mistakes || '',
@@ -587,13 +613,8 @@ export const useClassTrackerController = ({
   const totalCollectedRevenue = useMemo(() => {
     return kpiSourceClasses.reduce((sum, cls) => {
       if (!cls.isPaid || cls.isSupplementary) return sum;
-      if (cls.type === 'exam_solve') {
-        return sum + (cls.examPrice || 0);
-      }
       const student = students.find((s) => s.id === cls.studentId);
-      const fee = student ? student.fee || 0 : 0;
-      const duration = cls.duration !== undefined ? Number(cls.duration) : 1;
-      return sum + duration * fee;
+      return sum + calculateSessionFee(cls, student);
     }, 0);
   }, [kpiSourceClasses, students]);
 

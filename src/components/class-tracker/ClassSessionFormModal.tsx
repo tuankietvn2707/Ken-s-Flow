@@ -243,6 +243,35 @@ export const ClassSessionFormModal: React.FC<ClassSessionFormModalProps> = ({
                           onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
                           className="rounded-[16px] bg-white/80 backdrop-blur-xl border-sky-100 hover:border-sky-200 focus:border-sky-400 focus:ring-sky-200/50 shadow-[0_2px_8px_rgba(14,165,233,0.04)] h-11 text-sm font-bold"
                         />
+                        {!isClientForForm && (
+                          <div className="pt-2 space-y-1">
+                            <label className="block text-xs font-bold text-slate-600">
+                              Đơn giá buổi này (VNĐ)
+                            </label>
+                            <Input
+                              type="text"
+                              placeholder={(() => {
+                                const selectedStd = students.find(
+                                  (s) => s.id === formData.studentId
+                                );
+                                return selectedStd?.fee
+                                  ? `Mặc định: ${formatThousandSeparator(selectedStd.fee)} VNĐ`
+                                  : 'Mặc định theo học viên';
+                              })()}
+                              value={formData.unitFee || ''}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  unitFee: formatThousandSeparator(e.target.value),
+                                })
+                              }
+                              className="rounded-[14px] bg-white/80 border-sky-100 hover:border-sky-200 focus:border-sky-400 h-10 text-xs font-bold"
+                            />
+                            <p className="text-[11px] text-slate-400">
+                              Để trống sẽ lấy học phí hiện tại của học viên; chỉnh nếu buổi này áp dụng mức giá riêng.
+                            </p>
+                          </div>
+                        )}
                       </>
                     )}
                   </div>

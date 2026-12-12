@@ -13,6 +13,7 @@ import NationalDayThemeBanner, { NationalDaySubStyle, SharpStar } from './dashbo
 import ChristmasThemeBanner, { ChristmasSubStyle } from './dashboard/ChristmasThemeBanner';
 import { ThemeSettings } from '../types/theme';
 import type { ChartClassSummary } from '../services/tutorDetailService';
+import { calculateSessionFee } from '../utils/financialCalculations';
 import { Palette } from 'lucide-react';
 
 interface DashboardProps {
@@ -139,10 +140,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       // Exclude homework/supplementary records from tuition
       if (cls.isSupplementary) return;
       const student = students.find(s => s.id === cls.studentId);
-      const isClient = student?.role === 'client';
-      const fee = isClient
-        ? (cls.examPrice || 0)
-        : (cls.duration || 0) * (student?.fee || 0);
+      const fee = calculateSessionFee(cls, student);
 
       if (cls.isPaid) {
         daThu += fee;
@@ -156,7 +154,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     students.filter(s => s.status !== 'inactive').forEach(student => {
       if (student.role !== 'client') {
         const studentClassesInMonth = monthClasses.filter(c => c.studentId === student.id && !c.isSupplementary);
-        const recorded = studentClassesInMonth.reduce((sum, c) => sum + (c.duration || 0) * (student.fee || 0), 0);
+        const recorded = studentClassesInMonth.reduce((sum, c) => sum + calculateSessionFee(c, student), 0);
         const cycleExpected = (student.fee || 0) * (student.feeCycle || 8);
         const studentEventsInMonth = student.syncedEvents?.filter(e => e.startDateTime?.startsWith(selectedMonth)) || [];
         const scheduledFee = studentEventsInMonth.length * (student.fee || 0);
@@ -164,7 +162,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         expectedStudentTuition += Math.max(cycleExpected, recorded, scheduledFee);
       } else {
         const clientClassesInMonth = monthClasses.filter(c => c.studentId === student.id && !c.isSupplementary);
-        const recordedClient = clientClassesInMonth.reduce((sum, c) => sum + (c.examPrice || 0), 0);
+        const recordedClient = clientClassesInMonth.reduce((sum, c) => sum + calculateSessionFee(c, student), 0);
         const clientEventsInMonth = student.syncedEvents?.filter(e => e.startDateTime?.startsWith(selectedMonth)) || [];
         const scheduledClient = clientEventsInMonth.length * (student.fee || 0);
         expectedStudentTuition += Math.max(recordedClient, scheduledClient, student.fee || 0);
@@ -206,10 +204,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         if (cls.date && cls.date.startsWith(monthKey)) {
           if (cls.isSupplementary) return;
           const student = students.find(s => s.id === cls.studentId);
-          const isClient = student?.role === 'client';
-          const fee = isClient
-            ? (cls.examPrice || 0)
-            : (cls.duration || 0) * (student?.fee || 0);
+          const fee = calculateSessionFee(cls, student);
 
           if (cls.isPaid) {
             tuitionPaid += fee;

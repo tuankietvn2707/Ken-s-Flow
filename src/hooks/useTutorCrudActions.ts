@@ -15,6 +15,7 @@ import {
 import { isClassSummaryStub } from '../utils/tutorQueryHelpers';
 import {
   clearTutorDetailMemoryCaches,
+  invalidateChartHistoryCache,
   invalidateStudentDetailCache,
   primeStudentDetailCache,
 } from '../services/tutorDetailService';
@@ -36,10 +37,12 @@ import {
   ClassSession,
   FinanceHistoryRecord,
   SalarySlip,
+  formatVND,
 } from '../types';
 
 interface UseTutorCrudActionsParams {
   user: User | null;
+  students: Student[];
   classes: ClassSession[];
   notifications: any[];
   setStudents: React.Dispatch<React.SetStateAction<Student[]>>;
@@ -52,6 +55,7 @@ interface UseTutorCrudActionsParams {
 
 export function useTutorCrudActions({
   user,
+  students,
   classes,
   notifications,
   setStudents,
@@ -276,6 +280,61 @@ export function useTutorCrudActions({
     async (student: Student, quiet = false) => {
       if (!user) return;
       try {
+        const prevStudent = students.find((s) => s.id === student.id);
+        const oldFee = Number(prevStudent?.fee || 0);
+        const newFee = Number(student.fee || 0);
+        const feeChanged = Boolean(
+          prevStudent && prevStudent.role !== 'client' && oldFee > 0 && oldFee !== newFee
+        );
+
+        let frozenCount = 0;
+        const frozenIds = new Set<string>();
+
+        if (feeChanged) {
+          // Freeze the previous unit fee onto all existing legacy sessions of this student
+          // before overwriting student.fee so past paid & unpaid sessions retain their original rate.
+          const studentClassesSnap = await getDocs(
+            query(collection(db, `users/${user.uid}/classes`), where('studentId', '==', student.id))
+          );
+          const docsToFreeze = studentClassesSnap.docs.filter((d) => {
+            const data = d.data() as ClassSession;
+            return (
+              !data.isSupplementary &&
+              data.type !== 'exam_solve' &&
+              (data.unitFee === undefined || data.unitFee === null)
+            );
+          });
+
+          const BATCH_LIMIT = 450;
+          for (let i = 0; i < docsToFreeze.length; i += BATCH_LIMIT) {
+            const chunk = docsToFreeze.slice(i, i + BATCH_LIMIT);
+            const batch = writeBatch(db);
+            chunk.forEach((docSnap) => {
+              batch.update(docSnap.ref, { unitFee: oldFee });
+              frozenIds.add(docSnap.id);
+            });
+            await batch.commit();
+          }
+          frozenCount = docsToFreeze.length;
+
+          if (frozenCount > 0) {
+            setClasses((prev) => {
+              const next = prev.map((c) => {
+                const shouldFreeze =
+                  frozenIds.has(c.id) ||
+                  (c.studentId === student.id &&
+                    !c.isSupplementary &&
+                    c.type !== 'exam_solve' &&
+                    (c.unitFee === undefined || c.unitFee === null));
+                return shouldFreeze ? { ...c, unitFee: oldFee } : c;
+              });
+              writeFastCache(FAST_CACHE_KEYS.classes(user.uid), sanitizeClassesForCache(next));
+              return next;
+            });
+            invalidateChartHistoryCache(user.uid);
+          }
+        }
+
         await setDoc(doc(db, `users/${user.uid}/students`, student.id), deepClean(student));
         primeStudentDetailCache(user.uid, student);
         void ensureLearningAccess(student).catch(() => undefined);
@@ -284,13 +343,24 @@ export function useTutorCrudActions({
           writeFastCache(FAST_CACHE_KEYS.students(user.uid), next);
           return next;
         });
-        if (!quiet) toast.success('Student updated successfully');
+
+        if (!quiet) {
+          if (feeChanged) {
+            toast.success(
+              frozenCount > 0
+                ? `Đã cập nhật học phí mới ${formatVND(newFee)}/buổi. Đã giữ nguyên đơn giá cũ ${formatVND(oldFee)}/buổi cho ${frozenCount} buổi học trước đó.`
+                : `Đã cập nhật học phí mới ${formatVND(newFee)}/buổi (chỉ áp dụng cho các buổi học mới).`
+            );
+          } else {
+            toast.success('Student updated successfully');
+          }
+        }
       } catch (error) {
         console.error('Error updating student:', error);
         if (!quiet) toast.error('An error occurred while updating student');
       }
     },
-    [user, setStudents]
+    [user, students, setStudents, setClasses]
   );
 
   const deleteStudent = useCallback(
@@ -403,7 +473,19 @@ export function useTutorCrudActions({
     async (cls: ClassSession, onUploadProgress?: (progress: number) => void) => {
       if (!user) return;
       try {
-        const cleanCls = deepClean(cls);
+        let clsToSave: ClassSession = cls;
+        if (
+          cls.type !== 'exam_solve' &&
+          !cls.isSupplementary &&
+          (cls.unitFee === undefined || cls.unitFee === null)
+        ) {
+          const targetStudent = students.find((s) => s.id === cls.studentId);
+          if (targetStudent && targetStudent.role !== 'client') {
+            clsToSave = { ...cls, unitFee: Number(targetStudent.fee) || 0 };
+          }
+        }
+
+        const cleanCls = deepClean(clsToSave);
         if (cleanCls.homeworkFile?.data?.startsWith('data:')) {
           cleanCls.homeworkFile.data = await uploadChunkedHomeworkFile(
             user.uid,
@@ -419,8 +501,8 @@ export function useTutorCrudActions({
         await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
         const memoryCls = {
           ...cleanCls,
-          homeworkQuiz: cls.homeworkQuiz,
-          homeworkFile: cls.homeworkFile,
+          homeworkQuiz: clsToSave.homeworkQuiz,
+          homeworkFile: clsToSave.homeworkFile,
         };
         setClasses((prev) => {
           const next = [memoryCls, ...prev];
@@ -433,7 +515,7 @@ export function useTutorCrudActions({
         throw error;
       }
     },
-    [user, setClasses]
+    [user, students, setClasses]
   );
 
   const updateClass = useCallback(
@@ -477,6 +559,13 @@ export function useTutorCrudActions({
         }
 
         const cleanCls = deepClean(mergedCls);
+        if (
+          prevCls?.unitFee !== undefined &&
+          mergedCls.type !== 'exam_solve' &&
+          cleanCls.unitFee === undefined
+        ) {
+          cleanCls.unitFee = prevCls.unitFee;
+        }
 
         if (cleanCls.homeworkFile) {
           if (cleanCls.homeworkFile.data?.startsWith('data:')) {
