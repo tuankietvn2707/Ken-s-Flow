@@ -1,5 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { Button } from './ui/Button';
+import { emergencyCleanFirestoreStorage } from '../utils/storageHygiene';
 
 interface Props {
   children?: ReactNode;
@@ -35,23 +36,42 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
+      const errText = this.state.error?.toString() || '';
+      const isStorageOrFirestoreQuotaError = /QuotaExceededError|INTERNAL ASSERTION FAILED|b815|ca9|exceeded the quota/i.test(errText);
+
       return (
         <div className="min-h-screen flex items-center justify-center bg-sky-50/40 p-4">
           <div className="glass-panel text-sky-950 p-6 rounded-2xl shadow-xl max-w-lg w-full border border-sky-300/30">
-            <h2 className="text-xl font-bold text-rose-600 mb-4">Đã xảy ra lỗi không mong muốn</h2>
+            <h2 className="text-xl font-bold text-rose-600 mb-4">
+              {isStorageOrFirestoreQuotaError ? 'Bộ nhớ đệm trình duyệt đã đầy' : 'Đã xảy ra lỗi không mong muốn'}
+            </h2>
             <p className="text-sky-700/80 mb-4">
-              Ứng dụng gặp sự cố khi hiển thị dữ liệu. Điều này thường xảy ra do dữ liệu cũ không tương thích.
+              {isStorageOrFirestoreQuotaError
+                ? 'Bộ nhớ đệm trên trình duyệt đã đạt giới hạn dung lượng khiến kết nối Firebase tạm gián đoạn. Dữ liệu trên đám mây của bạn vẫn hoàn toàn an toàn — hãy nhấn nút bên dưới để dọn bộ nhớ đệm và tải lại.'
+                : 'Ứng dụng gặp sự cố khi hiển thị dữ liệu. Điều này thường xảy ra do dữ liệu cũ không tương thích.'}
             </p>
             <div className="bg-sky-50/40 p-4 rounded-xl overflow-auto text-xs text-sky-900 font-mono max-h-48 mb-6">
-              {this.state.error?.toString()}
+              {errText}
             </div>
             <div className="flex flex-col gap-3">
-              <Button
-                onClick={() => window.location.reload()}
-                className="w-full"
-              >
-                Tải lại trang
-              </Button>
+              {isStorageOrFirestoreQuotaError ? (
+                <Button
+                  onClick={() => {
+                    emergencyCleanFirestoreStorage();
+                    window.location.reload();
+                  }}
+                  className="w-full"
+                >
+                  Dọn bộ nhớ đệm &amp; Tải lại trang
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => window.location.reload()}
+                  className="w-full"
+                >
+                  Tải lại trang
+                </Button>
+              )}
               
               {!this.state.showConfirmDelete ? (
                 <Button

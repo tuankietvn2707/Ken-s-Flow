@@ -25,6 +25,7 @@ import {
   readFastCache,
   writeFastCache,
   getInitialLastUid,
+  sanitizeStudentsForCache,
 } from '../utils/appCache';
 import {
   hydrateFromFirestoreCache,
@@ -749,7 +750,10 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
           if (incomingStudents.length === 0 && prev.length > 0 && snapshot.metadata.fromCache) {
             return prev;
           }
-          writeFastCache(FAST_CACHE_KEYS.students(user.uid), incomingStudents);
+          writeFastCache(
+            FAST_CACHE_KEYS.students(user.uid),
+            sanitizeStudentsForCache(incomingStudents)
+          );
           return incomingStudents;
         });
       },

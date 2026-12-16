@@ -16,8 +16,14 @@ import { FinanceKpiCards } from './finance/FinanceKpiCards';
 import { FinanceRosterSection } from './finance/FinanceRosterSection';
 import { FinancePaymentSettingsCard } from './finance/FinancePaymentSettingsCard';
 import { calculateSessionFee } from '../utils/financialCalculations';
+import {
+  persistThemeSettings,
+  safeSetCacheItem,
+  emergencyCleanFirestoreStorage,
+} from '../utils/storageHygiene';
 
 interface FinancialTrackingProps {
+  tutorId?: string;
   students: Student[];
   classes: ClassSession[];
   markClassesAsPaid: (
@@ -36,6 +42,7 @@ interface FinancialTrackingProps {
 const QR_SESSION_SECONDS = 300;
 
 const FinancialTracking: React.FC<FinancialTrackingProps> = ({
+  tutorId: propTutorId,
   students,
   classes,
   markClassesAsPaid,
@@ -52,7 +59,7 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
     if (setThemeSettings) {
       setThemeSettings((prev) => {
         const updated = { ...prev, subStyle: newStyle };
-        localStorage.setItem('tutorflow_theme_settings', JSON.stringify(updated));
+        persistThemeSettings('tutorflow_theme_settings', updated);
         return updated;
       });
     } else {
@@ -134,7 +141,7 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
     setTimeout(() => setIsQrRefreshing(false), 400);
   };
 
-  const tutorId = auth.currentUser?.uid;
+  const tutorId = propTutorId || auth.currentUser?.uid;
 
   useEffect(() => {
     if (!tutorId) return;
@@ -160,29 +167,60 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
   }, [tutorId]);
 
   const handleSavePaymentSettings = async () => {
-    if (!tutorId) return;
+    const activeTutorId = tutorId || auth.currentUser?.uid;
+    if (!activeTutorId) {
+      toast.error('Không xác định được phiên đăng nhập giáo viên. Vui lòng tải lại trang hoặc đăng nhập lại.');
+      return;
+    }
+
+    const cleanBankId = bankId.trim();
+    const cleanAccountNo = accountNo.replace(/\s+/g, '').trim();
+    const cleanAccountName = accountName.trim().toUpperCase();
+    const cleanNoteTemplate = transferNoteTemplate.trim() || 'TTHocphi [Tên học sinh]';
+    const selectedBank = POPULAR_BANKS.find((b) => b.id === cleanBankId);
+    const finalBankName = (selectedBank ? selectedBank.name : bankName).trim();
+
+    if (!cleanBankId || !cleanAccountNo || !cleanAccountName) {
+      toast.warning('Vui lòng chọn ngân hàng, nhập số tài khoản và tên chủ tài khoản trước khi lưu.');
+      return;
+    }
+
     setIsSaving(true);
     try {
-      const settingsRef = doc(db, `users/${tutorId}/settings/payment`);
-      const selectedBank = POPULAR_BANKS.find((b) => b.id === bankId);
-      const finalBankName = selectedBank ? selectedBank.name : bankName;
-      await setDoc(settingsRef, {
-        bankId,
+      const settingsRef = doc(db, `users/${activeTutorId}/settings/payment`);
+      const payload = {
+        bankId: cleanBankId,
         bankName: finalBankName,
-        accountNo,
-        accountName: accountName.toUpperCase(),
+        accountNo: cleanAccountNo,
+        accountName: cleanAccountName,
         qrTemplate,
-        transferNoteTemplate,
+        transferNoteTemplate: cleanNoteTemplate,
         enabled,
-      });
+        updatedAt: Date.now(),
+      };
+      await setDoc(settingsRef, payload, { merge: true });
+      safeSetCacheItem(`tutorflow_cache_payment_${activeTutorId}`, JSON.stringify(payload));
       toast.success('Tuition payment settings saved successfully!');
       triggerSuccessToast('Đã lưu cấu hình thông tin thanh toán học phí thành công!', {
         title: 'Cài đặt thanh toán',
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Unknown error';
+      const code = (err as { code?: string })?.code || '';
+      const msg = err instanceof Error ? err.message : String(err || 'Unknown error');
       console.error('Error saving payment settings:', err);
-      toast.error('Error saving settings: ' + msg);
+
+      if (/QuotaExceededError|INTERNAL ASSERTION FAILED|b815|ca9|setItem/i.test(msg)) {
+        emergencyCleanFirestoreStorage();
+        toast.error(
+          'Bộ nhớ đệm trình duyệt bị đầy gây lỗi Firebase. Hệ thống đã tự dọn bộ nhớ đệm — vui lòng tải lại trang (F5) rồi nhấn Lưu lại!'
+        );
+      } else if (code === 'permission-denied' || /Missing or insufficient permissions/i.test(msg)) {
+        toast.error(
+          'Firebase từ chối quyền lưu (permission-denied). Vui lòng đăng xuất và đăng nhập lại bằng tài khoản giáo viên.'
+        );
+      } else {
+        toast.error('Lỗi lưu thông tin thanh toán: ' + msg);
+      }
     } finally {
       setIsSaving(false);
     }

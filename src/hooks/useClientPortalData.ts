@@ -12,6 +12,9 @@ import {
 } from '../utils/studentPortalPwa';
 import { getVietQrBankId } from '../components/student-portal/StudentPortalUtils';
 import { calculateSessionFee } from '../utils/financialCalculations';
+import { toLightweightClassSummary } from '../utils/tutorQueryHelpers';
+import { sanitizeStudentForCache } from '../utils/appCache';
+import { pruneCacheKeysByPrefix, safeSetCacheItem } from '../utils/storageHygiene';
 
 export type ClientTabType = 'history' | 'payment';
 
@@ -293,9 +296,9 @@ export const useClientPortalData = (
         }
         const data = snap.data() as Student;
         setStudent(data);
-        try {
-          localStorage.setItem(`tutorflow_cache_client_student_${studentId}`, JSON.stringify(data));
-        } catch {}
+        const clientStudentKey = `tutorflow_cache_client_student_${studentId}`;
+        pruneCacheKeysByPrefix('tutorflow_cache_client_student_', clientStudentKey, 1);
+        safeSetCacheItem(clientStudentKey, JSON.stringify(sanitizeStudentForCache(data)));
         syncStudentPortalPwaState(tutorId, studentId, data.name);
         setSyncStatusText('Đã đồng bộ thông tin đối tác...');
         setSyncSteps((prev) => (prev.student ? prev : { ...prev, student: true }));
@@ -313,12 +316,10 @@ export const useClientPortalData = (
         if (snap.exists()) {
           const pSettings = snap.data() as PaymentSettings;
           setPaymentSettings(pSettings);
-          try {
-            localStorage.setItem(
-              `tutorflow_cache_client_payment_${tutorId}`,
-              JSON.stringify(pSettings)
-            );
-          } catch {}
+          safeSetCacheItem(
+            `tutorflow_cache_client_payment_${tutorId}`,
+            JSON.stringify(pSettings)
+          );
           setPaymentError('');
         } else {
           setPaymentError('Cấu hình thanh toán chưa được cài đặt.');
@@ -348,12 +349,12 @@ export const useClientPortalData = (
         classesData.sort(compareClassesDescending);
         classesData = await resolveChunkedQuizzes(classesData, tutorId, db, getDocs, collection);
         setClasses(classesData);
-        try {
-          localStorage.setItem(
-            `tutorflow_cache_client_classes_${studentId}`,
-            JSON.stringify(classesData)
-          );
-        } catch {}
+        const clientClassesKey = `tutorflow_cache_client_classes_${studentId}`;
+        pruneCacheKeysByPrefix('tutorflow_cache_client_classes_', clientClassesKey, 1);
+        safeSetCacheItem(
+          clientClassesKey,
+          JSON.stringify(classesData.map(toLightweightClassSummary))
+        );
         setSyncStatusText('Đồng bộ dữ liệu hoàn tất 100%!');
         setSyncSteps((prev) => (prev.classes ? prev : { ...prev, classes: true }));
       },

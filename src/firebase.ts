@@ -1,8 +1,9 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, initializeAuth, browserPopupRedirectResolver, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence, GoogleAuthProvider, onAuthStateChanged, User } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAnalytics } from 'firebase/analytics';
+import { prepareLocalStorageForFirestore, emergencyCleanFirestoreStorage } from './utils/storageHygiene';
 // Cấu hình Firebase của bạn
 export const firebaseConfig = {
   apiKey: "AIzaSyCrvihJ12N8HqznCRL0-JJzHfl04qyNBjw",
@@ -31,17 +32,29 @@ try {
 
 export const auth = authInstance;
 
-// Khởi tạo Firestore với bộ nhớ đệm đa tab (persistentMultipleTabManager) giúp tải tức thì, tránh kẹt lock khi mở nhiều tab hoặc F5 tải lại trang
+// Khởi tạo Firestore với kiểm tra dung lượng localStorage trước khi bật persistentMultipleTabManager,
+// tránh lỗi QuotaExceededError / INTERNAL ASSERTION FAILED (ID: b815) khi trình duyệt đầy bộ nhớ đệm.
+const storageHygiene = prepareLocalStorageForFirestore();
+
 let firestoreDb;
 try {
-  firestoreDb = initializeFirestore(app, {
-    localCache: persistentLocalCache({
-      tabManager: persistentMultipleTabManager()
-    }),
-  });
+  if (storageHygiene.hasHeadroom) {
+    firestoreDb = initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager()
+      }),
+    });
+  } else {
+    console.warn('[Firestore] localStorage headroom unavailable; falling back to memoryLocalCache to prevent QuotaExceededError.');
+    firestoreDb = initializeFirestore(app, {
+      localCache: memoryLocalCache(),
+    });
+  }
 } catch (error) {
   try {
-    firestoreDb = initializeFirestore(app, {});
+    firestoreDb = initializeFirestore(app, {
+      localCache: memoryLocalCache(),
+    });
   } catch (innerError) {
     firestoreDb = getFirestore(app);
   }
@@ -52,6 +65,9 @@ if (typeof window !== 'undefined') {
   window.addEventListener('error', (event) => {
     const msg = String(event?.message || event?.error?.message || '');
     if (msg.includes('FIRESTORE') && msg.includes('INTERNAL ASSERTION FAILED')) {
+      if (/QuotaExceededError|setItem|b815/i.test(msg)) {
+        emergencyCleanFirestoreStorage();
+      }
       console.warn('[Firestore Guard] Đã bắt và xử lý an toàn assertion nội bộ của Firestore SDK:', msg);
       event.preventDefault();
       event.stopPropagation();
@@ -61,6 +77,9 @@ if (typeof window !== 'undefined') {
   window.addEventListener('unhandledrejection', (event) => {
     const reasonStr = String(event?.reason?.message || event?.reason || '');
     if (reasonStr.includes('FIRESTORE') && reasonStr.includes('INTERNAL ASSERTION FAILED')) {
+      if (/QuotaExceededError|setItem|b815/i.test(reasonStr)) {
+        emergencyCleanFirestoreStorage();
+      }
       console.warn('[Firestore Guard] Đã bắt và xử lý an toàn rejection assertion của Firestore SDK:', reasonStr);
       event.preventDefault();
       event.stopPropagation();

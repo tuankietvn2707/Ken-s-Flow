@@ -14,6 +14,7 @@ import {
   markTimeSlotsDateIndexMissing,
 } from './slotManagement';
 import { filterSlotsByDateRange, isMissingIndexError } from '../../utils/tutorQueryHelpers';
+import { pruneCacheKeysByPrefix, safeSetCacheItem } from '../../utils/storageHygiene';
 
 interface SlotHubState {
   slots: TimeSlot[] | null;
@@ -76,9 +77,9 @@ export function subscribeTimeSlotsByTutor(
           if (serverSlots && serverSlots.length > 0 && hub) {
             hub.slots = serverSlots;
             hub.lastFetchTime = Date.now();
-            try {
-              localStorage.setItem(`tutorflow_cache_slots_${cleanTutorId}`, JSON.stringify(serverSlots));
-            } catch {}
+            const fullKey = `tutorflow_cache_slots_${cleanTutorId}`;
+            pruneCacheKeysByPrefix('tutorflow_cache_slots_', fullKey, 2);
+            safeSetCacheItem(fullKey, JSON.stringify(serverSlots));
             hub.subscribers.forEach((cb) => cb(serverSlots));
           }
           return serverSlots;
@@ -117,9 +118,9 @@ export function subscribeTimeSlotsByTutor(
           if (hub) {
             hub.slots = slots;
             hub.lastFetchTime = Date.now();
-            try {
-              localStorage.setItem(`tutorflow_cache_slots_${cleanTutorId}`, JSON.stringify(slots));
-            } catch {}
+            const fullKey = `tutorflow_cache_slots_${cleanTutorId}`;
+            pruneCacheKeysByPrefix('tutorflow_cache_slots_', fullKey, 2);
+            safeSetCacheItem(fullKey, JSON.stringify(slots));
             hub.subscribers.forEach((cb) => cb(slots));
           }
         },
@@ -207,9 +208,8 @@ export function subscribeTimeSlotsByDateRange(
           if (activeHub) {
             activeHub.slots = serverSlots;
             activeHub.lastFetchTime = Date.now();
-            try {
-              localStorage.setItem(cacheStorageKey, JSON.stringify(serverSlots));
-            } catch {}
+            pruneCacheKeysByPrefix('tutorflow_cache_slots_', cacheStorageKey, 2);
+            safeSetCacheItem(cacheStorageKey, JSON.stringify(serverSlots));
             activeHub.subscribers.forEach((cb) => cb(serverSlots));
           }
           return serverSlots;
@@ -258,9 +258,8 @@ export function subscribeTimeSlotsByDateRange(
         if (currentHub) {
           currentHub.slots = scoped;
           currentHub.lastFetchTime = Date.now();
-          try {
-            localStorage.setItem(cacheStorageKey, JSON.stringify(scoped));
-          } catch {}
+          pruneCacheKeysByPrefix('tutorflow_cache_slots_', cacheStorageKey, 2);
+          safeSetCacheItem(cacheStorageKey, JSON.stringify(scoped));
           currentHub.subscribers.forEach((cb) => cb(scoped));
         }
       },

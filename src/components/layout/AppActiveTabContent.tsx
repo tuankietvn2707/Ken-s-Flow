@@ -217,6 +217,7 @@ export function AppActiveTabContent({
             fallback={<div className="skeleton-card h-[600px] w-full rounded-3xl" />}
           >
             <FinancialTracking
+              tutorId={user?.uid}
               students={students}
               classes={classes}
               markClassesAsPaid={markClassesAsPaid}

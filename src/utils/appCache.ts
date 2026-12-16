@@ -1,3 +1,6 @@
+import type { Student } from '../types';
+import { safeSetCacheItem } from './storageHygiene';
+
 export const FAST_CACHE_KEYS = {
   students: (uid: string) => `tf_cache_${uid}_students`,
   classes: (uid: string) => `tf_cache_${uid}_classes`,
@@ -26,10 +29,51 @@ export function readFastCache<T>(key: string, fallback: T): T {
 export function writeFastCache(key: string, data: any) {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(key, JSON.stringify(data));
+    safeSetCacheItem(key, JSON.stringify(data));
   } catch {
     // Tránh lỗi QuotaExceeded trên trình duyệt lưu lượng thấp
   }
+}
+
+export function sanitizeStudentForCache(student: Student): Student {
+  if (!student || typeof student !== 'object') return student;
+  const cloned: Student = { ...student };
+
+  if (
+    typeof cloned.avatar === 'string' &&
+    cloned.avatar.startsWith('data:') &&
+    cloned.avatar.length > 30_000
+  ) {
+    delete cloned.avatar;
+  }
+
+  if (Array.isArray(cloned.curriculums)) {
+    cloned.curriculums = cloned.curriculums.map((curr) => {
+      if (!curr || typeof curr !== 'object') return curr;
+      const nextCurr = { ...curr };
+      if (
+        typeof nextCurr.coverImage === 'string' &&
+        nextCurr.coverImage.startsWith('data:') &&
+        nextCurr.coverImage.length > 20_000
+      ) {
+        delete nextCurr.coverImage;
+      }
+      if (nextCurr.file && typeof nextCurr.file === 'object') {
+        nextCurr.file = {
+          name: nextCurr.file.name,
+          type: nextCurr.file.type,
+          size: nextCurr.file.size,
+        };
+      }
+      return nextCurr;
+    });
+  }
+
+  return cloned;
+}
+
+export function sanitizeStudentsForCache(students: Student[]): Student[] {
+  return students.map((s) => sanitizeStudentForCache(s));
 }
 
 export function getInitialLastUid(): string {

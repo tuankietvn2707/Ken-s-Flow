@@ -1,31 +1,20 @@
 let lastGender = 'Female';
 
-// Local storage backed audio cache to avoid re-generating TTS audio for repeated sentences
+// In-memory LRU-bounded audio cache to avoid re-generating TTS audio for repeated sentences
+// without bloating localStorage quota.
 const audioCache = new Map<string, string>();
 
-try {
-  const stored = localStorage.getItem('gemini_tts_cache_v2');
-  if (stored) {
-    const parsed = JSON.parse(stored);
-    Object.entries(parsed).forEach(([k, v]) => {
-      if (typeof v === 'string') audioCache.set(k, v);
-    });
-  }
-} catch (e) {
-  console.warn('Could not load TTS cache from localStorage:', e);
+if (typeof window !== 'undefined') {
+  try {
+    localStorage.removeItem('gemini_tts_cache_v2');
+  } catch {}
 }
 
 const saveCache = () => {
-  try {
-    const obj: Record<string, string> = {};
-    // Keep up to 60 recent entries to stay well within localStorage size limits
-    const entries = Array.from(audioCache.entries()).slice(-60);
-    entries.forEach(([k, v]) => {
-      obj[k] = v;
-    });
-    localStorage.setItem('gemini_tts_cache_v2', JSON.stringify(obj));
-  } catch (e) {
-    console.warn('Could not save TTS cache to localStorage:', e);
+  while (audioCache.size > 60) {
+    const oldestKey = audioCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    audioCache.delete(oldestKey);
   }
 };
 

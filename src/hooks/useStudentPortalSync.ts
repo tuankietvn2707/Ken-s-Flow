@@ -19,6 +19,13 @@ import {
 import { getWeekInfoFromDate, getNextWeekInfo } from '../utils/bookingScheduleUtils';
 import { BookingSystemConfig, DEFAULT_BOOKING_SYSTEM_CONFIG, TimeSlot } from '../types/booking';
 import { syncStudentPortalPwaState } from '../utils/studentPortalPwa';
+import { toLightweightClassSummary } from '../utils/tutorQueryHelpers';
+import { sanitizeStudentForCache } from '../utils/appCache';
+import {
+  persistThemeSettings,
+  pruneCacheKeysByPrefix,
+  safeSetCacheItem,
+} from '../utils/storageHygiene';
 import { ThemeSettings } from '../components/ThemeSettingsModal';
 import {
   PortalTabType,
@@ -44,21 +51,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
       if (cached) {
         const parsed = JSON.parse(cached) as ClassSession[];
         if (Array.isArray(parsed)) {
-          return parsed.map((c) => {
-            if (
-              c.homeworkQuiz &&
-              c.homeworkQuiz.length === 1 &&
-              c.homeworkQuiz[0]?.id === 'chunked_quiz'
-            ) {
-              try {
-                const qCached = localStorage.getItem(`tf_cache_quiz_${c.id}`);
-                if (qCached) {
-                  return { ...c, homeworkQuiz: JSON.parse(qCached) };
-                }
-              } catch {}
-            }
-            return c;
-          });
+          return parsed;
         }
       }
     } catch {}
@@ -111,7 +104,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
       const isForcedStandard = localStorage.getItem('tutorflow_student_theme_forced_standard_v1');
       if (!isForcedStandard) {
         localStorage.setItem('tutorflow_student_theme_forced_standard_v1', 'true');
-        localStorage.setItem('tutorflow_student_theme_settings', JSON.stringify(standardTheme));
+        persistThemeSettings('tutorflow_student_theme_settings', standardTheme);
         return standardTheme;
       }
       const saved = localStorage.getItem('tutorflow_student_theme_settings');
@@ -222,9 +215,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('tutorflow_student_theme_settings', JSON.stringify(themeSettings));
-    } catch {}
+    persistThemeSettings('tutorflow_student_theme_settings', themeSettings);
   }, [themeSettings]);
 
   const isNationalDayActive = themeSettings.isNationalDayEnabled;
@@ -383,9 +374,9 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
         }
         const data = snap.data() as Student;
         setStudent(data);
-        try {
-          localStorage.setItem(`tutorflow_cache_student_${studentId}`, JSON.stringify(data));
-        } catch {}
+        const studentCacheKey = `tutorflow_cache_student_${studentId}`;
+        pruneCacheKeysByPrefix('tutorflow_cache_student_', studentCacheKey, 1);
+        safeSetCacheItem(studentCacheKey, JSON.stringify(sanitizeStudentForCache(data)));
         const displayStudentName =
           data.lastName && data.firstName ? `${data.lastName} ${data.firstName}` : data.name;
         syncStudentPortalPwaState(tutorId, studentId, displayStudentName);
@@ -405,9 +396,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
         if (snap.exists()) {
           const pSettings = snap.data() as PaymentSettings;
           setPaymentSettings(pSettings);
-          try {
-            localStorage.setItem(`tutorflow_cache_payment_${tutorId}`, JSON.stringify(pSettings));
-          } catch {}
+          safeSetCacheItem(`tutorflow_cache_payment_${tutorId}`, JSON.stringify(pSettings));
         }
         setSyncStatusText('Đã đồng bộ cấu hình học phí...');
         setSyncSteps((prev) => (prev.payment ? prev : { ...prev, payment: true }));
@@ -437,12 +426,12 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
         if (classesCacheTimer) clearTimeout(classesCacheTimer);
         const cacheSnapshot = classesData;
         classesCacheTimer = setTimeout(() => {
-          try {
-            localStorage.setItem(
-              `tutorflow_cache_classes_${studentId}`,
-              JSON.stringify(cacheSnapshot)
-            );
-          } catch {}
+          const classesCacheKey = `tutorflow_cache_classes_${studentId}`;
+          pruneCacheKeysByPrefix('tutorflow_cache_classes_', classesCacheKey, 1);
+          safeSetCacheItem(
+            classesCacheKey,
+            JSON.stringify(cacheSnapshot.map(toLightweightClassSummary))
+          );
         }, 120);
         setSyncStatusText('Đã đồng bộ 100% lịch học & bài tập!');
         setSyncSteps((prev) => (prev.classes ? prev : { ...prev, classes: true }));

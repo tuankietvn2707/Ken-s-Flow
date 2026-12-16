@@ -42,6 +42,12 @@ import {
   isClassSummaryStub,
   isStudentOrClientPortalRoute,
 } from '../src/utils/tutorQueryHelpers';
+import {
+  MAX_SINGLE_CACHE_ENTRY_CHARS,
+  prepareLocalStorageForFirestore,
+  safeSetCacheItem,
+} from '../src/utils/storageHygiene';
+import { sanitizeStudentsForCache } from '../src/utils/appCache';
 import type { ClassSession, Student, StudentGroup } from '../src/types';
 
 console.log('=== KEN\'S TUTORFLOW v1.34.0 — AUTOMATED REGRESSION & SECURITY SUITE ===\n');
@@ -640,6 +646,151 @@ test('Historical Tuition Snapshot (unitFee) — Mid-month Fee Change Isolation &
 
   const overall = calculateOverallClassStats(mixedSessions, [studentWithUpdatedFee]);
   assert.equal(overall.unpaidRevenue, 370000);
+});
+
+test('Storage Hygiene: prepareLocalStorageForFirestore purges bloat, preserves protected keys, and handles QuotaExceededError', () => {
+  function createMockStorage(maxChars: number, alwaysThrow = false): Storage {
+    const store = new Map<string, string>();
+    const totalSize = () => Array.from(store.values()).reduce((s, v) => s + v.length, 0);
+    return {
+      get length() {
+        return store.size;
+      },
+      clear() {
+        store.clear();
+      },
+      getItem(key: string) {
+        return store.has(key) ? store.get(key)! : null;
+      },
+      key(index: number) {
+        return Array.from(store.keys())[index] ?? null;
+      },
+      removeItem(key: string) {
+        store.delete(key);
+      },
+      setItem(key: string, value: string) {
+        if (alwaysThrow) {
+          const err = new Error('QuotaExceededError: disabled storage');
+          err.name = 'QuotaExceededError';
+          throw err;
+        }
+        const prevLen = store.get(key)?.length ?? 0;
+        if (totalSize() - prevLen + value.length > maxChars) {
+          const err = new Error(`QuotaExceededError: Failed to execute 'setItem' on 'Storage' for ${key}`);
+          err.name = 'QuotaExceededError';
+          throw err;
+        }
+        store.set(key, value);
+      },
+    };
+  }
+
+  // 1. Tier 1 cleanup: removes TTS cache, chunked quiz cache, excess slot caches, oversized class cache, and heavy theme audio
+  const mock1 = createMockStorage(1_500_000);
+  mock1.setItem('tf_last_uid', 'tutor-1');
+  mock1.setItem('tutorflow_student_portal_session', JSON.stringify({ tutorId: 't1', studentId: 's1' }));
+  mock1.setItem('tutorflow_payday_day', '15');
+  mock1.setItem('gemini_tts_cache_v2', JSON.stringify({ hello: 'A'.repeat(20_000) }));
+  mock1.setItem('tf_cache_quiz_c1', 'Q'.repeat(50_000));
+  mock1.setItem(
+    'tutorflow_theme_settings',
+    JSON.stringify({
+      activeThemeId: 'christmas',
+      customChristmasMusicName: 'song.mp3',
+      customChristmasMusicData: 'data:audio/mp3;base64,' + 'M'.repeat(120_000),
+    })
+  );
+  mock1.setItem('tutorflow_cache_slots_t1_w1', '[]');
+  mock1.setItem('tutorflow_cache_slots_t1_w2', '[]');
+  mock1.setItem('tutorflow_cache_slots_t1_w3', '[]');
+  mock1.setItem('tutorflow_cache_slots_t1_w4', '[]');
+  mock1.setItem('tutorflow_cache_classes_s1', 'C'.repeat(MAX_SINGLE_CACHE_ENTRY_CHARS + 500));
+
+  const res1 = prepareLocalStorageForFirestore(mock1);
+  assert.equal(res1.hasHeadroom, true);
+  assert.equal(mock1.getItem('gemini_tts_cache_v2'), null);
+  assert.equal(mock1.getItem('tf_cache_quiz_c1'), null);
+  assert.equal(mock1.getItem('tutorflow_cache_classes_s1'), null);
+  assert.equal(mock1.getItem('tf_last_uid'), 'tutor-1');
+  assert.equal(mock1.getItem('tutorflow_payday_day'), '15');
+  assert.ok(mock1.getItem('tutorflow_student_portal_session'));
+
+  const cleanedTheme = JSON.parse(mock1.getItem('tutorflow_theme_settings')!);
+  assert.equal(cleanedTheme.activeThemeId, 'christmas');
+  assert.equal(cleanedTheme.customChristmasMusicName, 'song.mp3');
+  assert.equal(cleanedTheme.customChristmasMusicData, undefined);
+
+  let remainingSlotKeys = 0;
+  for (let i = 0; i < mock1.length; i++) {
+    if (mock1.key(i)?.startsWith('tutorflow_cache_slots_')) remainingSlotKeys++;
+  }
+  assert.ok(remainingSlotKeys <= 2, 'Should keep at most 2 slot cache keys');
+
+  // 2. Tier 3 cleanup: recovers browser stuck in QuotaExceededError due to leaked firestore_targets_* keys
+  const mockTight = createMockStorage(160_000);
+  mockTight.setItem('tf_last_uid', 'tutor-1');
+  mockTight.setItem('firestore_targets_firestore/[DEFAULT]/tutorflow-def01/_1', 'T'.repeat(60_000));
+  mockTight.setItem('firestore_targets_firestore/[DEFAULT]/tutorflow-def01/_2456', 'T'.repeat(60_000));
+  const resTight = prepareLocalStorageForFirestore(mockTight);
+  assert.equal(resTight.hasHeadroom, true);
+  assert.equal(mockTight.getItem('firestore_targets_firestore/[DEFAULT]/tutorflow-def01/_2456'), null);
+  assert.equal(mockTight.getItem('tf_last_uid'), 'tutor-1');
+
+  // 3. Read-only / Private mode storage: returns hasHeadroom=false without throwing
+  const mockBlocked = createMockStorage(0, true);
+  const resBlocked = prepareLocalStorageForFirestore(mockBlocked);
+  assert.equal(resBlocked.hasHeadroom, false);
+
+  // 4. safeSetCacheItem rejects oversized payloads, removes stale key, and handles QuotaExceededError safely
+  mock1.setItem('tutorflow_cache_student_s1', '{"small":true}');
+  const rejectedOversize = safeSetCacheItem(
+    'tutorflow_cache_student_s1',
+    'X'.repeat(MAX_SINGLE_CACHE_ENTRY_CHARS + 1),
+    { storage: mock1 }
+  );
+  assert.equal(rejectedOversize, false);
+  assert.equal(mock1.getItem('tutorflow_cache_student_s1'), null);
+  assert.equal(safeSetCacheItem('tutorflow_cache_student_s2', '{"ok":1}', { storage: mockBlocked }), false);
+
+  // 5. sanitizeStudentsForCache strips large base64 curriculum files, cover images, and avatars
+  const rawStudents: Student[] = [
+    {
+      id: 'st-1',
+      name: 'Học viên A',
+      birthYear: 2010,
+      occupation: 'HS',
+      currentLevel: 'A2',
+      goal: 'IELTS',
+      fee: 100000,
+      feeCycle: 8,
+      schedule: 'T2',
+      notes: '',
+      avatar: 'data:image/png;base64,' + 'A'.repeat(35_000),
+      curriculums: [
+        {
+          id: 'cur-1',
+          title: 'English File',
+          totalUnits: 10,
+          completedUnits: 2,
+          units: [],
+          coverImage: 'data:image/png;base64,' + 'B'.repeat(25_000),
+          file: {
+            name: 'book.pdf',
+            type: 'application/pdf',
+            size: 1024000,
+            data: 'data:application/pdf;base64,' + 'C'.repeat(50_000),
+          },
+          createdAt: '2026-01-01',
+        },
+      ],
+    },
+  ];
+  const sanitized = sanitizeStudentsForCache(rawStudents);
+  assert.equal(sanitized[0].name, 'Học viên A');
+  assert.equal(sanitized[0].avatar, undefined);
+  assert.equal(sanitized[0].curriculums?.[0].coverImage, undefined);
+  assert.equal(sanitized[0].curriculums?.[0].file?.name, 'book.pdf');
+  assert.equal(sanitized[0].curriculums?.[0].file?.data, undefined);
 });
 
 console.log(`\nAll ${passed} test suites completed.`);

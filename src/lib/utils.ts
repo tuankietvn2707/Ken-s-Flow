@@ -83,23 +83,12 @@ export async function resolveChunkedQuizzes(
   await Promise.all(
     chunkedClasses.map(async (cls) => {
       const cacheKey = `tf_cache_quiz_${cls.id}`;
-      // 1. Thử đọc ngay từ bộ nhớ đệm RAM / cục bộ để hiện tức thì không cần đợi mạng hay parse lại JSON lớn
-      try {
-        const cached = localStorage.getItem(cacheKey);
-        if (cached) {
-          const memEntry = resolvedChunkedQuizMemoryCache.get(cls.id);
-          if (memEntry && memEntry.raw === cached) {
-            cls.homeworkQuiz = memEntry.parsed;
-            return;
-          }
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            resolvedChunkedQuizMemoryCache.set(cls.id, { raw: cached, parsed });
-            cls.homeworkQuiz = parsed;
-            return;
-          }
-        }
-      } catch (e) {}
+      // 1. Đọc từ bộ nhớ đệm RAM (không lưu localStorage để tránh tràn quota 5MB)
+      const memEntry = resolvedChunkedQuizMemoryCache.get(cls.id);
+      if (memEntry && Array.isArray(memEntry.parsed) && memEntry.parsed.length > 0) {
+        cls.homeworkQuiz = memEntry.parsed;
+        return;
+      }
 
       try {
         const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/quizChunks`);
@@ -113,20 +102,11 @@ export async function resolveChunkedQuizzes(
           resolvedChunkedQuizMemoryCache.set(cls.id, { raw: fullQuizString, parsed: resolved });
           cls.homeworkQuiz = resolved;
           try {
-            localStorage.setItem(cacheKey, fullQuizString);
-          } catch (e) {}
+            localStorage.removeItem(cacheKey);
+          } catch {}
         }
       } catch (e) {
         console.warn("Could not load chunked quiz within timeout for class", cls.id, e);
-        // Dự phòng đọc lại từ localStorage nếu tải mạng thất bại
-        try {
-          const fallback = localStorage.getItem(cacheKey);
-          if (fallback) {
-            const parsed = JSON.parse(fallback);
-            resolvedChunkedQuizMemoryCache.set(cls.id, { raw: fallback, parsed });
-            cls.homeworkQuiz = parsed;
-          }
-        } catch (err) {}
       }
     })
   );
