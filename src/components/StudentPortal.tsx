@@ -547,11 +547,11 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
         </p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.34.9</span>
+          <span>Version v1.35.0</span>
         </div>
       </footer>
 
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.34.9" />
+      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.35.0" />
 
       {s.isThemeSettingsOpen && (
         <React.Suspense fallback={null}>

@@ -521,7 +521,7 @@ export function useStudentPortalActions({
       return;
     }
     fileRead.current++;
-    formRef.current = {cls,kind:type,cache:createAttachmentCache(),queue:Promise.resolve(),busy:false};
+    formRef.current = {cls,kind:type,cache:createAttachmentCache({tutor: tutorId, cls}),queue:Promise.resolve(),busy:false};
     setActiveQuizClass(type === 'quiz' ? cls : null);
     setSelectedHomeworkId(cls.id);
     setActiveHomeworkFormType(type);

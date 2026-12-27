@@ -1,3 +1,5 @@
+import { quizLabel } from '../../lib/portalHomework';
+import { isQuizMarker } from '../../lib/homeworkStorage';
 import React from 'react';
 import { FileText, Calendar, Search, X } from 'lucide-react';
 import { ClassSession } from '../../types';
@@ -84,6 +86,9 @@ export const StudentSelector = React.memo(function StudentSelector({
         ) : (
           filteredSessions.map(cls => {
             const isSelected = selectedClassId === cls.id;
+            const quizBytes = isQuizMarker(cls.homeworkQuiz)
+              ? cls.homeworkQuiz?.[0].originalBytes : calculateQuizSize(cls.homeworkQuiz);
+            const quizInfo = quizLabel(cls) + (quizBytes ? ' - ' + formatFileSize(quizBytes) : '');
             const status = getSubmissionStatus(cls);
             return (
               <button
@@ -132,9 +137,9 @@ export const StudentSelector = React.memo(function StudentSelector({
                   <div className="flex items-center justify-between border-t border-dashed border-slate-100 pt-2 w-full">
                     <span className="text-[10px] font-semibold text-slate-500 flex items-center gap-1 flex-wrap">
                       {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && cls.homeworkFile 
-                        ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu - ${formatFileSize(calculateQuizSize(cls.homeworkQuiz))}) & 📎 ${cls.homeworkFile.name} (${formatFileSize(cls.homeworkFile.size, cls.homeworkFile.data)})` 
+                        ? `📝 Trắc nghiệm (${quizInfo}) & 📎 ${cls.homeworkFile.name} (${formatFileSize(cls.homeworkFile.size, cls.homeworkFile.data)})`
                         : cls.homeworkQuiz && cls.homeworkQuiz.length > 0 
-                          ? `📝 Trắc nghiệm (${cls.homeworkQuiz.length} câu - ${formatFileSize(calculateQuizSize(cls.homeworkQuiz))})` 
+                          ? `📝 Trắc nghiệm (${quizInfo})`
                           : `📎 ${cls.homeworkFile?.name} (${formatFileSize(cls.homeworkFile?.size, cls.homeworkFile?.data)})`}
                     </span>
                   </div>

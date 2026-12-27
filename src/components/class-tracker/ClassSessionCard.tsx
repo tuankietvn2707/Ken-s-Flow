@@ -1,3 +1,4 @@
+import { quizLabel } from '../../lib/portalHomework';
 import React from 'react';
 import { motion } from 'motion/react';
 import { Clock, Users, CheckCircle2, Edit2, Trash2 } from 'lucide-react';
@@ -84,7 +85,7 @@ export const ClassSessionCard: React.FC<ClassSessionCardProps> = ({
             <div className="flex flex-wrap gap-1.5 mt-0.5">
               {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && (
                 <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 font-bold rounded-lg bg-purple-50 text-purple-700 border border-purple-100">
-                  📝 Quiz ({cls.homeworkQuiz.length} câu)
+                  📝 {quizLabel(cls)}
                 </span>
               )}
               {cls.homeworkFile && (

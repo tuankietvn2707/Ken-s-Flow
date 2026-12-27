@@ -15,7 +15,8 @@
     "cap:add-ios": "npx cap add ios",
     "cap:open-android": "npx cap open android",
     "cap:open-ios": "npx cap open ios",
-    "test:homework": "tsx tests/phase1.emulator.test.ts"
+    "test:homework": "tsx tests/phase1.emulator.test.ts",
+    "test:storage": "tsx tests/phase4.emulator.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.2",

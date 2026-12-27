@@ -129,13 +129,17 @@ export function toLightweightClassSummary(cls: ClassSession): ClassSession {
       cls.homeworkQuiz.length === 1 && cls.homeworkQuiz[0]?.id === 'chunked_quiz'
         ? 'chunked_quiz'
         : 'summary_quiz';
-    const hasEssayOrAudio = cls.homeworkQuiz.some(
+    const first = cls.homeworkQuiz[0];
+    const wasSummary = cls.homeworkQuiz.length === 1 && ['summary_quiz', 'chunked_quiz'].includes(first.id);
+    const hasEssayOrAudio = first.needsReview || cls.homeworkQuiz.some(
       (q) => q.type === 'essay' || q.type === 'audio'
     );
     summary.homeworkQuiz = [
       {
         ...(markerId === 'chunked_quiz' ? cls.homeworkQuiz[0] : {}),
         id: markerId,
+        originalLength: wasSummary ? first.originalLength : cls.homeworkQuiz.length,
+        needsReview: hasEssayOrAudio,
         questionText: '',
         type: hasEssayOrAudio ? 'essay' : 'multiple-choice',
       },

@@ -363,7 +363,9 @@ export default function HomeworkArchiveModal({
                   {filteredSessions.map(cls => {
                     const studentName = getStudentName(cls.studentId);
                     const status = getSubmissionStatus(cls);
-                    const questionCount = cls.homeworkQuiz?.length || 0;
+                    const first = cls.homeworkQuiz?.[0];
+                    const questionCount = first && ['chunked_quiz', 'summary_quiz'].includes(first.id)
+                      ? first.originalLength ?? 0 : cls.homeworkQuiz?.length ?? 0;
                     const hasFile = !!cls.homeworkFile;
                     const submissionScore = cls.studentQuizSubmission?.score || cls.teacherFeedback?.grade || '';
 

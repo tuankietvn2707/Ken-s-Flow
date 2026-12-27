@@ -1,4 +1,4 @@
-import { collection, doc, getDocsFromServer, setDoc, type Firestore } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocsFromServer, limit, query, setDoc, type Firestore } from 'firebase/firestore';
 
 export type PartKind = 'chunks' | 'quizChunks' | 'studentChunks';
 export type Manifest = { uploadId?: string; totalChunks?: number; checksum?: string };
@@ -50,26 +50,77 @@ export async function readParts(db: Firestore, tutor: string, id: string, kind: 
   return assembleParts(snap.docs.map(d => ({chunkIndex:d.get('chunkIndex'), data:d.get('data')})),meta);
 }
 
-// Never change published parts. Commit the new manifest on the class only after every write succeeds.
+// Versioned parts are immutable. Scope reuse to this database, tutor, lesson and part kind.
+// A retry may only fill gaps. Never overwrite an existing part, even after an interrupted save.
+async function writeMissingParts(db: Firestore, path: string, parts: string[],
+  progress?: (percent: number) => void) {
+  const existing = await getDocsFromServer(query(collection(db, path), limit(parts.length + 1)));
+  const complete = new Set<number>();
+  for (const row of existing.docs) {
+    const index = row.get('chunkIndex');
+    if (!Number.isInteger(index) || index < 0 || index >= parts.length ||
+        row.id !== 'part_' + index || row.get('data') !== parts[index]) {
+      throw new Error('Phiên bản tệp đã lưu không khớp. Bài cũ được giữ nguyên.');
+    }
+    complete.add(index);
+  }
+
+  for (const [chunkIndex, data] of parts.entries()) {
+    if (complete.has(chunkIndex)) continue;
+    const ref = doc(db, path, 'part_' + chunkIndex);
+    try {
+      await setDoc(ref, {chunkIndex, data});
+    } catch (error: unknown) {
+      // Another device can win the create-only write between the read and this save.
+      if ((error as {code?: string})?.code !== 'permission-denied') throw error;
+      const saved = await getDocFromServer(ref);
+      if (!saved.exists() || saved.get('chunkIndex') !== chunkIndex || saved.get('data') !== data)
+        throw error;
+    }
+    complete.add(chunkIndex);
+    if (complete.size < parts.length) progress?.(Math.floor(100 * complete.size / parts.length));
+  }
+  progress?.(100);
+}
+
+const pendingUploads = new WeakMap<Firestore, Map<string, Promise<void>>>();
+
 export async function stageParts(db: Firestore, tutor: string, id: string, kind: PartKind, data: string,
   progress?: (percent: number) => void) {
   if (!data) throw new Error('Tệp trống.');
+  const checksum = await digest(data);
   const parts = splitParts(data);
-  const meta = { uploadId: crypto.randomUUID(), totalChunks: parts.length, checksum: await digest(data) };
+  const meta = { uploadId: checksum, totalChunks: parts.length, checksum };
   const path = partsPath(tutor, id, kind, meta);
-  for (const [chunkIndex, part] of parts.entries()) {
-    await setDoc(doc(db, path, 'part_' + chunkIndex), {chunkIndex, data:part});
-    progress?.(Math.round(100 * (chunkIndex + 1) / parts.length));
+  const pending = pendingUploads.get(db) ?? new Map<string, Promise<void>>();
+  pendingUploads.set(db, pending);
+  const running = pending.get(path);
+  if (running) {
+    await running;
+    progress?.(100);
+    return meta;
   }
-  return meta;
+  const upload = writeMissingParts(db, path, parts, progress);
+  pending.set(path, upload);
+  try {
+    await upload;
+    return meta;
+  } finally {
+    pending.delete(path);
+  }
 }
+
+// Keep large questions and inline audio out of the frequently read class document.
+export const INLINE_QUIZ_BYTES = 96 * 1024;
 
 export async function stageQuiz(db: Firestore, tutor: string, id: string, quiz: any[]) {
   if (isQuizMarker(quiz)) throw new Error('Cần mở đầy đủ đề trước khi thay đổi nội dung.');
   const data = JSON.stringify(quiz);
-  if (new TextEncoder().encode(data).length <= 700000) return quiz;
+  const originalBytes = new TextEncoder().encode(data).length;
+  if (originalBytes <= INLINE_QUIZ_BYTES) return quiz;
+  const needsReview = quiz.some(q => q.type === 'essay' || q.type === 'audio');
   const meta = await stageParts(db,tutor,id,'quizChunks',data);
-  return [{ id:'chunked_quiz', type:'chunked', originalLength:quiz.length, ...meta }];
+  return [{ id:'chunked_quiz', type:'chunked', originalLength:quiz.length, originalBytes, needsReview, ...meta }];
 }
 
 export async function stageFile<T extends {data:string}>(db: Firestore, tutor: string, id: string,

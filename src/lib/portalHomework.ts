@@ -9,7 +9,7 @@ export type DetailKind = 'questions' | 'quiz' | 'file';
 export function quizLabel(cls: ClassSession) {
   const quiz = cls.homeworkQuiz;
   const count = isQuizMarker(quiz)
-    ? (quiz?.[0] as {originalLength?: number})?.originalLength
+    ? quiz?.[0]?.originalLength
     : quiz?.length;
   return count ? count + ' câu hỏi' : 'Đề trắc nghiệm';
 }

@@ -333,7 +333,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         };
 
         if (questionComment === undefined) {
-          const cls = classes.find((c) => c.id === selectedClassId);
+          const cls = selectedClassId ? resolvedClassMap[selectedClassId] : undefined;
           if (cls) {
             setGrade(calculateQuizScore(cls, updatedGrades));
           }
@@ -341,7 +341,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         return updatedGrades;
       });
     },
-    [classes, selectedClassId]
+    [resolvedClassMap, selectedClassId]
   );
 
   const loadSelectedClassDetail = useCallback(async (cls: ClassSession) => {
@@ -353,7 +353,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     try {
       const hydrated = await fetchAndHydrateClassDetail(uid, cls.id, cls);
       if (!detailGuardRef.current.isCurrent(seq) || !hydrated) return;
-      setResolvedClassMap((prev) => ({ ...prev, [cls.id]: hydrated }));
+      setResolvedClassMap({ [cls.id]: hydrated });
       setComment(hydrated.teacherFeedback?.comment || '');
       setGrade(hydrated.teacherFeedback?.grade || '');
       setEssayGrades((hydrated.studentQuizSubmission as any)?.essayGrades || {});
@@ -599,7 +599,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
     if (isQuiz) {
       if (!cls.studentQuizSubmission || cls.studentQuizSubmission.isDraft) return 'no_submission';
-      const hasEssay = cls.homeworkQuiz.some((q) => q.type === 'essay' || q.type === 'audio');
+      const hasEssay = cls.homeworkQuiz.some(q => q.needsReview || q.type === 'essay' || q.type === 'audio');
       if (hasEssay && cls.teacherFeedback?.isAutoGraded) return 'pending';
       return 'reviewed';
     }

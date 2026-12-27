@@ -520,15 +520,17 @@ export function useTutorCrudActions({
       try {
         const prevCls = classes.find((c) => c.id === cls.id);
         const ref = doc(db,'users',user.uid,'classes',cls.id);
+        const feedbackOnly = cls.teacherFeedback &&
+          cls.teacherFeedback.feedbackAt !== prevCls?.teacherFeedback?.feedbackAt;
         const patch = deepClean(cls);
         delete patch.__detailsDeferred;
         // A summary is never a source for the contents of a quiz, file or answer.
-        if (isQuizMarker(cls.homeworkQuiz) || cls.homeworkQuiz === prevCls?.homeworkQuiz) {
+        if ((feedbackOnly && cls.homeworkQuiz) || isQuizMarker(cls.homeworkQuiz) || cls.homeworkQuiz === prevCls?.homeworkQuiz) {
           delete patch.homeworkQuiz;
         } else if (cls.homeworkQuiz?.length) {
           patch.homeworkQuiz = await stageQuiz(db,user.uid,cls.id,cls.homeworkQuiz);
         }
-        if (cls.homeworkFile?.data === 'deferred' || cls.homeworkFile?.data === 'chunked' ||
+        if ((feedbackOnly && cls.homeworkFile) || cls.homeworkFile?.data === 'deferred' || cls.homeworkFile?.data === 'chunked' ||
             cls.homeworkFile === prevCls?.homeworkFile) {
           delete patch.homeworkFile;
         } else if (cls.homeworkFile?.data?.startsWith('data:')) {
@@ -542,11 +544,6 @@ export function useTutorCrudActions({
           if (!snap.exists()) throw new Error('Không tìm thấy buổi học.');
           const saved = snap.data() as ClassSession;
           const changes = {...patch};
-          // A feedback-only operation must not replace a newer quiz with a stale hydrated copy.
-          if (cls.teacherFeedback && cls.teacherFeedback.feedbackAt !== prevCls?.teacherFeedback?.feedbackAt) {
-            if (changes.homeworkQuiz) delete changes.homeworkQuiz;
-            if (changes.homeworkFile) delete changes.homeworkFile;
-          }
           for (const key of ['studentSubmission','studentQuizSubmission'] as const) {
             const incoming = patch[key], stored = saved[key];
             if (incoming === null) continue;

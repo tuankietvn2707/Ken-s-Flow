@@ -215,6 +215,10 @@ export interface ClassSession {
 }
 
 export interface QuizQuestion {
+  // Lightweight quiz markers keep the original counts without loading the body.
+  originalLength?: number;
+  originalBytes?: number;
+  needsReview?: boolean;
   id: string;
   questionText: string;
   type?: 'multiple-choice' | 'fill-blank' | 'essay' | 'cloze' | 'audio' | 'ordering' | 'listen-fill';
