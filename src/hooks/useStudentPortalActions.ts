@@ -34,7 +34,6 @@ interface UseStudentPortalActionsParams {
   student: Student | null;
   setStudent: React.Dispatch<React.SetStateAction<Student | null>>;
   classes: ClassSession[];
-  setClasses: React.Dispatch<React.SetStateAction<ClassSession[]>>;
   paymentSettings: PaymentSettings | null;
   studentFullName: string;
   qrNonce: number;
@@ -70,7 +69,6 @@ export function useStudentPortalActions({
   student,
   setStudent,
   classes,
-  setClasses,
   paymentSettings,
   studentFullName,
   qrNonce,
@@ -278,7 +276,7 @@ export function useStudentPortalActions({
   const unpaidClassesCount = useMemo(
     () =>
       classes
-        .filter((c) => !c.isPaid)
+        .filter((c) => !c.isPaid && !c.isSupplementary)
         .reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0),
     [classes]
   );
@@ -404,8 +402,8 @@ export function useStudentPortalActions({
     () =>
       sortedClasses.filter(
         (cls) =>
-          cls.topic.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          cls.date.includes(searchQuery)
+          (cls.topic || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (cls.date || '').includes(searchQuery)
       ),
     [sortedClasses, searchQuery]
   );
@@ -594,6 +592,7 @@ export function useStudentPortalActions({
     setActivePortalTab('homework');
     const targetIndex = homeworkSessions.findIndex((s) => s.id === classId);
     if (targetIndex !== -1) {
+      setExpandedHomeworkIds(prev => ({...prev, [classId]: true}));
       const targetPage = Math.floor(targetIndex / STUDENT_CLASSES_PER_PAGE) + 1;
       setCurrentPage(targetPage);
       setTimeout(() => {

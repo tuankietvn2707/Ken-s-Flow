@@ -9,6 +9,7 @@ import { HomeworkCard } from './homework/HomeworkCard';
 export { getHomeworkStatusText };
 
 interface HomeworkTabProps {
+  partial?: boolean;
   homeworkSessions: ClassSession[];
   paginatedHomework: ClassSession[];
   selectedHomeworkId: string | null;
@@ -45,6 +46,7 @@ interface HomeworkTabProps {
 }
 
 export const HomeworkTab: React.FC<HomeworkTabProps> = ({
+  partial = false,
   homeworkSessions,
   paginatedHomework,
   selectedHomeworkId,
@@ -92,10 +94,10 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
         >
           <FileText className={`w-16 h-16 mx-auto mb-4 ${isNationalDayTheme ? 'text-[#ffff00]/60' : 'text-slate-200'}`} />
           <h3 className={`text-lg font-black mb-1 ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-700'}`}>
-            Chưa có bài tập nào
+            {partial ? 'Chưa có bài tập trong các buổi đã tải' : 'Chưa có bài tập nào'}
           </h3>
           <p className={`text-sm font-medium max-w-sm mx-auto ${isNationalDayTheme ? 'text-amber-200/80' : 'text-slate-400'}`}>
-            Tuyệt vời! Hiện tại bạn không có bài tập về nhà nào cần hoàn thành.
+            {partial ? 'Tải thêm buổi cũ để xem các bài trước.' : 'Hiện tại bạn không có bài tập về nhà nào cần hoàn thành.'}
           </p>
         </div>
       ) : (

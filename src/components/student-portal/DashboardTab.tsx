@@ -10,6 +10,7 @@ import { DashboardHomeworkPreview } from './dashboard/DashboardHomeworkPreview';
 import { DashboardStudentInfoCard } from './dashboard/DashboardStudentInfoCard';
 
 interface DashboardTabProps {
+  partial?: boolean;
   student: Student | null;
   studentId: string;
   studentFullName: string;
@@ -34,6 +35,7 @@ interface DashboardTabProps {
 }
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({
+  partial = false,
   student,
   studentId,
   studentFullName,
@@ -101,12 +103,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   }, [homeworkSessions]);
 
   const formattedDeadline = useMemo(() => {
-    if (!nearestHomework) return 'Đã nộp tất cả!';
+    if (!nearestHomework) return partial ? 'Còn lịch sử chưa tải' : 'Đã nộp tất cả!';
     const d = new Date(nearestHomework.date);
     if (isNaN(d.getTime())) return nearestHomework.date;
     const dayNames = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
     return `${dayNames[d.getDay()] || ''}, ${d.getDate()}/${d.getMonth() + 1}`;
-  }, [nearestHomework]);
+  }, [nearestHomework, partial]);
 
   const currentXP = useMemo(() => {
     if (typeof student?.xp === 'number' && student.xp > 0) return student.xp;
@@ -211,6 +213,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
       <DashboardHomeworkPreview
         isNationalDayTheme={isNationalDayTheme}
+        partial={partial}
         pendingHomeworkCount={pendingHomeworkCount}
         formattedDeadline={formattedDeadline}
         totalSessionsCount={totalSessionsCount}

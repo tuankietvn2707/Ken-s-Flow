@@ -10,6 +10,7 @@ import { quizLabel } from '../../../lib/portalHomework';
 import { getHomeworkStatusText } from '../homework/homeworkStatusUtils';
 
 interface DashboardHomeworkPreviewProps {
+  partial?: boolean;
   isNationalDayTheme: boolean;
   pendingHomeworkCount: number;
   formattedDeadline: string;
@@ -34,6 +35,7 @@ const TYPE_LABEL_MAP: Record<string, string> = {
 };
 
 export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> = ({
+  partial = false,
   isNationalDayTheme,
   pendingHomeworkCount,
   formattedDeadline,
@@ -80,7 +82,7 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
           ) : (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Hoàn tất 100%</span>
+              <span>{partial ? 'Không có bài chờ trong phần đã tải' : 'Hoàn tất 100%'}</span>
             </span>
           )}
         </div>
@@ -100,7 +102,7 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
           >
             {pendingHomeworkCount > 0
               ? 'Rèn luyện và củng cố kiến thức đã học qua các bài tập và quiz trắc nghiệm.'
-              : 'Tuyệt vời! Bạn không còn bài tập nào còn nợ. Tiếp tục phát huy nhé!'}
+              : partial ? 'Tải thêm buổi học để xem các bài tập cũ.' : 'Tuyệt vời! Bạn không còn bài tập nào còn nợ. Tiếp tục phát huy nhé!'}
           </p>
         </div>
 
@@ -183,7 +185,7 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
                 isNationalDayTheme ? 'text-amber-200/90' : 'text-slate-500'
               }`}
             >
-              buổi học
+              {partial ? 'buổi đã tải' : 'buổi học'}
             </span>
           </div>
 
@@ -244,7 +246,7 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
         ) : (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-xs">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Hoàn tất 100%</span>
+            <span>{partial ? 'Không có bài chờ trong phần đã tải' : 'Hoàn tất 100%'}</span>
           </span>
         )}
       </div>
@@ -260,10 +262,9 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
           <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-3 shadow-xs">
             <CheckCircle2 className="w-7 h-7 stroke-[2.2]" />
           </div>
-          <h4 className="text-base font-black text-slate-800 mb-1">Tuyệt vời! Không có bài tập nào còn tồn đọng</h4>
+          <h4 className="text-base font-black text-slate-800 mb-1">{partial ? 'Chưa có bài trong các buổi đã tải' : 'Không có bài tập nào còn tồn đọng'}</h4>
           <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-            Bạn đã hoàn thành tất cả nhiệm vụ học tập được giao. Giáo viên sẽ cập nhật bài tập mới tại đây sau mỗi buổi
-            học!
+            {partial ? 'Tải thêm buổi học để xem bài tập cũ.' : 'Giáo viên sẽ cập nhật bài tập mới tại đây.'}
           </p>
         </div>
       ) : (

@@ -99,6 +99,9 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
           <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4" />
           <h2 className="text-xl font-bold text-slate-800 mb-2">Không thể truy cập</h2>
           <p className="text-slate-600 mb-6">{s.error}</p>
+          <button type="button" className="mr-3 px-4 py-3 text-sky-700 font-semibold" onClick={() => location.reload()}>
+            Tải lại
+          </button>
           <button
             onClick={() => (window.location.href = '/')}
             className="px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-medium transition-colors"
@@ -171,12 +174,34 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
         isNationalDayActive={s.isNationalDayActive}
         isStandalonePwa={s.isStandalonePwa}
         handleInstallClick={s.handleInstallClick}
+        partial={s.hasMore}
         completedHomeworkCount={s.completedHomeworkCount}
         totalHomeworkCount={s.totalHomeworkCount}
         pendingHomeworkBadgeCount={s.pendingHomeworkBadgeCount}
         onNavigateToHomework={s.handleNavigateToHomework}
         onOpenThemeSettings={() => s.setIsThemeSettingsOpen(true)}
       />
+
+      {s.hasMore && ['history', 'homework', 'home'].includes(s.activePortalTab) && (
+        <section className="relative mx-auto max-w-7xl px-4 sm:px-6 mt-4">
+          <div className="flex flex-wrap items-center gap-3 justify-between rounded-2xl border border-sky-100 bg-white px-4 py-3 text-sm text-slate-700">
+            <p role="status" className="flex-1 min-w-48">
+              {s.loadingMore ? 'Đang tải các buổi học trước…' :
+                `Đã tải ${s.classes.length} buổi. Thống kê và tìm kiếm chỉ tính các buổi đã tải. Học phí đã tính đủ các buổi chưa thanh toán.`}
+            </p>
+            {s.activePortalTab === 'history' && s.searchQuery.trim() && (
+              <button type="button" onClick={() => s.setReadRest(!s.readRest)}
+                className="text-sky-700 font-semibold underline">
+                {s.readRest ? 'Dừng tìm' : 'Tìm trong toàn bộ lịch sử'}
+              </button>
+            )}
+            <button type="button" disabled={s.loadingMore || s.readRest} onClick={s.activePortalTab === 'home' ? s.loadMore : s.showOlder}
+              className="rounded-xl bg-sky-600 text-white font-semibold px-4 py-2 disabled:opacity-50">
+              Tải thêm buổi cũ
+            </button>
+          </div>
+        </section>
+      )}
 
       {s.activePortalTab === 'home' && (
         <div className="block relative z-10 animate-fade-in">
@@ -221,6 +246,7 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
             setCurrentPage={s.setCurrentPage}
             setActivePortalTab={s.setActivePortalTab}
             homeworkSessions={s.homeworkSessions}
+            partial={s.hasMore}
             classes={s.classes}
             formatVND={formatVND}
             isNationalDayTheme={s.isNationalDayActive}
@@ -269,8 +295,8 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
               showFee={s.showFee}
               downloadingFileId={s.downloadingFileId}
               handleDownloadHomework={s.handleDownloadHomework}
-              setActivePortalTab={s.setActivePortalTab}
-              setSelectedHomeworkId={s.setSelectedHomeworkId}
+              partial={s.hasMore}
+              onNavigateToHomework={s.handleNavigateToHomework}
             />
           </div>
         )}
@@ -278,6 +304,7 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
         {s.activePortalTab === 'homework' && (
           <div className="w-full animate-fade-in">
             <HomeworkTab
+              partial={s.hasMore}
               homeworkSessions={s.homeworkSessions}
               paginatedHomework={s.paginatedHomework}
               selectedHomeworkId={s.selectedHomeworkId}
@@ -356,7 +383,7 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
           </div>
         )}
 
-        {!['payment', 'home', 'profile'].includes(s.activePortalTab) && s.totalPages > 1 && (
+        {['homework', 'history'].includes(s.activePortalTab) && s.totalPages > 1 && (
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-white/80 backdrop-blur-xl rounded-3xl border border-sky-50 shadow-sm">
             <div className="text-xs sm:text-sm text-slate-500">
               Hiển thị{' '}
@@ -372,7 +399,7 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
                     : s.homeworkSessions.length
                 )}
               </span>{' '}
-              trong tổng số{' '}
+              {s.hasMore ? 'trong số đã tải' : 'trong tổng số'}{' '}
               <span className="font-semibold text-slate-700">
                 {s.activePortalTab === 'history'
                   ? s.filteredClasses.length
@@ -390,7 +417,8 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
                 <span className="hidden sm:inline font-medium">Trước</span>
               </button>
               <div className="flex items-center gap-1">
-                {Array.from({ length: s.totalPages }, (_, i) => i + 1).map((page) => (
+                {Array.from({ length: Math.min(5, s.totalPages) }, (_, i) =>
+                  Math.max(1, Math.min(s.currentPage - 2, s.totalPages - 4)) + i).map((page) => (
                   <button
                     key={page}
                     onClick={() => s.setCurrentPage(page)}
@@ -414,6 +442,12 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
               </button>
             </div>
           </div>
+        )}
+        {s.hasMore && ['history','homework'].includes(s.activePortalTab) && s.currentPage >= s.totalPages && (
+          <button type="button" disabled={s.loadingMore || s.readRest} onClick={s.showOlder}
+            className="w-full py-3 rounded-xl bg-sky-50 text-sky-800 font-bold disabled:opacity-60">
+            {s.loadingMore ? 'Đang tải…' : 'Tải thêm buổi học và bài tập cũ'}
+          </button>
         )}
       </div>
 

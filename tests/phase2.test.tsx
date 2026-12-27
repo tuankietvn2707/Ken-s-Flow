@@ -63,3 +63,14 @@ assert.equal(needsDetail(audio,'file'),false);
 const summary = toLightweightClassSummary({...cls,homeworkQuiz:[{id:'q',questionText:'Example'}]});
 await assert.rejects(portalLoader(null as never,'demo')(summary,'quiz'),/Đề chưa tải đủ/);
 console.log('PASS deferred media, concurrent reads, retry, version changes and incomplete quizzes');
+
+const partial = renderToStaticMarkup(<DashboardHomeworkPreview
+  partial isNationalDayTheme={false} pendingHomeworkCount={0} formattedDeadline=""
+  totalSessionsCount={20} homeworkSessions={[]} expandedQuizClassIds={{}}
+  setExpandedQuizClassIds={()=>{}} setCurrentPage={()=>{}} setActivePortalTab={()=>{}}
+  onDownloadHomework={()=>{}}
+/>);
+assert.ok(partial.includes('buổi đã tải'));
+assert.ok(!partial.includes('Hoàn tất 100%'));
+assert.ok(!partial.includes('đã hoàn thành tất cả'));
+console.log('PASS partial history does not claim all assignments are complete');

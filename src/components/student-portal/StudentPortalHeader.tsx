@@ -17,6 +17,7 @@ import { StudentNotificationBell } from './StudentNotificationBell';
 import { PortalTabType } from './StudentPortalUtils';
 
 interface StudentPortalHeaderProps {
+  partial?: boolean;
   tutorId: string;
   studentId: string;
   student: Student | null;
@@ -35,6 +36,7 @@ interface StudentPortalHeaderProps {
 }
 
 export const StudentPortalHeader: React.FC<StudentPortalHeaderProps> = ({
+  partial = false,
   tutorId,
   studentId,
   student,
@@ -185,7 +187,7 @@ export const StudentPortalHeader: React.FC<StudentPortalHeaderProps> = ({
                 }`}
               />
               <span className="text-xs md:text-sm font-black">
-                {completedHomeworkCount}/{totalHomeworkCount}
+                {partial ? 'Bài tập' : completedHomeworkCount + '/' + totalHomeworkCount}
               </span>
             </div>
           </div>

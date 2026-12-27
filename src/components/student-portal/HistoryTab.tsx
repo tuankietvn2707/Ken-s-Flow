@@ -8,6 +8,7 @@ import { formatFileSize, calculateQuizSize } from '../../lib/utils';
 import { calculateSessionFee } from '../../utils/financialCalculations';
 
 interface HistoryTabProps {
+  partial?: boolean;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   filteredClasses: ClassSession[];
@@ -17,13 +18,13 @@ interface HistoryTabProps {
   showFee: boolean;
   downloadingFileId: string | null;
   handleDownloadHomework: (cls: ClassSession) => void;
-  setActivePortalTab: (tab: 'history' | 'homework' | 'payment') => void;
-  setSelectedHomeworkId: (id: string | null) => void;
+  onNavigateToHomework: (id: string) => void;
   setCurrentPage: (p: number | ((prev: number) => number)) => void;
   isNationalDayTheme?: boolean;
 }
 
 export const HistoryTab: React.FC<HistoryTabProps> = ({
+  partial = false,
   searchQuery,
   setSearchQuery,
   filteredClasses,
@@ -33,8 +34,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
   showFee,
   downloadingFileId,
   handleDownloadHomework,
-  setActivePortalTab,
-  setSelectedHomeworkId,
+  onNavigateToHomework,
   setCurrentPage,
   isNationalDayTheme = false,
 }) => {
@@ -87,7 +87,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
             : "bg-white rounded-[32px] p-16 text-center border border-sky-50 shadow-lg shadow-sky-800/5"
         }>
           <BookOpen className={`w-16 h-16 mx-auto mb-4 ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-200'}`} />
-          <h3 className={`text-lg font-bold mb-1 ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-700'}`}>Không tìm thấy buổi học nào</h3>
+          <h3 className={`text-lg font-bold mb-1 ${isNationalDayTheme ? 'text-[#ffff00]' : 'text-slate-700'}`}>{partial ? 'Không tìm thấy trong các buổi đã tải' : 'Không tìm thấy buổi học nào'}</h3>
           <p className={`text-sm font-medium max-w-sm mx-auto ${isNationalDayTheme ? 'text-amber-200/80' : 'text-slate-400'}`}>
             Bạn có thể thay đổi từ khoá tìm kiếm để tra cứu lại lịch sử học tập nhé.
           </p>
@@ -126,7 +126,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
                     ? 'bg-[#ffff00] text-red-950 border-4 border-red-900 shadow-amber-500/20' 
                     : 'bg-sky-500 text-white border-4 border-white shadow-sky-500/20'
                 }`}>
-                  {classIndex}
+                  {partial ? '•' : classIndex}
                 </span>
 
                 {/* Card Content */}
@@ -240,10 +240,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
                         )}
                         <button
                           type="button"
-                          onClick={() => {
-                            setActivePortalTab('homework');
-                            setSelectedHomeworkId(cls.id);
-                          }}
+                          onClick={() => onNavigateToHomework(cls.id)}
                           className={
                             isNationalDayTheme
                               ? "px-3 py-1.5 bg-red-900 hover:bg-red-800 text-[#ffff00] border border-[#ffc107]/60 text-[10px] font-extrabold rounded-lg shadow-xs flex items-center gap-1 cursor-pointer transition-colors"

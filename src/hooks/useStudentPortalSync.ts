@@ -7,7 +7,7 @@ import {
   onSnapshot,
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import { Student, ClassSession, PaymentSettings, compareClassesDescending } from '../types';
+import { Student, ClassSession, PaymentSettings } from '../types';
 import { soundEffects } from '../utils/soundEffects';
 import { christmasMusic } from '../utils/christmasMusic';
 import {
@@ -17,7 +17,7 @@ import {
 import { getWeekInfoFromDate, getNextWeekInfo } from '../utils/bookingScheduleUtils';
 import { BookingSystemConfig, DEFAULT_BOOKING_SYSTEM_CONFIG, TimeSlot } from '../types/booking';
 import { syncStudentPortalPwaState } from '../utils/studentPortalPwa';
-import { createClassIndex, toLightweightClassSummary } from '../utils/tutorQueryHelpers';
+import { watchPortalClasses, type PortalPage } from '../services/portalClassPages';
 import { sanitizeStudentForCache } from '../utils/appCache';
 import {
   persistThemeSettings,
@@ -43,18 +43,9 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     return null;
   });
 
-  const [classes, setClasses] = useState<ClassSession[]>(() => {
-    try {
-      const cached = localStorage.getItem(`tutorflow_cache_classes_${studentId}`);
-      if (cached) {
-        const parsed = JSON.parse(cached) as ClassSession[];
-        if (Array.isArray(parsed)) {
-          return parsed;
-        }
-      }
-    } catch {}
-    return [];
-  });
+  const [page, setPage] = useState<PortalPage | null>(null);
+  const pager = useRef<ReturnType<typeof watchPortalClasses> | null>(null);
+  const loadMore = useCallback(() => pager.current?.more(), []);
 
   const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(() => {
     try {
@@ -405,35 +396,16 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
       }
     );
 
-    const updateClasses = createClassIndex();
-    let classesCacheTimer: ReturnType<typeof setTimeout> | null = null;
-    const classesQuery = query(
-      collection(db, `users/${tutorId}/classes`),
-      where('studentId', '==', studentId)
-    );
-    const unsubClasses = onSnapshot(
-      classesQuery,
-      (snap) => {
-        const classesData = updateClasses(snap.docChanges()).sort(compareClassesDescending);
-        setClasses(classesData);
-        if (classesCacheTimer) clearTimeout(classesCacheTimer);
-        const cacheSnapshot = classesData;
-        classesCacheTimer = setTimeout(() => {
-          const classesCacheKey = `tutorflow_cache_classes_${studentId}`;
-          pruneCacheKeysByPrefix('tutorflow_cache_classes_', classesCacheKey, 1);
-          safeSetCacheItem(
-            classesCacheKey,
-            JSON.stringify(cacheSnapshot.map(toLightweightClassSummary))
-          );
-        }, 120);
-        setSyncStatusText('Đã đồng bộ 100% lịch học & bài tập!');
-        setSyncSteps((prev) => (prev.classes ? prev : { ...prev, classes: true }));
-      },
-      (err) => {
-        console.error('Error watching classes:', err);
-        setSyncSteps((prev) => (prev.classes ? prev : { ...prev, classes: true }));
-      }
-    );
+    setPage(null);
+    const listener = watchPortalClasses(db, tutorId, studentId, next => {
+      setPage(next);
+      setSyncStatusText('Đã đồng bộ lịch học và học phí.');
+      setSyncSteps(prev => prev.classes ? prev : {...prev, classes: true});
+    }, () => {
+      setError('Chưa đồng bộ được lịch học và học phí. Vui lòng kiểm tra kết nối và thử lại.');
+      setLoading(false);
+    });
+    pager.current = listener;
 
     const pendingQuery = query(
       collection(db, `users/${tutorId}/notifications`),
@@ -467,10 +439,10 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     );
 
     return () => {
-      if (classesCacheTimer) clearTimeout(classesCacheTimer);
+      listener.stop();
+      pager.current = null;
       unsubStudent();
       unsubPayment();
-      unsubClasses();
       unsubPending();
       unsubStudentNotifications();
     };
@@ -507,8 +479,10 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
   return {
     student,
     setStudent,
-    classes,
-    setClasses,
+    classes: page?.classes ?? [],
+    hasMore: Boolean(page?.hasMore),
+    loadingMore: Boolean(page?.loadingMore),
+    loadMore,
     paymentSettings,
     qrNonce,
     setQrNonce,
@@ -524,7 +498,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     tutorSlots,
     syncStatusText,
     loading,
-    error,
+    error: error || (!loading && !page ? 'Đang chờ dữ liệu học phí từ máy chủ. Hãy kiểm tra mạng và thử lại.' : ''),
     currentPage,
     setCurrentPage,
     activePortalTab,
