@@ -1,3 +1,4 @@
+import { readParts } from '../lib/homeworkStorage';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { db } from '../firebase';
 import { useSystemNotifications } from './useSystemNotifications';
@@ -540,16 +541,10 @@ export const useClientPortalData = (
       }, 150);
 
       try {
-        const snapshot = await getDocs(
-          collection(db, `users/${tutorId}/classes/${cls.id}/chunks`)
-        );
+        const data = await readParts(db,tutorId,cls.id,'chunks',cls.homeworkFile);
         clearInterval(interval);
-        setDownloadProgress(98);
-        toast.loading('Đang xử lý tệp: 98%', { id: toastId });
-        const sortedChunks = snapshot.docs.map((d) => d.data());
-        sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
         setDownloadProgress(100);
-        downloadBase64File(sortedChunks.map((c) => c.data).join(''), cls.homeworkFile.name);
+        downloadBase64File(data,cls.homeworkFile.name);
         toast.dismiss(toastId);
         toast.success('Tải tệp xuống thành công!');
       } catch (err) {

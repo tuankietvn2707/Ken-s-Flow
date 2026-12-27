@@ -101,7 +101,9 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                       type="button"
                       onClick={() => {
                         if (selectedClass.studentSubmission?.file) {
-                          downloadBase64File(selectedClass.studentSubmission.file.data, selectedClass.studentSubmission.file.name);
+                          const uid = auth.currentUser?.uid;
+                          if (uid) void downloadUnifiedFile(db,uid,selectedClass.id,selectedClass.studentSubmission.file,'studentChunks')
+                            .then(result => { if (!result.success) toast.error(result.error?.message || 'Không tải được tệp.'); });
                         }
                       }}
                       className="px-2.5 py-1.5 bg-amber-50 text-amber-700 rounded-lg text-[10px] font-bold border border-amber-100 hover:bg-amber-100/50 cursor-pointer border-solid"

@@ -1,3 +1,5 @@
+import { commitSubmission, createAttachmentCache, prepareSubmission } from '../lib/homeworkSubmissions';
+import { isQuizMarker } from '../lib/homeworkStorage';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { doc, collection, updateDoc, addDoc } from 'firebase/firestore';
 import { toast } from 'sonner';
@@ -18,9 +20,6 @@ import {
 import {
   downloadStudentHomeworkFile,
   createStudentTutorNotification,
-  uploadStudentChunkedAnswerFile,
-  gradeStudentQuizSubmission,
-  saveAutoDraftSubmission,
 } from '../components/student-portal/studentHomeworkActions';
 import {
   gradeQuizSubmissionViaServer,
@@ -129,10 +128,11 @@ export function useStudentPortalActions({
     'idle'
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const isSavingRef = useRef(false);
-  const classesRef = useRef(classes);
-  classesRef.current = classes;
-  const lastSavedDraftSignatureRef = useRef<string>('');
+  const formRef = useRef<{
+    cls: ClassSession; kind: 'quiz' | 'file'; busy: boolean;
+    cache: ReturnType<typeof createAttachmentCache>; queue: Promise<void>;
+  } | null>(null);
+  const fileRead = useRef(0);
   const studentTouchStartRef = useRef<{ x: number; y: number; time: number; valid: boolean }>({
     x: 0,
     y: 0,
@@ -140,80 +140,65 @@ export function useStudentPortalActions({
     valid: false,
   });
 
+  function persistForm(form: NonNullable<typeof formRef.current>, draft: boolean, automatic: boolean) {
+    const { kind, cache } = form;
+    const key = kind === 'quiz' ? 'studentQuizSubmission' : 'studentSubmission';
+    const run = async () => {
+      if (automatic && (form.busy || form !== formRef.current)) return;
+      const cls = form.cls;
+      const submittedAt = new Date().toISOString();
+      const input = kind === 'quiz'
+        ? { answers:quizAnswers, submittedAt, score:'Bản nháp', isDraft:draft }
+        : { text:answerText.trim(), submittedAt, isDraft:draft, file:answerFile, audio:answerAudio };
+      const prepared = await prepareSubmission(db,tutorId,cls.id,kind,input,cache,
+        automatic ? undefined : setUploadProgress);
+      if (kind === 'quiz' && !draft) {
+        if (!cls.homeworkQuiz?.length || isQuizMarker(cls.homeworkQuiz)) throw new Error('Chưa tải đủ đề.');
+        const grade = await gradeQuizSubmissionViaServer(cls.homeworkQuiz as ProtectedQuizQuestion[],
+          prepared.answers,cls.id,studentId);
+        if (!grade.serverGradingSignature || !grade.scoreStr) throw new Error('Chưa nhận được điểm. Vui lòng thử lại.');
+        prepared.score = grade.scoreStr;
+        prepared.serverGradingSignature = grade.serverGradingSignature;
+      }
+      if (automatic && (form.busy || form !== formRef.current)) return;
+      const saved = await commitSubmission(db,tutorId,cls,kind,sanitizeForFirestore(prepared));
+      // Advance the expected revision even if the realtime listener is delayed.
+      form.cls = {...cls, [key]:saved};
+    };
+    const result = form.queue.then(run);
+    form.queue = result.catch(() => {});
+    return result;
+  }
+
   useEffect(() => {
-    if (!selectedHomeworkId) {
-      lastSavedDraftSignatureRef.current = '';
+    const form = formRef.current;
+    if (!selectedHomeworkId || !form || !activeHomeworkFormType) {
+      formRef.current = null;
+      fileRead.current++;
       setAutoSaveStatus('idle');
       return;
     }
-    const cls = classesRef.current.find((c) => c.id === selectedHomeworkId);
-    if (!cls) return;
-
-    const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
-    if (isQuiz) {
-      if (cls.studentQuizSubmission && !cls.studentQuizSubmission.isDraft) return;
-    } else {
-      if (cls.studentSubmission && !cls.studentSubmission.isDraft) return;
-    }
-
-    if (!isQuiz && !answerText.trim() && !answerFile && !answerAudio) return;
-    if (isQuiz && Object.keys(quizAnswers).length === 0) return;
-
-    const draftSignature = JSON.stringify({
-      id: selectedHomeworkId,
-      isQuiz,
-      text: isQuiz ? '' : answerText,
-      quiz: isQuiz ? quizAnswers : null,
-      file: answerFile ? `${answerFile.name}:${answerFile.size}` : null,
-      audio: answerAudio ? `${answerAudio.name}:${answerAudio.size}` : null,
-    });
-
-    if (draftSignature === lastSavedDraftSignatureRef.current) {
-      return;
-    }
-
+    if (form.kind !== activeHomeworkFormType || selectedHomeworkId !== form.cls.id || form.busy) return;
+    const savedFileDraft = form.cls.studentSubmission;
+    if (form.kind === 'file' && !answerText.trim() && !answerFile && !answerAudio) return;
+    if (form.kind === 'file' && (savedFileDraft?.text || '') === answerText.trim() &&
+        (savedFileDraft?.file ?? null) === answerFile && (savedFileDraft?.audio ?? null) === answerAudio) return;
+    if (form.kind === 'quiz' && JSON.stringify(quizAnswers) === JSON.stringify(form.cls.studentQuizSubmission?.answers)) return;
+    if (form.kind === 'quiz' && !Object.values(quizAnswers).some(v => v !== '' && v !== -1 && v !== '{}')) return;
+    let current = true;
+    setAutoSaveStatus('idle');
     const timer = setTimeout(async () => {
-      if (isSavingRef.current) return;
-      const latestCls = classesRef.current.find((c) => c.id === selectedHomeworkId);
-      if (!latestCls) return;
-
-      isSavingRef.current = true;
+      if (form.busy) return;
       setAutoSaveStatus('saving');
       try {
-        const result = await saveAutoDraftSubmission(
-          tutorId,
-          latestCls,
-          answerText,
-          quizAnswers,
-          answerFile,
-          answerAudio
-        );
-        lastSavedDraftSignatureRef.current = draftSignature;
-        if (result.type === 'quiz') {
-          setClasses((prev) =>
-            prev.map((c) =>
-              c.id === latestCls.id ? { ...c, studentQuizSubmission: result.quizSubmission } : c
-            )
-          );
-        } else {
-          setClasses((prev) =>
-            prev.map((c) =>
-              c.id === latestCls.id ? { ...c, studentSubmission: result.submission } : c
-            )
-          );
-        }
-        setAutoSaveStatus('saved');
-        setTimeout(() => setAutoSaveStatus((prev) => (prev === 'saved' ? 'idle' : prev)), 2500);
+        await persistForm(form,true,true);
+        if (current && !form.busy) setAutoSaveStatus('saved');
       } catch (err) {
-        console.error('Error auto-saving draft:', err);
-        setAutoSaveStatus('error');
-      } finally {
-        isSavingRef.current = false;
+        if (current && !form.busy) setAutoSaveStatus('error');
       }
-    }, 2200);
-
-    return () => clearTimeout(timer);
-  }, [answerText, quizAnswers, selectedHomeworkId, answerFile, answerAudio, tutorId, setClasses]);
+    },2200);
+    return () => { current = false; clearTimeout(timer); };
+  }, [answerText, quizAnswers, selectedHomeworkId, answerFile, answerAudio, tutorId, activeHomeworkFormType]);
 
   const bookingWindow = useMemo(
     () => getStudentBookingWindow(currentBookingTime, bookingConfig),
@@ -450,8 +435,12 @@ export function useStudentPortalActions({
       setFileError('File vượt quá giới hạn 50MB. Vui lòng tải lên file nhỏ hơn.');
       return;
     }
+    const generation = ++fileRead.current;
     const reader = new FileReader();
+    setSubmittingAnswer(true);
+    reader.onloadend = () => { if (generation === fileRead.current) setSubmittingAnswer(false); };
     reader.onload = () => {
+      if (generation !== fileRead.current || formRef.current?.busy) return;
       if (typeof reader.result === 'string') {
         setAnswerFile({ name: file.name, type: file.type, size: file.size, data: reader.result });
       } else {
@@ -463,6 +452,14 @@ export function useStudentPortalActions({
   };
 
   const handleSelectHomeworkForSubmission = (cls: ClassSession, type: 'file' | 'quiz') => {
+    if (submittingAnswer || formRef.current?.busy) return;
+    if ((cls as any).__recordingUnavailable || (type === 'quiz' && isQuizMarker(cls.homeworkQuiz)) ||
+        (type === 'file' && (cls.studentSubmission?.file?.data === 'deferred' || (cls.studentSubmission as any)?.__isSummary))) {
+      toast.error('Bài chưa tải đủ. Hãy kiểm tra mạng và mở lại bài.');
+      return;
+    }
+    fileRead.current++;
+    formRef.current = {cls,kind:type,cache:createAttachmentCache(),queue:Promise.resolve(),busy:false};
     setSelectedHomeworkId(cls.id);
     setActiveHomeworkFormType(type);
     if (type === 'quiz' && cls.homeworkQuiz) {
@@ -487,203 +484,54 @@ export function useStudentPortalActions({
     setFileError('');
   };
 
-  const handleSubmitAnswer = async (cls: ClassSession, isDraft: boolean = false) => {
-    if (!isDraft && !answerText.trim() && !answerFile && !answerAudio) {
-      setFileError('Vui lòng điền câu trả lời, ghi âm hoặc đính kèm file bài làm.');
+  const finishForm = async (cls: ClassSession, kind: 'quiz'|'file', draft: boolean) => {
+    const form = formRef.current;
+    if (!form || form.cls.id !== cls.id || form.kind !== kind || form.busy) return;
+    if (kind === 'file' && !answerText.trim() && !answerFile && !answerAudio) {
+      setFileError('Hãy nhập câu trả lời, ghi âm hoặc đính kèm tệp.');
       return;
     }
-
+    form.busy = true;
     setSubmittingAnswer(true);
+    setFileError('');
     try {
-      const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
-      const { savedFile, toastId } = await uploadStudentChunkedAnswerFile(
-        tutorId,
-        cls.id,
-        answerFile,
-        setUploadProgress
-      );
-
-      const submission: any = {
-        text: answerText.trim(),
-        submittedAt: new Date().toISOString(),
-        isDraft,
-        audio: answerAudio || null,
-        ...(savedFile ? { file: savedFile } : {}),
-      };
-
-      await updateDoc(classRef, { studentSubmission: sanitizeForFirestore(submission) });
-      if (toastId) toast.dismiss(toastId);
-
-      setClasses((prev) =>
-        prev.map((c) => (c.id === cls.id ? { ...c, studentSubmission: submission } : c))
-      );
-      setSelectedHomeworkId(null);
-      setActiveHomeworkFormType(null);
-      setAnswerText('');
-      setAnswerFile(null);
-      setAnswerAudio(null);
-      toast.success(isDraft ? 'Đã lưu bản nháp thành công!' : 'Đã nộp bài thành công!');
-
-      // Gửi thông báo cho giáo viên ở nền để không làm chậm thao tác đóng form
-      void createStudentTutorNotification(
-        tutorId,
-        studentId,
-        student?.name || 'Học sinh',
-        cls,
-        isDraft ? 'homework_draft' : 'homework_submit',
-        !!answerFile
-      );
-    } catch (err: any) {
-      console.error('Error submitting answer:', err);
-      let errMsg = err?.message || '';
-      if (!errMsg && typeof err === 'object') {
-        try {
-          errMsg = JSON.stringify(err);
-        } catch {}
+      await persistForm(form,draft,false);
+      if (form === formRef.current) {
+        setSelectedHomeworkId(null);
+        setActiveHomeworkFormType(null);
+        setAnswerText('');
+        setAnswerFile(null);
+        setAnswerAudio(null);
+        setQuizAnswers({});
+        formRef.current = null;
       }
-      setFileError('Có lỗi xảy ra khi xử lý: ' + (errMsg || 'Vui lòng thử lại.'));
+      toast.success(draft ? 'Đã lưu bản nháp thành công!' : 'Đã nộp bài thành công!');
+      void createStudentTutorNotification(tutorId,studentId,student?.name || 'Học sinh',cls,
+        draft ? 'homework_draft' : 'homework_submit',kind === 'file' && !!answerFile);
+    } catch (err: any) {
+      const message = err?.message || 'Chưa lưu được bài. Vui lòng giữ trang này và thử lại.';
+      setFileError(message);
+      setAutoSaveStatus('error');
+      toast.error(message);
     } finally {
+      form.busy = false;
       setSubmittingAnswer(false);
       setUploadProgress(null);
     }
   };
-
-  const handleSubmitQuiz = async (cls: ClassSession, isDraft: boolean = false) => {
-    if (!cls.homeworkQuiz || submittingAnswer) return;
-    setSubmittingAnswer(true);
-    setFileError('');
-    try {
-      const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
-      let quizSubmission: any;
-      let autoFeedback: any = null;
-      let revealedQuestions: any[] | null = null;
-
-      if (isDraft) {
-        const safeAnswers = Object.fromEntries(
-          Object.entries(quizAnswers).filter(([_, v]) => v !== undefined)
-        );
-        quizSubmission = {
-          answers: safeAnswers,
-          submittedAt: new Date().toISOString(),
-          score: 'Bản nháp',
-          isDraft: true,
-        };
-      } else {
-        const hasSealedQuestions = cls.homeworkQuiz.some((q) => {
-          const pq = q as ProtectedQuizQuestion;
-          return (
-            Boolean(pq.serverVaultToken) &&
-            typeof q.correctOptionIndex !== 'number' &&
-            !q.correctText &&
-            (!Array.isArray(q.clozeAnswers) || q.clozeAnswers.length === 0)
-          );
-        });
-
-        if (hasSealedQuestions) {
-          const safeAnswers: Record<string, number | string> = Object.fromEntries(
-            Object.entries(quizAnswers).filter(
-              (entry): entry is [string, number | string] => entry[1] !== undefined
-            )
-          );
-          const serverGrade = await gradeQuizSubmissionViaServer(
-            cls.homeworkQuiz as ProtectedQuizQuestion[],
-            safeAnswers,
-            cls.id,
-            studentId
-          );
-          quizSubmission = {
-            answers: safeAnswers,
-            submittedAt: new Date().toISOString(),
-            score: serverGrade.scoreStr,
-            isDraft: false,
-            serverGradingSignature: serverGrade.serverGradingSignature,
-          };
-          autoFeedback = {
-            comment: serverGrade.commentStr,
-            grade: serverGrade.scoreStr,
-            feedbackAt: new Date().toISOString(),
-            isAutoGraded: true,
-          };
-          if (Array.isArray(serverGrade.revealedQuestions) && serverGrade.revealedQuestions.length > 0) {
-            revealedQuestions = serverGrade.revealedQuestions;
-          }
-        } else {
-          const graded = gradeStudentQuizSubmission(cls, quizAnswers);
-          quizSubmission = graded.quizSubmission;
-          autoFeedback = graded.autoFeedback;
-        }
-      }
-
-      const updateData: any = { studentQuizSubmission: quizSubmission };
-      if (autoFeedback) updateData.teacherFeedback = autoFeedback;
-      if (revealedQuestions) updateData.homeworkQuiz = revealedQuestions;
-
-      await updateDoc(classRef, sanitizeForFirestore(updateData));
-
-      setClasses((prev) =>
-        prev.map((c) =>
-          c.id === cls.id
-            ? {
-                ...c,
-                studentQuizSubmission: quizSubmission,
-                ...(autoFeedback ? { teacherFeedback: autoFeedback } : {}),
-                ...(revealedQuestions ? { homeworkQuiz: revealedQuestions } : {}),
-              }
-            : c
-        )
-      );
-
-      setSelectedHomeworkId(null);
-      setActiveHomeworkFormType(null);
-      toast.success(isDraft ? 'Đã lưu bản nháp thành công!' : 'Đã nộp bài thành công!');
-
-      // Gửi thông báo cho giáo viên ở nền để không làm chậm trải nghiệm nộp bài
-      void createStudentTutorNotification(
-        tutorId,
-        studentId,
-        student?.name || 'Học sinh',
-        cls,
-        isDraft ? 'homework_draft' : 'homework_submit'
-      );
-    } catch (err: any) {
-      console.error('Error submitting quiz answers:', err);
-      setFileError(
-        'Có lỗi xảy ra khi xử lý: ' +
-          (err?.message || 'Vui lòng thử lại. Có thể do kích thước file ghi âm quá lớn.')
-      );
-    } finally {
-      setSubmittingAnswer(false);
-    }
-  };
+  const handleSubmitAnswer = (cls: ClassSession, draft = false) => finishForm(cls,'file',draft);
+  const handleSubmitQuiz = (cls: ClassSession, draft = false) => finishForm(cls,'quiz',draft);
 
   const handleWithdrawSubmission = async (cls: ClassSession, type: 'file' | 'quiz') => {
     try {
-      const classRef = doc(db, `users/${tutorId}/classes`, cls.id);
-      if (type === 'quiz' && cls.studentQuizSubmission) {
-        const updatedSubmission = {
-          ...cls.studentQuizSubmission,
-          isDraft: true,
-          score: 'Bản nháp',
-        };
-        await updateDoc(classRef, { studentQuizSubmission: updatedSubmission });
-        setClasses((prev) =>
-          prev.map((c) => (c.id === cls.id ? { ...c, studentQuizSubmission: updatedSubmission } : c))
-        );
-        toast.success('Đã rút lại bài trắc nghiệm! Bạn có thể chỉnh sửa và nộp lại.');
-        handleSelectHomeworkForSubmission(cls, 'quiz');
-      } else if (type === 'file' && cls.studentSubmission) {
-        const updatedSubmission = { ...cls.studentSubmission, isDraft: true };
-        await updateDoc(classRef, { studentSubmission: updatedSubmission });
-        setClasses((prev) =>
-          prev.map((c) => (c.id === cls.id ? { ...c, studentSubmission: updatedSubmission } : c))
-        );
-        toast.success('Đã rút lại bài nộp tự luận! Bạn có thể chỉnh sửa và nộp lại.');
-        handleSelectHomeworkForSubmission(cls, 'file');
-      }
-    } catch (err: any) {
-      console.error('Error withdrawing submission:', err);
-      toast.error('Có lỗi khi rút bài nộp: ' + (err?.message || 'Vui lòng thử lại.'));
-    }
+      if ((cls as any).__recordingUnavailable || (type === 'quiz' && isQuizMarker(cls.homeworkQuiz)))
+        throw new Error('Bài chưa tải đủ.');
+      const key = type === 'quiz' ? 'studentQuizSubmission' : 'studentSubmission';
+      const result = await commitSubmission(db,tutorId,cls,type,{},true);
+      const updated = {...cls,[key]:{...cls[key],isDraft:true,revision:result.revision}};
+      handleSelectHomeworkForSubmission(updated,type);
+      toast.success('Đã rút bài. Bạn có thể chỉnh sửa và nộp lại.');
+    } catch (err:any) { toast.error(err?.message || 'Chưa thể rút bài.'); }
   };
 
   const handleNavigateToHomework = (classId: string) => {

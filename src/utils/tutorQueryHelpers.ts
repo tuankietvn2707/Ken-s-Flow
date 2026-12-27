@@ -114,6 +114,7 @@ export function toLightweightClassSummary(cls: ClassSession): ClassSession {
 
   if (cls.homeworkFile) {
     summary.homeworkFile = {
+      ...cls.homeworkFile,
       name: cls.homeworkFile.name,
       type: cls.homeworkFile.type,
       size: cls.homeworkFile.size,
@@ -131,6 +132,7 @@ export function toLightweightClassSummary(cls: ClassSession): ClassSession {
     );
     summary.homeworkQuiz = [
       {
+        ...(markerId === 'chunked_quiz' ? cls.homeworkQuiz[0] : {}),
         id: markerId,
         questionText: '',
         type: hasEssayOrAudio ? 'essay' : 'multiple-choice',
@@ -140,6 +142,7 @@ export function toLightweightClassSummary(cls: ClassSession): ClassSession {
 
   if (cls.studentQuizSubmission) {
     summary.studentQuizSubmission = {
+      revision: cls.studentQuizSubmission.revision,
       answers: {},
       submittedAt: cls.studentQuizSubmission.submittedAt,
       score: cls.studentQuizSubmission.score,
@@ -151,6 +154,7 @@ export function toLightweightClassSummary(cls: ClassSession): ClassSession {
 
   if (cls.studentSubmission) {
     summary.studentSubmission = {
+      revision: cls.studentSubmission.revision,
       text: '',
       submittedAt: cls.studentSubmission.submittedAt,
       isDraft: cls.studentSubmission.isDraft,

@@ -46,6 +46,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   setQuizAnswers,
   handleSubmitQuiz,
   submittingAnswer,
+  autoSaveStatus,
   fileError,
   onClose,
 }) => {
@@ -470,13 +471,18 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   return (
     <div className="fixed inset-0 bg-[#fbfcfd] z-50 overflow-y-auto flex flex-col justify-between font-sans select-none">
       <QuizHeader
-        onClose={onClose}
+        onClose={() => { if (!submittingAnswer) onClose(); }}
         progressPercentage={progressPercentage}
         answeredCount={answeredCount}
         totalUniqueQuestions={totalUniqueQuestions}
         remainingCount={remainingCount}
       />
 
+      <div role="status" className="text-center text-xs py-1 text-slate-600">
+        {autoSaveStatus === 'saving' && 'Đang lưu nháp…'}
+        {autoSaveStatus === 'saved' && 'Đã lưu nháp'}
+        {autoSaveStatus === 'error' && <span className="text-rose-700">Chưa lưu được bài. Hãy giữ trang này và thử lại.</span>}
+      </div>
       <main className="flex-1 max-w-3xl mx-auto w-full px-6 py-8 flex flex-col justify-start items-center gap-6">
         <AnimatePresence custom={direction} mode="wait">
           {!showScoreCard ? (

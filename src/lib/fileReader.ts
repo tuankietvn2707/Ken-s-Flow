@@ -1,3 +1,4 @@
+import { partsPath, assembleParts } from './homeworkStorage';
 /**
  * GIAI ĐOẠN 2C.2B — SAFE UNIFIED FILE READER FOUNDATION
  * 
@@ -32,6 +33,7 @@ export interface FileReadResult {
   fileName: string;
   mimeType: string;
   dataUrl?: string;
+  uploadId?: string;
   totalChunks?: number;
   isComplete: boolean;
   warning?: string;
@@ -50,6 +52,7 @@ export interface UnifiedFileTarget {
   storagePath?: string;
   provider?: 'inline' | 'chunked' | 'storage' | 'external_url';
   formatVersion?: number;
+  uploadId?: string;
   totalChunks?: number;
   checksum?: string;
 }
@@ -109,7 +112,7 @@ export async function readUnifiedFile(
   // 3. Phân định Legacy Chunked Firestore
   if (fileTarget.data === 'chunked') {
     try {
-      const chunksCollectionPath = `users/${tutorId}/classes/${classId}/${subcollectionType}`;
+      const chunksCollectionPath = partsPath(tutorId,classId,subcollectionType,fileTarget);
       const chunksRef = collection(db, chunksCollectionPath);
       const snapshot = await getDocs(chunksRef);
 
@@ -194,7 +197,7 @@ export async function readUnifiedFile(
       }
 
       // Nối các chunk lại thành Base64 hoàn chỉnh
-      const fullBase64 = chunkDocs.map(c => c.data || '').join('');
+      const fullBase64 = await assembleParts(chunkDocs.map(c => ({ chunkIndex:c.chunkIndex, data:c.data })), fileTarget);
 
       // Cảnh báo trung thực theo Quy tắc 3: Không có manifest, không thể khẳng định 100% chunk cuối đã tới
       let warningMsg: string | undefined;

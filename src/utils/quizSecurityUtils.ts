@@ -305,20 +305,7 @@ export async function gradeQuizSubmissionViaServer(
     console.warn('[QuizSecurity] Server grade-submission error:', err);
   }
 
-  // Fallback tương thích dữ liệu cũ khi chạy offline test không qua HTTP
-  const localEval = evaluateQuizSubmission(questions, quizAnswers);
-  const score =
-    localEval.gradableCount > 0
-      ? Number(((localEval.correctCount / localEval.gradableCount) * 10).toFixed(1))
-      : 10;
-  return {
-    ...localEval,
-    score,
-    questionResults: {},
-    revealedQuestions: questions,
-    gradedAt: Date.now(),
-    serverGradingSignature: 'offline_legacy_fallback_signature_00000000',
-  };
+  throw new Error('Máy chủ chưa xác nhận điểm. Bài chưa được nộp, hãy lưu nháp rồi thử lại.');
 }
 
 /**

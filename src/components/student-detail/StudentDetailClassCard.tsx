@@ -1,3 +1,4 @@
+import { readParts } from '../../lib/homeworkStorage';
 import React from 'react';
 import { motion } from 'motion/react';
 import {
@@ -226,11 +227,7 @@ export const StudentDetailClassCard: React.FC<StudentDetailClassCardProps> = ({
                   }
                   const toastId = toast.loading('Đang chuẩn bị tải tệp về...');
                   try {
-                    const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/chunks`);
-                    const snapshot = await getDocs(chunksRef);
-                    const sortedChunks = snapshot.docs.map((d) => d.data());
-                    sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
-                    const fullBase64 = sortedChunks.map((c) => c.data).join('');
+                    const fullBase64 = await readParts(db,tutorId,cls.id,'chunks',cls.homeworkFile);
                     downloadBase64File(fullBase64, cls.homeworkFile.name);
                     toast.dismiss(toastId);
                     toast.success('Tải tệp xuống thành công!');

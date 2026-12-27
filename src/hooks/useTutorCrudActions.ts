@@ -11,8 +11,9 @@ import {
   setDoc,
   where,
   writeBatch,
+  runTransaction,
 } from 'firebase/firestore';
-import { isClassSummaryStub } from '../utils/tutorQueryHelpers';
+import { isQuizMarker, stageFile, stageQuiz } from '../lib/homeworkStorage';
 import {
   clearTutorDetailMemoryCaches,
   invalidateChartHistoryCache,
@@ -25,9 +26,6 @@ import { ensureLearningAccess } from '../utils/learningAccess';
 import { FAST_CACHE_KEYS, writeFastCache, deepClean } from '../utils/appCache';
 import {
   createStudentNotification,
-  clearClassSubcollectionChunks,
-  uploadChunkedHomeworkFile,
-  uploadChunkedQuiz,
 } from '../utils/classFirestoreHelpers';
 import { sanitizeClassesForCache } from '../utils/appDataLoader';
 import { triggerSuccessToast } from '../components/ui/WaterDropletToast';
@@ -487,22 +485,20 @@ export function useTutorCrudActions({
 
         const cleanCls = deepClean(clsToSave);
         if (cleanCls.homeworkFile?.data?.startsWith('data:')) {
-          cleanCls.homeworkFile.data = await uploadChunkedHomeworkFile(
-            user.uid,
-            cls.id,
-            cleanCls.homeworkFile.data,
-            false,
-            onUploadProgress
-          );
+          cleanCls.homeworkFile = await stageFile(db,user.uid,cls.id,'chunks',cleanCls.homeworkFile,onUploadProgress);
         }
-        if (cleanCls.homeworkQuiz && cleanCls.homeworkQuiz.length > 0) {
-          cleanCls.homeworkQuiz = await uploadChunkedQuiz(user.uid, cls.id, cleanCls.homeworkQuiz);
+        if (cleanCls.homeworkQuiz?.length) {
+          cleanCls.homeworkQuiz = await stageQuiz(db,user.uid,cls.id,cleanCls.homeworkQuiz);
         }
-        await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
+        const ref = doc(db,'users',user.uid,'classes',cls.id);
+        await runTransaction(db,async tx => {
+          if ((await tx.get(ref)).exists()) throw new Error('Buổi học đã tồn tại.');
+          tx.set(ref,cleanCls);
+        });
         const memoryCls = {
           ...cleanCls,
           homeworkQuiz: clsToSave.homeworkQuiz,
-          homeworkFile: clsToSave.homeworkFile,
+          homeworkFile: cleanCls.homeworkFile,
         };
         setClasses((prev) => {
           const next = [memoryCls, ...prev];
@@ -523,78 +519,54 @@ export function useTutorCrudActions({
       if (!user) return;
       try {
         const prevCls = classes.find((c) => c.id === cls.id);
-        let mergedCls: ClassSession = cls;
-
-        // Safety guard: if caller passed a lightweight startup summary stub, restore full stored blobs
-        // from Firestore before persisting so deferred fields are never overwritten by summary stubs.
-        if (isClassSummaryStub(cls)) {
-          const snap = await getDoc(doc(db, `users/${user.uid}/classes`, cls.id)).catch(() => null);
-          if (snap && snap.exists()) {
-            const fullStored = { ...(snap.data() as ClassSession), id: snap.id };
-            mergedCls = { ...cls };
-            if (cls.homeworkQuiz?.[0]?.id === 'summary_quiz') {
-              mergedCls.homeworkQuiz = fullStored.homeworkQuiz;
+        const ref = doc(db,'users',user.uid,'classes',cls.id);
+        const patch = deepClean(cls);
+        delete patch.__detailsDeferred;
+        // A summary is never a source for the contents of a quiz, file or answer.
+        if (isQuizMarker(cls.homeworkQuiz) || cls.homeworkQuiz === prevCls?.homeworkQuiz) {
+          delete patch.homeworkQuiz;
+        } else if (cls.homeworkQuiz?.length) {
+          patch.homeworkQuiz = await stageQuiz(db,user.uid,cls.id,cls.homeworkQuiz);
+        }
+        if (cls.homeworkFile?.data === 'deferred' || cls.homeworkFile?.data === 'chunked' ||
+            cls.homeworkFile === prevCls?.homeworkFile) {
+          delete patch.homeworkFile;
+        } else if (cls.homeworkFile?.data?.startsWith('data:')) {
+          patch.homeworkFile = await stageFile(db,user.uid,cls.id,'chunks',cls.homeworkFile,onUploadProgress);
+        }
+        // Explicit deletion in the homework dialog, as distinct from omitted fields.
+        if ('homeworkQuiz' in cls && cls.homeworkQuiz === undefined) patch.homeworkQuiz = null;
+        if ('homeworkFile' in cls && cls.homeworkFile === undefined) patch.homeworkFile = null;
+        if (cls.teacherFeedback === prevCls?.teacherFeedback) delete patch.teacherFeedback;
+        if (cls.isHomeworkArchived === prevCls?.isHomeworkArchived) delete patch.isHomeworkArchived;
+        if (cls.isHomeworkActive === prevCls?.isHomeworkActive) delete patch.isHomeworkActive;
+        const memoryCls = await runTransaction(db,async tx => {
+          const snap = await tx.get(ref);
+          if (!snap.exists()) throw new Error('Không tìm thấy buổi học.');
+          const saved = snap.data() as ClassSession;
+          const changes = {...patch};
+          for (const key of ['studentSubmission','studentQuizSubmission'] as const) {
+            const incoming = patch[key], stored = saved[key];
+            if (incoming === null) continue;
+            delete changes[key];
+            if (!incoming || incoming.__isSummary || cls[key] === prevCls?.[key]) continue;
+            if (!stored) {
+              if (incoming.isForceSubmitted) changes[key] = {...incoming,revision:1};
+              continue;
             }
-            if (cls.homeworkFile?.data === 'deferred') {
-              mergedCls.homeworkFile = fullStored.homeworkFile;
-            }
-            if ((cls.studentQuizSubmission as { __isSummary?: boolean } | null)?.__isSummary) {
-              mergedCls.studentQuizSubmission = fullStored.studentQuizSubmission;
-            }
-            if ((cls.studentSubmission as { __isSummary?: boolean } | null)?.__isSummary) {
-              mergedCls.studentSubmission = fullStored.studentSubmission;
-            }
-            if ((cls as ClassSession & { __detailsDeferred?: boolean }).__detailsDeferred) {
-              if (mergedCls.notes === undefined) mergedCls.notes = fullStored.notes;
-              if (mergedCls.strengths === undefined) mergedCls.strengths = fullStored.strengths;
-              if (mergedCls.weaknesses === undefined) mergedCls.weaknesses = fullStored.weaknesses;
-              if (mergedCls.mistakes === undefined) mergedCls.mistakes = fullStored.mistakes;
-              if (mergedCls.remedies === undefined) mergedCls.remedies = fullStored.remedies;
-              if (mergedCls.nextLessonPrep === undefined)
-                mergedCls.nextLessonPrep = fullStored.nextLessonPrep;
-              if (mergedCls.homework === undefined) mergedCls.homework = fullStored.homework;
-            }
-            delete (mergedCls as ClassSession & { __detailsDeferred?: boolean }).__detailsDeferred;
+            // Editing grades never replaces the pupil's submitted content or version references.
+            const metadata = Object.fromEntries(['isDraft','score','essayGrades','isForceSubmitted','submittedAt']
+              .filter(k => k in incoming).map(k => [k,incoming[k]]));
+            if (!Object.entries(metadata).some(([k,v]) => JSON.stringify(stored[k]) !== JSON.stringify(v))) continue;
+            if ((incoming.revision ?? 0) !== (stored.revision ?? 0) ||
+                (!incoming.isForceSubmitted && incoming.submittedAt !== stored.submittedAt))
+              throw new Error('Bài nộp đã thay đổi. Hãy mở lại bài trước khi chấm.');
+            changes[key] = {...stored,...metadata,revision:(stored.revision ?? 0)+1};
           }
-        }
-
-        const cleanCls = deepClean(mergedCls);
-        if (
-          prevCls?.unitFee !== undefined &&
-          mergedCls.type !== 'exam_solve' &&
-          cleanCls.unitFee === undefined
-        ) {
-          cleanCls.unitFee = prevCls.unitFee;
-        }
-
-        if (cleanCls.homeworkFile) {
-          if (cleanCls.homeworkFile.data?.startsWith('data:')) {
-            cleanCls.homeworkFile.data = await uploadChunkedHomeworkFile(
-              user.uid,
-              cls.id,
-              cleanCls.homeworkFile.data,
-              true,
-              onUploadProgress
-            );
-          }
-        } else {
-          await clearClassSubcollectionChunks(user.uid, cls.id, 'chunks');
-        }
-
-        if (!cleanCls.studentSubmission || !cleanCls.studentSubmission.file) {
-          await clearClassSubcollectionChunks(user.uid, cls.id, 'studentChunks');
-        }
-
-        if (cleanCls.homeworkQuiz && cleanCls.homeworkQuiz.length > 0) {
-          cleanCls.homeworkQuiz = await uploadChunkedQuiz(user.uid, cls.id, cleanCls.homeworkQuiz);
-        }
-
-        await setDoc(doc(db, `users/${user.uid}/classes`, cls.id), cleanCls);
-        const memoryCls = {
-          ...cleanCls,
-          homeworkQuiz: mergedCls.homeworkQuiz,
-          homeworkFile: mergedCls.homeworkFile,
-        };
+          tx.update(ref,changes);
+          return {...saved,...changes} as ClassSession;
+        });
+        clearTutorDetailMemoryCaches();
         setClasses((prev) => {
           const next = prev.map((c) => (c.id === cls.id ? memoryCls : c));
           writeFastCache(FAST_CACHE_KEYS.classes(user.uid), sanitizeClassesForCache(next));

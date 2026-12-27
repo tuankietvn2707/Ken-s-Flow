@@ -1,3 +1,4 @@
+import { readParts } from '../lib/homeworkStorage';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Student,
@@ -165,14 +166,8 @@ export const useClassTrackerController = ({
         setIsDownloading(true);
         const currentUser = auth.currentUser;
         if (!currentUser) throw new Error('Chưa đăng nhập');
-        const chunksRef = collection(
-          db,
-          `users/${currentUser.uid}/classes/${editingId}/chunks`
-        );
-        const snapshot = await getDocs(chunksRef);
-        const sortedChunks = snapshot.docs.map((d) => d.data());
-        sortedChunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
-        downloadBase64File(sortedChunks.map((c) => c.data).join(''), homeworkFile.name);
+        const data = await readParts(db,currentUser.uid,editingId,'chunks',homeworkFile);
+        downloadBase64File(data,homeworkFile.name);
         toast.dismiss(toastId);
         toast.success('Tải tệp xuống thành công!');
       } catch (error) {

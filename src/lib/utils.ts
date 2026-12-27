@@ -1,3 +1,4 @@
+import { assembleParts, partsPath, isQuizMarker } from './homeworkStorage';
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
 
@@ -66,7 +67,7 @@ export function calculateQuizSize(quiz?: any[]): number {
   }
 }
 
-const resolvedChunkedQuizMemoryCache = new Map<string, { raw: string; parsed: any[] }>();
+const resolvedChunkedQuizMemoryCache = new Map<string, { parsed: any[] }>();
 
 export async function resolveChunkedQuizzes(
   classesData: any[],
@@ -82,29 +83,30 @@ export async function resolveChunkedQuizzes(
 
   await Promise.all(
     chunkedClasses.map(async (cls) => {
-      const cacheKey = `tf_cache_quiz_${cls.id}`;
+      const marker = cls.homeworkQuiz[0];
+      const cacheKey = JSON.stringify([tutorId,cls.id,marker.uploadId,marker.checksum]);
       // 1. Đọc từ bộ nhớ đệm RAM (không lưu localStorage để tránh tràn quota 5MB)
-      const memEntry = resolvedChunkedQuizMemoryCache.get(cls.id);
+      const memEntry = marker.uploadId && resolvedChunkedQuizMemoryCache.get(cacheKey);
       if (memEntry && Array.isArray(memEntry.parsed) && memEntry.parsed.length > 0) {
         cls.homeworkQuiz = memEntry.parsed;
         return;
       }
 
       try {
-        const chunksRef = collection(db, `users/${tutorId}/classes/${cls.id}/quizChunks`);
-        const fetchTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Quiz chunks timeout')), 8000));
-        const chunkSnap = await Promise.race([getDocs(chunksRef), fetchTimeout]) as any;
-        if (!chunkSnap.empty) {
-          let sortedChunks = chunkSnap.docs.map((d: any) => d.data());
-          sortedChunks.sort((a: any, b: any) => a.chunkIndex - b.chunkIndex);
-          const fullQuizString = sortedChunks.map((c: any) => c.data).join('');
-          const resolved = JSON.parse(fullQuizString);
-          resolvedChunkedQuizMemoryCache.set(cls.id, { raw: fullQuizString, parsed: resolved });
-          cls.homeworkQuiz = resolved;
-          try {
-            localStorage.removeItem(cacheKey);
-          } catch {}
+        const chunksRef = collection(db, partsPath(tutorId,cls.id,'quizChunks',marker));
+        const chunkSnap = await getDocs(chunksRef);
+        const raw = await assembleParts(chunkSnap.docs.map((d:any) => d.data()),marker);
+        const resolved = JSON.parse(raw);
+        if (!Array.isArray(resolved) || !resolved.length || isQuizMarker(resolved) ||
+            (marker.originalLength && marker.originalLength !== resolved.length)) {
+          throw new Error('Đề chưa đầy đủ.');
         }
+        if (marker.uploadId) {
+          if (resolvedChunkedQuizMemoryCache.size >= 12)
+            resolvedChunkedQuizMemoryCache.delete(resolvedChunkedQuizMemoryCache.keys().next().value);
+          resolvedChunkedQuizMemoryCache.set(cacheKey,{parsed:resolved});
+        }
+        cls.homeworkQuiz = resolved;
       } catch (e) {
         console.warn("Could not load chunked quiz within timeout for class", cls.id, e);
       }

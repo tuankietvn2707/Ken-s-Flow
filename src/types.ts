@@ -149,12 +149,15 @@ export interface ClassSession {
     url?: string;
     checksum?: string;
     uploadId?: string;
+    totalChunks?: number;
   };
   homeworkDownloaded?: boolean;
   homeworkDownloadedAt?: string;
   homeworkQuiz?: QuizQuestion[];
   studentQuizSubmission?: {
     answers: { [questionId: string]: number | string };
+    audioFiles?: Record<string, import("./lib/homeworkStorage").Manifest>;
+    serverGradingSignature?: string;
     submittedAt: string;
     score: string;
     isDraft?: boolean;
@@ -182,11 +185,15 @@ export interface ClassSession {
       url?: string;
       checksum?: string;
       uploadId?: string;
+    totalChunks?: number;
     };
     audio?: {
       name: string;
       size: number;
-      data: string; // Base64 Data URL
+      data: string; // Base64 Data URL or versioned recording
+      uploadId?: string;
+      totalChunks?: number;
+      checksum?: string;
     };
     submittedAt?: string;
     isDraft?: boolean;

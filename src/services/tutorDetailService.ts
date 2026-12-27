@@ -1,3 +1,5 @@
+import { hydrateRecordings } from '../lib/homeworkSubmissions';
+import { isQuizMarker } from '../lib/homeworkStorage';
 import {
   collection,
   doc,
@@ -19,7 +21,6 @@ import { isClassSummaryStub, isMissingIndexError, mergeAndSortClasses, toLightwe
 
 // Module-level short-lived caches for instant back-and-forth opening within a session
 const studentDocCache = new Map<string, { data: Student; fetchedAt: number }>();
-const classQuizResolvedCache = new Map<string, ClassSession>();
 const deferredFinanceLoaded = new Map<
   string,
   { transactions?: boolean; financeHistory?: boolean; goals?: boolean }
@@ -29,7 +30,6 @@ const CACHE_TTL_MS = 60_000;
 
 export function clearTutorDetailMemoryCaches(): void {
   studentDocCache.clear();
-  classQuizResolvedCache.clear();
   deferredFinanceLoaded.clear();
 }
 
@@ -215,13 +215,6 @@ export async function fetchAndHydrateClassDetail(
   classId: string,
   baseClass?: ClassSession
 ): Promise<ClassSession | null> {
-  const cached = classQuizResolvedCache.get(`${uid}:${classId}`);
-  const needsFreshFetch = !baseClass || isClassSummaryStub(baseClass);
-
-  if (cached && !isClassSummaryStub(cached) && (!baseClass || needsFreshFetch)) {
-    return cached;
-  }
-
   let target = baseClass;
   try {
     const snap = await getDoc(doc(db, `users/${uid}/classes`, classId));
@@ -240,7 +233,8 @@ export async function fetchAndHydrateClassDetail(
     if (resolved) hydrated = resolved;
   }
 
-  classQuizResolvedCache.set(`${uid}:${classId}`, hydrated);
+  if (isQuizMarker(hydrated.homeworkQuiz)) throw new Error('Chưa tải đủ đề. Hãy thử lại.');
+  await hydrateRecordings(db,uid,hydrated);
   return hydrated;
 }
 

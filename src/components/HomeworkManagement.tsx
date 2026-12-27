@@ -1,3 +1,4 @@
+import { setHomeworkArchive } from '../utils/classFirestoreHelpers';
 import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
 import { auth } from '../firebase';
@@ -38,7 +39,7 @@ interface HomeworkManagementProps {
 
 const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   students,
-  classes,
+  classes: initialClasses,
   updateClass,
   addClass,
   themeSettings,
@@ -51,6 +52,15 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
   const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
 
+  const [archiveOverrides, setArchiveOverrides] = useState<Record<string,boolean>>({});
+  const classes = useMemo(() => initialClasses.map(c =>
+    archiveOverrides[c.id] === undefined ? c :
+      {...c,isHomeworkArchived:archiveOverrides[c.id],isHomeworkActive:!archiveOverrides[c.id]}
+  ),[initialClasses,archiveOverrides]);
+  const changeArchive = async (id:string,archived:boolean) => {
+    await setHomeworkArchive(id,archived);
+    setArchiveOverrides(prev => ({...prev,[id]:archived}));
+  };
   const [isArchiveModalOpenInternal, setIsArchiveModalOpenInternal] = useState(false);
   const isArchiveOpen = isHomeworkArchiveModalOpen || isArchiveModalOpenInternal;
   const handleCloseArchive = () => {
@@ -468,6 +478,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
           submittedAt: new Date().toISOString(),
           score: scoreStr,
           isDraft: false,
+          revision: cls.studentQuizSubmission?.revision,
           isForceSubmitted: true,
         };
 
@@ -479,6 +490,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         };
       } else {
         updatedClass.studentSubmission = {
+          ...cls.studentSubmission,
           text: cls.studentSubmission?.text || 'Không có câu trả lời (Gia sư yêu cầu nộp bài)',
           file: cls.studentSubmission?.file || null,
           submittedAt: new Date().toISOString(),
@@ -847,7 +859,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
             onSaveEdit={handleSaveEdit}
             onDeleteHomework={handleDeleteHomework}
             onArchiveClass={async (cls) => {
-              await updateClass({ ...cls, isHomeworkArchived: true, isHomeworkActive: false });
+              try { await changeArchive(cls.id,true); }
+              catch { toast.error('Không lưu được trạng thái. Hãy thử lại.'); return; }
               toast.success('Đã chuyển bài tập này vào Kho lưu trữ!');
             }}
             comment={comment}
@@ -895,6 +908,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         classes={classes}
         students={students}
         updateClass={updateClass}
+        onRestore={(id) => changeArchive(id,false)}
         onSelectClassForGrading={(cls) => handleSelectClass(cls)}
         onImportHomeworkForAssign={(data) => {
           setAssignTopic(data.topic || '');

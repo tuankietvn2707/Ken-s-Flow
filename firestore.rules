@@ -102,68 +102,46 @@ service cloud.firestore {
       ];
     }
 
-    function isValidQuizSubmissionTransition() {
-      // Nếu không thay đổi studentQuizSubmission thì hợp lệ
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['studentQuizSubmission'])
-        || (
-          // Nếu bản ghi cũ ĐÃ nộp chính thức (isDraft == false), học viên KHÔNG được tự ý ghi đè điểm số đã xác nhận!
-          (
-            !('studentQuizSubmission' in resource.data)
-            || resource.data.studentQuizSubmission == null
-            || ('isDraft' in resource.data.studentQuizSubmission && resource.data.studentQuizSubmission.isDraft == true)
-          )
-          && (
-            request.resource.data.studentQuizSubmission == null
-            || (
-              request.resource.data.studentQuizSubmission is map
-              && (
-                // Trường hợp 1: Lưu nháp (isDraft == true)
-                ('isDraft' in request.resource.data.studentQuizSubmission && request.resource.data.studentQuizSubmission.isDraft == true)
-                ||
-                // Trường hợp 2: Nộp bài chính thức (isDraft == false) -> bắt buộc có chữ ký chấm điểm từ Backend Server
-                (
-                  'isDraft' in request.resource.data.studentQuizSubmission
-                  && request.resource.data.studentQuizSubmission.isDraft == false
-                  && 'serverGradingSignature' in request.resource.data.studentQuizSubmission
-                  && request.resource.data.studentQuizSubmission.serverGradingSignature is string
-                  && request.resource.data.studentQuizSubmission.serverGradingSignature.size() >= 32
-                  && 'score' in request.resource.data.studentQuizSubmission
-                  && (
-                    (request.resource.data.studentQuizSubmission.score is number
-                      && request.resource.data.studentQuizSubmission.score >= 0
-                      && request.resource.data.studentQuizSubmission.score <= 10)
-                    || (request.resource.data.studentQuizSubmission.score is string
-                      && request.resource.data.studentQuizSubmission.score.size() <= 40)
-                  )
-                )
-              )
-            )
-          )
+    function validSubmission(key) {
+      let old = resource.data.get(key, null);
+      let next = request.resource.data.get(key, null);
+      let feedback = resource.data.get('teacherFeedback', null);
+      let quiz = key == 'studentQuizSubmission';
+      return next is map && next.isDraft is bool && next.revision is int
+        && next.revision == (old == null ? 1 : old.get('revision', 0) + 1)
+        && (
+          // A withdrawal only changes the state and revision, never submitted content.
+          (old is map && old.get('isDraft',false) == false && next.isDraft
+            && !old.get('isForceSubmitted',false)
+            && (feedback == null || feedback.get('isAutoGraded',false))
+            && next.diff(old).affectedKeys().hasOnly(['isDraft','revision']))
+          ||
+          ((old == null || old.get('isDraft',false)) && next.submittedAt is string
+            && (quiz
+              ? (next.keys().hasOnly(['answers','audioFiles','score','submittedAt','isDraft','revision','serverGradingSignature'])
+                && next.answers is map && next.score is string && next.score.size() <= 40
+                && (next.isDraft ? next.score == 'Bản nháp'
+                  : (next.serverGradingSignature is string && next.serverGradingSignature.matches('^[a-f0-9]{64}$'))))
+              : (next.keys().hasOnly(['text','file','audio','submittedAt','isDraft','revision'])
+                && next.text is string && (next.get('file',null) == null || next.file is map)
+                && (next.get('audio',null) == null || next.audio is map))))
         );
     }
 
     function isValidStudentClassSubmissionUpdate() {
-      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
-      // Học viên tuyệt đối không được thay đổi học phí, trạng thái thanh toán (isPaid), nhận xét giáo viên (teacherFeedback), học viên của lớp, ngày giờ hoặc đề bài
-      return changedKeys.hasOnly(allowedClassUpdateKeys())
-        && request.resource.data.id == resource.data.id
-        && request.resource.data.studentId == resource.data.studentId
-        && request.resource.data.date == resource.data.date
-        && request.resource.data.status == resource.data.status
-        && request.resource.data.fee == resource.data.fee
-        && request.resource.data.isPaid == resource.data.isPaid
-        && (!('teacherFeedback' in request.resource.data) || request.resource.data.teacherFeedback == resource.data.teacherFeedback)
-        && isValidQuizSubmissionTransition();
+      let keys = request.resource.data.diff(resource.data).affectedKeys();
+      return keys.hasOnly(allowedClassUpdateKeys())
+        && ((keys.hasOnly(['studentSubmission']) && validSubmission('studentSubmission'))
+          || (keys.hasOnly(['studentQuizSubmission']) && validSubmission('studentQuizSubmission')));
     }
 
     function isValidStudentNotification(data) {
-      return data.keys().hasAll(['id', 'studentId', 'studentName', 'type', 'message', 'createdAt', 'isRead'])
-        && data.id is string
-        && data.studentId is string
-        && data.studentName is string
-        && data.message is string
-        && data.message.size() <= 2000
-        && data.isRead is bool;
+      return data.studentId is string && data.studentName is string
+        && data.type in ['homework_submit','homework_draft','payment']
+        && data.message is string && data.message.size() <= 2000
+        && data.timestamp is string && data.status == 'pending'
+        && data.keys().hasOnly(['studentId','studentName','type','message','timestamp','status',
+             'read','classId','topic','hasFile','amount','transferNote','classesCount','classIds']);
     }
 
     // Kiểm tra thời gian mở/đóng cổng đặt lịch bằng thời gian máy chủ đáng tin cậy (`request.time`)
@@ -246,11 +224,12 @@ service cloud.firestore {
         // Thông báo riêng của từng học viên
         match /notifications/{notifId} {
           allow get, list: if isOwner(userId) || isAuthorizedPortalSession(userId, studentId);
-          allow create, delete: if isOwner(userId);
+          allow create: if isOwner(userId);
+          allow delete: if isOwner(userId) || isAuthorizedPortalSession(userId,studentId);
           allow update: if isOwner(userId) || (
             isAuthorizedPortalSession(userId, studentId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
-            && request.resource.data.isRead is bool
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+            && request.resource.data.read is bool
           );
         }
       }
@@ -264,6 +243,31 @@ service cloud.firestore {
           isAuthorizedPortalSession(userId, resource.data.studentId)
           && isValidStudentClassSubmissionUpdate()
         );
+
+        function ownsAssignment() {
+          return isAuthorizedPortalSession(userId,
+            get(/databases/$(database)/documents/users/$(userId)/classes/$(classId)).data.studentId);
+        }
+
+        // Read prior files in place. All new uploads go to immutable, separate versions.
+        match /{kind}/{part} {
+          allow read: if kind in ['chunks','quizChunks','studentChunks']
+            && (isOwner(userId) || ownsAssignment());
+
+          match /parts/{piece} {
+            allow read: if kind in ['chunks','quizChunks','studentChunks']
+              && (isOwner(userId) || ownsAssignment());
+            allow create: if kind in ['chunks','quizChunks','studentChunks']
+              && (isOwner(userId) || (kind == 'studentChunks' && ownsAssignment()))
+              && part.matches('^[A-Za-z0-9_-]{16,64}$')
+              && piece.matches('^part_[0-9]+$')
+              && request.resource.data.keys().hasOnly(['chunkIndex','data'])
+              && request.resource.data.chunkIndex is int
+              && request.resource.data.chunkIndex >= 0
+              && request.resource.data.data is string
+              && request.resource.data.data.size() <= 800000;
+          }
+        }
 
         // Vùng dữ liệu đáp án gốc chỉ dành riêng cho Giáo viên / Server
         // Học viên hoàn toàn KHÔNG có quyền đọc subcollection này.
@@ -280,7 +284,8 @@ service cloud.firestore {
 
       // Thông báo gửi cho Giáo viên (/users/{userId}/notifications/{notifId})
       match /notifications/{notifId} {
-        allow read, update, delete: if isOwner(userId);
+        allow read: if isOwner(userId) || isAuthorizedPortalSession(userId,resource.data.studentId);
+        allow update, delete: if isOwner(userId);
         allow create: if isOwner(userId) || (
           isValidStudentNotification(request.resource.data)
           && isAuthorizedPortalSession(userId, request.resource.data.studentId)

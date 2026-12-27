@@ -1,3 +1,4 @@
+import { hydrateRecordings } from '../lib/homeworkSubmissions';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   doc,
@@ -407,6 +408,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
       }
     );
 
+    let generation = 0;
     let classesCacheTimer: ReturnType<typeof setTimeout> | null = null;
     const classesQuery = query(
       collection(db, `users/${tutorId}/classes`),
@@ -415,6 +417,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     const unsubClasses = onSnapshot(
       classesQuery,
       async (snap) => {
+        const sequence = ++generation;
         setSyncStatusText('Đang đồng bộ lịch học & giải mã bài tập...');
         let classesData = snap.docs.map((d) => {
           const data = d.data() as ClassSession;
@@ -422,6 +425,11 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
         });
         classesData.sort(compareClassesDescending);
         classesData = await resolveChunkedQuizzes(classesData, tutorId, db, getDocs, collection);
+        await Promise.all(classesData.map(async cls => {
+          try { await hydrateRecordings(db,tutorId,cls); }
+          catch { (cls as any).__recordingUnavailable = true; }
+        }));
+        if (sequence !== generation) return;
         setClasses(classesData);
         if (classesCacheTimer) clearTimeout(classesCacheTimer);
         const cacheSnapshot = classesData;
@@ -477,6 +485,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
       if (classesCacheTimer) clearTimeout(classesCacheTimer);
       unsubStudent();
       unsubPayment();
+      generation++;
       unsubClasses();
       unsubPending();
       unsubStudentNotifications();

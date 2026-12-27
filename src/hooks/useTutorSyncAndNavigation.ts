@@ -672,7 +672,7 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
           return prev;
         }
         const merged = mergeAndSortClasses(
-          prev.filter((p) => incomingMerged.some((inc) => inc.id === p.id)),
+          prev.filter((p) => p.isPaid && p.date < recentCutoffDateStr || incomingMerged.some((inc) => inc.id === p.id)),
           incomingMerged
         );
         const sanitized = sanitizeClassesForCache(merged);

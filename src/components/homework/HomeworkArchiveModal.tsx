@@ -27,6 +27,7 @@ import { soundEffects } from '../../utils/soundEffects';
 
 interface Props {
   isOpen: boolean;
+  onRestore: (id:string) => Promise<void>;
   onClose: () => void;
   classes: ClassSession[];
   students: Student[];
@@ -38,6 +39,7 @@ interface Props {
 
 export default function HomeworkArchiveModal({
   isOpen,
+  onRestore,
   onClose,
   classes,
   students,
@@ -112,11 +114,7 @@ export default function HomeworkArchiveModal({
   const handleRestoreToActive = async (cls: ClassSession) => {
     try {
       soundEffects.playClick();
-      await updateClass({
-        ...cls,
-        isHomeworkActive: true,
-        isHomeworkArchived: false
-      });
+      await onRestore(cls.id);
       soundEffects.playSuccess();
       toast.success(`Đã khôi phục bài tập "${cls.topic}" về trang bài tập chính!`);
     } catch (err) {
