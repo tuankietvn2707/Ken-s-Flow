@@ -5,8 +5,9 @@ import {
   Target, CheckCircle2, ChevronDown, ChevronUp, Download, Send, Play,
 } from 'lucide-react';
 import { ClassSession } from '../../../types';
-import { downloadBase64File } from '../../../lib/utils';
-import { getHomeworkStatusText } from '../HomeworkTab';
+import { HomeworkDetail } from '../HomeworkDetail';
+import { quizLabel } from '../../../lib/portalHomework';
+import { getHomeworkStatusText } from '../homework/homeworkStatusUtils';
 
 interface DashboardHomeworkPreviewProps {
   isNationalDayTheme: boolean;
@@ -18,6 +19,7 @@ interface DashboardHomeworkPreviewProps {
   setExpandedQuizClassIds: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   setActivePortalTab: (tab: 'home' | 'booking' | 'history' | 'homework' | 'payment' | 'profile') => void;
   setCurrentPage: (page: number) => void;
+  onDownloadHomework: (cls: ClassSession) => void;
   onStartHomework?: (cls: ClassSession, type: 'file' | 'quiz') => void;
 }
 
@@ -41,8 +43,11 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
   setExpandedQuizClassIds,
   setActivePortalTab,
   setCurrentPage,
+  onDownloadHomework,
   onStartHomework,
-}) => (
+}) => {
+  const [visible, setVisible] = React.useState(5);
+  return (
   <>
     <div className="grid grid-cols-2 sm:grid-cols-2 gap-3 sm:gap-4 mt-4 sm:mt-6">
       <div
@@ -263,7 +268,7 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
         </div>
       ) : (
         <div className="space-y-4">
-          {homeworkSessions.map((cls) => {
+          {homeworkSessions.slice(0, visible).map((cls) => {
             const status = getHomeworkStatusText(cls);
             const hasQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
             const hasFile = !!cls.homeworkFile;
@@ -377,7 +382,7 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
 
                       <button
                         type="button"
-                        onClick={() => downloadBase64File(cls.homeworkFile!.data, cls.homeworkFile!.name)}
+                        onClick={() => onDownloadHomework(cls)}
                         className="px-3 py-1.5 text-xs font-bold rounded-xl bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 shadow-2xs flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -392,7 +397,7 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-black text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-xl flex items-center gap-1.5">
                             <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-                            <span>{cls.homeworkQuiz!.length} câu hỏi trắc nghiệm & tương tác</span>
+                            <span>{quizLabel(cls)}</span>
                           </span>
                           {cls.studentQuizSubmission?.score && (
                             <span className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl">
@@ -431,7 +436,8 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
                             transition={{ duration: 0.25, ease: 'easeInOut' }}
                             className="overflow-hidden space-y-3 pt-2"
                           >
-                            {cls.homeworkQuiz!.map((q, qIdx) => {
+                            <HomeworkDetail cls={cls} kind="questions">
+                            {full => full.homeworkQuiz!.map((q, qIdx) => {
                               const qType = q.type || 'multiple-choice';
                               const typeLabel = TYPE_LABEL_MAP[qType] || 'Câu hỏi';
 
@@ -485,6 +491,7 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
                                 </div>
                               );
                             })}
+                            </HomeworkDetail>
 
                             <div className="p-3 bg-gradient-to-r from-teal-50 to-indigo-50 border border-teal-200/70 rounded-2xl flex items-center justify-between gap-3 flex-wrap">
                               <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
@@ -510,8 +517,15 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
               </div>
             );
           })}
+          {visible < homeworkSessions.length && (
+            <button type="button" onClick={() => setVisible(n => n + 5)}
+              className="w-full rounded-xl py-3 font-bold text-sm text-sky-700 bg-sky-50 hover:bg-sky-100">
+              Xem thêm bài tập ({homeworkSessions.length - visible} bài còn lại)
+            </button>
+          )}
         </div>
       )}
     </div>
   </>
-);
+  );
+};

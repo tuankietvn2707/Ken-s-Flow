@@ -1,3 +1,5 @@
+import { quizLabel } from '../../lib/portalHomework';
+import { isQuizMarker } from '../../lib/homeworkStorage';
 import React from 'react';
 import { motion } from 'motion/react';
 import { Search, BookOpen, Check, Clock, FileText, Paperclip } from 'lucide-react';
@@ -211,7 +213,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
                         <div className="text-left">
                           <p className={`text-xs font-extrabold ${isNationalDayTheme ? 'text-white' : 'text-slate-700'}`}>Bài tập về nhà đính kèm</p>
                           <p className={`text-[10px] font-bold ${isNationalDayTheme ? 'text-amber-200/80' : 'text-slate-400'}`}>
-                            {cls.homeworkFile ? `Tệp đề bài: ${cls.homeworkFile.name}` : `Hệ thống trắc nghiệm: ${cls.homeworkQuiz?.length} câu - ${formatFileSize(calculateQuizSize(cls.homeworkQuiz))}`}
+                            {cls.homeworkFile ? `Tệp đề bài: ${cls.homeworkFile.name}` : isQuizMarker(cls.homeworkQuiz) ? quizLabel(cls) : `Hệ thống trắc nghiệm: ${cls.homeworkQuiz?.length} câu - ${formatFileSize(calculateQuizSize(cls.homeworkQuiz))}`}
                           </p>
                         </div>
                       </div>

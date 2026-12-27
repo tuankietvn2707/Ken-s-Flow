@@ -53,6 +53,8 @@ export const useStudentPortalData = (tutorId: string, studentId: string) => {
   return {
     student: sync.student,
     classes: sync.classes,
+    loadHomework: actions.loadHomework,
+    activeQuizClass: actions.activeQuizClass,
     paymentSettings: sync.paymentSettings,
     showFee: actions.showFee,
     setShowFee: actions.setShowFee,

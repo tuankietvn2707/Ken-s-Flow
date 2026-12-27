@@ -1,10 +1,11 @@
+import { portalLoader, needsDetail } from '../lib/portalHomework';
 import { commitSubmission, createAttachmentCache, prepareSubmission } from '../lib/homeworkSubmissions';
 import { isQuizMarker } from '../lib/homeworkStorage';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { doc, collection, updateDoc, addDoc } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { db } from '../firebase';
-import { Student, ClassSession, PaymentSettings, compareClassesDescending } from '../types';
+import { Student, ClassSession, PaymentSettings } from '../types';
 import { isSlotOwnedByStudent } from '../services/bookingService';
 import { getStudentBookingWindow } from '../utils/bookingScheduleUtils';
 import { BookingSystemConfig, TimeSlot } from '../types/booking';
@@ -128,6 +129,14 @@ export function useStudentPortalActions({
     'idle'
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const loadHomework = useMemo(() => portalLoader(db, tutorId), [tutorId, studentId]);
+  const [activeQuizClass, setActiveQuizClass] = useState<ClassSession | null>(null);
+  const opening = useRef(false);
+  const currentClasses = useRef(classes);
+  useEffect(() => {
+    currentClasses.current = classes;
+    return () => { currentClasses.current = []; };
+  }, [classes]);
   const formRef = useRef<{
     cls: ClassSession; kind: 'quiz' | 'file'; busy: boolean;
     cache: ReturnType<typeof createAttachmentCache>; queue: Promise<void>;
@@ -174,6 +183,7 @@ export function useStudentPortalActions({
     const form = formRef.current;
     if (!selectedHomeworkId || !form || !activeHomeworkFormType) {
       formRef.current = null;
+      setActiveQuizClass(null);
       fileRead.current++;
       setAutoSaveStatus('idle');
       return;
@@ -261,7 +271,7 @@ export function useStudentPortalActions({
   );
 
   const sortedClasses = useMemo(
-    () => [...classes].filter((c) => !c.isSupplementary).sort(compareClassesDescending),
+    () => classes.filter((c) => !c.isSupplementary),
     [classes]
   );
 
@@ -461,7 +471,51 @@ export function useStudentPortalActions({
     reader.readAsDataURL(file);
   };
 
-  const handleSelectHomeworkForSubmission = (cls: ClassSession, type: 'file' | 'quiz') => {
+  const revealFileForm = (id: string) => {
+    const index = homeworkSessions.findIndex(item => item.id === id);
+    if (index >= 0) setCurrentPage(Math.floor(index / STUDENT_CLASSES_PER_PAGE) + 1);
+    setExpandedHomeworkIds(prev => ({...prev, [id]: true}));
+    setActivePortalTab('homework');
+  };
+
+  const openHomework = async (source: ClassSession, type: 'file' | 'quiz', withdraw = false) => {
+    if (opening.current || submittingAnswer || formRef.current?.busy) return;
+    if (selectedHomeworkId) {
+      if (activeHomeworkFormType === 'file') revealFileForm(selectedHomeworkId);
+      if (selectedHomeworkId !== source.id || type !== activeHomeworkFormType)
+        toast.info('Hãy đóng bài hiện tại trước khi mở bài khác.');
+      return;
+    }
+    const submission = type === 'quiz' ? source.studentQuizSubmission : source.studentSubmission;
+    if (submission && '__isSummary' in submission && submission.__isSummary) {
+      toast.info('Đang đồng bộ bài làm. Hãy thử lại sau giây lát.');
+      return;
+    }
+    opening.current = true;
+    const notice = needsDetail(source, type) ? toast.loading('Đang tải bài…') : undefined;
+    try {
+      let cls = await loadHomework(source, type);
+      if (!currentClasses.current.includes(source))
+        throw new Error('Bài đã được cập nhật trong khi tải. Hãy mở lại bài.');
+      if (withdraw) {
+        const key = type === 'quiz' ? 'studentQuizSubmission' : 'studentSubmission';
+        const result = await commitSubmission(db, tutorId, cls, type, {}, true);
+        cls = {...cls, [key]: {...cls[key], isDraft: true, revision: result.revision}};
+        toast.success('Đã rút bài. Bạn có thể chỉnh sửa và nộp lại.');
+      }
+      startForm(cls, type);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Chưa mở được bài. Hãy thử lại.');
+    } finally {
+      opening.current = false;
+      if (notice !== undefined) toast.dismiss(notice);
+    }
+  };
+
+  const handleSelectHomeworkForSubmission = (cls: ClassSession, type: 'file' | 'quiz') =>
+    openHomework(cls, type);
+
+  const startForm = (cls: ClassSession, type: 'file' | 'quiz') => {
     if (submittingAnswer || formRef.current?.busy) return;
     if ((cls as any).__recordingUnavailable || (type === 'quiz' && isQuizMarker(cls.homeworkQuiz)) ||
         (type === 'file' && (cls.studentSubmission?.file?.data === 'deferred' || (cls.studentSubmission as any)?.__isSummary))) {
@@ -470,6 +524,7 @@ export function useStudentPortalActions({
     }
     fileRead.current++;
     formRef.current = {cls,kind:type,cache:createAttachmentCache(),queue:Promise.resolve(),busy:false};
+    setActiveQuizClass(type === 'quiz' ? cls : null);
     setSelectedHomeworkId(cls.id);
     setActiveHomeworkFormType(type);
     if (type === 'quiz' && cls.homeworkQuiz) {
@@ -486,10 +541,10 @@ export function useStudentPortalActions({
       });
       setQuizAnswers(initial);
     } else {
+      revealFileForm(cls.id);
       setAnswerText(cls.studentSubmission?.text || '');
       setAnswerFile(cls.studentSubmission?.file || null);
       setAnswerAudio(cls.studentSubmission?.audio || null);
-      setActivePortalTab('homework');
     }
     setFileError('');
   };
@@ -532,17 +587,8 @@ export function useStudentPortalActions({
   const handleSubmitAnswer = (cls: ClassSession, draft = false) => finishForm(cls,'file',draft);
   const handleSubmitQuiz = (cls: ClassSession, draft = false) => finishForm(cls,'quiz',draft);
 
-  const handleWithdrawSubmission = async (cls: ClassSession, type: 'file' | 'quiz') => {
-    try {
-      if ((cls as any).__recordingUnavailable || (type === 'quiz' && isQuizMarker(cls.homeworkQuiz)))
-        throw new Error('Bài chưa tải đủ.');
-      const key = type === 'quiz' ? 'studentQuizSubmission' : 'studentSubmission';
-      const result = await commitSubmission(db,tutorId,cls,type,{},true);
-      const updated = {...cls,[key]:{...cls[key],isDraft:true,revision:result.revision}};
-      handleSelectHomeworkForSubmission(updated,type);
-      toast.success('Đã rút bài. Bạn có thể chỉnh sửa và nộp lại.');
-    } catch (err:any) { toast.error(err?.message || 'Chưa thể rút bài.'); }
-  };
+  const handleWithdrawSubmission = (cls: ClassSession, type: 'file' | 'quiz') =>
+    openHomework(cls, type, true);
 
   const handleNavigateToHomework = (classId: string) => {
     setActivePortalTab('homework');
@@ -653,6 +699,8 @@ export function useStudentPortalActions({
     setModalScheduleWeekFilter,
     downloadingFileId,
     downloadProgress,
+    loadHomework,
+    activeQuizClass,
     expandedHomeworkIds,
     setExpandedHomeworkIds,
     answerText,

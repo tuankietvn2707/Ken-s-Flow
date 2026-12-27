@@ -1,3 +1,4 @@
+import { needsDetail } from '../../lib/portalHomework';
 import React from 'react';
 import { motion } from 'motion/react';
 import { FileText } from 'lucide-react';
@@ -126,7 +127,7 @@ export const HomeworkTab: React.FC<HomeworkTabProps> = ({
             {paginatedHomework.map((cls, idx) => {
               const hasFeedback = !!cls.teacherFeedback;
               const isExpanded =
-                expandedHomeworkIds[cls.id] !== undefined ? expandedHomeworkIds[cls.id] : !hasFeedback;
+                expandedHomeworkIds[cls.id] !== undefined ? expandedHomeworkIds[cls.id] : !hasFeedback && !needsDetail(cls, 'quiz') && !needsDetail(cls, 'file');
 
               return (
                 <HomeworkCard

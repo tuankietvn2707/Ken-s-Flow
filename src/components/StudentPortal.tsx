@@ -1,3 +1,4 @@
+import { HomeworkContext } from './student-portal/HomeworkDetail';
 import { ensurePortalAccessSession } from '../utils/portalAuthSession';
 import React from 'react';
 import { createPortal } from 'react-dom';
@@ -69,6 +70,14 @@ export default function StudentPortal({ tutorId, studentId }: Props) {
 
 function AuthorizedPortal({tutorId,studentId}:Props) {
   const s = useStudentPortalData(tutorId, studentId);
+  return (
+    <HomeworkContext.Provider value={s.loadHomework}>
+      <PortalContent tutorId={tutorId} studentId={studentId} s={s} />
+    </HomeworkContext.Provider>
+  );
+}
+
+function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof useStudentPortalData>}) {
 
   if (s.loading) {
     return (
@@ -228,6 +237,7 @@ function AuthorizedPortal({tutorId,studentId}:Props) {
             bookingConfig={s.bookingConfig}
             bookingWindow={s.bookingWindow}
             studentBookedSlots={s.studentBookedSlots}
+            onDownloadHomework={s.handleDownloadHomework}
             onStartHomework={s.handleSelectHomeworkForSubmission}
           />
         </div>
@@ -452,7 +462,7 @@ function AuthorizedPortal({tutorId,studentId}:Props) {
             {s.activeHomeworkFormType === 'quiz' &&
               s.selectedHomeworkId &&
               (() => {
-                const activeQuizClass = s.classes.find((c) => c.id === s.selectedHomeworkId);
+                const activeQuizClass = s.activeQuizClass;
                 if (!activeQuizClass) return null;
                 return (
                   <DuolingoQuiz

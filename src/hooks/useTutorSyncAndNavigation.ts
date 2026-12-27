@@ -34,6 +34,7 @@ import {
 } from '../utils/appDataLoader';
 import {
   getInitialClassesCutoffDateStr,
+  createClassIndex,
   mergeAndSortClasses,
   recordDevStartupPerf,
   toLightweightClassSummary,
@@ -633,6 +634,8 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
     const recentCutoffDateStr = getInitialClassesCutoffDateStr(1);
     const sixMonthsCutoffDateStr = getInitialClassesCutoffDateStr(6);
     const classesCol = collection(db, `users/${user.uid}/classes`);
+    const updateRecent = createClassIndex(toLightweightClassSummary);
+    const updateUnpaid = createClassIndex(toLightweightClassSummary);
     let recentClasses: ClassSession[] = [];
     let unpaidClasses: ClassSession[] = [];
     let hasRecentSnap = false;
@@ -687,9 +690,7 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
       (snapshot) => {
         hasRecentSnap = true;
         recentFromCache = snapshot.metadata.fromCache;
-        recentClasses = snapshot.docs.map((d) =>
-          toLightweightClassSummary({ ...(d.data() as ClassSession), id: d.id })
-        );
+        recentClasses = updateRecent(snapshot.docChanges());
         if (import.meta.env.DEV) {
           const totalBytes = JSON.stringify(recentClasses).length;
           const byField: Record<string, number> = {};
@@ -726,9 +727,7 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
       (snapshot) => {
         hasUnpaidSnap = true;
         unpaidFromCache = snapshot.metadata.fromCache;
-        unpaidClasses = snapshot.docs.map((d) =>
-          toLightweightClassSummary({ ...(d.data() as ClassSession), id: d.id })
-        );
+        unpaidClasses = updateUnpaid(snapshot.docChanges());
         if (import.meta.env.DEV) {
           recordDevStartupPerf(
             snapshot.metadata.fromCache ? 'unpaidClassesCache' : 'unpaidClassesServer',

@@ -67,7 +67,22 @@ export function calculateQuizSize(quiz?: any[]): number {
   }
 }
 
-const resolvedChunkedQuizMemoryCache = new Map<string, { parsed: any[] }>();
+// Bound retained content by serialized length as well as item count.
+const maxQuizChars = 4_000_000;
+const resolvedChunkedQuizMemoryCache = new Map<string, { parsed: any[]; chars: number }>();
+
+function cacheQuiz(key: string, parsed: any[], chars: number) {
+  if (chars > maxQuizChars) return;
+  resolvedChunkedQuizMemoryCache.delete(key);
+  let total = chars;
+  for (const item of resolvedChunkedQuizMemoryCache.values()) total += item.chars;
+  for (const [id, item] of resolvedChunkedQuizMemoryCache) {
+    if (total <= maxQuizChars && resolvedChunkedQuizMemoryCache.size < 12) break;
+    resolvedChunkedQuizMemoryCache.delete(id);
+    total -= item.chars;
+  }
+  resolvedChunkedQuizMemoryCache.set(key, { parsed, chars });
+}
 
 export async function resolveChunkedQuizzes(
   classesData: any[],
@@ -101,11 +116,7 @@ export async function resolveChunkedQuizzes(
             (marker.originalLength && marker.originalLength !== resolved.length)) {
           throw new Error('Đề chưa đầy đủ.');
         }
-        if (marker.uploadId) {
-          if (resolvedChunkedQuizMemoryCache.size >= 12)
-            resolvedChunkedQuizMemoryCache.delete(resolvedChunkedQuizMemoryCache.keys().next().value);
-          resolvedChunkedQuizMemoryCache.set(cacheKey,{parsed:resolved});
-        }
+        if (marker.uploadId) cacheQuiz(cacheKey, resolved, raw.length);
         cls.homeworkQuiz = resolved;
       } catch (e) {
         console.warn("Could not load chunked quiz within timeout for class", cls.id, e);

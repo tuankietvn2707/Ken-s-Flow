@@ -19,6 +19,7 @@ interface DashboardTabProps {
   setSearchQuery: (query: string) => void;
   setCurrentPage: (page: number) => void;
   setActivePortalTab: (tab: 'home' | 'booking' | 'history' | 'homework' | 'payment' | 'profile') => void;
+  onDownloadHomework: (cls: ClassSession) => void;
   onStartHomework?: (cls: ClassSession, type: 'file' | 'quiz') => void;
   homeworkSessions: ClassSession[];
   classes?: ClassSession[];
@@ -42,6 +43,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   setSearchQuery,
   setCurrentPage,
   setActivePortalTab,
+  onDownloadHomework,
   onStartHomework,
   homeworkSessions,
   classes = [],
@@ -217,6 +219,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         setExpandedQuizClassIds={setExpandedQuizClassIds}
         setActivePortalTab={setActivePortalTab}
         setCurrentPage={setCurrentPage}
+        onDownloadHomework={onDownloadHomework}
         onStartHomework={onStartHomework}
       />
 

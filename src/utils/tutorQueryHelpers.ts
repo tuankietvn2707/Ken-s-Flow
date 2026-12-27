@@ -321,3 +321,15 @@ export function recordDevStartupPerf(event: string, data: Record<string, unknown
     document.documentElement.dataset.tfPerf = JSON.stringify(existing);
   } catch {}
 }
+
+// One index per listener. Firestore reports every matching doc as added on first delivery.
+export function createClassIndex(project: (cls: ClassSession) => ClassSession = cls => cls) {
+  const rows = new Map<string, ClassSession>();
+  return (changes: readonly {type: string; doc: {id: string; data(): unknown}}[]) => {
+    for (const {type, doc} of changes) {
+      if (type === 'removed') rows.delete(doc.id);
+      else rows.set(doc.id, project({...(doc.data() as ClassSession), id: doc.id}));
+    }
+    return Array.from(rows.values());
+  };
+}

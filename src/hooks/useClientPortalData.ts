@@ -2,10 +2,10 @@ import { readParts } from '../lib/homeworkStorage';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { db } from '../firebase';
 import { useSystemNotifications } from './useSystemNotifications';
-import { doc, collection, getDocs, query, where, addDoc, onSnapshot } from 'firebase/firestore';
+import { doc, collection, query, where, addDoc, onSnapshot } from 'firebase/firestore';
 import { Student, ClassSession, PaymentSettings, compareClassesDescending } from '../types';
 import { toast } from 'sonner';
-import { downloadBase64File, resolveChunkedQuizzes } from '../lib/utils';
+import { downloadBase64File } from '../lib/utils';
 import { soundEffects } from '../utils/soundEffects';
 import {
   syncStudentPortalPwaState,
@@ -13,7 +13,7 @@ import {
 } from '../utils/studentPortalPwa';
 import { getVietQrBankId } from '../components/student-portal/StudentPortalUtils';
 import { calculateSessionFee } from '../utils/financialCalculations';
-import { toLightweightClassSummary } from '../utils/tutorQueryHelpers';
+import { createClassIndex, toLightweightClassSummary } from '../utils/tutorQueryHelpers';
 import { sanitizeStudentForCache } from '../utils/appCache';
 import { pruneCacheKeysByPrefix, safeSetCacheItem } from '../utils/storageHygiene';
 
@@ -339,16 +339,12 @@ export const useClientPortalData = (
       collection(db, `users/${tutorId}/classes`),
       where('studentId', '==', studentId)
     );
+    const updateClasses = createClassIndex();
     const unsubClasses = onSnapshot(
       classesQuery,
-      async (snap) => {
+      (snap) => {
         setSyncStatusText('Đang đồng bộ danh sách dịch vụ & tài liệu...');
-        let classesData = snap.docs.map((d) => {
-          const data = d.data() as ClassSession;
-          return { ...data, id: data.id || d.id };
-        });
-        classesData.sort(compareClassesDescending);
-        classesData = await resolveChunkedQuizzes(classesData, tutorId, db, getDocs, collection);
+        const classesData = updateClasses(snap.docChanges()).sort(compareClassesDescending);
         setClasses(classesData);
         const clientClassesKey = `tutorflow_cache_client_classes_${studentId}`;
         pruneCacheKeysByPrefix('tutorflow_cache_client_classes_', clientClassesKey, 1);

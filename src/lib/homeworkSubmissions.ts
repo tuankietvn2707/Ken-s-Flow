@@ -56,13 +56,13 @@ export async function prepareSubmission(db: Firestore, tutor: string, id: string
   return next;
 }
 
-export async function hydrateRecordings(db: Firestore,tutor: string, cls: ClassSession) {
+export async function hydrateRecordings(db: Firestore,tutor: string, cls: ClassSession, kind?: Kind) {
   const sub = cls.studentSubmission, quiz = cls.studentQuizSubmission;
-  if (sub?.audio?.data === 'chunked') {
+  if (kind !== 'quiz' && sub?.audio?.data === 'chunked') {
     const data = await readParts(db,tutor,cls.id,'studentChunks',sub.audio);
     cls.studentSubmission = {...sub,audio:{...sub.audio,data}};
   }
-  if (quiz?.audioFiles) {
+  if (kind !== 'file' && quiz?.audioFiles) {
     const answers = {...quiz.answers};
     for (const [key,meta] of Object.entries(quiz.audioFiles)) {
       if (answers[key] === 'chunked') answers[key] = await readParts(db,tutor,cls.id,'studentChunks',meta);
