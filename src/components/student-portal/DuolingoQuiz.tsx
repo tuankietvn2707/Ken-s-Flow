@@ -48,6 +48,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   submittingAnswer,
   autoSaveStatus,
   fileError,
+  setFileError,
   onClose,
 }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -291,7 +292,11 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     } else {
       setIsCheckingAnswer(true);
       try {
+        setFileError('');
         checkRes = await checkSingleQuestionViaServer(protectedQ, studentAns);
+      } catch {
+        setFileError('Chưa kiểm tra được đáp án. Hãy kiểm tra mạng và thử lại.');
+        return;
       } finally {
         setIsCheckingAnswer(false);
       }
@@ -479,6 +484,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       />
 
       <div role="status" className="text-center text-xs py-1 text-slate-600">
+        {fileError && !showScoreCard && <p className="text-rose-700">{fileError}</p>}
         {autoSaveStatus === 'saving' && 'Đang lưu nháp…'}
         {autoSaveStatus === 'saved' && 'Đã lưu nháp'}
         {autoSaveStatus === 'error' && <span className="text-rose-700">Chưa lưu được bài. Hãy giữ trang này và thử lại.</span>}

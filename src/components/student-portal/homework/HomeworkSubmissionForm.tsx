@@ -66,6 +66,11 @@ export const HomeworkSubmissionForm: React.FC<HomeworkSubmissionFormProps> = ({
         <button
           type="button"
           onClick={() => {
+            if ((answerText.trim() || answerFile || answerAudio) && autoSaveStatus !== 'saved' &&
+                !(autoSaveStatus === 'error' && window.confirm('Bài chưa lưu được. Bạn có muốn thoát và bỏ thay đổi chưa lưu?'))) {
+              handleSubmitAnswer(cls, true);
+              return;
+            }
             setSelectedHomeworkId(null);
             setActiveHomeworkFormType(null);
           }}

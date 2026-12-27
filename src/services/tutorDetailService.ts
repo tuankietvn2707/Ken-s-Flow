@@ -5,6 +5,7 @@ import {
   doc,
   getCountFromServer,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   orderBy,
@@ -215,25 +216,16 @@ export async function fetchAndHydrateClassDetail(
   classId: string,
   baseClass?: ClassSession
 ): Promise<ClassSession | null> {
-  let target = baseClass;
-  try {
-    const snap = await getDoc(doc(db, `users/${uid}/classes`, classId));
-    if (snap.exists()) {
-      target = { ...(snap.data() as ClassSession), id: snap.id };
-    }
-  } catch {
-    if (!target) throw new Error('Không thể tải chi tiết buổi học.');
-  }
-
-  if (!target) return null;
-
+  const snap = await getDocFromServer(doc(db,'users',uid,'classes',classId));
+  if (!snap.exists()) throw new Error('Buổi học không còn trên máy chủ.');
+  const target = { ...(snap.data() as ClassSession),id:snap.id };
   let hydrated = target;
   if (target.homeworkQuiz?.length === 1 && target.homeworkQuiz[0]?.id === 'chunked_quiz') {
     const [resolved] = await resolveChunkedQuizzes([target], uid, db, getDocs, collection);
     if (resolved) hydrated = resolved;
   }
 
-  if (isQuizMarker(hydrated.homeworkQuiz)) throw new Error('Chưa tải đủ đề. Hãy thử lại.');
+  if (isQuizMarker(hydrated.homeworkQuiz)) throw new Error('Không tải được đủ câu hỏi. Tạm khóa chỉnh sửa để giữ nguyên bài làm.');
   await hydrateRecordings(db,uid,hydrated);
   return hydrated;
 }

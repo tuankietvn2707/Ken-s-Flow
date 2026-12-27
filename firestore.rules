@@ -227,7 +227,7 @@ service cloud.firestore {
         allow create, update: if isOwner(userId) &&
           request.resource.data.access.matches('^[a-f0-9]{64}$');
       }
-      match /materials/{materialId} {
+      match /materials/{materialId=**} {
         allow read, write: if isOwner(userId);
       }
 

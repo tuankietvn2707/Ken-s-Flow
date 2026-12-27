@@ -200,6 +200,16 @@ export function useStudentPortalActions({
     return () => { current = false; clearTimeout(timer); };
   }, [answerText, quizAnswers, selectedHomeworkId, answerFile, answerAudio, tutorId, activeHomeworkFormType]);
 
+  useEffect(() => {
+    if (!selectedHomeworkId || (autoSaveStatus === 'saved' && !submittingAnswer)) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload',warn);
+    return () => window.removeEventListener('beforeunload',warn);
+  }, [selectedHomeworkId,autoSaveStatus,submittingAnswer]);
+
   const bookingWindow = useMemo(
     () => getStudentBookingWindow(currentBookingTime, bookingConfig),
     [currentBookingTime, bookingConfig]

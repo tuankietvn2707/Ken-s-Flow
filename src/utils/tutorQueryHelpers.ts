@@ -114,7 +114,9 @@ export function toLightweightClassSummary(cls: ClassSession): ClassSession {
 
   if (cls.homeworkFile) {
     summary.homeworkFile = {
-      ...cls.homeworkFile,
+      uploadId: cls.homeworkFile.uploadId,
+      totalChunks: cls.homeworkFile.totalChunks,
+      checksum: cls.homeworkFile.checksum,
       name: cls.homeworkFile.name,
       type: cls.homeworkFile.type,
       size: cls.homeworkFile.size,
@@ -232,6 +234,8 @@ export function mergeAndSortClasses(
     }
     if (
       prev.studentQuizSubmission &&
+      prev.studentQuizSubmission.revision === inc.studentQuizSubmission?.revision &&
+      prev.studentQuizSubmission.submittedAt === inc.studentQuizSubmission?.submittedAt &&
       !(prev.studentQuizSubmission as { __isSummary?: boolean }).__isSummary &&
       (inc.studentQuizSubmission as { __isSummary?: boolean } | undefined)?.__isSummary
     ) {
@@ -239,6 +243,8 @@ export function mergeAndSortClasses(
     }
     if (
       prev.studentSubmission &&
+      prev.studentSubmission.revision === inc.studentSubmission?.revision &&
+      prev.studentSubmission.submittedAt === inc.studentSubmission?.submittedAt &&
       !(prev.studentSubmission as { __isSummary?: boolean }).__isSummary &&
       (inc.studentSubmission as { __isSummary?: boolean } | undefined)?.__isSummary
     ) {

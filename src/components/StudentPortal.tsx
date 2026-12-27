@@ -465,6 +465,16 @@ function AuthorizedPortal({tutorId,studentId}:Props) {
                     fileError={s.fileError}
                     setFileError={s.setFileError}
                     onClose={() => {
+                      if (s.autoSaveStatus === 'error' && window.confirm('Bài chưa lưu được. Bạn có muốn thoát và bỏ thay đổi chưa lưu?')) {
+                        s.setSelectedHomeworkId(null);
+                        s.setActiveHomeworkFormType(null);
+                        return;
+                      }
+                      if (s.autoSaveStatus !== 'saved' &&
+                          Object.values(s.quizAnswers).some(a => a !== -1 && a !== '' && a !== '{}')) {
+                        void s.handleSubmitQuiz(activeQuizClass,true);
+                        return;
+                      }
                       s.setSelectedHomeworkId(null);
                       s.setActiveHomeworkFormType(null);
                     }}

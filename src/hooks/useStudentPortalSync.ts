@@ -409,6 +409,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     );
 
     let generation = 0;
+    const received = new Map<string, ClassSession>();
     let classesCacheTimer: ReturnType<typeof setTimeout> | null = null;
     const classesQuery = query(
       collection(db, `users/${tutorId}/classes`),
@@ -421,15 +422,26 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
         setSyncStatusText('Đang đồng bộ lịch học & giải mã bài tập...');
         let classesData = snap.docs.map((d) => {
           const data = d.data() as ClassSession;
-          return { ...data, id: data.id || d.id };
+          return { ...data, id: d.id };
         });
         classesData.sort(compareClassesDescending);
-        classesData = await resolveChunkedQuizzes(classesData, tutorId, db, getDocs, collection);
-        await Promise.all(classesData.map(async cls => {
+        // Only fetch nested media for changed documents. Do not refetch the whole history on each draft.
+        const changed = new Set(snap.docChanges().map(c => c.doc.id));
+        for (const id of changed) received.delete(id);
+        const pending = classesData.filter(c => changed.has(c.id) || !received.has(c.id));
+        await resolveChunkedQuizzes(pending, tutorId, db, getDocs, collection);
+        await Promise.all(pending.map(async cls => {
           try { await hydrateRecordings(db,tutorId,cls); }
           catch { (cls as any).__recordingUnavailable = true; }
         }));
         if (sequence !== generation) return;
+        const prev = new Map(received);
+        received.clear();
+        classesData = classesData.map(cls => {
+          const full = changed.has(cls.id) ? cls : prev.get(cls.id) ?? cls;
+          received.set(cls.id,full);
+          return full;
+        });
         setClasses(classesData);
         if (classesCacheTimer) clearTimeout(classesCacheTimer);
         const cacheSnapshot = classesData;

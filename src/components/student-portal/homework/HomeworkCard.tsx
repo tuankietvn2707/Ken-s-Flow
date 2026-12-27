@@ -1,3 +1,4 @@
+import { isQuizMarker } from '../../../lib/homeworkStorage';
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -74,6 +75,7 @@ export const HomeworkCard: React.FC<HomeworkCardProps> = ({
 }) => {
   const isSelectedForSubmit = selectedHomeworkId === cls.id;
   const status = getHomeworkStatusText(cls);
+  const quizUnavailable = isQuizMarker(cls.homeworkQuiz) || (cls as any).__recordingUnavailable;
   const hasQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
   const hasFile = !!cls.homeworkFile;
   const hasFeedback = !!cls.teacherFeedback;
@@ -167,6 +169,9 @@ export const HomeworkCard: React.FC<HomeworkCardProps> = ({
                 )}
                 {hasQuiz && hasFile ? '📚📁' : hasQuiz ? '📚' : '📁'} {cls.topic}
               </h4>
+              {quizUnavailable && <p role="alert" className="mt-2 text-sm text-amber-800">
+                Chưa tải đủ nội dung. Hãy tải lại trang hoặc báo giáo viên. Bài làm cũ vẫn được giữ nguyên.
+              </p>}
               <p className="text-xs md:text-sm font-bold flex items-center gap-1.5 mt-2 text-slate-400">
                 <Calendar className="w-4 h-4" />
                 Lớp học ngày: {new Date(cls.date).toLocaleDateString('vi-VN')} {cls.time ? `• ${cls.time}` : ''}
@@ -207,7 +212,7 @@ export const HomeworkCard: React.FC<HomeworkCardProps> = ({
               </button>
             )}
 
-            {hasQuiz &&
+            {hasQuiz && !quizUnavailable &&
               (!cls.studentQuizSubmission || cls.studentQuizSubmission.isDraft) &&
               (!isSelectedForSubmit || activeHomeworkFormType !== 'quiz') && (
                 <button
@@ -223,7 +228,7 @@ export const HomeworkCard: React.FC<HomeworkCardProps> = ({
                 </button>
               )}
 
-            {hasQuiz && quizSubmitted && (!isSelectedForSubmit || activeHomeworkFormType !== 'quiz') && (
+            {hasQuiz && !quizUnavailable && quizSubmitted && (!isSelectedForSubmit || activeHomeworkFormType !== 'quiz') && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -421,9 +426,9 @@ export const HomeworkCard: React.FC<HomeworkCardProps> = ({
                   </div>
                 )}
 
-                <HomeworkQuizReviewList cls={cls} />
+                {!quizUnavailable && <HomeworkQuizReviewList cls={cls} />}
 
-                {hasQuiz && cls.studentQuizSubmission && cls.studentQuizSubmission.isDraft && !isSelectedForSubmit && (
+                {hasQuiz && !quizUnavailable && cls.studentQuizSubmission && cls.studentQuizSubmission.isDraft && !isSelectedForSubmit && (
                   <div className="border border-amber-200 rounded-2xl bg-amber-50/25 p-5 space-y-4 shadow-xs text-left">
                     <div className="flex items-center justify-between border-b border-amber-100 pb-3 flex-wrap gap-2 text-left">
                       <h5 className="text-xs font-black text-amber-800 uppercase tracking-wider flex items-center gap-1.5">

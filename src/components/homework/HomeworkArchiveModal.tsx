@@ -1,3 +1,6 @@
+import { auth, db } from '../../firebase';
+import { readParts } from '../../lib/homeworkStorage';
+import { fetchAndHydrateClassDetail } from '../../services/tutorDetailService';
 import React, { useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -111,15 +114,28 @@ export default function HomeworkArchiveModal({
     });
   }, [archivedSessions, searchQuery, statusFilter, selectedStudentFilter]);
 
+  const readArchivedHomework = async (cls:ClassSession) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Vui lòng đăng nhập lại.');
+    const full = await fetchAndHydrateClassDetail(uid,cls.id,cls);
+    if (!full) throw new Error('Không tìm thấy đề.');
+    if (full.homeworkFile?.data === 'chunked') {
+      const data = await readParts(db,uid,cls.id,'chunks',full.homeworkFile);
+      full.homeworkFile = {...full.homeworkFile,data};
+    }
+    return full;
+  };
+
   const handleRestoreToActive = async (cls: ClassSession) => {
     try {
       soundEffects.playClick();
+      await readArchivedHomework(cls);
       await onRestore(cls.id);
       soundEffects.playSuccess();
       toast.success(`Đã khôi phục bài tập "${cls.topic}" về trang bài tập chính!`);
     } catch (err) {
       console.error(err);
-      toast.error('Không thể khôi phục bài tập, vui lòng thử lại.');
+      toast.error('Chưa đọc được đầy đủ bài tập. Dữ liệu cũ vẫn được giữ nguyên.');
     }
   };
 
@@ -130,10 +146,10 @@ export default function HomeworkArchiveModal({
       await updateClass({
         ...cls,
         homework: '',
-        homeworkFile: undefined,
-        homeworkQuiz: undefined,
-        studentQuizSubmission: undefined,
-        teacherFeedback: undefined,
+        homeworkFile: null,
+        homeworkQuiz: null,
+        studentQuizSubmission: null,
+        teacherFeedback: null,
         isHomeworkArchived: false,
         isHomeworkActive: false
       });
@@ -411,7 +427,10 @@ export default function HomeworkArchiveModal({
                         <div className="flex items-center gap-1.5 shrink-0 self-end md:self-center">
                           {/* Export file JSON */}
                           <button
-                            onClick={() => exportHomeworkPackage(cls, studentName)}
+                            onClick={async () => {
+                              try { exportHomeworkPackage(await readArchivedHomework(cls),studentName); }
+                              catch { toast.error('Chưa tải đủ đề. Không xuất tệp rỗng.'); }
+                            }}
                             className="p-2 text-slate-600 hover:text-sky-700 hover:bg-sky-50 rounded-xl transition-colors cursor-pointer border border-slate-200/60 shadow-2xs"
                             title="Xuất file đề bài (.json)"
                           >

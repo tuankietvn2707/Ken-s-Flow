@@ -268,6 +268,7 @@ export async function checkSingleQuestionViaServer(
     console.warn('[QuizSecurity] Server check-question fallback:', err);
   }
 
+  if (question.serverVaultToken) throw new Error('Chưa kết nối được máy chủ chấm bài. Hãy thử lại.');
   // Fallback chỉ áp dụng cho câu hỏi legacy đã có sẵn trường đáp án (hoặc tự luận/ghi âm)
   const isCorrect = isStudentQuestionAnswerCorrect(question, studentAnswer);
   return {

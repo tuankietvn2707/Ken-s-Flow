@@ -534,9 +534,6 @@ export function useTutorCrudActions({
         } else if (cls.homeworkFile?.data?.startsWith('data:')) {
           patch.homeworkFile = await stageFile(db,user.uid,cls.id,'chunks',cls.homeworkFile,onUploadProgress);
         }
-        // Explicit deletion in the homework dialog, as distinct from omitted fields.
-        if ('homeworkQuiz' in cls && cls.homeworkQuiz === undefined) patch.homeworkQuiz = null;
-        if ('homeworkFile' in cls && cls.homeworkFile === undefined) patch.homeworkFile = null;
         if (cls.teacherFeedback === prevCls?.teacherFeedback) delete patch.teacherFeedback;
         if (cls.isHomeworkArchived === prevCls?.isHomeworkArchived) delete patch.isHomeworkArchived;
         if (cls.isHomeworkActive === prevCls?.isHomeworkActive) delete patch.isHomeworkActive;
@@ -545,6 +542,11 @@ export function useTutorCrudActions({
           if (!snap.exists()) throw new Error('Không tìm thấy buổi học.');
           const saved = snap.data() as ClassSession;
           const changes = {...patch};
+          // A feedback-only operation must not replace a newer quiz with a stale hydrated copy.
+          if (cls.teacherFeedback && cls.teacherFeedback.feedbackAt !== prevCls?.teacherFeedback?.feedbackAt) {
+            if (changes.homeworkQuiz) delete changes.homeworkQuiz;
+            if (changes.homeworkFile) delete changes.homeworkFile;
+          }
           for (const key of ['studentSubmission','studentQuizSubmission'] as const) {
             const incoming = patch[key], stored = saved[key];
             if (incoming === null) continue;

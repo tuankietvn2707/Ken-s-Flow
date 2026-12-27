@@ -825,7 +825,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
               </button>
             </div>
           )}
-          <HomeworkDetailPanel
+          {!isLoadingSelectedClass && !selectedClassError && <HomeworkDetailPanel
             selectedClass={selectedClass}
             studentName={selectedClass ? getStudentName(selectedClass.studentId) : ''}
             isEditing={isEditing}
@@ -868,7 +868,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
             grade={grade}
             setGrade={setGrade}
             onSaveFeedback={handleSaveFeedback}
-          />
+          />}
         </div>
       </div>
 

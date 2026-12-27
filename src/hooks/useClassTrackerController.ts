@@ -206,6 +206,10 @@ export const useClassTrackerController = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingId && (isLoadingClassDetail || classDetailError)) {
+      setFormError('Chưa tải đầy đủ nội dung. Vui lòng thử lại trước khi lưu.');
+      return;
+    }
     setFormError('');
 
     if (!formData.studentId) {
