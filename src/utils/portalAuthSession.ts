@@ -1,83 +1,57 @@
 import { signInAnonymously } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, getDocFromServer, runTransaction, setDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 
-export interface PortalSessionRecord {
-  uid: string;
-  tutorId: string;
-  studentId: string;
-  updatedAt: number;
+const pattern = /^[a-f0-9]{64}$/;
+const portalUrl = (tutorId:string,studentId:string) =>
+  window.location.origin + '/shared/' + tutorId + '/' + studentId;
+const keyFromFragment = () => new URLSearchParams(window.location.hash.slice(1)).get('access');
+
+// The teacher owns grants. IDs alone are never sufficient for a new pupil session.
+export async function getTeacherShareLink(tutorId:string,studentId:string) {
+  if (auth.currentUser?.uid !== tutorId) throw new Error('Cần tài khoản giáo viên.');
+  const ref = doc(db,'users',tutorId,'portal_grants',studentId);
+  const access = await runTransaction(db,async tx => {
+    const grant = await tx.get(ref);
+    if (grant.exists()) {
+      if (!pattern.test(grant.get('access'))) throw new Error('Liên kết không hợp lệ.');
+      return grant.get('access') as string;
+    }
+    const value = crypto.randomUUID().replaceAll('-','') + crypto.randomUUID().replaceAll('-','');
+    tx.set(ref,{access:value});
+    return value;
+  });
+  return portalUrl(tutorId,studentId) + '#access=' + access;
 }
 
-const activeSessionCache = new Map<string, Promise<PortalSessionRecord | null>>();
+export async function currentShareLink(tutorId:string,studentId:string) {
+  const uid = auth.currentUser?.uid;
+  if (uid === tutorId) return getTeacherShareLink(tutorId,studentId);
+  if (!uid) throw new Error('Cần đăng nhập.');
+  const session = await getDocFromServer(doc(db,'portal_sessions',uid));
+  if (session.get('tutorId') !== tutorId || session.get('studentId') !== studentId ||
+      !pattern.test(session.get('access'))) throw new Error('Cần mở lại liên kết.');
+  return portalUrl(tutorId,studentId) + '#access=' + session.get('access');
+}
 
-/**
- * Ensures the current browser session is authenticated and bound to `(tutorId, studentId)`
- * in `/portal_sessions/{auth.currentUser.uid}` so Firestore Security Rules can verify
- * per-record ownership without exposing `allow get: if true` on student personal records.
- */
-export async function ensurePortalAccessSession(
-  tutorId: string,
-  studentId: string
-): Promise<PortalSessionRecord | null> {
-  const cleanTutorId = String(tutorId || '').trim();
-  const cleanStudentId = String(studentId || '').trim();
-  if (!cleanTutorId || !cleanStudentId) return null;
-
-  const cacheKey = `${cleanTutorId}__${cleanStudentId}`;
-  const existingPromise = activeSessionCache.get(cacheKey);
-  if (existingPromise) {
-    return existingPromise;
-  }
-
-  const sessionPromise = (async (): Promise<PortalSessionRecord | null> => {
-    try {
-      const authWithReady = auth as typeof auth & { authStateReady?: () => Promise<void> };
-      if (typeof authWithReady.authStateReady === 'function') {
-        await authWithReady.authStateReady().catch(() => {});
+let pending: Promise<void> | undefined;
+export function ensurePortalAccessSession(tutorId:string,studentId:string) {
+  if (pending) return pending;
+  pending = (async () => {
+    await auth.authStateReady();
+    const access = keyFromFragment();
+    if (auth.currentUser?.uid !== tutorId) {
+      if (!auth.currentUser && !access) throw new Error('Cần liên kết có mã truy cập.');
+      const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
+      if (access) {
+        if (!pattern.test(access)) throw new Error('Mã truy cập không hợp lệ.');
+        await setDoc(doc(db,'portal_sessions',user.uid),{uid:user.uid,tutorId,studentId,access});
       }
-
-      let currentUser = auth.currentUser;
-
-      // If the teacher is already signed in as `tutorId`, they already have full owner access,
-      // and we can also register their portal preview session.
-      if (!currentUser) {
-        try {
-          const cred = await signInAnonymously(auth);
-          currentUser = cred.user;
-        } catch (anonErr) {
-          console.warn('[PortalAuthSession] Anonymous sign-in unavailable or restricted:', anonErr);
-          return null;
-        }
-      }
-
-      if (!currentUser?.uid) return null;
-
-      const record: PortalSessionRecord = {
-        uid: currentUser.uid,
-        tutorId: cleanTutorId,
-        studentId: cleanStudentId,
-        updatedAt: Date.now(),
-      };
-
-      try {
-        await setDoc(doc(db, 'portal_sessions', currentUser.uid), record, { merge: true });
-      } catch {
-        // Ignore if live Firestore rules have not enabled top-level portal_sessions yet;
-        // anonymous auth session (currentUser.uid) remains active for standard rules.
-      }
-      return record;
-    } catch (err) {
-      console.warn('[PortalAuthSession] Failed to initialize portal session:', err);
-      return null;
-    } finally {
-      // Allow re-verification if called again after 30 seconds
-      setTimeout(() => {
-        activeSessionCache.delete(cacheKey);
-      }, 30_000);
     }
-  })();
-
-  activeSessionCache.set(cacheKey, sessionPromise);
-  return sessionPromise;
+    // Revalidate access online before rendering any previously cached profile.
+    const student = await getDocFromServer(doc(db,'users',tutorId,'students',studentId));
+    if (!student.exists()) throw new Error('Không tìm thấy học viên.');
+    if (access) window.history.replaceState(null,'',location.pathname + location.search);
+  })().finally(() => { pending = undefined; });
+  return pending;
 }

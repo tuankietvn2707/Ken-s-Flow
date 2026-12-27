@@ -18,13 +18,24 @@ service cloud.firestore {
     // Kiểm tra phiên truy cập Student Portal / Client Portal hợp lệ
     // Đảm bảo MỖI bản ghi học viên / lớp học đều được kiểm tra quyền sở hữu theo đúng (tutorId, studentId)
     // Tuyệt đối không cấp quyền đọc công khai cho tài liệu chứa thông tin cá nhân nhạy cảm.
-    function isAuthorizedPortalSession(userId, targetStudentId) {
+    function matchesGrant(data) {
+      let tutor = data.tutorId;
+      let student = data.studentId;
+      return tutor is string && student is string
+        && tutor.matches('^[^/]+$') && student.matches('^[^/]+$')
+        && data.access is string && data.access.matches('^[a-f0-9]{64}$')
+        && get(/databases/$(database)/documents/users/$(tutor)/portal_grants/$(student)).data.access == data.access
+        && exists(/databases/$(database)/documents/users/$(tutor)/students/$(student));
+    }
+    function hasTutorSession(userId) {
       return isSignedIn()
-        && targetStudentId is string
-        && targetStudentId.size() > 0
         && exists(/databases/$(database)/documents/portal_sessions/$(request.auth.uid))
         && get(/databases/$(database)/documents/portal_sessions/$(request.auth.uid)).data.tutorId == userId
-        && get(/databases/$(database)/documents/portal_sessions/$(request.auth.uid)).data.studentId == targetStudentId;
+        && matchesGrant(get(/databases/$(database)/documents/portal_sessions/$(request.auth.uid)).data);
+    }
+    function isAuthorizedPortalSession(userId, targetStudentId) {
+      return hasTutorSession(userId) &&
+        get(/databases/$(database)/documents/portal_sessions/$(request.auth.uid)).data.studentId == targetStudentId;
     }
 
     // Các trường học viên được phép tự cập nhật trên hồ sơ cá nhân trong Student Portal
@@ -137,11 +148,11 @@ service cloud.firestore {
 
     function isValidStudentNotification(data) {
       return data.studentId is string && data.studentName is string
-        && data.type in ['homework_submit','homework_draft','payment']
+        && data.type in ['homework_submit','homework_draft','payment','booking_add','booking_cancel','booking_reschedule']
         && data.message is string && data.message.size() <= 2000
         && data.timestamp is string && data.status == 'pending'
         && data.keys().hasOnly(['studentId','studentName','type','message','timestamp','status',
-             'read','classId','topic','hasFile','amount','transferNote','classesCount','classIds']);
+             'read','classId','topic','hasFile','amount','transferNote','classesCount','classIds','slotId','date','startTime','endTime','oldSlotId','newSlotId']);
     }
 
     // Kiểm tra thời gian mở/đóng cổng đặt lịch bằng thời gian máy chủ đáng tin cậy (`request.time`)
@@ -196,7 +207,9 @@ service cloud.firestore {
         && request.resource.data.tutorId is string
         && request.resource.data.tutorId.size() > 0
         && request.resource.data.studentId is string
-        && request.resource.data.studentId.size() > 0;
+        && request.resource.data.studentId.size() > 0
+        && request.resource.data.keys().hasOnly(['uid','tutorId','studentId','access'])
+        && matchesGrant(request.resource.data);
       allow delete: if isSignedIn() && request.auth.uid == sessionUid;
     }
 
@@ -205,9 +218,18 @@ service cloud.firestore {
     // ===============================================================
     match /users/{userId} {
       // Cho phép đọc thông tin cấu hình cơ bản (ngân hàng nhận học phí, tên hiển thị) cho phiên học viên hợp lệ hoặc chủ sở hữu
-      allow get: if isOwner(userId) || isSignedIn();
+      allow get: if isOwner(userId);
       allow list: if isOwner(userId);
       allow create, update, delete: if isOwner(userId);
+
+      match /portal_grants/{studentId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+          request.resource.data.access.matches('^[a-f0-9]{64}$');
+      }
+      match /materials/{materialId} {
+        allow read, write: if isOwner(userId);
+      }
 
       // Danh sách Học viên (/users/{userId}/students/{studentId})
       // ĐÃ LOẠI BỎ HOÀN TOÀN QUYỀN ĐỌC CÔNG KHAI:
@@ -310,11 +332,11 @@ service cloud.firestore {
         allow read, write: if isOwner(userId);
       }
       match /settings/{settingId} {
-        allow read: if isOwner(userId) || isSignedIn();
+        allow read: if isOwner(userId) || hasTutorSession(userId);
         allow write: if isOwner(userId);
       }
       match /system/{docId} {
-        allow read: if isOwner(userId) || isSignedIn();
+        allow read: if isOwner(userId) || hasTutorSession(userId);
         allow write: if isOwner(userId);
       }
       match /profile/{docId} {
@@ -339,7 +361,7 @@ service cloud.firestore {
     // ===============================================================
     match /time_slots/{slotId} {
       // Chỉ người dùng đã xác thực (Giáo viên hoặc phiên Portal Học viên) mới được đọc danh sách ca học
-      allow read: if isSignedIn();
+      allow read: if isOwner(resource.data.tutorId) || hasTutorSession(resource.data.tutorId);
 
       // Chỉ Giáo viên sở hữu mới được tạo hoặc xóa ca học trống
       allow create: if isSignedIn() && request.resource.data.tutorId == request.auth.uid;
@@ -398,7 +420,7 @@ service cloud.firestore {
     // 3. Cấu hình Cổng đăng ký lịch học (/booking_configs/{tutorId})
     // ===============================================================
     match /booking_configs/{tutorId} {
-      allow read: if isSignedIn();
+      allow read: if isOwner(tutorId) || hasTutorSession(tutorId);
       allow create, update, delete: if isOwner(tutorId);
     }
   }

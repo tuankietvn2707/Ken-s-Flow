@@ -12,7 +12,7 @@ function InitialLoader() {
   return <div className="fixed inset-0 min-h-screen bg-[#FBFBFD] z-50" />;
 }
 
-import { getSavedStudentPortalSession, syncStudentPortalPwaState } from './utils/studentPortalPwa';
+import { getSavedStudentPortalSession } from './utils/studentPortalPwa';
 
 const path = window.location.pathname;
 const search = window.location.search;
@@ -52,10 +52,6 @@ if ((!tutorId || !studentId) && (path === '/' || path === '') && !urlParams.get(
       }
     }
   } catch (e) {}
-}
-
-if (tutorId && studentId) {
-  syncStudentPortalPwaState(tutorId, studentId);
 }
 
 // Cài đặt phản hồi rung (haptic feedback) toàn cầu

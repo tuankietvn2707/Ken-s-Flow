@@ -1,3 +1,4 @@
+import { currentShareLink } from '../../utils/portalAuthSession';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -283,10 +284,11 @@ export const StudentInstallGuideModal: React.FC<StudentInstallGuideModalProps> =
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      const portalUrl = `${window.location.origin}/shared/${tutorId}/${studentId}`;
-                      navigator.clipboard.writeText(portalUrl);
-                      toast.success('Đã sao chép liên kết Cổng Học Viên!');
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(await currentShareLink(tutorId,studentId));
+                        toast.success('Đã sao chép liên kết riêng. Chỉ chia sẻ với người được phép.');
+                      } catch { toast.error('Không thể sao chép liên kết.'); }
                     }}
                     className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors shrink-0"
                   >

@@ -8,7 +8,6 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Student, ClassSession, formatVND, parseDateSafe } from '../../types';
 import { getPastelColorConfig } from '../StudentManagementUtils';
 import { Button } from '../ui/Button';
-import { auth } from '../../firebase';
 import { StudentDetailClassCard } from './StudentDetailClassCard';
 import { StudentDetailTabKey } from './StudentDetailHeroCard';
 
@@ -41,6 +40,8 @@ interface StudentDetailTabsProps {
   toggleMonth: (monthKey: string) => void;
   copiedPhone: boolean;
   copiedLink: boolean;
+  publicPortalUrl:string;
+  shareStatus:string;
   onCopyText: (text: string, type: 'link' | 'id' | 'phone') => void;
   onEdit: (student: Student) => void;
   onClose: () => void;
@@ -74,6 +75,8 @@ export const StudentDetailTabs: React.FC<StudentDetailTabsProps> = ({
   copiedPhone,
   copiedLink,
   onCopyText,
+  shareStatus,
+  publicPortalUrl,
   onEdit,
   onClose,
   teacherNotes,
@@ -445,7 +448,6 @@ export const StudentDetailTabs: React.FC<StudentDetailTabsProps> = ({
     );
   }
 
-  const publicPortalUrl = `${window.location.origin}/shared/${auth.currentUser?.uid}/${currentStudent.id}`;
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
@@ -484,6 +486,7 @@ export const StudentDetailTabs: React.FC<StudentDetailTabsProps> = ({
               <Button
                 variant={copiedLink ? 'default' : 'secondary'}
                 className="px-4 py-2 rounded-xl text-xs shrink-0 cursor-pointer"
+                disabled={!publicPortalUrl}
                 onClick={() => onCopyText(publicPortalUrl, 'link')}
               >
                 {copiedLink ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4 text-slate-600" />}
@@ -491,7 +494,7 @@ export const StudentDetailTabs: React.FC<StudentDetailTabsProps> = ({
             </div>
             <div className="flex items-center gap-4 flex-wrap pt-1">
               <a
-                href={publicPortalUrl}
+                href={publicPortalUrl || undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600 hover:text-sky-800 underline"
@@ -502,7 +505,7 @@ export const StudentDetailTabs: React.FC<StudentDetailTabsProps> = ({
           </div>
 
           <div className="flex flex-col items-center justify-center p-6 bg-white rounded-2xl border border-slate-200 shadow-2xs text-center space-y-3">
-            <QRCodeSVG value={publicPortalUrl} size={180} level="Q" includeMargin={true} />
+            {publicPortalUrl ? <QRCodeSVG value={publicPortalUrl} size={180} level="Q" includeMargin={true} /> : shareStatus}
             <p className="text-[11px] font-bold text-slate-500">Mã QR Cổng Học Viên: {studentFullName}</p>
           </div>
         </div>

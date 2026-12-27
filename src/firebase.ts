@@ -191,7 +191,7 @@ export const getCachedAccessToken = (): string | null => {
 
 // Khởi tạo Analytics (chỉ chạy trên trình duyệt và không lỗi trong iframe)
 let initializedAnalytics = null;
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && !window.location.hash.includes('access=')) {
   try {
     initializedAnalytics = getAnalytics(app);
   } catch (err) {

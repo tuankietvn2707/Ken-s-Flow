@@ -34,7 +34,7 @@ export async function runFirestoreEmulatorSuiteIfAvailable() {
     firestore: {
       rules,
       host: '127.0.0.1',
-      port: 8080,
+      port: Number(process.env.KENS_EMULATOR_PORT || '8080'),
     },
   });
 
@@ -87,14 +87,16 @@ export async function runFirestoreEmulatorSuiteIfAvailable() {
         classId: 'class_1',
         questions: [{ id: 'q1', correctOptionIndex: 2 }],
       });
+      await adminDb.doc('users/tutor_1/portal_grants/student_1').set({access:'a'.repeat(64)});
+      await adminDb.doc('users/tutor_1/portal_grants/client_1').set({access:'b'.repeat(64)});
       await adminDb.doc('portal_sessions/stu_auth_1').set({
-        uid: 'stu_auth_1',
+        uid: 'stu_auth_1', access:'a'.repeat(64),
         tutorId: 'tutor_1',
         studentId: 'student_1',
         updatedAt: Date.now(),
       });
       await adminDb.doc('portal_sessions/cli_auth_1').set({
-        uid: 'cli_auth_1',
+        uid: 'cli_auth_1', access:'b'.repeat(64),
         tutorId: 'tutor_1',
         studentId: 'client_1',
         updatedAt: Date.now(),

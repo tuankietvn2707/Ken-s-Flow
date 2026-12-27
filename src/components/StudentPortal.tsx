@@ -1,3 +1,4 @@
+import { ensurePortalAccessSession } from '../utils/portalAuthSession';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence } from 'motion/react';
@@ -46,6 +47,27 @@ interface Props {
 }
 
 export default function StudentPortal({ tutorId, studentId }: Props) {
+  const [status,setStatus] = React.useState<'loading'|'ready'|'failed'>('loading');
+  React.useEffect(() => {
+    let active = true;
+    ensurePortalAccessSession(tutorId,studentId).then(() => {
+      if (active) setStatus('ready');
+    }).catch(() => { if (active) setStatus('failed'); });
+    return () => { active = false; };
+  },[tutorId,studentId]);
+  if (status === 'ready') return <AuthorizedPortal tutorId={tutorId} studentId={studentId}/>;
+  return <main className="min-h-screen grid place-items-center bg-slate-50 p-6 text-center">
+    {status === 'loading' ? <p>Đang xác nhận quyền truy cập…</p> :
+      <div className="max-w-sm space-y-4">
+        <h1 className="font-bold text-xl">Chưa thể mở cổng học viên</h1>
+        <p>Hãy kiểm tra mạng và mở liên kết riêng mới nhất do giáo viên gửi.</p>
+        <button className="rounded-xl bg-sky-600 px-5 py-3 text-white" onClick={() => location.reload()}>Thử lại</button>
+        <a className="block text-sky-700" href="/?landing=1">Về trang chủ</a>
+      </div>}
+  </main>;
+}
+
+function AuthorizedPortal({tutorId,studentId}:Props) {
   const s = useStudentPortalData(tutorId, studentId);
 
   if (s.loading) {

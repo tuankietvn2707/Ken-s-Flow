@@ -1,3 +1,4 @@
+import { getTeacherShareLink } from '../utils/portalAuthSession';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
@@ -300,7 +301,22 @@ export default function StudentDetail({
   const currentYear = new Date().getFullYear();
   const studentAge = currentStudent.birthYear ? currentYear - Number(currentStudent.birthYear) : null;
   const cleanPhone = currentStudent.phone ? currentStudent.phone.replace(/[^0-9]/g, '') : '';
-  const publicPortalUrl = `${window.location.origin}/shared/${auth.currentUser?.uid}/${currentStudent.id}`;
+  const [share, setShare] = useState<{id:string,url:string,error?:boolean} | null>(null);
+  const portalStudentId = currentStudent.id;
+  useEffect(() => {
+    const tutorId = auth.currentUser?.uid;
+    if (!tutorId || (!showShareModal && activeTab !== 'payment')) return;
+    let current = true;
+    setShare(null);
+    getTeacherShareLink(tutorId,portalStudentId).then(url => {
+      if (current) setShare({id:portalStudentId,url});
+    }).catch(() => {
+      if (current) setShare({id:portalStudentId,url:'',error:true});
+    });
+    return () => { current = false; };
+  },[showShareModal,activeTab,portalStudentId]);
+  const publicPortalUrl = share?.id === portalStudentId ? share.url : '';
+  const shareStatus = share?.error ? 'Không thể tạo liên kết. Vui lòng thử lại.' : 'Đang tạo liên kết riêng…';
 
   return (
     <Modal
@@ -387,6 +403,8 @@ export default function StudentDetail({
               toggleMonth={toggleMonth}
               copiedPhone={copiedPhone}
               copiedLink={copiedLink}
+              publicPortalUrl={publicPortalUrl}
+              shareStatus={shareStatus}
               onCopyText={copyToClipboard}
               onEdit={onEdit}
               onClose={onClose}
@@ -403,7 +421,7 @@ export default function StudentDetail({
             <Modal
               isOpen={true}
               onClose={() => setShowShareModal(false)}
-              title="Chia Sẻ Cổng Học Viên / Public Link"
+              title="Liên kết riêng của học viên"
               maxWidth="md"
             >
               <div className="flex flex-col items-center py-4 space-y-5 text-center">
@@ -413,7 +431,7 @@ export default function StudentDetail({
                 </div>
 
                 <div className="p-4 bg-white rounded-2xl shadow-sm border border-slate-200">
-                  <QRCodeSVG value={publicPortalUrl} size={220} level="Q" includeMargin={true} />
+                  {publicPortalUrl ? <QRCodeSVG value={publicPortalUrl} size={220} level="Q" includeMargin={true} /> : shareStatus}
                 </div>
 
                 <div className="w-full space-y-2 text-left">
@@ -430,6 +448,7 @@ export default function StudentDetail({
                     <Button
                       variant={copiedLink ? 'default' : 'secondary'}
                       className="px-4 py-2.5 rounded-xl text-xs shrink-0 cursor-pointer font-bold"
+                      disabled={!publicPortalUrl}
                       onClick={() => copyToClipboard(publicPortalUrl, 'link')}
                     >
                       {copiedLink ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4 text-slate-600" />}

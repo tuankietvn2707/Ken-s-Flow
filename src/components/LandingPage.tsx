@@ -54,8 +54,9 @@ export default function LandingPage({ onStartLogin }: LandingPageProps) {
       );
       return;
     }
-    syncStudentPortalPwaState(parsed.tutorId, parsed.studentId);
-    window.location.href = `/shared/${parsed.tutorId}/${parsed.studentId}`;
+    const access = new URLSearchParams(studentLinkInput.split('#')[1] || '').get('access');
+    const fragment = access && /^[a-f0-9]{64}$/.test(access) ? '#access=' + access : '';
+    window.location.href = `/shared/${parsed.tutorId}/${parsed.studentId}` + fragment;
   };
 
   const [heroScreenMode, setHeroScreenMode] = useState<'overview' | 'quiz' | 'vietqr'>('overview');

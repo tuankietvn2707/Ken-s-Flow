@@ -24,12 +24,21 @@ try {
     const db = ctx.firestore();
     for (const [uid,studentId] of [['one','s1'],['two','s2']]) {
       await db.doc('users/tutor/students/'+studentId).set({id:studentId});
-      await db.doc('portal_sessions/'+uid).set({uid,tutorId:'tutor',studentId});
+      await db.doc('users/tutor/portal_grants/'+studentId).set({access:(uid === 'one' ? 'a':'b').repeat(64)});
     }
     await db.doc(ref).set(base);
     await db.doc(ref+'/chunks/chunk_0').set({chunkIndex:0,data:'old'});
   });
+  const session = {uid:'one',tutorId:'tutor',studentId:'s1',access:'a'.repeat(64)};
   await assertFails(guest.doc(ref).get());
+  await assertFails(pupil.doc(ref).get());
+  await assertFails(pupil.doc('users/tutor/portal_grants/s1').get());
+  await assertFails(pupil.doc('portal_sessions/one').set({...session,access:'c'.repeat(64)}));
+  await assertSucceeds(pupil.doc('portal_sessions/one').set(session));
+  await assertFails(pupil.doc('portal_sessions/one').set({...session,studentId:'s2'}));
+  await assertSucceeds(other.doc('portal_sessions/two').set({uid:'two',tutorId:'tutor',studentId:'s2',access:'b'.repeat(64)}));
+  await assertSucceeds(pupil.doc('users/tutor/students/s1').get());
+  await assertFails(pupil.doc('users/tutor/students/s2').get());
   await assertFails(other.doc(ref).get());
   await assertSucceeds(pupil.doc(ref).get());
   await assertSucceeds(pupil.collection('users/tutor/classes').where('studentId','==','s1').get());
@@ -93,4 +102,7 @@ try {
   assert.equal(withdrawn.isDraft,true);
   assert.deepEqual((await tutor.doc(ref).get()).get('studentQuizSubmission.audioFiles'),input.audioFiles);
   console.log('PASS mixed homework, audio, final submission, stale drafts, withdrawal');
+  await tutor.doc('users/tutor/portal_grants/s1').delete();
+  await assertFails(pupil.doc(ref).get({source:'server'}));
+  console.log('PASS invitation binding and revocation');
 } finally { await env.cleanup(); }
