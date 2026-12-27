@@ -426,12 +426,13 @@ export function useStudentPortalActions({
   ).length;
 
   const handleUpdateStudentFromPortal = async (updated: Student) => {
-    setStudent(updated);
+    const {profileAvatar, ...progress} = updated;
+    setStudent({...updated, profileAvatar: student?.profileAvatar});
     if (tutorId && studentId) {
       try {
         await updateDoc(
           doc(db, `users/${tutorId}/students`, studentId),
-          JSON.parse(JSON.stringify(updated))
+          JSON.parse(JSON.stringify(progress))
         );
       } catch (e) {
         console.error('Error updating student from portal:', e);

@@ -11,7 +11,7 @@ import {
   User,
 } from 'lucide-react';
 import { Student } from '../../types';
-import { DefaultAvatar } from '../ui/DefaultAvatar';
+import { LearnerAvatar } from '../ui/LearnerAvatar';
 import { SharpStar } from '../dashboard/NationalDayThemeBanner';
 import { StudentNotificationBell } from './StudentNotificationBell';
 import { PortalTabType } from './StudentPortalUtils';
@@ -215,7 +215,7 @@ export const StudentPortalHeader: React.FC<StudentPortalHeaderProps> = ({
                     : 'bg-slate-50 border-2 border-slate-200 group-hover:border-sky-500'
                 }`}
               >
-                {student && <DefaultAvatar gender={student.gender} />}
+                {student && <LearnerAvatar student={student} />}
                 {isNationalDayActive && (
                   <div className="absolute -bottom-0.5 -right-0.5 bg-[#ffff00] text-[#da251d] text-[8px] font-black rounded-full w-3.5 h-3.5 flex items-center justify-center border border-[#da251d]">
                     ★

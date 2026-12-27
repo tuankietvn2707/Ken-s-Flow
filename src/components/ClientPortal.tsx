@@ -3,7 +3,7 @@ import { BookOpen, AlertCircle, CreditCard, Search } from 'lucide-react';
 import { motion } from 'motion/react';
 import { WaterDropletToastContainer } from './ui/WaterDropletToast';
 import { ClientNotificationBell } from './student-portal/ClientNotificationBell';
-import { DefaultAvatar } from './ui/DefaultAvatar';
+import { LearnerAvatar } from './ui/LearnerAvatar';
 import { DataSyncSplash } from './ui/DataSyncSplash';
 import { getVietQrBankId } from './student-portal/StudentPortalUtils';
 import { ClientHistoryTab } from './client-portal/ClientHistoryTab';
@@ -84,7 +84,7 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
                 className="w-9 h-9 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center overflow-hidden shadow-sm select-none cursor-pointer"
                 title="Click để xem thông tin chi tiết khách hàng"
               >
-                <DefaultAvatar gender={c.student.gender} />
+                <LearnerAvatar student={c.student} />
               </div>
             </div>
           </div>
@@ -121,7 +121,7 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
               title="Click để xem thông tin chi tiết khách hàng"
             >
               <div className="w-9 h-9 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center overflow-hidden shadow-sm select-none">
-                <DefaultAvatar gender={c.student.gender} />
+                <LearnerAvatar student={c.student} />
               </div>
             </div>
           </div>
@@ -256,7 +256,7 @@ export default function ClientPortal({ tutorId, studentId, initialSynced = false
         </p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.35.0</span>
+          <span>Version v1.35.1</span>
         </div>
       </footer>
     </div>

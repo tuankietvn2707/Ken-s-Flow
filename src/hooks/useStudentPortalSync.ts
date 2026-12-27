@@ -361,7 +361,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
           setLoading(false);
           return;
         }
-        const data = snap.data() as Student;
+        const data = {...snap.data(), id: snap.id} as Student;
         setStudent(data);
         const studentCacheKey = `tutorflow_cache_student_${studentId}`;
         pruneCacheKeysByPrefix('tutorflow_cache_student_', studentCacheKey, 1);

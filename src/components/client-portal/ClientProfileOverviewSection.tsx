@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Calendar, CreditCard, Eye, EyeOff, Smartphone } from 'lucide-react';
 import { Student } from '../../types';
-import { DefaultAvatar } from '../ui/DefaultAvatar';
+import { LearnerAvatar } from '../ui/LearnerAvatar';
 import { ClientTabType } from '../../hooks/useClientPortalData';
 
 interface ClientProfileOverviewSectionProps {
@@ -47,9 +47,9 @@ export const ClientProfileOverviewSection: React.FC<ClientProfileOverviewSection
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-4 flex flex-col items-center text-center">
-              <div className="w-36 h-48 rounded-[24px] bg-gradient-to-b from-sky-50 to-white border-2 border-slate-200 overflow-hidden relative shadow-md flex flex-col items-center justify-center">
+              <div className="w-36 h-36 rounded-[24px] bg-gradient-to-b from-sky-50 to-white border-2 border-slate-200 overflow-hidden relative shadow-md flex flex-col items-center justify-center">
                 <div className="text-7xl select-none filter drop-shadow-md w-full h-full flex items-center justify-center">
-                  <DefaultAvatar gender={student.gender} />
+                  <LearnerAvatar student={student} />
                 </div>
               </div>
               <div className="flex gap-2 mt-4 justify-center items-center">

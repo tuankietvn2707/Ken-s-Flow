@@ -1,3 +1,4 @@
+import { AssignAvatars } from './student-detail/AssignAvatars';
 import React, { useState } from 'react';
 import { Student, StudentGroup, ClassSession, formatVND } from '../types';
 import { Plus, Users, UserCheck, Wallet, Banknote, UserPlus, Layers, Edit2, Trash2 } from 'lucide-react';
@@ -18,7 +19,7 @@ interface StudentManagementProps {
   updateGroup?: (group: StudentGroup) => void;
   deleteGroup?: (groupId: string) => void;
   addStudent: (student: Student) => void;
-  updateStudent: (student: Student) => void;
+  updateStudent: (student: Student, quiet?: boolean, reportFailure?: boolean) => void | Promise<void>;
   deleteStudent: (id: string) => void;
   classes: ClassSession[];
   markClassesAsPaid?: (studentId: string, classIds: string[], studentName: string, amount: number, unpaidSessions: number) => void;
@@ -113,13 +114,14 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
 
       <motion.div 
         initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.32, 0.72, 0, 1], delay: 0.1 }}
-        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
+        className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4"
       >
         <div className="flex flex-col gap-1 items-start">
           <h1 className={`text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 ${isNationalDayActive ? 'text-[#ffff00] font-black drop-shadow-md' : 'animate-rainbow-text text-3d-premium'}`}>Students Management</h1>
           <p className={`font-medium text-lg ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'}`}>Track information, goals, and status</p>
         </div>
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-start sm:justify-end flex-wrap sm:flex-nowrap">
+        <div className="flex items-center gap-3 w-full sm:w-auto justify-start sm:justify-end flex-wrap">
+          <AssignAvatars students={students}/>
           {/* Group Management Button */}
           <Button
             onClick={() => setIsGroupModalOpen(true)}
@@ -151,7 +153,7 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
           students={students}
           onClose={closeForm}
           onAdd={addStudent}
-          onUpdate={updateStudent}
+          onUpdate={student => updateStudent(student, false, true)}
         />
       )}
 
@@ -449,7 +451,7 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
 
       {selectedStudent && (
         <StudentDetail 
-          student={selectedStudent}
+          student={students.find(s => s.id === selectedStudent.id) ?? selectedStudent}
           classes={classes}
           onClose={() => setSelectedStudent(null)}
           onEdit={editStudent}

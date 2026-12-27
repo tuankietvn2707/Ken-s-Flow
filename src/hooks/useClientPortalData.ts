@@ -295,7 +295,7 @@ export const useClientPortalData = (
           setLoading(false);
           return;
         }
-        const data = snap.data() as Student;
+        const data = {...snap.data(), id: snap.id} as Student;
         setStudent(data);
         const clientStudentKey = `tutorflow_cache_client_student_${studentId}`;
         pruneCacheKeysByPrefix('tutorflow_cache_client_student_', clientStudentKey, 1);

@@ -1,3 +1,5 @@
+import { AvatarPicker } from './student-detail/AvatarPicker';
+import { portraitFor, suggestedPortrait } from '../lib/learnerAvatars';
 import React, { useState, useEffect } from 'react';
 import { Student } from '../types';
 import { User, BookOpen, CreditCard, AlertCircle, Palette, Sparkles, Check, Calendar } from 'lucide-react';
@@ -20,6 +22,8 @@ interface Props {
 }
 
 export default function StudentForm({ editingId, initialData, students, onClose, onAdd, onUpdate }: Props) {
+  const [newId] = useState(() => crypto.randomUUID());
+  const [choice, setChoice] = useState<string>();
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,6 +52,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
   }, []);
 
   useEffect(() => {
+    setChoice(undefined);
     if (initialData) {
       let fName = initialData.firstName || '';
       let lName = initialData.lastName || '';
@@ -77,7 +82,11 @@ export default function StudentForm({ editingId, initialData, students, onClose,
         status: initialData.status || 'active'
       });
     }
-  }, [initialData]);
+  }, [initialData?.id]);
+
+  const avatar = choice ?? (initialData ? portraitFor(initialData) :
+    suggestedPortrait({id:newId, birthYear:Number(formData.birthYear) || '', gender:formData.gender},
+      new Set(students.map(s => portraitFor(s).id)))).id;
 
   const handleFeeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value.replace(/\D/g, '');
@@ -127,7 +136,8 @@ export default function StudentForm({ editingId, initialData, students, onClose,
     const fullName = `${formData.lastName} ${formData.firstName}`.trim();
     
     const studentData: Student = {
-      id: editingId || crypto.randomUUID(),
+      id: editingId || newId,
+      ...(!editingId || choice ? {profileAvatar: avatar} : {}),
       name: fullName,
       firstName: formData.firstName,
       lastName: formData.lastName,
@@ -205,6 +215,7 @@ export default function StudentForm({ editingId, initialData, students, onClose,
       </AnimatePresence>
       
       <form id="student-form" onSubmit={handleSubmit} className="space-y-6" noValidate>
+        <AvatarPicker value={avatar} onChange={setChoice} disabled={isSubmitting} />
         {/* Phần 1: Thông tin cơ bản */}
         <fieldset className="bg-sky-50/40 p-4 rounded-2xl border border-sky-300/30">
           <legend className="text-sm font-semibold text-sky-600 bg-sky-50 px-3 py-1 rounded-full mb-2 flex items-center">

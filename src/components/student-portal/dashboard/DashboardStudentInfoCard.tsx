@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { DollarSign, Activity } from 'lucide-react';
 import { SparkleIcon } from '../../SparkleIcon';
-import { DefaultAvatar } from '../../ui/DefaultAvatar';
+import { LearnerAvatar } from '../../ui/LearnerAvatar';
 import { Student } from '../../../types';
 
 interface DashboardStudentInfoCardProps {
@@ -75,13 +75,13 @@ export const DashboardStudentInfoCard: React.FC<DashboardStudentInfoCardProps> =
         />
 
         <div
-          className={`w-28 h-32 rounded-[32px] flex items-center justify-center text-6xl relative overflow-hidden shrink-0 z-10 transition-transform duration-500 hover:scale-[1.02] ${
+          className={`w-28 h-28 rounded-[32px] flex items-center justify-center text-6xl relative overflow-hidden shrink-0 z-10 transition-transform duration-500 hover:scale-[1.02] ${
             isNationalDayTheme
               ? 'bg-gradient-to-b from-red-900 to-amber-950 border-4 border-[#ffc107] shadow-xl'
               : 'bg-gradient-to-b from-[#F8FCFF] to-[#BFE2FF] border-4 border-white/90 shadow-[0_8px_16px_rgba(61,139,255,0.15),inset_0_4px_12px_rgba(255,255,255,1)]'
           }`}
         >
-          {student && <DefaultAvatar gender={student.gender} />}
+          {student && <LearnerAvatar student={student} />}
         </div>
       </div>
 

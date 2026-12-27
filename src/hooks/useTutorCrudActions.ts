@@ -9,6 +9,7 @@ import {
   getDocs,
   query,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
   runTransaction,
@@ -268,14 +269,15 @@ export function useTutorCrudActions({
         toast.success('Student added successfully');
       } catch (error) {
         console.error('Error adding student:', error);
-        toast.error('An error occurred while adding student');
+        toast.error('Không thể thêm học viên.');
+        throw error;
       }
     },
     [user, setStudents]
   );
 
   const updateStudent = useCallback(
-    async (student: Student, quiet = false) => {
+    async (student: Student, quiet = false, reportFailure = false) => {
       if (!user) return;
       try {
         const prevStudent = students.find((s) => s.id === student.id);
@@ -333,11 +335,13 @@ export function useTutorCrudActions({
           }
         }
 
-        await setDoc(doc(db, `users/${user.uid}/students`, student.id), deepClean(student));
-        primeStudentDetailCache(user.uid, student);
-        void ensureLearningAccess(student).catch(() => undefined);
+        // The edit form contains profile fields only. Preserve learning progress and other portal data.
+        const savedStudent = {...prevStudent, ...student};
+        await updateDoc(doc(db, 'users', user.uid, 'students', student.id), deepClean(student));
+        primeStudentDetailCache(user.uid, savedStudent);
+        void ensureLearningAccess(savedStudent).catch(() => undefined);
         setStudents((prev) => {
-          const next = prev.map((s) => (s.id === student.id ? student : s));
+          const next = prev.map((s) => (s.id === student.id ? {...s, ...student} : s));
           writeFastCache(FAST_CACHE_KEYS.students(user.uid), next);
           return next;
         });
@@ -355,7 +359,8 @@ export function useTutorCrudActions({
         }
       } catch (error) {
         console.error('Error updating student:', error);
-        if (!quiet) toast.error('An error occurred while updating student');
+        if (!quiet) toast.error('Không thể cập nhật học viên.');
+        if (reportFailure) throw error;
       }
     },
     [user, students, setStudents, setClasses]

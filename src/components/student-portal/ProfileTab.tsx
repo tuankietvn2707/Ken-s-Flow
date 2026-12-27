@@ -1,6 +1,6 @@
 import React from 'react';
 import { User, Briefcase, CheckCircle2, Calendar, Smartphone, Check, BookOpen } from 'lucide-react';
-import { DefaultAvatar } from '../ui/DefaultAvatar';
+import { LearnerAvatar } from '../ui/LearnerAvatar';
 import { Student } from '../../types';
 import { NotificationPermissionState } from '../../hooks/useSystemNotifications';
 import { CurriculumTracker } from '../curriculum/CurriculumTracker';
@@ -58,12 +58,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         <div 
           className={
             isNationalDayTheme
-              ? "w-28 h-36 bg-gradient-to-b from-red-900 to-amber-950 border-2 border-[#ffc107] rounded-2xl overflow-hidden flex items-center justify-center text-6xl shrink-0 shadow-lg relative ring-4 ring-red-950/50"
-              : "w-28 h-36 bg-gradient-to-b from-slate-50 to-slate-100 border-2 border-slate-100 rounded-2xl overflow-hidden flex items-center justify-center text-6xl shrink-0 shadow-xs relative ring-4 ring-slate-50"
+              ? "w-28 h-28 bg-gradient-to-b from-red-900 to-amber-950 border-2 border-[#ffc107] rounded-2xl overflow-hidden flex items-center justify-center text-6xl shrink-0 shadow-lg relative ring-4 ring-red-950/50"
+              : "w-28 h-28 bg-gradient-to-b from-slate-50 to-slate-100 border-2 border-slate-100 rounded-2xl overflow-hidden flex items-center justify-center text-6xl shrink-0 shadow-xs relative ring-4 ring-slate-50"
           }
         >
           <span className="select-none filter drop-shadow-xs w-full h-full flex items-center justify-center">
-            <DefaultAvatar gender={student.gender} />
+            <LearnerAvatar student={student} />
           </span>
         </div>
         

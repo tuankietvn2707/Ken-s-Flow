@@ -1,10 +1,12 @@
+import { Camera } from 'lucide-react';
+import { LearnerAvatar } from '../ui/LearnerAvatar';
 import React from 'react';
 import {
   BookOpen, Calendar, Share2, Copy, Check, User, GraduationCap, DollarSign,
   Phone, Mail, Clock, Target, Layers, Edit3, QrCode, CreditCard, MessageCircle,
 } from 'lucide-react';
 import { Student, ClassSession, formatVND } from '../../types';
-import { getAvatarColor, getLevelBadgeStyle, getPastelColorConfig } from '../StudentManagementUtils';
+import { getLevelBadgeStyle, getPastelColorConfig } from '../StudentManagementUtils';
 import { Button } from '../ui/Button';
 
 export type StudentDetailTabKey = 'curriculum' | 'classes' | 'history' | 'profile' | 'payment';
@@ -18,6 +20,7 @@ interface StudentDetailHeroCardProps {
   onCopyId: () => void;
   onOpenShare: () => void;
   onEditStudent: () => void;
+  onEditAvatar: () => void;
   unpaidClasses: ClassSession[];
   paidClassesCount: number;
   totalUnpaidAmount: number;
@@ -38,6 +41,7 @@ export const StudentDetailHeroCard: React.FC<StudentDetailHeroCardProps> = ({
   onCopyId,
   onOpenShare,
   onEditStudent,
+  onEditAvatar,
   unpaidClasses,
   paidClassesCount,
   totalUnpaidAmount,
@@ -56,16 +60,13 @@ export const StudentDetailHeroCard: React.FC<StudentDetailHeroCardProps> = ({
       <div className="bg-gradient-to-br from-white via-slate-50/50 to-sky-50/40 rounded-3xl p-6 sm:p-7 shadow-xs border border-slate-200/90 relative overflow-hidden">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="flex items-center gap-4.5 w-full lg:w-auto">
-            <div
-              className={`h-16 w-16 sm:h-20 sm:w-20 rounded-3xl flex items-center justify-center font-black text-2xl sm:text-3xl shrink-0 ring-4 ring-white/50 ${getAvatarColor(
-                currentStudent.id,
-                currentStudent.targetColor
-              )}`}
-            >
-              {currentStudent.firstName
-                ? currentStudent.firstName.charAt(0).toUpperCase()
-                : currentStudent.name.charAt(0).toUpperCase()}
-            </div>
+            <button type="button" onClick={onEditAvatar} title="Đổi ảnh đại diện" aria-label="Đổi ảnh đại diện"
+              className="relative h-16 w-16 sm:h-20 sm:w-20 rounded-3xl shrink-0 shadow-md ring-4 ring-white hover:ring-sky-200">
+              <LearnerAvatar student={currentStudent}/>
+              <span className="absolute -bottom-1 -right-1 p-1.5 rounded-full bg-sky-700 text-white ring-2 ring-white">
+                <Camera size={15}/>
+              </span>
+            </button>
 
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex items-center gap-2.5 flex-wrap">

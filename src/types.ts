@@ -27,6 +27,7 @@ export interface Student {
   birthPlace?: string;
   major?: string;
   avatar?: string;
+  profileAvatar?: string;
   // Client portal specific optional fields
   targetOutput?: string;
   fixedSchedule?: string;

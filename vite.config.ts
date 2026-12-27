@@ -17,7 +17,7 @@ export default defineConfig(() => {
       VitePWA({
         disable: hasSingleQuote,
         registerType: 'autoUpdate',
-        includeAssets: ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'favicon.png', 'favicon-32x32.png', 'icon.svg'],
+        includeAssets: ['images/learner-avatars-v1.webp', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'favicon.png', 'favicon-32x32.png', 'icon.svg'],
         workbox: {
           inlineWorkboxRuntime: true,
           maximumFileSizeToCacheInBytes: 4000000,

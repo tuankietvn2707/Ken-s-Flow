@@ -1,3 +1,4 @@
+import { LearnerAvatar } from './ui/LearnerAvatar';
 import React, { useState, useMemo, useEffect, useDeferredValue } from 'react';
 import { Student, ClassSession, formatVND } from '../types';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
@@ -208,7 +209,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
           <div className="relative">
             <div className={`absolute -inset-1 rounded-2xl bg-${themeColor}-100 opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
             <div className={`relative w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6 group-hover:shadow-${themeColor}-500/30 ${avatarColorStr}`}>
-              {student.firstName ? student.firstName.charAt(0).toUpperCase() : student.name.charAt(0).toUpperCase()}
+              <LearnerAvatar student={student}/>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -294,7 +295,7 @@ export default function StudentList({ students, classes = [], onUpdate, onDelete
         <td className="px-6 py-5 whitespace-nowrap border-b border-sky-50/50">
           <div className="flex items-center gap-4">
             <div className={`w-11 h-11 rounded-[16px] flex items-center justify-center font-bold text-sm transition-transform group-hover:scale-105 duration-300 ${getAvatarColor(student.id, student.targetColor)}`}>
-              {student.firstName ? student.firstName.charAt(0).toUpperCase() : student.name.charAt(0).toUpperCase()}
+              <LearnerAvatar student={student}/>
             </div>
             <div>
               <div className="font-extrabold text-sky-950 group-hover:text-sky-700 transition-colors tracking-tight text-[15px] flex items-center gap-2">

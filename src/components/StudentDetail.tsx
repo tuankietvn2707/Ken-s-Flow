@@ -1,3 +1,5 @@
+import { AvatarPicker } from './student-detail/AvatarPicker';
+import { portraitFor } from '../lib/learnerAvatars';
 import { getTeacherShareLink } from '../utils/portalAuthSession';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, Check } from 'lucide-react';
@@ -51,6 +53,8 @@ export default function StudentDetail({
   const [currentStudent, setCurrentStudent] = useState<Student>(student);
   const [activeTab, setActiveTab] = useState<StudentDetailTabKey>('curriculum');
   const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>({});
+  const [avatarDraft, setAvatarDraft] = useState<string | null>(null);
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
@@ -138,6 +142,27 @@ export default function StudentDetail({
       requestGuardRef.current.invalidate();
     };
   }, [student.id, loadStudentOnOpen]);
+
+  useEffect(() => {
+    setCurrentStudent(prev => ({...prev, profileAvatar: student.profileAvatar}));
+  }, [student.id, student.profileAvatar]);
+
+  async function saveAvatar() {
+    const uid = auth.currentUser?.uid;
+    if (!uid || !avatarDraft || savingAvatar) return;
+    setSavingAvatar(true);
+    try {
+      await updateDoc(doc(db, 'users', uid, 'students', student.id), {profileAvatar: avatarDraft});
+      invalidateStudentDetailCache(uid, student.id);
+      setCurrentStudent(prev => ({...prev, profileAvatar: avatarDraft}));
+      setAvatarDraft(null);
+      toast.success('Đã cập nhật ảnh đại diện.');
+    } catch {
+      toast.error('Chưa lưu được ảnh. Hãy kiểm tra kết nối và thử lại.');
+    } finally {
+      setSavingAvatar(false);
+    }
+  }
 
   const handleLoadMoreHistory = useCallback(async () => {
     const uid = auth.currentUser?.uid;
@@ -333,7 +358,17 @@ export default function StudentDetail({
       maxWidth="5xl"
     >
       <div className="space-y-6 flex-1 text-slate-800">
+        {avatarDraft && (
+          <div className="rounded-3xl border border-sky-200 bg-sky-50 p-3">
+            <AvatarPicker open value={avatarDraft} onChange={setAvatarDraft} disabled={savingAvatar}/>
+            <div className="flex justify-end mt-3 gap-2">
+              <Button variant="ghost" disabled={savingAvatar} onClick={() => setAvatarDraft(null)}>Hủy</Button>
+              <Button disabled={savingAvatar} onClick={saveAvatar}>{savingAvatar ? 'Đang lưu…' : 'Lưu ảnh'}</Button>
+            </div>
+          </div>
+        )}
         <StudentDetailHeroCard
+          onEditAvatar={() => setAvatarDraft(portraitFor(currentStudent).id)}
           currentStudent={currentStudent}
           studentFullName={studentFullName}
           studentAge={studentAge}
