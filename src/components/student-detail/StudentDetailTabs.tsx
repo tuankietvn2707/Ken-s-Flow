@@ -473,8 +473,8 @@ export const StudentDetailTabs: React.FC<StudentDetailTabsProps> = ({
               Cổng Học Viên / Tra Cứu Trực Tuyến
             </h5>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Gửi đường dẫn này cho học viên hoặc phụ huynh để họ tự theo dõi thời khóa biểu, giáo trình và quét mã
-              VietQR đóng học phí:
+              Chỉ gửi liên kết hoặc mã QR cho học viên này hoặc phụ huynh của em. Người có liên kết
+              có thể xem lịch học, học phí và truy cập bài tập.
             </p>
             <div className="flex items-center gap-2">
               <input

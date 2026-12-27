@@ -426,8 +426,8 @@ export default function StudentDetail({
             >
               <div className="flex flex-col items-center py-4 space-y-5 text-center">
                 <div className="bg-sky-50 text-sky-800 p-4 rounded-2xl text-xs font-medium border border-sky-100 w-full leading-relaxed">
-                  Học viên hoặc phụ huynh quét mã QR bên dưới hoặc truy cập đường link để xem thời khóa biểu, tiến độ
-                  sách và lịch sử học tập.
+                  Chỉ gửi liên kết hoặc mã QR cho học viên này hoặc phụ huynh của em. Trên mỗi thiết bị,
+                  hãy mở liên kết hoặc quét mã QR một lần để vào cổng học viên.
                 </div>
 
                 <div className="p-4 bg-white rounded-2xl shadow-sm border border-slate-200">
@@ -436,7 +436,7 @@ export default function StudentDetail({
 
                 <div className="w-full space-y-2 text-left">
                   <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Liên kết truy cập công khai:
+                    Liên kết riêng của học viên
                   </label>
                   <div className="flex items-center gap-2">
                     <input
