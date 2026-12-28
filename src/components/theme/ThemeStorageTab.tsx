@@ -5,6 +5,7 @@ import { ThemeSettings } from '../../types/theme';
 
 interface ThemeStorageTabProps {
   themeSettings: ThemeSettings;
+  includeTet: boolean;
   isChristmas: boolean;
   isNationalDay: boolean;
   onApplyTheme: (themeId: 'national-day' | 'default' | 'tet' | 'christmas') => void;
@@ -12,10 +13,12 @@ interface ThemeStorageTabProps {
 
 export const ThemeStorageTab: React.FC<ThemeStorageTabProps> = ({
   themeSettings,
+  includeTet,
   isChristmas,
   isNationalDay,
   onApplyTheme,
 }) => {
+  const isTet = themeSettings.activeThemeId === 'tet';
   const isDefault = themeSettings.activeThemeId === 'default' && !themeSettings.isNationalDayEnabled;
 
   return (
@@ -28,7 +31,7 @@ export const ThemeStorageTab: React.FC<ThemeStorageTabProps> = ({
           </p>
         </div>
         <span className="text-xs font-bold px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl">
-          4 Themes sẵn sàng
+          {includeTet ? 4 : 3} Themes sẵn sàng
         </span>
       </div>
 
@@ -182,34 +185,36 @@ export const ThemeStorageTab: React.FC<ThemeStorageTabProps> = ({
           </button>
         </div>
 
-        <div className="p-4 rounded-3xl border-2 border-slate-200 bg-slate-50/50 flex flex-col justify-between space-y-4 opacity-90">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center border border-amber-300 shadow-xs">
-                <Star className="w-5 h-5 text-amber-200" />
+        {includeTet && (
+          <div className={`p-4 rounded-3xl border-2 flex flex-col justify-between space-y-4 ${isTet ? 'border-red-500 bg-amber-50' : 'border-amber-200 bg-white'}`}>
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center border border-amber-300 shadow-xs">
+                  <Star className="w-5 h-5 text-amber-200" />
+                </div>
+                <div>
+                  <h5 className="font-extrabold text-slate-900 text-sm">Tết Nguyên Đán</h5>
+                  <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md">
+                    Khai Xuân Đón Lộc
+                  </span>
+                </div>
               </div>
-              <div>
-                <h5 className="font-extrabold text-slate-900 text-sm">Tết Nguyên Đán</h5>
-                <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md">
-                  Đỏ Mai Vàng
-                </span>
-              </div>
+              <span className="px-2.5 py-1 bg-slate-200 text-slate-700 text-[10px] font-bold rounded-lg">{isTet ? 'Đang bật' : '2027'}</span>
             </div>
-            <span className="px-2.5 py-1 bg-slate-200 text-slate-700 text-[10px] font-bold rounded-lg">Lưu trữ</span>
+
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Chủ đề Tết Nguyên Đán rực rỡ sắc xuân với hoa mai vàng, phong bao lì xì và thông điệp may mắn đầu năm.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => onApplyTheme('tet')}
+              className="w-full py-2.5 rounded-xl font-bold text-xs bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition-all cursor-pointer"
+            >
+              {isTet ? 'Đang kích hoạt' : 'Áp dụng chủ đề Tết'}
+            </button>
           </div>
-
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Chủ đề Tết Nguyên Đán rực rỡ sắc xuân với hoa mai vàng, phong bao lì xì và thông điệp may mắn đầu năm.
-          </p>
-
-          <button
-            type="button"
-            onClick={() => onApplyTheme('tet')}
-            className="w-full py-2.5 rounded-xl font-bold text-xs bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition-all cursor-pointer"
-          >
-            Chọn trước cho dịp Tết
-          </button>
-        </div>
+        )}
       </div>
     </div>
   );

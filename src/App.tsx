@@ -26,6 +26,8 @@ import { AppGlobalModals } from './components/layout/AppGlobalModals';
 import { AppActiveTabContent } from './components/layout/AppActiveTabContent';
 import Login from './components/Login';
 import Onboarding from './components/Onboarding';
+import TetAtmosphere from './components/dashboard/TetAtmosphere';
+import './components/dashboard/tet.css';
 
 const LandingPage = React.lazy(() => import('./components/LandingPage'));
 const Fireworks = React.lazy(() => import('./components/dashboard/Fireworks'));
@@ -207,16 +209,23 @@ export default function App() {
         <Onboarding onSave={handleSaveProfile} />
       ) : (
         <div
+          data-tet-motion={themeSettings.activeThemeId === 'tet' ? String(themeSettings.enableTetMotion !== false) : undefined}
           className={`min-h-screen text-slate-900 font-sans relative ${
             themeSettings.activeThemeId === 'national-day'
               ? 'bg-transparent'
               : themeSettings.activeThemeId === 'christmas'
                 ? 'bg-gradient-to-b from-emerald-50/40 via-teal-50/20 to-slate-50'
-                : 'bg-slate-50'
+                : themeSettings.activeThemeId === 'tet'
+                  ? 'tet-app bg-[#fff8e9]'
+                  : 'bg-slate-50'
           }`}
         >
           <Toaster position="top-center" richColors theme="light" />
           <WaterDropletToastContainer />
+
+          {themeSettings.activeThemeId === 'tet' && (
+            <TetAtmosphere motionEnabled={themeSettings.enableTetMotion !== false} />
+          )}
 
           {themeSettings.activeThemeId === 'national-day' && (
             <>
@@ -251,6 +260,7 @@ export default function App() {
             user={user}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
+            isTetTheme={themeSettings.activeThemeId === 'tet'}
             soundEnabled={soundEnabled}
             toggleSound={toggleSound}
             notifications={notifications}
@@ -279,7 +289,11 @@ export default function App() {
             onOpenExportData={() => setIsExportDataModalOpen(true)}
           />
 
-          <AppMobileDock activeTab={activeTab} setActiveTab={setActiveTab} />
+          <AppMobileDock
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            isTetTheme={themeSettings.activeThemeId === 'tet'}
+          />
 
           <main
             onTouchStart={handleTouchStart}
@@ -322,11 +336,29 @@ export default function App() {
               deleteSalarySlip={deleteSalarySlip}
             />
 
-            <footer className="mt-16 pt-6 border-t border-slate-100/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
+            <footer
+              className={`mt-16 pt-6 border-t flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold ${
+                themeSettings.activeThemeId === 'tet'
+                  ? 'border-[#ebd09c] text-[#8a654a]'
+                  : 'border-slate-100/60 text-slate-400'
+              }`}
+            >
               <p>© 2026 TutorFlow. All rights reserved.</p>
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span>Version v1.35.1</span>
+              <div
+                className={`flex items-center gap-1.5 px-3 py-1 border rounded-full select-none transition-all ${
+                  themeSettings.activeThemeId === 'tet'
+                    ? 'bg-[#fff5dc] border-[#e7c488] text-[#8c1d13] hover:bg-[#ffecc2]'
+                    : 'bg-slate-50 border-slate-100 text-slate-500 hover:bg-slate-100 hover:text-slate-600'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    themeSettings.activeThemeId === 'tet'
+                      ? 'bg-[#aa291c]'
+                      : 'bg-emerald-500'
+                  }`}
+                ></span>
+                <span>Version v1.35.6</span>
               </div>
             </footer>
           </main>

@@ -7,6 +7,7 @@ import { ProgressRadial } from '../ui/ProgressRadial';
 import { SharpStar, NationalDaySubStyle } from './NationalDayThemeBanner';
 import { ChristmasSubStyle } from './ChristmasThemeBanner';
 import { SnowCapTopLeft } from './SnowCap';
+import { TetBentoDecor, TetIconBlossomBadge } from './TetBentoDecor';
 
 // Festive Santa Hat badge that perches on the top-right corner of the Bento icon container
 export const BentoSantaHat: React.FC<{ className?: string }> = ({ className = "w-6 h-6" }) => (
@@ -68,6 +69,7 @@ interface BentoCardsProps {
   pendingHomeworkReviewCount?: number;
   setActiveTab?: (tab: string) => void;
   subStyle?: NationalDaySubStyle;
+  isTetTheme?: boolean;
   isNationalDayTheme?: boolean;
   isChristmasTheme?: boolean;
   christmasSubStyle?: ChristmasSubStyle;
@@ -86,6 +88,7 @@ function BentoCards({
   pendingHomeworkReviewCount = 0,
   setActiveTab,
   subStyle = 'classic-red',
+  isTetTheme = false,
   isNationalDayTheme = false,
   isChristmasTheme = false,
   christmasSubStyle = 'snow-blue'
@@ -94,7 +97,9 @@ function BentoCards({
 
   let cardBorderClass = 'border-2 border-slate-200 border-b-[8px] border-b-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-slate-400 hover:border-b-slate-500 hover:shadow-[0_20px_40px_-10px_rgba(148,163,184,0.25)]';
 
-  if (isChristmasTheme) {
+  if (isTetTheme) {
+    cardBorderClass = 'tet-card';
+  } else if (isChristmasTheme) {
     if (christmasSubStyle === 'forest-pine') {
       cardBorderClass = 'border-2 border-emerald-200 border-b-[8px] border-b-emerald-600/80 hover:border-emerald-400 hover:border-b-emerald-700 shadow-[0_4px_16px_rgba(5,150,105,0.08)] hover:shadow-[0_20px_40px_-10px_rgba(5,150,105,0.25)] bg-white/95 backdrop-blur-xs';
     } else if (christmasSubStyle === 'festive-red') {
@@ -126,15 +131,16 @@ function BentoCards({
           hidden: { opacity: 0, y: 24, scale: 0.97 }, 
           visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } 
         }}
-        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        whileHover={{ y: isTetTheme ? -2 : -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
         onClick={() => setActiveTab && setActiveTab('students')}
-        className={`col-span-1 md:col-span-2 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] cursor-pointer group relative p-3.5 sm:p-6 flex flex-col justify-between min-h-[125px] sm:min-h-[165px] transition-colors duration-300 ${cardBorderClass}`}
+        className={`metric-students col-span-1 md:col-span-2 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] cursor-pointer group relative p-3.5 sm:p-6 flex flex-col justify-between min-h-[125px] sm:min-h-[165px] transition-colors duration-300 ${cardBorderClass}`}
       >
         {/* Snow Cap effect on the top-left corner */}
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="garden-swallow" />}
 
-        <div className={`absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
+        <div className={`metric-glow absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isChristmasTheme
             ? 'bg-gradient-to-br from-sky-200/50 via-cyan-100/30 to-blue-100/20'
             : isNationalDayTheme 
@@ -152,7 +158,7 @@ function BentoCards({
           </div>
         )}
 
-        <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
+        <div className="metric-arrow absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
           <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-colors duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isChristmasTheme
               ? 'bg-sky-50 text-sky-700 border-sky-200'
@@ -165,13 +171,14 @@ function BentoCards({
         </div>
         <div className="relative z-10 flex flex-col h-full justify-between">
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className={`p-2 sm:p-3.5 rounded-xl sm:rounded-2xl shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
+            <div className={`p-2 sm:p-3.5 rounded-xl sm:rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
               isChristmasTheme
                 ? 'bg-gradient-to-br from-sky-500 via-cyan-500 to-blue-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 border-sky-300/80'
                 : isNationalDayTheme
                   ? 'bg-gradient-to-br from-red-600 via-rose-600 to-amber-500 text-amber-300 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-red-600/30 border-amber-300/60'
                   : 'bg-gradient-to-br from-indigo-500 to-purple-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-indigo-500/30 border-white/20'
             }`}>
+              {isTetTheme && <TetIconBlossomBadge variant="mai" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -197,7 +204,7 @@ function BentoCards({
             </div>
           </div>
           <div className="mt-3 sm:mt-6 flex flex-col items-start gap-1.5 sm:gap-2">
-            <span className={`text-[10px] sm:text-xs font-extrabold px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border-2 shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
+            <span className={`text-[10px] sm:text-xs font-extrabold px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border-2 metric-tag shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
               isChristmasTheme
                 ? 'text-sky-800 bg-sky-50 group-hover:bg-sky-100/90 border-sky-200/80'
                 : isNationalDayTheme
@@ -210,7 +217,7 @@ function BentoCards({
               <span>Đang hoạt động</span>
             </span>
             <div className="w-full flex justify-end">
-              <span className={`text-2xl sm:text-4xl font-display font-black text-slate-800 tracking-tight flex items-center transition-colors duration-300 ${
+              <span className={`metric-amount text-2xl sm:text-4xl font-display font-black text-slate-800 tracking-tight flex items-center transition-colors duration-300 ${
                 isChristmasTheme 
                   ? 'group-hover:text-sky-700' 
                   : isNationalDayTheme 
@@ -224,11 +231,13 @@ function BentoCards({
         </div>
         {/* Shimmer Glare overlay */}
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
-          isChristmasTheme
-            ? 'bg-gradient-to-r from-transparent via-sky-200/30 to-transparent'
-            : isNationalDayTheme 
-              ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' 
-              : 'bg-gradient-to-r from-transparent via-white/60 to-transparent'
+          isTetTheme
+            ? 'bg-gradient-to-r from-transparent via-[#ffe399]/35 to-transparent'
+            : isChristmasTheme
+              ? 'bg-gradient-to-r from-transparent via-sky-200/30 to-transparent'
+              : isNationalDayTheme 
+                ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' 
+                : 'bg-gradient-to-r from-transparent via-white/60 to-transparent'
         }`}></div>
       </motion.div>
 
@@ -238,15 +247,16 @@ function BentoCards({
           hidden: { opacity: 0, y: 24, scale: 0.97 }, 
           visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } 
         }}
-        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        whileHover={{ y: isTetTheme ? -2 : -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
         onClick={() => setActiveTab && setActiveTab('classes')}
-        className={`col-span-1 md:col-span-2 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] cursor-pointer group relative p-3.5 sm:p-6 flex flex-col justify-between min-h-[125px] sm:min-h-[165px] transition-colors duration-300 ${cardBorderClass}`}
+        className={`metric-week col-span-1 md:col-span-2 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] cursor-pointer group relative p-3.5 sm:p-6 flex flex-col justify-between min-h-[125px] sm:min-h-[165px] transition-colors duration-300 ${cardBorderClass}`}
       >
         {/* Snow Cap effect on the top-left corner */}
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="mai-bird" />}
 
-        <div className={`absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
+        <div className={`metric-glow absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isChristmasTheme
             ? 'bg-gradient-to-br from-cyan-200/40 via-sky-200/20 to-teal-100/10'
             : isNationalDayTheme 
@@ -264,7 +274,7 @@ function BentoCards({
           </div>
         )}
 
-        <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
+        <div className="metric-arrow absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
           <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-colors duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isChristmasTheme
               ? 'bg-cyan-50 text-cyan-700 border-cyan-200'
@@ -277,13 +287,14 @@ function BentoCards({
         </div>
         <div className="relative z-10 flex flex-col h-full justify-between">
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className={`p-2 sm:p-3.5 rounded-xl sm:rounded-2xl shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
+            <div className={`p-2 sm:p-3.5 rounded-xl sm:rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
               isChristmasTheme
                 ? 'bg-gradient-to-br from-cyan-500 via-teal-500 to-sky-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-cyan-500/30 border-cyan-300/60'
                 : isNationalDayTheme
                   ? 'bg-gradient-to-br from-emerald-600 via-teal-600 to-amber-500 text-amber-300 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-emerald-600/30 border-amber-300/60'
                   : 'bg-gradient-to-br from-teal-500 to-emerald-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-teal-500/30 border-white/20'
             }`}>
+              {isTetTheme && <TetIconBlossomBadge variant="dao" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -309,7 +320,7 @@ function BentoCards({
             </div>
           </div>
           <div className="mt-3 sm:mt-6 flex flex-col items-start gap-1.5 sm:gap-2">
-            <span className={`text-[10px] sm:text-xs font-extrabold px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border-2 shadow-xs flex items-center gap-1.5 transition-colors duration-300 group-hover:scale-105 ${
+            <span className={`text-[10px] sm:text-xs font-extrabold px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border-2 metric-tag shadow-xs flex items-center gap-1.5 transition-colors duration-300 group-hover:scale-105 ${
               isChristmasTheme
                 ? 'text-cyan-800 bg-cyan-50 group-hover:bg-cyan-100/90 border-cyan-200/80'
                 : isNationalDayTheme
@@ -320,7 +331,7 @@ function BentoCards({
               <span>Trong tuần</span>
             </span>
             <div className="w-full flex justify-end">
-              <span className={`text-2xl sm:text-4xl font-display font-black text-slate-800 tracking-tight transition-colors duration-300 ${
+              <span className={`metric-amount text-2xl sm:text-4xl font-display font-black text-slate-800 tracking-tight transition-colors duration-300 ${
                 isChristmasTheme 
                   ? 'group-hover:text-cyan-600' 
                   : isNationalDayTheme 
@@ -333,7 +344,9 @@ function BentoCards({
           </div>
         </div>
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
-          isChristmasTheme
+          isTetTheme
+            ? 'bg-gradient-to-r from-transparent via-[#ffe399]/35 to-transparent'
+            : isChristmasTheme
             ? 'bg-gradient-to-r from-transparent via-cyan-200/30 to-transparent'
             : isNationalDayTheme 
               ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' 
@@ -347,15 +360,16 @@ function BentoCards({
           hidden: { opacity: 0, y: 24, scale: 0.97 }, 
           visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } 
         }}
-        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        whileHover={{ y: isTetTheme ? -2 : -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
         onClick={() => setActiveTab && setActiveTab('finances')}
-        className={`col-span-2 md:col-span-2 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] cursor-pointer group relative p-4 sm:p-6 flex flex-col justify-between min-h-[120px] sm:min-h-[165px] transition-colors duration-300 ${cardBorderClass}`}
+        className={`metric-pending col-span-2 md:col-span-2 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] cursor-pointer group relative p-4 sm:p-6 flex flex-col justify-between min-h-[120px] sm:min-h-[165px] transition-colors duration-300 ${cardBorderClass}`}
       >
         {/* Snow Cap effect on the top-left corner */}
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="dao-lantern" />}
 
-        <div className={`absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
+        <div className={`metric-glow absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isChristmasTheme
             ? 'bg-gradient-to-br from-amber-200/50 via-sky-100/30 to-orange-100/20'
             : isNationalDayTheme 
@@ -373,7 +387,7 @@ function BentoCards({
           </div>
         )}
 
-        <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
+        <div className="metric-arrow absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
           <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-colors duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isChristmasTheme
               ? 'bg-amber-50 text-amber-700 border-amber-200'
@@ -386,13 +400,14 @@ function BentoCards({
         </div>
         <div className="relative z-10 flex flex-col h-full justify-between">
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
+            <div className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
               isChristmasTheme
                 ? 'bg-gradient-to-br from-amber-400 via-amber-500 to-orange-500 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 border-amber-200'
                 : isNationalDayTheme
                   ? 'bg-gradient-to-br from-amber-500 via-yellow-500 to-red-600 text-slate-950 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 border-amber-200'
                   : 'bg-gradient-to-br from-amber-400 to-orange-500 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 border-white/20'
             }`}>
+              {isTetTheme && <TetIconBlossomBadge variant="lantern" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -418,7 +433,7 @@ function BentoCards({
             </div>
           </div>
           <div className="mt-3 sm:mt-6 flex flex-row sm:flex-col items-center sm:items-start justify-between gap-2">
-            <span className={`text-xs font-extrabold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl border-2 shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
+            <span className={`text-xs font-extrabold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl border-2 metric-tag shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
               isChristmasTheme
                 ? 'text-amber-900 bg-amber-50 group-hover:bg-amber-100/90 border-amber-200/80'
                 : isNationalDayTheme
@@ -431,7 +446,7 @@ function BentoCards({
               <span>Cần thu hồi</span>
             </span>
             <div className="sm:w-full flex justify-end">
-              <span className={`text-2xl sm:text-4xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight truncate sm:max-w-[140px] lg:max-w-none transition-colors duration-300 ${
+              <span className={`metric-amount text-2xl sm:text-4xl lg:text-4xl font-mono font-black text-slate-800 tracking-tight truncate sm:max-w-[140px] lg:max-w-none transition-colors duration-300 ${
                 isChristmasTheme
                   ? 'group-hover:text-amber-700'
                   : isNationalDayTheme 
@@ -444,7 +459,9 @@ function BentoCards({
           </div>
         </div>
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
-          isChristmasTheme
+          isTetTheme
+            ? 'bg-gradient-to-r from-transparent via-[#ffe399]/35 to-transparent'
+            : isChristmasTheme
             ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent'
             : isNationalDayTheme 
               ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' 
@@ -458,15 +475,16 @@ function BentoCards({
           hidden: { opacity: 0, y: 24, scale: 0.97 }, 
           visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } 
         }}
-        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        whileHover={{ y: isTetTheme ? -2 : -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
         onClick={() => setActiveTab && setActiveTab('salary')}
-        className={`col-span-2 md:col-span-3 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] cursor-pointer group relative p-4 sm:p-6 flex flex-col justify-between min-h-[125px] sm:min-h-[175px] transition-colors duration-300 ${cardBorderClass}`}
+        className={`metric-salary col-span-2 md:col-span-3 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] cursor-pointer group relative p-4 sm:p-6 flex flex-col justify-between min-h-[125px] sm:min-h-[175px] transition-colors duration-300 ${cardBorderClass}`}
       >
         {/* Snow Cap effect on the top-left corner */}
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="gold-garden" />}
 
-        <div className={`absolute top-0 right-0 w-44 h-44 rounded-full -mr-12 -mt-12 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
+        <div className={`metric-glow absolute top-0 right-0 w-44 h-44 rounded-full -mr-12 -mt-12 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isChristmasTheme
             ? 'bg-gradient-to-br from-blue-200/40 via-sky-200/30 to-indigo-100/20'
             : isNationalDayTheme 
@@ -484,7 +502,7 @@ function BentoCards({
           </div>
         )}
 
-        <div className="absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
+        <div className="metric-arrow absolute top-3.5 right-3.5 flex items-center gap-1 z-10">
           <div className={`p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-colors duration-300 scale-90 group-hover:scale-105 border-2 shadow-sm ${
             isChristmasTheme
               ? 'bg-blue-50 text-blue-700 border-blue-200'
@@ -497,13 +515,14 @@ function BentoCards({
         </div>
         <div className="relative z-10 flex flex-col h-full justify-between">
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
+            <div className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
               isChristmasTheme
                 ? 'bg-gradient-to-br from-blue-600 via-indigo-600 to-sky-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-blue-500/30 border-blue-300/60'
                 : isNationalDayTheme
                   ? 'bg-gradient-to-br from-red-600 via-rose-600 to-amber-500 text-amber-300 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-red-600/30 border-amber-300/60'
                   : 'bg-gradient-to-br from-sky-500 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 border-white/20'
             }`}>
+              {isTetTheme && <TetIconBlossomBadge variant="mai" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -529,7 +548,7 @@ function BentoCards({
             </div>
           </div>
           <div className="mt-3 sm:mt-6 flex flex-row sm:flex-col items-center sm:items-start justify-between gap-2">
-            <span className={`text-xs font-extrabold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl border-2 shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
+            <span className={`text-xs font-extrabold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl border-2 metric-tag shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
               isChristmasTheme
                 ? 'text-blue-800 bg-blue-50 group-hover:bg-blue-100/90 border-blue-200/80'
                 : isNationalDayTheme
@@ -542,7 +561,7 @@ function BentoCards({
               <span>Tháng này</span>
             </span>
             <div className="sm:w-full flex justify-end">
-              <span className={`text-2xl sm:text-4xl lg:text-5xl font-mono font-black tracking-tight truncate sm:max-w-[200px] lg:max-w-none transition-colors duration-300 ${
+              <span className={`metric-amount text-2xl sm:text-4xl lg:text-5xl font-mono font-black tracking-tight truncate sm:max-w-[200px] lg:max-w-none transition-colors duration-300 ${
                 isChristmasTheme
                   ? 'text-slate-800 group-hover:text-blue-800'
                   : isNationalDayTheme 
@@ -555,7 +574,9 @@ function BentoCards({
           </div>
         </div>
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
-          isChristmasTheme
+          isTetTheme
+            ? 'bg-gradient-to-r from-transparent via-[#ffe399]/35 to-transparent'
+            : isChristmasTheme
             ? 'bg-gradient-to-r from-transparent via-blue-200/30 to-transparent'
             : isNationalDayTheme 
               ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' 
@@ -569,14 +590,15 @@ function BentoCards({
           hidden: { opacity: 0, y: 24, scale: 0.97 }, 
           visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } 
         }}
-        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        whileHover={{ y: isTetTheme ? -2 : -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
-        className={`col-span-2 md:col-span-3 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] relative group p-4 sm:p-6 flex flex-col justify-between min-h-[135px] sm:min-h-[175px] transition-colors duration-300 ${cardBorderClass}`}
+        className={`metric-goal col-span-2 md:col-span-3 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] relative group p-4 sm:p-6 flex flex-col justify-between min-h-[135px] sm:min-h-[175px] transition-colors duration-300 ${cardBorderClass}`}
       >
         {/* Snow Cap effect on the top-left corner */}
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="spring-meadow" />}
 
-        <div className={`absolute top-0 right-0 w-44 h-44 rounded-full -mr-12 -mt-12 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
+        <div className={`metric-glow absolute top-0 right-0 w-44 h-44 rounded-full -mr-12 -mt-12 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isChristmasTheme
             ? 'bg-gradient-to-br from-sky-200/40 via-blue-200/30 to-cyan-100/20'
             : isNationalDayTheme 
@@ -597,13 +619,14 @@ function BentoCards({
         <div className="relative z-10 flex flex-col h-full justify-between">
           <div className="flex justify-between items-start">
             <div className="flex items-center gap-3">
-              <div className={`p-3.5 rounded-2xl shadow-md transition-transform duration-300 border-2 relative ${
+              <div className={`p-3.5 rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative ${
                 isChristmasTheme
                   ? 'bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 border-sky-300/60'
                   : isNationalDayTheme
                     ? 'bg-gradient-to-br from-amber-500 via-red-600 to-rose-700 text-amber-200 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 border-amber-300/60'
                     : 'bg-gradient-to-br from-purple-500 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-purple-500/30 border-white/20'
               }`}>
+                {isTetTheme && <TetIconBlossomBadge variant="dao" />}
                 {isChristmasTheme && (
                   <>
                     <BentoSantaHat />
@@ -630,7 +653,7 @@ function BentoCards({
                 </span>
               </div>
             </div>
-            <div className={`text-[12px] font-mono font-black px-3 py-2 rounded-xl border-2 shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
+            <div className={`text-[12px] font-mono font-black px-3 py-2 rounded-xl border-2 metric-tag shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
               isChristmasTheme
                 ? 'text-sky-900 bg-sky-50 group-hover:bg-sky-100/90 border-sky-200/80'
                 : isNationalDayTheme 
@@ -645,47 +668,53 @@ function BentoCards({
           
           <div className="flex items-center gap-5 mt-4">
             <div className={`shrink-0 transition-colors duration-300 ease-out group-hover:scale-110 ${
-              isChristmasTheme 
-                ? 'group-hover:drop-shadow-[0_0_12px_rgba(14,165,233,0.35)]'
-                : isNationalDayTheme 
-                  ? 'group-hover:drop-shadow-[0_0_12px_rgba(220,38,38,0.35)]' 
-                  : 'group-hover:drop-shadow-[0_0_12px_rgba(168,85,247,0.35)]'
+              isTetTheme
+                ? 'group-hover:drop-shadow-[0_0_12px_rgba(20,101,84,0.28)]'
+                : isChristmasTheme 
+                  ? 'group-hover:drop-shadow-[0_0_12px_rgba(14,165,233,0.35)]'
+                  : isNationalDayTheme 
+                    ? 'group-hover:drop-shadow-[0_0_12px_rgba(220,38,38,0.35)]' 
+                    : 'group-hover:drop-shadow-[0_0_12px_rgba(168,85,247,0.35)]'
             }`}>
               <ProgressRadial 
                 progress={targetProgressPercent} 
                 size={54} 
                 strokeWidth={6} 
-                color={isChristmasTheme ? "stroke-sky-500" : isNationalDayTheme ? "stroke-red-600" : "stroke-purple-500"}
-                backgroundColor={isChristmasTheme ? "stroke-sky-100" : isNationalDayTheme ? "stroke-amber-100" : "stroke-slate-100"}
+                color={isTetTheme ? "stroke-[#146554]" : isChristmasTheme ? "stroke-sky-500" : isNationalDayTheme ? "stroke-red-600" : "stroke-purple-500"}
+                backgroundColor={isTetTheme ? "stroke-[#f3dfb8]" : isChristmasTheme ? "stroke-sky-100" : isNationalDayTheme ? "stroke-amber-100" : "stroke-slate-100"}
               >
-                <span className={`text-xs font-black font-display ${isChristmasTheme ? 'text-sky-800' : isNationalDayTheme ? 'text-red-700' : 'text-slate-700'}`}>{targetProgressPercent}%</span>
+                <span className={`text-xs font-black font-display ${isTetTheme ? 'text-[#8c1d13]' : isChristmasTheme ? 'text-sky-800' : isNationalDayTheme ? 'text-red-700' : 'text-slate-700'}`}>{targetProgressPercent}%</span>
               </ProgressRadial>
             </div>
             <div className="flex-1 min-w-0">
               <dt className={`text-[11px] font-black uppercase tracking-wider mb-0.5 font-mono transition-colors flex items-center gap-1 ${
-                isChristmasTheme
-                  ? 'text-slate-400 group-hover:text-sky-700/80'
-                  : isNationalDayTheme 
-                    ? 'text-slate-400 group-hover:text-red-600/80' 
-                    : 'text-slate-400 group-hover:text-purple-500/80'
+                isTetTheme
+                  ? 'text-[#97500e]'
+                  : isChristmasTheme
+                    ? 'text-slate-400 group-hover:text-sky-700/80'
+                    : isNationalDayTheme 
+                      ? 'text-slate-400 group-hover:text-red-600/80' 
+                      : 'text-slate-400 group-hover:text-purple-500/80'
               }`}>
                 {isChristmasTheme && <Snowflake className="w-3 h-3 text-sky-500" />}
                 {isNationalDayTheme && <SharpStar className="w-3 h-3 text-amber-500 fill-amber-400" />}
                 <span>DOANH THU HIỆN TẠI</span>
               </dt>
-              <dd className={`text-2xl sm:text-3xl lg:text-4xl font-mono font-black tracking-tight truncate transition-colors duration-300 ${
-                isChristmasTheme
-                  ? 'text-slate-800 group-hover:text-sky-700'
-                  : isNationalDayTheme 
-                    ? 'text-slate-800 group-hover:text-red-600' 
-                    : 'text-slate-800 group-hover:text-purple-600'
+              <dd className={`metric-amount text-2xl sm:text-3xl lg:text-4xl font-mono font-black tracking-tight truncate transition-colors duration-300 ${
+                isTetTheme
+                  ? 'text-[#146554]'
+                  : isChristmasTheme
+                    ? 'text-slate-800 group-hover:text-sky-700'
+                    : isNationalDayTheme 
+                      ? 'text-slate-800 group-hover:text-red-600' 
+                      : 'text-slate-800 group-hover:text-purple-600'
               }`}>
                 {soTienThanhToan > 0 ? (
                   <NumberTicker value={soTienThanhToan + selectedMonthNetSalary} isCurrency />
                 ) : (
                   <div className="flex flex-col">
-                    <span className="text-2xl sm:text-3xl lg:text-4xl font-mono font-black text-slate-400">0 ₫</span>
-                    <span className="text-[10.5px] font-sans font-bold text-amber-600 dark:text-amber-500 mt-0.5">
+                    <span className={`text-2xl sm:text-3xl lg:text-4xl font-mono font-black ${isTetTheme ? 'text-[#a58669]' : 'text-slate-400'}`}>0 ₫</span>
+                    <span className="text-[10.5px] font-sans font-bold text-amber-700 mt-0.5">
                       Chưa xác nhận thanh toán
                     </span>
                   </div>
@@ -695,11 +724,13 @@ function BentoCards({
           </div>
         </div>
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
-          isChristmasTheme
-            ? 'bg-gradient-to-r from-transparent via-sky-200/30 to-transparent'
-            : isNationalDayTheme 
-              ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' 
-              : 'bg-gradient-to-r from-transparent via-white/60 to-transparent'
+          isTetTheme
+            ? 'bg-gradient-to-r from-transparent via-[#ffe399]/35 to-transparent'
+            : isChristmasTheme
+              ? 'bg-gradient-to-r from-transparent via-sky-200/30 to-transparent'
+              : isNationalDayTheme 
+                ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' 
+                : 'bg-gradient-to-r from-transparent via-white/60 to-transparent'
         }`}></div>
       </motion.div>
 
@@ -709,14 +740,15 @@ function BentoCards({
           hidden: { opacity: 0, y: 24, scale: 0.97 }, 
           visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } 
         }}
-        whileHover={{ y: -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
+        whileHover={{ y: isTetTheme ? -2 : -6, transition: { type: "spring", stiffness: 400, damping: 17 } }}
         whileTap={{ scale: 0.985 }}
         onClick={() => setActiveTab && setActiveTab('homework')}
-        className={`col-span-2 md:col-span-6 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] relative group p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5 sm:gap-4 transition-colors duration-300 cursor-pointer ${cardBorderClass}`}
+        className={`metric-homework col-span-2 md:col-span-6 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] relative group p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5 sm:gap-4 transition-colors duration-300 cursor-pointer ${cardBorderClass}`}
       >
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="blossom-flock" />}
 
-        <div className={`absolute top-0 right-0 w-64 h-64 rounded-full -mr-16 -mt-16 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-2xl ${
+        <div className={`metric-glow absolute top-0 right-0 w-64 h-64 rounded-full -mr-16 -mt-16 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-2xl ${
           isChristmasTheme
             ? 'bg-gradient-to-br from-cyan-200/30 via-sky-200/20 to-transparent'
             : isNationalDayTheme 
@@ -725,28 +757,31 @@ function BentoCards({
         }`}></div>
 
         <div className="relative z-10 flex items-center gap-4">
-          <div className={`p-4 rounded-2xl shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
+          <div className={`p-4 rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
             isChristmasTheme
               ? 'bg-gradient-to-br from-teal-500 to-sky-600 text-white group-hover:rotate-6 group-hover:scale-110 border-sky-300/60'
               : isNationalDayTheme
                 ? 'bg-gradient-to-br from-amber-500 to-red-600 text-amber-100 group-hover:rotate-6 group-hover:scale-110 border-amber-300/60'
                 : 'bg-gradient-to-br from-teal-500 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 border-white/20'
           }`}>
+            {isTetTheme && <TetIconBlossomBadge variant="lantern" />}
             <BookOpen className="h-6 w-6 stroke-[2.2]" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <span className={`text-xs font-black uppercase tracking-widest font-mono transition-colors ${
-                isChristmasTheme ? 'text-teal-700' : isNationalDayTheme ? 'text-red-700' : 'text-teal-600'
+                isTetTheme ? 'text-[#993622]' : isChristmasTheme ? 'text-teal-700' : isNationalDayTheme ? 'text-red-700' : 'text-teal-600'
               }`}>
                 HOMEWORK SYNC & GRADING
               </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" title="Đồng bộ thời gian thực" />
+              <span className={`w-1.5 h-1.5 rounded-full ${isTetTheme ? 'bg-[#146554]' : 'bg-emerald-500 animate-pulse'}`} title="Đồng bộ thời gian thực" />
             </div>
-            <h4 className="text-base sm:text-lg font-black tracking-tight text-slate-800 mt-0.5 group-hover:text-teal-700 transition-colors">
+            <h4 className={`text-base sm:text-lg font-black tracking-tight mt-0.5 transition-colors ${
+              isTetTheme ? 'text-[#6e2418] group-hover:text-[#aa291c]' : 'text-slate-800 group-hover:text-teal-700'
+            }`}>
               Bài Tập Về Nhà & Chấm Điểm
             </h4>
-            <p className="text-xs font-medium text-slate-500 mt-0.5">
+            <p className={`text-xs font-medium mt-0.5 ${isTetTheme ? 'text-[#7c5b44]' : 'text-slate-500'}`}>
               Tự động cập nhật bài tập nộp và trắc nghiệm từ học sinh theo thời gian thực (0% độ trễ)
             </p>
           </div>
@@ -755,17 +790,29 @@ function BentoCards({
         <div className="relative z-10 flex items-center gap-3 self-stretch sm:self-auto justify-between sm:justify-end flex-wrap">
           <div className="flex items-center gap-2">
             {pendingHomeworkReviewCount > 0 ? (
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black bg-rose-50 text-rose-700 border border-rose-200 shadow-xs animate-bounce">
-                <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+              <span className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black border shadow-xs ${
+                isTetTheme
+                  ? 'bg-[#ffe4d8] text-[#9b2116] border-[#f6b79f]'
+                  : 'bg-rose-50 text-rose-700 border-rose-200 animate-bounce'
+              }`}>
+                <span className={`w-2 h-2 rounded-full ${isTetTheme ? 'bg-[#aa291c]' : 'bg-rose-500 animate-ping'}`} />
                 <span>{pendingHomeworkReviewCount} bài nộp chờ chấm</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-xs">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+              <span className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold border shadow-xs ${
+                isTetTheme
+                  ? 'bg-[#e1f4e7] text-[#146554] border-[#b6dec9]'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              }`}>
+                <CheckCircle2 className={`w-3.5 h-3.5 ${isTetTheme ? 'text-[#146554]' : 'text-emerald-600'}`} />
                 <span>Đã chấm xong tất cả</span>
               </span>
             )}
-            <span className="text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-200">
+            <span className={`text-xs font-mono font-bold px-3 py-1.5 rounded-xl border ${
+              isTetTheme
+                ? 'bg-[#fff3d6] text-[#8e4511] border-[#efc887]'
+                : 'bg-slate-100 text-slate-600 border-slate-200'
+            }`}>
               {totalHomeworkAssigned} bài đã giao
             </span>
           </div>
@@ -773,17 +820,24 @@ function BentoCards({
           <button
             type="button"
             className={`px-4 py-2 text-xs font-black rounded-xl transition-all flex items-center gap-1.5 cursor-pointer border shadow-xs ${
-              isChristmasTheme
-                ? 'bg-sky-500 hover:bg-sky-600 text-white border-sky-600'
-                : isNationalDayTheme
-                  ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600'
-                  : 'bg-teal-600 hover:bg-teal-700 text-white border-teal-700'
+              isTetTheme
+                ? 'bg-gradient-to-r from-[#aa291c] to-[#c32b19] hover:from-[#8d1f14] hover:to-[#a52214] text-[#fff6d6] border-[#831910]'
+                : isChristmasTheme
+                  ? 'bg-sky-500 hover:bg-sky-600 text-white border-sky-600'
+                  : isNationalDayTheme
+                    ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600'
+                    : 'bg-teal-600 hover:bg-teal-700 text-white border-teal-700'
             }`}
           >
             <span>Quản lý bài tập</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
+        <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
+          isTetTheme
+            ? 'bg-gradient-to-r from-transparent via-[#ffe399]/35 to-transparent'
+            : 'bg-gradient-to-r from-transparent via-white/40 to-transparent'
+        }`}></div>
       </motion.div>
     </motion.div>
   );

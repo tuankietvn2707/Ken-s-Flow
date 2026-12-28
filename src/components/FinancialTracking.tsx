@@ -6,6 +6,7 @@ import TransferBillModal from './TransferBillModal';
 import CustomBillCreatorModal from './CustomBillCreatorModal';
 import SuccessAnimation from './SuccessAnimation';
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
+import TetTabRibbon from './dashboard/TetTabRibbon';
 import { ThemeSettings } from './ThemeSettingsModal';
 import { db, auth } from '../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -52,7 +53,10 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
   onOpenThemeSettings,
 }) => {
   const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
-  const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
+  const isNationalDayActive = themeSettings
+    ? themeSettings.activeThemeId === 'national-day' && themeSettings.isNationalDayEnabled
+    : false;
+  const isTetActive = themeSettings?.activeThemeId === 'tet';
   const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
 
   const handleSubStyleChange = (newStyle: NationalDaySubStyle) => {
@@ -226,8 +230,6 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
     }
   };
 
-  const getPronoun = () => 'you';
-
   const allFinancials: FinancialEntry[] = students
     .filter((s) => s.status !== 'inactive')
     .map((student) => {
@@ -339,8 +341,8 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
   const unpaidStudentsCount = studentFinancials.filter((f) => f.totalOwed > 0).length;
 
   return (
-    <div className="space-y-8 pb-10 relative z-0 px-1 sm:px-2 pt-1">
-      {!isNationalDayActive && (
+    <div className={`space-y-8 pb-10 relative z-0 px-1 sm:px-2 pt-1 ${isTetActive ? 'tet-tab-page' : ''}`}>
+      {!isNationalDayActive && !isTetActive && (
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-sky-400/15 via-indigo-400/10 to-transparent rounded-full pointer-events-none -z-10 blur-3xl" />
       )}
 
@@ -354,14 +356,39 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
         <div className="flex flex-col gap-1 items-start">
+          {isTetActive && (
+            <TetTabRibbon
+              label="Tết Đinh Mùi 2027 · Quản Lý Học Phí"
+              onOpenThemeSettings={onOpenThemeSettings}
+            />
+          )}
           <h1
             className={`text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 ${
-              isNationalDayActive ? 'text-[#ffff00] font-black drop-shadow-md' : 'animate-rainbow-text text-3d-premium'
+              isNationalDayActive
+                ? 'text-[#ffff00] font-black drop-shadow-md'
+                : isTetActive
+                ? 'tet-tab-heading'
+                : 'animate-rainbow-text text-3d-premium'
             }`}
           >
-            Financial Management
+            {isTetActive ? (
+              <>
+                <span>Financial Management</span>
+                <img src="/don-loc/xuan/mai-vang.svg" alt="" aria-hidden="true" />
+              </>
+            ) : (
+              'Financial Management'
+            )}
           </h1>
-          <p className={`font-medium text-lg ${isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'}`}>
+          <p
+            className={`font-medium text-lg ${
+              isNationalDayActive
+                ? 'text-white/90 drop-shadow-sm'
+                : isTetActive
+                ? 'text-[#785b46]'
+                : 'text-slate-600'
+            }`}
+          >
             {hasClients
               ? 'Track outstanding balances, tuition & service fees'
               : 'Track outstanding balances and tuition payments'}
@@ -374,78 +401,96 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
             setCustomBillInitialStudent(null);
             setIsCustomBillCreatorOpen(true);
           }}
-          className="self-start sm:self-center px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-sm border-2 border-emerald-600 border-b-[4px] active:border-b-2 active:translate-y-[2px] shadow-sm flex items-center gap-2 cursor-pointer shrink-0 transition-all"
+          className={`self-start sm:self-center px-5 py-3 rounded-2xl font-black text-sm border-2 border-b-[4px] active:border-b-2 active:translate-y-[2px] shadow-sm flex items-center gap-2 cursor-pointer shrink-0 transition-all ${
+            isTetActive
+              ? 'bg-gradient-to-b from-[#1a7a64] to-[#146554] hover:from-[#1f8c73] hover:to-[#17705d] text-[#fff7dc] border-[#8fd3b3] border-b-[#0c3f34]'
+              : 'bg-emerald-500 hover:bg-emerald-400 text-white border-emerald-600'
+          }`}
         >
           <ReceiptText className="w-5 h-5 stroke-[2.5]" />
           <span>Tạo Phiếu Thu Ngoài & In Bill</span>
         </button>
       </div>
 
-      <FinanceKpiCards
-        isNationalDayActive={isNationalDayActive}
-        totalPotentialRevenue={totalPotentialRevenue}
-        totalCollectedRevenue={totalCollectedRevenue}
-        totalOutstanding={totalOutstanding}
-        unpaidStudentsCount={unpaidStudentsCount}
-      />
+      <div
+        className={
+          isTetActive
+            ? 'rounded-[28px] border border-[#e7c488]/80 bg-gradient-to-b from-[#fffbf0]/85 to-[#fff5dd]/70 p-2.5 sm:p-3.5 shadow-[0_8px_28px_rgba(153,41,19,0.06)]'
+            : ''
+        }
+      >
+        <FinanceKpiCards
+          isNationalDayActive={isNationalDayActive}
+          isTetActive={isTetActive}
+          totalPotentialRevenue={totalPotentialRevenue}
+          totalCollectedRevenue={totalCollectedRevenue}
+          totalOutstanding={totalOutstanding}
+          unpaidStudentsCount={unpaidStudentsCount}
+        />
+      </div>
 
-      <FinanceRosterSection
-        mode="student"
-        entries={studentFinancials}
-        paginatedEntries={paginatedStudentFinancials}
-        page={studentPage}
-        perPage={studentsPerPage}
-        totalPages={totalStudentPages}
-        onPageChange={setStudentPage}
-        onUndoLastPayment={undoLastPayment}
-        onOpenPrintBill={handleOpenPrintBill}
-        onMarkAsPaid={handleMarkAsPaid}
-      />
-
-      {hasClients && (
+      <div className={isTetActive ? 'tet-harmonized-panel' : ''}>
         <FinanceRosterSection
-          mode="client"
-          entries={clientFinancials}
-          paginatedEntries={paginatedClientFinancials}
-          page={clientPage}
-          perPage={clientsPerPage}
-          totalPages={totalClientPages}
-          onPageChange={setClientPage}
+          mode="student"
+          entries={studentFinancials}
+          paginatedEntries={paginatedStudentFinancials}
+          page={studentPage}
+          perPage={studentsPerPage}
+          totalPages={totalStudentPages}
+          onPageChange={setStudentPage}
           onUndoLastPayment={undoLastPayment}
           onOpenPrintBill={handleOpenPrintBill}
           onMarkAsPaid={handleMarkAsPaid}
         />
+      </div>
+
+      {hasClients && (
+        <div className={isTetActive ? 'tet-harmonized-panel' : ''}>
+          <FinanceRosterSection
+            mode="client"
+            entries={clientFinancials}
+            paginatedEntries={paginatedClientFinancials}
+            page={clientPage}
+            perPage={clientsPerPage}
+            totalPages={totalClientPages}
+            onPageChange={setClientPage}
+            onUndoLastPayment={undoLastPayment}
+            onOpenPrintBill={handleOpenPrintBill}
+            onMarkAsPaid={handleMarkAsPaid}
+          />
+        </div>
       )}
 
-      <FinancePaymentSettingsCard
-        bankId={bankId}
-        setBankId={setBankId}
-        setBankName={setBankName}
-        accountNo={accountNo}
-        setAccountNo={setAccountNo}
-        accountName={accountName}
-        setAccountName={setAccountName}
-        qrTemplate={qrTemplate}
-        setQrTemplate={setQrTemplate}
-        transferNoteTemplate={transferNoteTemplate}
-        setTransferNoteTemplate={setTransferNoteTemplate}
-        enabled={enabled}
-        setEnabled={setEnabled}
-        isSaving={isSaving}
-        onSavePaymentSettings={handleSavePaymentSettings}
-        qrSecondsRef={qrSecondsRef}
-        qrSessionSeconds={QR_SESSION_SECONDS}
-        qrNonce={qrNonce}
-        isQrExpired={isQrExpired}
-        isQrRefreshing={isQrRefreshing}
-        onResetTeacherQr={handleResetTeacherQr}
-      />
+      <div className={isTetActive ? 'tet-harmonized-panel' : ''}>
+        <FinancePaymentSettingsCard
+          bankId={bankId}
+          setBankId={setBankId}
+          setBankName={setBankName}
+          accountNo={accountNo}
+          setAccountNo={setAccountNo}
+          accountName={accountName}
+          setAccountName={setAccountName}
+          qrTemplate={qrTemplate}
+          setQrTemplate={setQrTemplate}
+          transferNoteTemplate={transferNoteTemplate}
+          setTransferNoteTemplate={setTransferNoteTemplate}
+          enabled={enabled}
+          setEnabled={setEnabled}
+          isSaving={isSaving}
+          onSavePaymentSettings={handleSavePaymentSettings}
+          qrSecondsRef={qrSecondsRef}
+          qrSessionSeconds={QR_SESSION_SECONDS}
+          qrNonce={qrNonce}
+          isQrExpired={isQrExpired}
+          isQrRefreshing={isQrRefreshing}
+          onResetTeacherQr={handleResetTeacherQr}
+        />
+      </div>
 
       <ReceiptModal
         isOpen={isReceiptModalOpen}
         onClose={() => setIsReceiptModalOpen(false)}
         receiptData={receiptData}
-        getPronoun={getPronoun}
       />
 
       <TransferBillModal
@@ -460,7 +505,6 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
         }}
         receiptData={receiptData}
         customBillData={customBillData}
-        getPronoun={getPronoun}
         bankId={bankId}
         accountNo={accountNo}
         accountName={accountName}

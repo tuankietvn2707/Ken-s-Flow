@@ -108,24 +108,28 @@ export function registerUtilityRoutes(app: Express): void {
           const rawBank = pathMatch[1].toLowerCase();
           const accountNo = pathMatch[2];
           const template = pathMatch[3] || "compact2";
-          const amount = Number(parsedUrl.searchParams.get("amount") || 0);
+          const rawAmount = parsedUrl.searchParams.get("amount");
+          const amount = rawAmount !== null ? Number(rawAmount) : 0;
           const addInfo = parsedUrl.searchParams.get("addInfo") || "";
           const accountName = parsedUrl.searchParams.get("accountName") || "";
 
           const acqId = /^\d{6}$/.test(rawBank) ? rawBank : VIETQR_BIN_MAP[rawBank];
           if (acqId) {
+            const payload: Record<string, string | number> = {
+              accountNo,
+              accountName: accountName || "CHU TAI KHOAN",
+              acqId,
+              addInfo,
+              format: "text",
+              template,
+            };
+            if (amount > 0) {
+              payload.amount = amount;
+            }
             const genRes = await fetch("https://api.vietqr.io/v2/generate", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                accountNo,
-                accountName: accountName || "CHU TAI KHOAN",
-                acqId,
-                amount: amount > 0 ? amount : 0,
-                addInfo,
-                format: "text",
-                template,
-              }),
+              body: JSON.stringify(payload),
             });
             if (genRes.ok) {
               const genData: any = await genRes.json();

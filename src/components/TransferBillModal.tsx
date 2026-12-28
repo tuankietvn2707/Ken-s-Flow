@@ -2,26 +2,13 @@ import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Download, Share2, Printer, Copy, RefreshCw } from 'lucide-react';
-import { Student, ClassSession, CustomBillData, formatVND } from '../types';
+import { CustomBillData, formatVND } from '../types';
 import { toast } from 'sonner';
 import { soundEffects } from '../utils/soundEffects';
-import {
-  removeAccents,
-  fetchCompleteVietQrDataUrl,
-  dataUrlToBlob,
-  renderReceiptCanvasPng,
-} from './transfer-bill/vietQrReceiptCanvas';
+import { removeAccents, fetchCompleteVietQrDataUrl, dataUrlToBlob } from './transfer-bill/vietQr';
 import { TransferBillReceiptCard } from './transfer-bill/TransferBillReceiptCard';
-import { summarizeSessionUnitFees } from '../utils/financialCalculations';
-
-interface ReceiptData {
-  student: Student;
-  totalUnpaidSessions: number;
-  potentialRevenue: number;
-  totalOwed: number;
-  unpaidClassIds: string[];
-  unpaidClasses: ClassSession[];
-}
+import { receiptSummary, type ReceiptData } from './transfer-bill/receiptSummary';
+import { exportReceipt } from './transfer-bill/exportReceipt';
 
 interface Props {
   key?: React.Key;
@@ -29,7 +16,6 @@ interface Props {
   onClose: () => void;
   receiptData?: ReceiptData | null;
   customBillData?: CustomBillData | null;
-  getPronoun?: (birthYear: number | '', gender?: string) => string;
   bankId: string;
   accountNo: string;
   accountName: string;
@@ -47,6 +33,7 @@ export default function TransferBillModal({
   bankId,
   accountNo,
   accountName,
+  bankName,
   qrTemplate = 'compact2',
   transferNoteTemplate,
   getVietQrBankId,
@@ -125,7 +112,6 @@ export default function TransferBillModal({
       accountNo,
       accountName,
       qrTemplate,
-      amountDue,
       transferNote,
       getVietQrBankId,
     })
@@ -144,7 +130,15 @@ export default function TransferBillModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, bankId, accountNo, qrTemplate, amountDue, transferNote, accountName, getVietQrBankId]);
+  }, [
+    isOpen,
+    bankId,
+    accountNo,
+    qrTemplate,
+    transferNote,
+    accountName,
+    getVietQrBankId,
+  ]);
 
   if (!isOpen || (!receiptData && !customBillData)) return null;
 
@@ -154,19 +148,20 @@ export default function TransferBillModal({
       ? 'DỊCH VỤ'
       : 'HỌC PHÍ';
 
-  const col1Label = isCustom ? 'HẠNG MỤC' : 'ATTENDED SESSIONS';
-  const col1Value = isCustom
-    ? customBillData?.category || 'Chi phí khác'
-    : `${receiptData?.totalUnpaidSessions || 0} buổi`;
-  const unitFeeSummary = receiptData
-    ? summarizeSessionUnitFees(receiptData.unpaidClasses, receiptData.student)
-    : null;
-  const col2Label = isCustom ? 'ĐƠN GIÁ' : 'UNIT RATE';
-  const col2Value = isCustom
-    ? formatVND(amountDue)
-    : unitFeeSummary?.isMixed
-      ? `${formatVND(unitFeeSummary.minFee)} - ${formatVND(unitFeeSummary.maxFee)}`
-      : formatVND(unitFeeSummary?.singleFee ?? receiptData?.student.fee ?? 0);
+  const stats = customBillData
+    ? [
+        { label: 'Hạng mục', value: customBillData.category || 'Chi phí khác' },
+        { label: 'Đơn giá', value: formatVND(amountDue) },
+      ]
+    : receiptSummary(receiptData!);
+  const payer = {
+    label: isCustom
+      ? 'Người thanh toán'
+      : receiptData?.student.role === 'client'
+        ? 'Khách hàng'
+        : 'Học viên',
+    value: payerName,
+  };
 
   const handleCopyNote = () => {
     navigator.clipboard.writeText(transferNote);
@@ -185,39 +180,8 @@ export default function TransferBillModal({
     setTimeout(() => setCopiedAccount(false), 2000);
   };
 
-  const generateReceiptPng = async (): Promise<string> => {
-    let activeQrSrc = qrDataUrl;
-    if (!activeQrSrc || !activeQrSrc.startsWith('data:')) {
-      const fetched = await fetchCompleteVietQrDataUrl({
-        bankId,
-        accountNo,
-        accountName,
-        qrTemplate,
-        amountDue,
-        transferNote,
-        getVietQrBankId,
-      });
-      if (fetched) {
-        activeQrSrc = fetched;
-        setQrDataUrl(fetched);
-      }
-    }
-
-    return renderReceiptCanvasPng({
-      qrSrc: activeQrSrc,
-      isCustom,
-      categoryLabel,
-      amountDue,
-      payerName,
-      transferNote,
-      col1Label,
-      col1Value,
-      col2Label,
-      col2Value,
-      accountName,
-      accountNo,
-    });
-  };
+  const generateReceiptPng = () => exportReceipt(receiptRef.current!);
+  const busy = isQrLoading || isGeneratingPng || isCopyingPng || isSharing;
 
   const handleDownloadPng = async () => {
     if (receiptRef.current === null) return;
@@ -314,7 +278,7 @@ export default function TransferBillModal({
           <!DOCTYPE html>
           <html>
             <head>
-              <title>In Phiếu Chuyển Khoản - ${payerName}</title>
+              <title>In phiếu chuyển khoản</title>
               <style>
                 @page { size: landscape; margin: 10mm; }
                 body { margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #fff; }
@@ -350,9 +314,9 @@ export default function TransferBillModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 14 }}
             transition={{ type: 'spring', stiffness: 350, damping: 28 }}
-            className="w-full max-w-[800px] flex flex-col my-auto relative"
+            className="w-full max-w-[920px] flex flex-col my-auto relative"
           >
-            <div className="absolute -top-12 right-0 sm:-right-12 sm:top-0 z-[110] print:hidden">
+            <div className="absolute -top-2 -right-2 z-[110] print:hidden">
               <button
                 onClick={onClose}
                 className="p-2.5 bg-slate-900/80 hover:bg-slate-900 text-white rounded-full transition-all backdrop-blur-lg shadow-xl cursor-pointer hover:rotate-90 duration-200 border border-white/20"
@@ -366,14 +330,12 @@ export default function TransferBillModal({
               receiptRef={receiptRef}
               categoryLabel={categoryLabel}
               amountDue={amountDue}
-              payerName={payerName}
+              payer={payer}
+              bankName={bankName}
               transferNote={transferNote}
               copiedNote={copiedNote}
               onCopyNote={handleCopyNote}
-              col1Label={col1Label}
-              col1Value={col1Value}
-              col2Label={col2Label}
-              col2Value={col2Value}
+              stats={stats}
               isQrLoading={isQrLoading}
               qrDataUrl={qrDataUrl}
               accountName={accountName}
@@ -385,7 +347,7 @@ export default function TransferBillModal({
             <div className="mt-4 flex flex-col gap-2.5 print:hidden">
               <button
                 onClick={handleDownloadPng}
-                disabled={isGeneratingPng}
+                disabled={busy}
                 className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-sm border-2 border-emerald-600 border-b-[3px] active:border-b-2 active:translate-y-[1px] shadow-lg transition-all cursor-pointer disabled:opacity-60"
                 title="Lưu phiếu chuyển khoản ngang định dạng PNG chất lượng cao"
               >
@@ -405,7 +367,7 @@ export default function TransferBillModal({
               <div className="grid grid-cols-3 gap-2">
                 <button
                   onClick={handleCopyPngToClipboard}
-                  disabled={isCopyingPng}
+                  disabled={busy}
                   className="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-white/90 hover:bg-white text-slate-700 font-bold text-xs border border-slate-200 shadow-xs transition-all cursor-pointer active:translate-y-0.5 disabled:opacity-50"
                   title="Sao chép ảnh PNG vào bộ nhớ tạm để dán vào Zalo/Messenger"
                 >
@@ -419,7 +381,7 @@ export default function TransferBillModal({
 
                 <button
                   onClick={handleSharePng}
-                  disabled={isSharing}
+                  disabled={busy}
                   className="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-white/90 hover:bg-white text-slate-700 font-bold text-xs border border-slate-200 shadow-xs transition-all cursor-pointer active:translate-y-0.5 disabled:opacity-50"
                   title="Chia sẻ ảnh phiếu"
                 >
@@ -433,6 +395,7 @@ export default function TransferBillModal({
 
                 <button
                   onClick={handlePrint}
+                  disabled={busy}
                   className="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-white/90 hover:bg-white text-slate-700 font-bold text-xs border border-slate-200 shadow-xs transition-all cursor-pointer active:translate-y-0.5"
                   title="In trực tiếp ra máy in"
                 >

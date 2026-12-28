@@ -1,0 +1,36 @@
+@font-face {
+  font-family: ReceiptNunito;
+  font-weight: 200 1000;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?inline')
+    format('woff2');
+}
+@font-face {
+  font-family: ReceiptNunito;
+  font-weight: 200 1000;
+  src: url('@fontsource-variable/nunito/files/nunito-vietnamese-wght-normal.woff2?inline')
+    format('woff2');
+}
+@font-face {
+  font-family: ReceiptScript;
+  font-weight: 400 700;
+  src: url('@fontsource-variable/dancing-script/files/dancing-script-latin-wght-normal.woff2?inline')
+    format('woff2');
+}
+@font-face {
+  font-family: ReceiptScript;
+  font-weight: 400 700;
+  src: url('@fontsource-variable/dancing-script/files/dancing-script-vietnamese-wght-normal.woff2?inline')
+    format('woff2');
+}
+@font-face {
+  font-family: ReceiptHand;
+  font-weight: 400;
+  src: url('@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2?inline')
+    format('woff2');
+}
+@font-face {
+  font-family: ReceiptHand;
+  font-weight: 400;
+  src: url('@fontsource/patrick-hand/files/patrick-hand-vietnamese-400-normal.woff2?inline')
+    format('woff2');
+}

@@ -1,0 +1,868 @@
+/* The paper and illustrations belong to the tutor dashboard only. */
+@font-face {
+  font-family: TetScript;
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource-variable/dancing-script/files/dancing-script-latin-wght-normal.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: TetScript;
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource-variable/dancing-script/files/dancing-script-vietnamese-wght-normal.woff2')
+    format('woff2');
+}
+.tet-dashboard {
+  container: dashboard / inline-size;
+  color: #4a2c23;
+  --ruby: #aa291c;
+  --jade: #146554;
+}
+.tet-dashboard > :not(:last-child) {
+  margin-bottom: 22px;
+}
+.tet-banner {
+  height: clamp(168px, 18cqw, 214px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #a72419;
+  border-radius: 24px;
+  text-align: center;
+  box-shadow:
+    0 4px #e7ae5e,
+    0 10px 20px #99291318;
+  background:
+    radial-gradient(ellipse at top center, #ea5330 0%, transparent 72%),
+    linear-gradient(110deg, #92131b, #c32b19 44%, #ab2015 80%, #8d101d);
+}
+.tet-banner::before,
+.tet-banner::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+.tet-banner::before {
+  inset: 0;
+  background: radial-gradient(
+      circle at 50% 100%,
+      transparent 27%,
+      #ffcb7930 28% 30%,
+      transparent 31% 47%,
+      #ffcb7930 48% 50%,
+      transparent 51%
+    )
+    0 0 / 42px 21px;
+  mask-image: linear-gradient(90deg, #000, transparent 36% 64%, #000);
+}
+.tet-banner::after {
+  inset: 8px;
+  border: 1px solid #f7c775bd;
+  border-radius: 17px;
+  box-shadow: 0 0 0 3px #ffca731f;
+}
+.tet-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.tet-art img {
+  position: absolute;
+}
+.tet-art .apricot {
+  width: 19%;
+  left: -2.5%;
+  top: -11%;
+  transform: scaleY(-1) rotate(6deg);
+}
+.tet-art .peach {
+  width: 17%;
+  right: -2%;
+  top: -8%;
+  transform: rotate(178deg);
+}
+.tet-art .cloud-left {
+  left: 9%;
+  bottom: -7%;
+  width: 18%;
+}
+.tet-art .cloud-right {
+  right: -2%;
+  bottom: 0;
+  width: 17%;
+}
+.tet-art .lanterns {
+  width: 14%;
+  left: 10%;
+  top: -6%;
+  transform-origin: 50% 0;
+}
+.tet-art .goat {
+  height: 89%;
+  right: 10%;
+  bottom: 3%;
+  transform: rotate(5deg);
+}
+.tet-art .fan {
+  width: 14%;
+  left: -1.5%;
+  bottom: -7%;
+  transform: rotate(-22deg);
+}
+.tet-art .envelopes {
+  width: 10%;
+  left: 6%;
+  bottom: 2%;
+  transform: rotate(4deg);
+}
+.tet-art .gold {
+  width: 9%;
+  right: 3%;
+  bottom: 1%;
+}
+.tet-art .swallow {
+  width: 5%;
+  left: 26%;
+  top: 12%;
+  transform: rotate(-8deg);
+}
+.tet-wishes {
+  position: relative;
+  color: #fff5d0;
+  line-height: 1.3;
+}
+.tet-year {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: clamp(12px, 1.38cqw, 17px);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  font-weight: 900;
+  color: #ffe399;
+}
+.tet-year::before,
+.tet-year::after {
+  content: '';
+  width: 4.4cqw;
+  height: 1px;
+  background: #ffdb83;
+  box-shadow: 0 3px #ffd6775e;
+}
+.tet-wishes h2 {
+  font:
+    700 clamp(40px, 5.7cqw, 70px)/1.25 TetScript,
+    'Dancing Script',
+    cursive;
+  margin: 0.05em 0 0.14em;
+  text-shadow: 0 3px 1px #87190d;
+}
+.tet-wishes p {
+  font-size: clamp(13px, 1.34cqw, 17px);
+  font-weight: 750;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tet-banner[data-motion='true'] .lanterns {
+    animation: tet-sway 3.2s ease-in-out 3;
+  }
+  .tet-banner[data-motion='true'] .goat {
+    transition: transform 0.2s ease;
+  }
+  .tet-banner[data-motion='true']:hover .goat {
+    transform: rotate(1deg) translateY(-3px);
+  }
+}
+@keyframes tet-sway {
+  25% {
+    transform: rotate(3deg);
+  }
+  75% {
+    transform: rotate(-3deg);
+  }
+}
+.tet-dashboard .dashboard-heading {
+  padding-inline: 4px;
+  gap: 12px;
+}
+.tet-dashboard .dashboard-heading p {
+  color: #785b46;
+  font-size: 16px;
+  font-weight: 650;
+}
+.tet-greeting {
+  color: var(--ruby);
+  font-weight: 950;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.tet-greeting span {
+  background: linear-gradient(transparent 79%, #ffe297 79% 94%, transparent 94%);
+}
+.tet-greeting img {
+  width: 1.7em;
+  display: inline-block;
+  margin-left: 0.25em;
+}
+.tet-dashboard .tet-card,
+.tet-dashboard .dashboard-charts > div,
+.tet-dashboard .dashboard-calendar {
+  border: 1px solid #eacfa7;
+  border-bottom-width: 4px;
+  border-bottom-color: #d6a965;
+  border-radius: 22px;
+  box-shadow: 0 6px 18px rgba(153, 41, 19, 0.06);
+}
+.tet-dashboard .tet-chart-card:hover,
+.tet-dashboard .tet-calendar-frame:hover {
+  border-color: #dca353;
+  border-bottom-color: #aa291c;
+  box-shadow: 0 14px 30px rgba(153, 41, 19, 0.12);
+}
+.tet-card {
+  --ink: var(--jade);
+  --wash: #e1f4e7;
+  --badge: #b6dec9;
+  container-type: inline-size;
+  background: linear-gradient(125deg, #fffef9 40%, var(--wash) 155%);
+}
+.tet-card.metric-students {
+  --art: url('/don-loc/xuan/de-doc-sach.webp');
+}
+.tet-card.metric-week {
+  --ink: #97500e;
+  --wash: #fff0c4;
+  --badge: #f4d48b;
+  --art: url('/don-loc/xuan/quat-canh.svg');
+}
+.tet-card.metric-pending {
+  --ink: var(--ruby);
+  --wash: #ffe4d8;
+  --badge: #f9bda6;
+  --art: url('/don-loc/xuan/li-xi-mai.svg');
+}
+.tet-card.metric-salary {
+  --ink: #8e4511;
+  --wash: #ffedbd;
+  --badge: #f9d480;
+  --art: url('/don-loc/xuan/vang.svg');
+}
+.tet-card.metric-goal {
+  --ink: var(--jade);
+  --wash: #e5f5eb;
+  --badge: #b6dec9;
+  --art: url('/don-loc/xuan/loc-xuan.svg');
+}
+.tet-card.metric-homework {
+  --ink: #993622;
+  --wash: #ffefe2;
+  --badge: #ffceaa;
+  --art: url('/don-loc/xuan/quat.svg');
+}
+.tet-card .metric-glow,
+.tet-card .metric-arrow {
+  display: none;
+}
+.tet-card::after {
+  content: '';
+  position: absolute;
+  right: 4%;
+  top: 6%;
+  width: 20%;
+  height: 34%;
+  background: var(--art, none) center/contain no-repeat;
+  pointer-events: none;
+  transform: rotate(6deg);
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+.tet-card.metric-homework::after {
+  width: 11%;
+  height: 70%;
+  right: 2%;
+  top: 15%;
+  opacity: 0.16;
+}
+.tet-card:hover {
+  border-color: var(--ink);
+  box-shadow: 0 12px 26px rgba(153, 41, 19, 0.1);
+}
+.tet-dashboard[data-tet-motion='true'] .tet-card:hover::after {
+  transform: rotate(2deg) scale(1.06);
+}
+.tet-card .metric-icon {
+  background: var(--ink);
+  border-color: transparent;
+  box-shadow: 0 3px 0 var(--badge);
+}
+.tet-card :is(.uppercase, .metric-amount) {
+  color: var(--ink);
+  font-family: inherit;
+}
+.tet-card .metric-amount {
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  font-size: clamp(20px, 10cqw, 38px);
+}
+.tet-card .metric-tag {
+  background: var(--wash);
+  border: 1px solid var(--badge);
+  color: var(--ink);
+  box-shadow: none;
+}
+.tet-card .metric-tag > span:first-child:not(:only-child) {
+  background: var(--ink);
+}
+.tet-card :is(.animate-pulse, .animate-ping) {
+  animation: none;
+}
+.tet-dashboard .dashboard-booking {
+  background:
+    radial-gradient(ellipse at top right, rgba(247, 199, 117, 0.25), transparent 55%),
+    linear-gradient(110deg, #0f5243, #146554 48%, #1a7c69);
+  box-shadow:
+    0 4px #d5ab63,
+    0 14px 28px rgba(16, 90, 73, 0.16);
+  margin-top: 0;
+}
+.tet-dashboard .tet-booking-banner::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(247, 199, 117, 0.42);
+  border-radius: 18px;
+  pointer-events: none;
+}
+.tet-dashboard .dashboard-charts {
+  margin-top: 0;
+  padding-top: 0;
+  border: none;
+  gap: 20px;
+}
+.tet-dashboard .dashboard-charts > div {
+  background: linear-gradient(180deg, #fffbf1, #fffef9 55%, #fff9eb);
+}
+.tet-chart-top-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #aa291c, #e7ae5e 32%, #f7c775 50%, #146554 72%, #aa291c);
+  pointer-events: none;
+  z-index: 20;
+}
+.tet-card.metric-goal .justify-between {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.tet-dashboard .dashboard-charts .bg-noise {
+  display: none;
+}
+/* Atmosphere, corner blossoms & drifting spring petals */
+.tet-atmosphere-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 65% 38% at 50% 0%, rgba(234, 83, 48, 0.11), transparent 70%),
+    radial-gradient(circle at 6% 14%, rgba(247, 199, 117, 0.24), transparent 34%),
+    radial-gradient(circle at 94% 12%, rgba(234, 83, 48, 0.12), transparent 36%),
+    radial-gradient(circle at 88% 72%, rgba(20, 101, 84, 0.08), transparent 38%);
+}
+.tet-atmosphere-pattern {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 180px;
+  opacity: 0.32;
+  background: radial-gradient(
+      circle at 50% 100%,
+      transparent 28%,
+      rgba(218, 152, 54, 0.22) 29% 31%,
+      transparent 32% 48%,
+      rgba(218, 152, 54, 0.18) 49% 51%,
+      transparent 52%
+    )
+    0 0 / 48px 24px;
+  mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+}
+.tet-corner-blossom {
+  position: fixed;
+  top: 4.2rem;
+  width: clamp(92px, 12vw, 170px);
+  opacity: 0.22;
+  filter: drop-shadow(0 6px 12px rgba(153, 41, 19, 0.08));
+}
+.tet-corner-blossom-left {
+  left: -18px;
+  transform: scaleY(-1) rotate(12deg);
+}
+.tet-corner-blossom-right {
+  right: -18px;
+  transform: rotate(172deg);
+}
+.tet-petals-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tet-petal {
+  position: absolute;
+  top: -24px;
+  border-radius: 70% 30% 65% 35% / 60% 40% 60% 40%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.tet-petal-mai {
+  background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b 80%);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.35);
+}
+.tet-petal-dao {
+  background: radial-gradient(circle at 35% 35%, #ffe4e6, #fb7185 82%);
+  box-shadow: 0 0 8px rgba(251, 113, 133, 0.3);
+}
+.tet-petal-gold {
+  border-radius: 999px;
+  background: radial-gradient(circle, #fff7cc, #eab308 75%);
+  box-shadow: 0 0 10px rgba(234, 179, 8, 0.5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tet-atmosphere[data-motion='true'] .tet-petal {
+    animation-name: tet-petal-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+  .tet-atmosphere[data-motion='true'] .tet-corner-blossom-left {
+    animation: tet-blossom-breeze-left 7s ease-in-out infinite;
+  }
+  .tet-atmosphere[data-motion='true'] .tet-corner-blossom-right {
+    animation: tet-blossom-breeze-right 7.6s ease-in-out infinite;
+  }
+}
+@keyframes tet-petal-fall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(var(--tet-drift, 18px), 48vh, 0) rotate(170deg);
+    opacity: 0.65;
+  }
+  88% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(calc(var(--tet-drift, 18px) * -0.5), 104vh, 0) rotate(340deg);
+    opacity: 0;
+  }
+}
+@keyframes tet-blossom-breeze-left {
+  0%,
+  100% {
+    transform: scaleY(-1) rotate(12deg);
+  }
+  50% {
+    transform: scaleY(-1) rotate(16deg) translateY(3px);
+  }
+}
+@keyframes tet-blossom-breeze-right {
+  0%,
+  100% {
+    transform: rotate(172deg);
+  }
+  50% {
+    transform: rotate(168deg) translateY(3px);
+  }
+}
+@container dashboard (max-width:1070px) {
+  .tet-card::after {
+    width: 18%;
+    height: 28%;
+    opacity: 0.6;
+  }
+  .tet-card .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tet-card:not(.metric-homework) {
+    padding: 16px;
+  }
+  .tet-card .metric-icon {
+    padding: 9px;
+  }
+  .tet-card .uppercase {
+    font-size: 11px;
+    letter-spacing: 0.05em;
+  }
+  .tet-card .metric-tag {
+    font-size: 11px;
+  }
+  .tet-card .metric-amount {
+    font-size: clamp(19px, 9cqw, 30px);
+  }
+}
+@container dashboard (max-width:760px) {
+  .tet-art .goat {
+    right: 2%;
+    height: auto;
+    width: 21%;
+  }
+  .tet-art .gold,
+  .tet-art .swallow {
+    display: none;
+  }
+  .tet-wishes h2 {
+    font-size: 6cqw;
+  }
+  .tet-wishes p {
+    max-width: 54cqw;
+  }
+  .tet-art .lanterns {
+    width: 20%;
+    left: 4%;
+  }
+  .tet-art .envelopes {
+    width: 15%;
+    left: 4%;
+  }
+}
+@container dashboard (max-width:580px) {
+  .tet-dashboard > :not(:last-child) {
+    margin-bottom: 16px;
+  }
+  .tet-banner {
+    height: 154px;
+    border-radius: 18px;
+  }
+  .tet-banner::after {
+    inset: 5px;
+    border-radius: 14px;
+  }
+  .tet-art .goat {
+    right: 2%;
+    width: 24%;
+    bottom: 10%;
+  }
+  .tet-art .peach {
+    width: 25%;
+  }
+  .tet-art .apricot {
+    width: 23%;
+    top: -1%;
+  }
+  .tet-art .lanterns {
+    width: 17%;
+    left: 0;
+    top: 20%;
+  }
+  .tet-art .envelopes {
+    display: none;
+  }
+  .tet-art .fan {
+    width: 24%;
+    bottom: -4%;
+  }
+  .tet-wishes {
+    margin-right: 12%;
+  }
+  .tet-year {
+    font-size: 10px;
+    gap: 5px;
+    letter-spacing: 0.11em;
+  }
+  .tet-wishes h2 {
+    font-size: clamp(21px, 7.05cqw, 34px);
+    line-height: 1.35;
+    margin: 5px 0;
+  }
+  .tet-wishes p {
+    font-size: 11px;
+    max-width: 45cqw;
+    margin: auto;
+    text-wrap: balance;
+  }
+  .tet-dashboard .dashboard-heading p {
+    font-size: 14px;
+  }
+  .tet-dashboard .dashboard-heading > div:last-child,
+  .tet-dashboard .dashboard-heading > div:last-child > button {
+    width: 100%;
+  }
+  .tet-dashboard .dashboard-heading > div:last-child > button {
+    padding: 6px 12px;
+  }
+  .tet-dashboard .dashboard-heading > div:last-child > button > svg {
+    margin-left: auto;
+  }
+  .tet-card:is(.metric-students, .metric-week) .metric-icon {
+    display: none;
+  }
+  .tet-card:is(.metric-salary, .metric-pending) .justify-between {
+    flex-wrap: wrap;
+  }
+  .tet-card:is(.metric-salary, .metric-pending) .justify-end {
+    margin-left: auto;
+  }
+  .tet-card .metric-amount {
+    font-size: clamp(21px, 7.4cqw, 26px);
+  }
+  .tet-card .metric-tag {
+    padding: 4px 6px;
+  }
+}
+
+@container dashboard (min-width:761px) and (max-width:1030px) {
+  .tet-art .goat {
+    width: 18%;
+    height: auto;
+    right: 7%;
+  }
+  .tet-art .gold {
+    right: 1%;
+  }
+}
+@container dashboard (max-width:830px) {
+  .tet-card:is(.metric-students, .metric-week) .metric-icon {
+    display: none;
+  }
+}
+
+.tet-dashboard .dashboard-calendar {
+  background: #fffdf5;
+}
+.tet-dashboard .tet-bento-frame {
+  backdrop-filter: blur(2px);
+}
+
+/* Global Tết Đinh Mùi 2027 design system across ALL tabs */
+.tet-app {
+  color: #4a2c23;
+  --ruby: #aa291c;
+  --jade: #146554;
+  --gold: #e7ae5e;
+}
+.tet-tab-page {
+  color: #4a2c23;
+}
+.tet-tab-heading {
+  color: #aa291c;
+  font-weight: 950;
+  line-height: 1.2;
+}
+.tet-tab-heading span {
+  background: linear-gradient(transparent 79%, #ffe297 79% 94%, transparent 94%);
+}
+.tet-tab-heading img {
+  width: 1.1em;
+  height: 1.1em;
+  display: inline-block;
+  margin-left: 0.25em;
+  vertical-align: -0.15em;
+}
+.tet-tab-surface {
+  border-color: #eacfa7;
+  border-bottom-color: #d6a965;
+  background: linear-gradient(180deg, #fffdf7 0%, #fffaf0 100%);
+  box-shadow: 0 6px 18px rgba(153, 41, 19, 0.06);
+}
+.tet-kpi {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid #eacfa7 !important;
+  border-bottom: 4px solid #d6a965 !important;
+  background: linear-gradient(130deg, #fffef9 42%, var(--tet-wash, #fff3d6) 155%) !important;
+  box-shadow: 0 6px 18px rgba(153, 41, 19, 0.06) !important;
+}
+.tet-kpi::after {
+  content: '';
+  position: absolute;
+  right: 4%;
+  top: 8%;
+  width: 22%;
+  height: 36%;
+  background: var(--tet-art, none) center/contain no-repeat;
+  pointer-events: none;
+  opacity: 0.85;
+  transform: rotate(6deg);
+  transition: transform 0.35s ease;
+}
+.tet-kpi:hover {
+  border-color: var(--tet-ink, #aa291c) !important;
+  border-bottom-color: var(--tet-ink, #aa291c) !important;
+  box-shadow: 0 14px 28px rgba(153, 41, 19, 0.12) !important;
+}
+.tet-app[data-tet-motion='true'] .tet-kpi:hover::after {
+  transform: rotate(2deg) scale(1.06);
+}
+.tet-kpi-jade {
+  --tet-ink: #146554;
+  --tet-wash: #e1f4e7;
+  --tet-badge: #b6dec9;
+  --tet-art: url('/don-loc/xuan/de-doc-sach.webp');
+}
+.tet-kpi-gold {
+  --tet-ink: #97500e;
+  --tet-wash: #fff0c4;
+  --tet-badge: #f4d48b;
+  --tet-art: url('/don-loc/xuan/quat-canh.svg');
+}
+.tet-kpi-ruby {
+  --tet-ink: #aa291c;
+  --tet-wash: #ffe4d8;
+  --tet-badge: #f9bda6;
+  --tet-art: url('/don-loc/xuan/li-xi-mai.svg');
+}
+.tet-kpi-amber {
+  --tet-ink: #8e4511;
+  --tet-wash: #ffedbd;
+  --tet-badge: #f9d480;
+  --tet-art: url('/don-loc/xuan/vang.svg');
+}
+.tet-kpi-loc {
+  --tet-ink: #146554;
+  --tet-wash: #e5f5eb;
+  --tet-badge: #b6dec9;
+  --tet-art: url('/don-loc/xuan/loc-xuan.svg');
+}
+.tet-kpi-active {
+  border-color: #aa291c !important;
+  border-bottom-color: #831910 !important;
+  box-shadow: 0 0 0 3px rgba(231, 174, 94, 0.45), 0 10px 24px rgba(153, 41, 19, 0.14) !important;
+}
+/* Harmonize nested white list/table/filter panels inside non-dashboard Tết tabs */
+.tet-tab-page .tet-harmonized-panel > div,
+.tet-tab-page .tet-harmonized-panel > section {
+  border-color: #eacfa7;
+  border-bottom-color: #d6a965;
+  background-color: #fffdf7;
+}
+.tet-tab-page .tet-harmonized-panel thead,
+.tet-tab-page .tet-harmonized-panel .bg-slate-50,
+.tet-tab-page .tet-harmonized-panel .bg-slate-50\/50,
+.tet-tab-page .tet-harmonized-panel .bg-slate-50\/80 {
+  background-color: #fff6e2;
+}
+.tet-tab-page .tet-harmonized-panel input:not([type='checkbox']):not([type='radio']),
+.tet-tab-page .tet-harmonized-panel select,
+.tet-tab-page .tet-harmonized-panel textarea {
+  border-color: #e7c488;
+  background-color: #fffef9;
+}
+.tet-tab-page .tet-harmonized-panel input:not([type='checkbox']):not([type='radio']):focus,
+.tet-tab-page .tet-harmonized-panel select:focus,
+.tet-tab-page .tet-harmonized-panel textarea:focus {
+  border-color: #aa291c;
+}
+/* Spring Garden backdrop, swaying corner lanterns, and gliding swallows (vườn hoa & chim én) */
+.tet-corner-lantern {
+  position: fixed;
+  top: 4.5rem;
+  width: 68px;
+  opacity: 0.42;
+  transform-origin: 50% 0;
+  filter: drop-shadow(0 6px 10px rgba(153, 41, 19, 0.14));
+}
+.tet-corner-lantern-left {
+  left: 1.5rem;
+}
+.tet-corner-lantern-right {
+  right: 1.5rem;
+}
+.tet-swallows-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tet-swallow-runner {
+  position: absolute;
+  left: -120px;
+  will-change: transform;
+}
+.tet-atmosphere[data-motion='false'] .tet-swallow-runner:nth-child(1) {
+  left: 14%;
+  transform: rotate(-6deg);
+}
+.tet-atmosphere[data-motion='false'] .tet-swallow-runner:nth-child(2) {
+  left: 72%;
+  transform: scaleX(-1) rotate(-8deg);
+}
+.tet-atmosphere[data-motion='false'] .tet-swallow-runner:nth-child(3) {
+  left: 46%;
+  transform: rotate(-4deg);
+}
+.tet-spring-garden {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  opacity: 0.52;
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.85) 35%, #000 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tet-atmosphere[data-motion='true'] .tet-swallow-runner {
+    animation-name: tet-swallow-glide;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+  .tet-atmosphere[data-motion='true'] .tet-corner-lantern-left {
+    animation: tet-sway 4.4s ease-in-out infinite;
+  }
+  .tet-atmosphere[data-motion='true'] .tet-corner-lantern-right {
+    animation: tet-sway 5.1s ease-in-out infinite reverse;
+  }
+  .tet-app[data-tet-motion='true'] .tet-bento-bird {
+    animation: tet-bird-bob 4.8s ease-in-out infinite;
+  }
+  .tet-app[data-tet-motion='true'] .tet-bento-lantern {
+    transform-origin: 50% 0;
+    animation: tet-sway 4.2s ease-in-out infinite;
+  }
+}
+@keyframes tet-swallow-glide {
+  0% {
+    transform: translate3d(-120px, 12px, 0) rotate(-6deg);
+  }
+  25% {
+    transform: translate3d(28vw, -10px, 0) rotate(2deg);
+  }
+  50% {
+    transform: translate3d(56vw, 8px, 0) rotate(-5deg);
+  }
+  75% {
+    transform: translate3d(84vw, -8px, 0) rotate(3deg);
+  }
+  100% {
+    transform: translate3d(calc(100vw + 140px), 6px, 0) rotate(-4deg);
+  }
+}
+@keyframes tet-bird-bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(3px, -3px, 0) rotate(-3deg);
+  }
+}
+@media (max-width: 640px) {
+  .tet-kpi::after {
+    width: 24%;
+    height: 30%;
+    top: 6%;
+    right: 3%;
+    opacity: 0.55;
+  }
+  .tet-spring-garden {
+    opacity: 0.36;
+  }
+}

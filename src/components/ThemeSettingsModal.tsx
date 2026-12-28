@@ -5,6 +5,7 @@ import { X, Palette, Sparkles, FolderHeart, ShieldCheck, Snowflake } from 'lucid
 import { ThemeSettings, NationalDaySubStyle, ChristmasSubStyle } from '../types/theme';
 import { christmasMusic } from '../utils/christmasMusic';
 import { toast } from 'sonner';
+import { TetSettings } from './theme/TetSettings';
 import { ThemeSettingsTab } from './theme/ThemeSettingsTab';
 import { ThemeStorageTab } from './theme/ThemeStorageTab';
 import { persistThemeSettings } from '../utils/storageHygiene';
@@ -137,7 +138,7 @@ export function ThemeSettingsModal({
         toast.success('Đã áp dụng Giao diện Tiêu chuẩn TutorFlow!');
         christmasMusic.stop();
       } else if (themeId === 'tet') {
-        toast.info('Chủ đề Tết Nguyên Đán đã được chọn vào bộ nhớ tạm!');
+        toast.success('Đã áp dụng chủ đề Tết Nguyên Đán!');
         christmasMusic.stop();
       } else {
         toast.success('Đã áp dụng Chủ đề Giáng Sinh 2026 rực rỡ sắc màu!');
@@ -146,6 +147,14 @@ export function ThemeSettingsModal({
           christmasMusic.play(updated.christmasMusicTrack || 'jingle-bells', updated.customChristmasMusicData);
         }
       }
+      return updated;
+    });
+  };
+
+  const handleTetOption = (option: 'showTetBanner' | 'enableTetMotion') => {
+    setThemeSettings((prev) => {
+      const updated = { ...prev, [option]: prev[option] === false };
+      persistThemeSettings('tutorflow_theme_settings', updated);
       return updated;
     });
   };
@@ -267,7 +276,7 @@ export function ThemeSettingsModal({
           >
             <div
               className={`h-2.5 w-full ${
-                isNationalDay
+                isNationalDay || themeSettings.activeThemeId === 'tet'
                   ? 'bg-gradient-to-r from-red-600 via-amber-400 to-rose-600'
                   : isChristmas
                   ? 'bg-gradient-to-r from-emerald-600 via-red-500 to-amber-400'
@@ -320,7 +329,7 @@ export function ThemeSettingsModal({
                     )}
                   </div>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Tùy chỉnh giao diện, chuyển đổi chủ đề Giáng Sinh 2026, Quốc Khánh 2/9 & kho theme TutorFlow
+                    Tùy chỉnh giao diện và chọn chủ đề trong kho theme TutorFlow
                   </p>
                 </div>
               </div>
@@ -378,32 +387,42 @@ export function ThemeSettingsModal({
               </button>
             </div>
 
-            <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
+            <div className="p-4 sm:p-6 space-y-6 max-h-[70vh] overflow-y-auto">
               {activeTab === 'settings' ? (
-                <ThemeSettingsTab
-                  themeSettings={themeSettings}
-                  isChristmas={isChristmas}
-                  isNationalDay={isNationalDay}
-                  isPlayingMusic={isPlayingMusic}
-                  onToggleChristmas={handleToggleChristmas}
-                  onToggleSnowfall={handleToggleSnowfall}
-                  onSelectChristmasSubStyle={handleSelectChristmasSubStyle}
-                  onToggleChristmasMusic={handleToggleChristmasMusic}
-                  onChangeTrack={handleChangeTrack}
-                  onMusicFileUpload={handleMusicFileUpload}
-                  onRemoveCustomAudio={handleRemoveCustomAudio}
-                  onVolumeChange={handleVolumeChange}
-                  onToggleNationalDay={handleToggleNationalDay}
-                  onSelectSubStyle={handleSelectSubStyle}
-                  onToggleFireworks={handleToggleFireworks}
-                  onExportData={onExportData}
-                  onCloseModal={onClose}
-                />
+                <>
+                  {!studentName && (
+                    <TetSettings
+                      settings={themeSettings}
+                      onToggle={() => handleApplyThemeFromStorage(themeSettings.activeThemeId === 'tet' ? 'default' : 'tet')}
+                      onChange={handleTetOption}
+                    />
+                  )}
+                  <ThemeSettingsTab
+                    themeSettings={themeSettings}
+                    isChristmas={isChristmas}
+                    isNationalDay={isNationalDay}
+                    isPlayingMusic={isPlayingMusic}
+                    onToggleChristmas={handleToggleChristmas}
+                    onToggleSnowfall={handleToggleSnowfall}
+                    onSelectChristmasSubStyle={handleSelectChristmasSubStyle}
+                    onToggleChristmasMusic={handleToggleChristmasMusic}
+                    onChangeTrack={handleChangeTrack}
+                    onMusicFileUpload={handleMusicFileUpload}
+                    onRemoveCustomAudio={handleRemoveCustomAudio}
+                    onVolumeChange={handleVolumeChange}
+                    onToggleNationalDay={handleToggleNationalDay}
+                    onSelectSubStyle={handleSelectSubStyle}
+                    onToggleFireworks={handleToggleFireworks}
+                    onExportData={onExportData}
+                    onCloseModal={onClose}
+                  />
+                </>
               ) : (
                 <ThemeStorageTab
                   themeSettings={themeSettings}
                   isChristmas={isChristmas}
                   isNationalDay={isNationalDay}
+                  includeTet={!studentName}
                   onApplyTheme={handleApplyThemeFromStorage}
                 />
               )}

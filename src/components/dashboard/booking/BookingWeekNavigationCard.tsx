@@ -21,6 +21,7 @@ interface WeekMeta {
 }
 
 interface BookingWeekNavigationCardProps {
+  isTetTheme?: boolean;
   viewingWeek: WeekMeta;
   currentWeek: WeekMeta;
   nextWeek: WeekMeta;
@@ -43,6 +44,7 @@ interface BookingWeekNavigationCardProps {
 }
 
 export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps> = ({
+  isTetTheme = false,
   viewingWeek,
   currentWeek,
   nextWeek,
@@ -64,19 +66,42 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
   onCleanViewingWeekSlots,
 }) => {
   return (
-    <div className="bg-white rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 border-2 border-teal-200 border-b-[4px] sm:border-b-[6px] border-b-teal-300 shadow-sm space-y-3 sm:space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+    <div
+      className={`rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 border-2 border-b-[4px] sm:border-b-[6px] shadow-sm space-y-3 sm:space-y-4 relative overflow-hidden ${
+        isTetTheme
+          ? 'bg-gradient-to-b from-[#fffdf7] to-[#fff7e6] border-[#eacfa7] border-b-[#d6a965] shadow-[0_8px_22px_rgba(153,41,19,0.06)]'
+          : 'bg-white border-teal-200 border-b-teal-300'
+      }`}
+    >
+      {isTetTheme && (
+        <div className="pointer-events-none absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#aa291c] via-[#e7ae5e] to-[#146554]" />
+      )}
+      <div
+        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3 ${
+          isTetTheme ? 'border-[#f0dcb9]' : 'border-slate-100'
+        }`}
+      >
         <div className="space-y-1">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-black uppercase">
-              <CalendarCheck className="w-3 h-3 text-teal-600" /> Theo Tuần
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-black uppercase ${
+                isTetTheme
+                  ? 'bg-[#fff2d4] text-[#9b2116] border-[#e7ae5e]'
+                  : 'bg-teal-50 text-teal-800 border-teal-200'
+              }`}
+            >
+              <CalendarCheck className={`w-3 h-3 ${isTetTheme ? 'text-[#c32b19]' : 'text-teal-600'}`} /> Theo Tuần
             </span>
             <span
               className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
                 viewingWeek.weekNumber === currentWeek.weekNumber
-                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                  ? isTetTheme
+                    ? 'bg-[#e1f4e7] text-[#146554] border border-[#b6dec9]'
+                    : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                   : viewingWeek.weekNumber === nextWeek.weekNumber
-                    ? 'bg-indigo-100 text-indigo-800 border border-indigo-300'
+                    ? isTetTheme
+                      ? 'bg-[#ffe8de] text-[#aa291c] border border-[#f6c4b1]'
+                      : 'bg-indigo-100 text-indigo-800 border border-indigo-300'
                     : viewingWeek.weekNumber < currentWeek.weekNumber
                       ? 'bg-slate-100 text-slate-600 border border-slate-200'
                       : 'bg-amber-100 text-amber-800 border border-amber-300'
@@ -91,17 +116,29 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
                     : 'Tuần tương lai'}
             </span>
           </div>
-          <h2 className="text-base sm:text-xl font-black text-slate-900 tracking-tight">
+          <h2
+            className={`text-base sm:text-xl font-black tracking-tight ${
+              isTetTheme ? 'text-[#8c1d13]' : 'text-slate-900'
+            }`}
+          >
             {viewingWeek.label}
           </h2>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-1 w-full sm:w-auto bg-slate-100 p-1 rounded-xl sm:rounded-2xl border border-slate-200">
+        <div
+          className={`flex items-center justify-between sm:justify-end gap-1 w-full sm:w-auto p-1 rounded-xl sm:rounded-2xl border ${
+            isTetTheme ? 'bg-[#fff3d6] border-[#e7c488]' : 'bg-slate-100 border-slate-200'
+          }`}
+        >
           <button
             type="button"
             onClick={onPrevWeek}
             title="Xem tuần trước"
-            className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white hover:bg-slate-200 active:scale-95 text-slate-700 font-bold border border-slate-200 transition-all flex items-center justify-center shrink-0 cursor-pointer"
+            className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl active:scale-95 font-bold border transition-all flex items-center justify-center shrink-0 cursor-pointer ${
+              isTetTheme
+                ? 'bg-[#fffdf7] hover:bg-[#ffebb8] text-[#8c1d13] border-[#e7c488]'
+                : 'bg-white hover:bg-slate-200 text-slate-700 border-slate-200'
+            }`}
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -109,10 +146,14 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
           <button
             type="button"
             onClick={onCurrentWeek}
-            className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-xs font-black transition-all border flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-xs font-black transition-all border flex items-center gap-1.5 cursor-pointer ${
               viewingWeek.weekNumber === currentWeek.weekNumber
-                ? 'bg-teal-700 text-white border-teal-800 shadow-xs'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                ? isTetTheme
+                  ? 'bg-gradient-to-b from-[#c32b19] to-[#a11d14] text-[#fff7dc] border-[#7c160e] shadow-xs'
+                  : 'bg-teal-700 text-white border-teal-800 shadow-xs'
+                : isTetTheme
+                  ? 'bg-[#fffdf7] text-[#6d3914] border-[#e7c488] hover:bg-[#fff2d2]'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
             }`}
           >
             <span>Tuần này (T{currentWeek.weekNumber})</span>
@@ -121,7 +162,9 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
                 viewingWeek.weekNumber === currentWeek.weekNumber
                   ? 'bg-white/20 text-white'
                   : currentWeekSlotsCount > 0
-                    ? 'bg-teal-100 text-teal-800'
+                    ? isTetTheme
+                      ? 'bg-[#e1f4e7] text-[#146554]'
+                      : 'bg-teal-100 text-teal-800'
                     : 'bg-slate-100 text-slate-500'
               }`}
             >
@@ -132,10 +175,14 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
           <button
             type="button"
             onClick={onJumpToNextWeek}
-            className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-xs font-black transition-all border flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-xs font-black transition-all border flex items-center gap-1.5 cursor-pointer ${
               viewingWeek.weekNumber === nextWeek.weekNumber
-                ? 'bg-indigo-700 text-white border-indigo-800 shadow-xs'
-                : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
+                ? isTetTheme
+                  ? 'bg-gradient-to-b from-[#146554] to-[#0f4d40] text-[#fff7dc] border-[#0c3f34] shadow-xs'
+                  : 'bg-indigo-700 text-white border-indigo-800 shadow-xs'
+                : isTetTheme
+                  ? 'bg-[#fffdf7] text-[#146554] border-[#b6dec9] hover:bg-[#e8f6ed]'
+                  : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
             }`}
           >
             <span>Tuần sau (T{nextWeek.weekNumber})</span>
@@ -144,7 +191,9 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
                 viewingWeek.weekNumber === nextWeek.weekNumber
                   ? 'bg-white/20 text-white'
                   : nextWeekSlotsCount > 0
-                    ? 'bg-indigo-100 text-indigo-800 font-black'
+                    ? isTetTheme
+                      ? 'bg-[#ffe8de] text-[#aa291c] font-black'
+                      : 'bg-indigo-100 text-indigo-800 font-black'
                     : 'bg-slate-100 text-slate-500'
               }`}
             >
@@ -156,7 +205,11 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
             type="button"
             onClick={onNextWeek}
             title="Xem tuần tiếp theo"
-            className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white hover:bg-slate-200 active:scale-95 text-slate-700 font-bold border border-slate-200 transition-all flex items-center justify-center shrink-0 cursor-pointer"
+            className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl active:scale-95 font-bold border transition-all flex items-center justify-center shrink-0 cursor-pointer ${
+              isTetTheme
+                ? 'bg-[#fffdf7] hover:bg-[#ffebb8] text-[#8c1d13] border-[#e7c488]'
+                : 'bg-white hover:bg-slate-200 text-slate-700 border-slate-200'
+            }`}
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -192,7 +245,9 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
               <button
                 type="button"
                 onClick={onJumpToNextWeek}
-                className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                className={`px-3.5 py-2 active:scale-95 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer ${
+                  isTetTheme ? 'bg-[#aa291c] hover:bg-[#8c1d13]' : 'bg-indigo-600 hover:bg-indigo-700'
+                }`}
               >
                 <Calendar className="w-3.5 h-3.5" />
                 <span>
@@ -249,7 +304,11 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
             type="button"
             disabled={isAutoSchedulingWeek}
             onClick={onAutoScheduleViewingWeek}
-            className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all shadow-xs border-2 border-emerald-500 border-b-4 border-b-emerald-800 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            className={`px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs font-black active:scale-95 transition-all shadow-xs border-2 border-b-4 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer ${
+              isTetTheme
+                ? 'text-[#fff7dc] bg-gradient-to-b from-[#1a7a64] to-[#146554] hover:from-[#1f8c73] hover:to-[#17705d] border-[#8fd3b3] border-b-[#0c3f34]'
+                : 'text-white bg-emerald-600 hover:bg-emerald-700 border-emerald-500 border-b-emerald-800'
+            }`}
           >
             {isAutoSchedulingWeek ? (
               <>
@@ -268,10 +327,14 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
             type="button"
             disabled={isCleaningOldSlots}
             onClick={onCleanPastClosedSlots}
-            className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 transition-all border border-slate-300 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            className={`px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs font-bold active:scale-95 transition-all border flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer ${
+              isTetTheme
+                ? 'text-[#7c4314] bg-[#fff4d8] hover:bg-[#ffe8b6] border-[#e7c488]'
+                : 'text-slate-700 bg-slate-100 hover:bg-slate-200 border-slate-300'
+            }`}
             title="Xóa các ca học của những tuần trước đó đã chốt"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+            <RotateCcw className={`w-3.5 h-3.5 ${isTetTheme ? 'text-[#97500e]' : 'text-slate-500'}`} />
             <span>Dọn ca cũ</span>
           </button>
 
@@ -280,20 +343,32 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
               type="button"
               disabled={isCleaningOldSlots}
               onClick={onCleanViewingWeekSlots}
-              className="col-span-2 sm:col-span-1 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 active:scale-95 transition-all border border-rose-200 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              className={`col-span-2 sm:col-span-1 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs font-bold active:scale-95 transition-all border flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer ${
+                isTetTheme
+                  ? 'text-[#aa291c] bg-[#ffe8de] hover:bg-[#ffd8c8] border-[#f6c4b1]'
+                  : 'text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200'
+              }`}
               title="Xóa tất cả ca thuộc tuần đang xem để sắp xếp lại"
             >
-              <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+              <Trash2 className={`w-3.5 h-3.5 ${isTetTheme ? 'text-[#c32b19]' : 'text-rose-500'}`} />
               <span>Xóa ({viewingWeekSlotsCount} ca)</span>
             </button>
           )}
         </div>
 
-        <label className="flex items-center justify-between sm:justify-start gap-2 cursor-pointer bg-slate-50 hover:bg-slate-100 px-3 py-2 rounded-xl border border-slate-200 transition-colors w-full sm:w-auto text-xs font-bold text-slate-700">
+        <label
+          className={`flex items-center justify-between sm:justify-start gap-2 cursor-pointer px-3 py-2 rounded-xl border transition-colors w-full sm:w-auto text-xs font-bold ${
+            isTetTheme
+              ? 'bg-[#fff6e2] hover:bg-[#ffefc8] border-[#e7c488] text-[#6d3914]'
+              : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+          }`}
+        >
           <span>
             Chỉ xem Tuần {viewingWeek.weekNumber} ({viewingWeekSlotsCount} ca)
             {totalSlotsCount > viewingWeekSlotsCount && (
-              <span className="text-slate-400 font-normal ml-1">/ Tổng {totalSlotsCount} ca</span>
+              <span className={`${isTetTheme ? 'text-[#9a7154]' : 'text-slate-400'} font-normal ml-1`}>
+                / Tổng {totalSlotsCount} ca
+              </span>
             )}
           </span>
           <input
@@ -303,7 +378,11 @@ export const BookingWeekNavigationCard: React.FC<BookingWeekNavigationCardProps>
               soundEffects.playClick();
               setFilterByViewingWeek(e.target.checked);
             }}
-            className="w-4 h-4 text-teal-600 rounded border-slate-300 focus:ring-teal-500"
+            className={`w-4 h-4 rounded ${
+              isTetTheme
+                ? 'accent-[#aa291c] text-[#aa291c] border-[#e7ae5e] focus:ring-[#aa291c]'
+                : 'text-teal-600 border-slate-300 focus:ring-teal-500'
+            }`}
           />
         </label>
       </div>

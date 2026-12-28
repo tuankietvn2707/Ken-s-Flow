@@ -220,8 +220,8 @@ export const ClientPaymentTab: React.FC<ClientPaymentTabProps> = ({
 
               <p className="text-xs text-slate-400 font-medium leading-relaxed px-1">
                 💡 <span className="font-bold text-slate-600">Mẹo nhanh:</span> Quét mã VietQR bên
-                cạnh bằng ứng dụng Ngân hàng di động để tự động điền đầy đủ thông tin trên mà không
-                cần nhập tay.
+                cạnh bằng ứng dụng Ngân hàng di động để tự động điền số tài khoản và nội dung chuyển
+                khoản, sau đó tự nhập số tiền cần chuyển.
               </p>
             </div>
 
@@ -271,9 +271,7 @@ export const ClientPaymentTab: React.FC<ClientPaymentTabProps> = ({
                   <img
                     src={`https://img.vietqr.io/image/${getVietQrBankId(
                       paymentSettings.bankId
-                    )}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${
-                      unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''
-                    }addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(
+                    )}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(
                       paymentSettings.accountName
                     )}&t=${qrNonce}`}
                     alt="VietQR Payment"

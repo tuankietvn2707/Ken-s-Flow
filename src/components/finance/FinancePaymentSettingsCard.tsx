@@ -60,7 +60,7 @@ export const FinancePaymentSettingsCard: React.FC<FinancePaymentSettingsCardProp
 }) => {
   const demoQrUrl = `https://img.vietqr.io/image/${getVietQrBankId(
     bankId
-  )}-${accountNo}-${qrTemplate}.png?amount=100000&addInfo=DemoHocPhi%20${qrNonce
+  )}-${accountNo}-${qrTemplate}.png?addInfo=DemoHocPhi%20${qrNonce
     .toString()
     .slice(-4)}&accountName=${encodeURIComponent(accountName)}&t=${qrNonce}`;
 

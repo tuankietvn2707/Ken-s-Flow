@@ -19,7 +19,6 @@ interface ClientPortalModalsProps {
   installActiveTab: 'ios' | 'android' | 'desktop';
   setInstallActiveTab: (val: 'ios' | 'android' | 'desktop') => void;
   paymentSettings: PaymentSettings | null;
-  unpaidTotal: number;
   qrNonce: number;
   isQrExpired: boolean;
   getVietQrBankId: (id: string) => string;
@@ -43,7 +42,6 @@ export const ClientPortalModals: React.FC<ClientPortalModalsProps> = ({
   installActiveTab,
   setInstallActiveTab,
   paymentSettings,
-  unpaidTotal,
   qrNonce,
   isQrExpired,
   getVietQrBankId,
@@ -389,9 +387,7 @@ export const ClientPortalModals: React.FC<ClientPortalModalsProps> = ({
               <img
                 src={`https://img.vietqr.io/image/${getVietQrBankId(
                   paymentSettings.bankId
-                )}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${
-                  unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''
-                }addInfo=${encodeURIComponent(
+                )}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?addInfo=${encodeURIComponent(
                   getTransferNote(qrNonce.toString().slice(-4))
                 )}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`}
                 alt="VietQR Zoomed"
@@ -413,7 +409,7 @@ export const ClientPortalModals: React.FC<ClientPortalModalsProps> = ({
               )}
             </div>
             <p className="text-xs text-slate-500 font-bold mt-4 leading-relaxed px-4">
-              Quét bằng app ngân hàng bất kỳ để hoàn thành chuyển khoản an toàn.
+              Quét bằng app ngân hàng bất kỳ rồi tự nhập số tiền cần chuyển để hoàn thành thanh toán an toàn.
             </p>
           </motion.div>
         </div>

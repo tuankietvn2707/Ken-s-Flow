@@ -308,9 +308,7 @@ export function useStudentPortalActions({
     if (!paymentSettings) return;
     const qrUrl = `https://img.vietqr.io/image/${getVietQrBankId(
       paymentSettings.bankId
-    )}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${
-      unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''
-    }addInfo=${encodeURIComponent(
+    )}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?addInfo=${encodeURIComponent(
       getTransferNote(qrNonce.toString().slice(-4))
     )}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`;
     try {
