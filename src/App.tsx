@@ -358,7 +358,7 @@ export default function App() {
                       : 'bg-emerald-500'
                   }`}
                 ></span>
-                <span>Version v1.35.4</span>
+                <span>Version v1.35.5</span>
               </div>
             </footer>
           </main>

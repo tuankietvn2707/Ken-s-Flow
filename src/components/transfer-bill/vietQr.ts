@@ -48,7 +48,6 @@ interface FetchVietQrParams {
   accountNo: string;
   accountName: string;
   qrTemplate: string;
-  amountDue: number;
   transferNote: string;
   getVietQrBankId: (id: string) => string;
 }
@@ -58,7 +57,6 @@ export const fetchCompleteVietQrDataUrl = async ({
   accountNo,
   accountName,
   qrTemplate,
-  amountDue,
   transferNote,
   getVietQrBankId,
 }: FetchVietQrParams): Promise<string | null> => {
@@ -67,7 +65,7 @@ export const fetchCompleteVietQrDataUrl = async ({
   const acqId = getVietQrBin(bankId, getVietQrBankId);
   const vietQrBank = getVietQrBankId(bankId);
   const timestamp = Date.now();
-  const directUrl = `https://img.vietqr.io/image/${vietQrBank}-${accountNo}-${qrTemplate}.png?amount=${amountDue}&addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(accountName)}&t=${timestamp}`;
+  const directUrl = `https://img.vietqr.io/image/${vietQrBank}-${accountNo}-${qrTemplate}.png?addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(accountName)}&t=${timestamp}`;
 
   if (acqId) {
     try {
@@ -78,7 +76,6 @@ export const fetchCompleteVietQrDataUrl = async ({
           accountNo: accountNo.trim(),
           accountName: (accountName || 'CHU TAI KHOAN').trim().toUpperCase(),
           acqId,
-          amount: amountDue > 0 ? amountDue : 0,
           addInfo: transferNote,
           format: 'text',
           template: qrTemplate || 'compact2',

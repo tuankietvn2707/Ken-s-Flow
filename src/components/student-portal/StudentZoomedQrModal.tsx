@@ -9,7 +9,6 @@ interface StudentZoomedQrModalProps {
   isOpen: boolean;
   onClose: () => void;
   paymentSettings: PaymentSettings | null;
-  unpaidTotal: number;
   qrNonce: number;
   isQrExpired: boolean;
   getTransferNote: (suffix?: string) => string;
@@ -20,7 +19,6 @@ export const StudentZoomedQrModal: React.FC<StudentZoomedQrModalProps> = ({
   isOpen,
   onClose,
   paymentSettings,
-  unpaidTotal,
   qrNonce,
   isQrExpired,
   getTransferNote,
@@ -57,9 +55,7 @@ export const StudentZoomedQrModal: React.FC<StudentZoomedQrModalProps> = ({
             </h3>
 
             <img
-              src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${
-                unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''
-              }addInfo=${encodeURIComponent(getTransferNote(qrNonce.toString().slice(-4)))}&accountName=${encodeURIComponent(
+              src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?addInfo=${encodeURIComponent(getTransferNote(qrNonce.toString().slice(-4)))}&accountName=${encodeURIComponent(
                 paymentSettings.accountName
               )}&t=${qrNonce}`}
               alt="VietQR Payment Code Large"
@@ -80,7 +76,7 @@ export const StudentZoomedQrModal: React.FC<StudentZoomedQrModalProps> = ({
             )}
 
             <p className="text-xs text-slate-500 text-center font-medium mt-4 px-2 leading-relaxed">
-              Quét mã bằng ứng dụng ngân hàng của bạn, hoặc tải xuống điện thoại để thanh toán nhanh chóng.
+              Quét mã bằng ứng dụng ngân hàng của bạn rồi tự nhập số tiền cần chuyển, hoặc tải xuống điện thoại để thanh toán nhanh chóng.
             </p>
 
             <div className="mt-5 flex gap-3 w-full">

@@ -112,7 +112,6 @@ export default function TransferBillModal({
       accountNo,
       accountName,
       qrTemplate,
-      amountDue,
       transferNote,
       getVietQrBankId,
     })
@@ -136,7 +135,6 @@ export default function TransferBillModal({
     bankId,
     accountNo,
     qrTemplate,
-    amountDue,
     transferNote,
     accountName,
     getVietQrBankId,

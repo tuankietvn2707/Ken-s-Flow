@@ -278,7 +278,7 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({
               <p className={`text-xs font-medium leading-relaxed px-1 ${
                 isNationalDayTheme ? 'text-amber-200/90' : 'text-slate-500'
               }`}>
-                💡 <span className={`font-bold ${isNationalDayTheme ? 'text-white' : 'text-slate-700'}`}>Mẹo nhanh:</span> Quét mã VietQR bên cạnh bằng ứng dụng Ngân hàng di động để tự động điền đầy đủ thông tin trên mà không cần nhập tay.
+                💡 <span className={`font-bold ${isNationalDayTheme ? 'text-white' : 'text-slate-700'}`}>Mẹo nhanh:</span> Quét mã VietQR bên cạnh bằng ứng dụng Ngân hàng di động để tự động điền số tài khoản và nội dung chuyển khoản, sau đó phụ huynh tự nhập số tiền cần chuyển.
               </p>
             </div>
 
@@ -329,7 +329,7 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({
                   }}
                 >
                   <img
-                    src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?${unpaidTotal > 0 ? `amount=${unpaidTotal}&` : ''}addInfo=${encodeURIComponent(getTransferNote(qrNonce.toString().slice(-4)))}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`}
+                    src={`https://img.vietqr.io/image/${getVietQrBankId(paymentSettings.bankId)}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?addInfo=${encodeURIComponent(getTransferNote(qrNonce.toString().slice(-4)))}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`}
                     alt="VietQR Dynamic Payment Code"
                     className={`w-48 h-48 sm:w-52 sm:h-52 object-contain transition-all group-hover:scale-105 duration-200 ${
                       isExpired ? 'filter blur-md opacity-20' : isRefreshing ? 'opacity-30 blur-xs' : 'opacity-100'
