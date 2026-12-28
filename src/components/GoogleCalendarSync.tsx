@@ -1039,7 +1039,7 @@ export default function GoogleCalendarSync({
   if (!accessToken && events.length === 0) {
     return (
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mt-8 flex flex-col gap-4">
-        <div className="bg-gradient-to-br from-indigo-50/40 via-purple-50/20 to-indigo-50/5 rounded-[32px] p-6 lg:p-8 border-2 border-indigo-100 border-b-[8px] border-b-indigo-200 shadow-[0_4px_12px_rgba(99,102,241,0.04)] flex flex-col md:flex-row items-center justify-between gap-6 hover:shadow-[0_16px_32px_rgba(99,102,241,0.08)] hover:border-indigo-300 hover:border-b-indigo-400 transition-all duration-300">
+        <div className="dashboard-calendar bg-gradient-to-br from-indigo-50/40 via-purple-50/20 to-indigo-50/5 rounded-[32px] p-6 lg:p-8 border-2 border-indigo-100 border-b-[8px] border-b-indigo-200 shadow-[0_4px_12px_rgba(99,102,241,0.04)] flex flex-col md:flex-row items-center justify-between gap-6 hover:shadow-[0_16px_32px_rgba(99,102,241,0.08)] hover:border-indigo-300 hover:border-b-indigo-400 transition-all duration-300">
           <div className="flex items-center gap-4">
             <div className="bg-white border-2 border-slate-100 p-3.5 rounded-2xl shadow-xs">
               <CalendarIcon className="w-6 h-6 text-indigo-500" />
@@ -1078,7 +1078,7 @@ export default function GoogleCalendarSync({
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`mt-5 sm:mt-8 bg-white border-2 border-b-[6px] sm:border-b-[8px] shadow-[0_8px_24px_rgba(15,23,42,0.04)] rounded-[24px] sm:rounded-[32px] overflow-hidden transition-all duration-300 ${
+      className={`dashboard-calendar mt-5 sm:mt-8 bg-white border-2 border-b-[6px] sm:border-b-[8px] shadow-[0_8px_24px_rgba(15,23,42,0.04)] rounded-[24px] sm:rounded-[32px] overflow-hidden transition-all duration-300 ${
         isChristmasTheme
           ? 'border-sky-200 border-b-sky-400 hover:border-sky-300'
           : isNationalDayTheme

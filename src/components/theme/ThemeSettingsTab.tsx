@@ -1,4 +1,5 @@
 import React from 'react';
+import TetBanner from '../dashboard/TetBanner';
 import {
   Download,
   FileSpreadsheet,
@@ -747,79 +748,91 @@ export const ThemeSettingsTab: React.FC<ThemeSettingsTabProps> = ({
           <span>Xem Trước Giao Diện Thực Tế</span>
         </span>
 
-        <div
-          className={`p-5 rounded-3xl border-2 transition-all relative overflow-hidden ${
-            isChristmas
-              ? 'bg-gradient-to-r from-emerald-800 via-teal-800 to-rose-900 border-emerald-300 shadow-lg text-white'
-              : isNationalDay
-              ? 'bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 border-amber-300 shadow-lg text-white'
-              : 'bg-white border-slate-200 shadow-xs text-slate-900'
-          }`}
-        >
-          <div className="flex items-center justify-between relative z-10">
-            <div className="flex items-center gap-3">
-              {isChristmas ? (
-                <div className="p-2.5 bg-emerald-500 text-white rounded-2xl shadow-md border border-emerald-300 shrink-0">
-                  <Snowflake className="w-6 h-6 animate-spin" style={{ animationDuration: '6s' }} />
-                </div>
-              ) : isNationalDay ? (
-                <div className="p-2.5 bg-amber-400 text-red-950 rounded-2xl shadow-md border border-amber-200 shrink-0">
-                  <SharpStar className="w-6 h-6 fill-red-950 text-red-950" />
-                </div>
-              ) : (
-                <div className="p-2.5 bg-sky-100 text-sky-600 rounded-2xl border border-sky-200 shrink-0">
-                  <Sparkles className="w-6 h-6" />
-                </div>
-              )}
-              <div>
-                <p
-                  className={`font-black text-sm ${
-                    isChristmas ? 'text-emerald-100' : isNationalDay ? 'text-amber-200' : 'text-slate-900'
-                  }`}
-                >
-                  {isChristmas
-                    ? '🎄 Giáng Sinh & Chào Đón 2026 - TutorFlow'
-                    : isNationalDay
-                    ? '🇻🇳 Chào Mừng Quốc Khánh 2/9 - TutorFlow'
-                    : '📘 TutorFlow - Cổng Quản Lý Gia Sư & Lớp Học'}
-                </p>
-                <p
-                  className={`text-xs mt-0.5 ${
-                    isChristmas ? 'text-emerald-200/90' : isNationalDay ? 'text-amber-100/90' : 'text-slate-500'
-                  }`}
-                >
-                  {isChristmas
-                    ? 'Mùa Lễ Hội 2026: ' +
-                      ((themeSettings.christmasSubStyle || 'forest-pine') === 'forest-pine'
-                        ? '🌲 Rừng Thông Xanh'
-                        : themeSettings.christmasSubStyle === 'festive-red'
-                        ? '🎁 Đỏ Rượu & Chuông Vàng'
-                        : '❄️ Băng Tuyết Bạc')
-                    : isNationalDay
-                    ? 'Kiểu hiển thị: ' +
-                      (themeSettings.subStyle === 'classic-red'
-                        ? '🔴 Cờ Đỏ Sao Vàng Classic'
-                        : themeSettings.subStyle === 'crimson-gold'
-                        ? '🌟 Đỏ Crimson 3D'
-                        : '⚪ Theme Trắng Cờ Hoa')
-                    : 'Giao diện gốc tiêu chuẩn TutorFlow'}
-                </p>
-              </div>
-            </div>
-
-            <span
-              className={`px-3 py-1 rounded-xl font-extrabold text-xs border ${
-                isChristmas
-                  ? 'bg-emerald-300 text-emerald-950 border-emerald-200'
-                  : isNationalDay
-                  ? 'bg-amber-300 text-red-950 border-amber-200'
-                  : 'bg-slate-100 text-slate-700 border-slate-200'
-              }`}
-            >
-              {isChristmas ? 'Christmas Active' : isNationalDay ? 'National Day' : 'Standard'}
-            </span>
+        {themeSettings.activeThemeId === 'tet' ? (
+          <div className="tet-dashboard">
+            {themeSettings.showTetBanner !== false ? (
+              <TetBanner motionEnabled={false} />
+            ) : (
+              <p className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 font-bold text-red-800">
+                Khai Xuân Đón Lộc · Đã ẩn banner
+              </p>
+            )}
           </div>
-        </div>
+        ) : (
+          <div
+            className={`p-5 rounded-3xl border-2 transition-all relative overflow-hidden ${
+              isChristmas
+                ? 'bg-gradient-to-r from-emerald-800 via-teal-800 to-rose-900 border-emerald-300 shadow-lg text-white'
+                : isNationalDay
+                ? 'bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 border-amber-300 shadow-lg text-white'
+                : 'bg-white border-slate-200 shadow-xs text-slate-900'
+            }`}
+          >
+            <div className="flex items-center justify-between relative z-10">
+              <div className="flex items-center gap-3">
+                {isChristmas ? (
+                  <div className="p-2.5 bg-emerald-500 text-white rounded-2xl shadow-md border border-emerald-300 shrink-0">
+                    <Snowflake className="w-6 h-6 animate-spin" style={{ animationDuration: '6s' }} />
+                  </div>
+                ) : isNationalDay ? (
+                  <div className="p-2.5 bg-amber-400 text-red-950 rounded-2xl shadow-md border border-amber-200 shrink-0">
+                    <SharpStar className="w-6 h-6 fill-red-950 text-red-950" />
+                  </div>
+                ) : (
+                  <div className="p-2.5 bg-sky-100 text-sky-600 rounded-2xl border border-sky-200 shrink-0">
+                    <Sparkles className="w-6 h-6" />
+                  </div>
+                )}
+                <div>
+                  <p
+                    className={`font-black text-sm ${
+                      isChristmas ? 'text-emerald-100' : isNationalDay ? 'text-amber-200' : 'text-slate-900'
+                    }`}
+                  >
+                    {isChristmas
+                      ? '🎄 Giáng Sinh & Chào Đón 2026 - TutorFlow'
+                      : isNationalDay
+                      ? '🇻🇳 Chào Mừng Quốc Khánh 2/9 - TutorFlow'
+                      : '📘 TutorFlow - Cổng Quản Lý Gia Sư & Lớp Học'}
+                  </p>
+                  <p
+                    className={`text-xs mt-0.5 ${
+                      isChristmas ? 'text-emerald-200/90' : isNationalDay ? 'text-amber-100/90' : 'text-slate-500'
+                    }`}
+                  >
+                    {isChristmas
+                      ? 'Mùa Lễ Hội 2026: ' +
+                        ((themeSettings.christmasSubStyle || 'forest-pine') === 'forest-pine'
+                          ? '🌲 Rừng Thông Xanh'
+                          : themeSettings.christmasSubStyle === 'festive-red'
+                          ? '🎁 Đỏ Rượu & Chuông Vàng'
+                          : '❄️ Băng Tuyết Bạc')
+                      : isNationalDay
+                      ? 'Kiểu hiển thị: ' +
+                        (themeSettings.subStyle === 'classic-red'
+                          ? '🔴 Cờ Đỏ Sao Vàng Classic'
+                          : themeSettings.subStyle === 'crimson-gold'
+                          ? '🌟 Đỏ Crimson 3D'
+                          : '⚪ Theme Trắng Cờ Hoa')
+                      : 'Giao diện gốc tiêu chuẩn TutorFlow'}
+                  </p>
+                </div>
+              </div>
+
+              <span
+                className={`px-3 py-1 rounded-xl font-extrabold text-xs border ${
+                  isChristmas
+                    ? 'bg-emerald-300 text-emerald-950 border-emerald-200'
+                    : isNationalDay
+                    ? 'bg-amber-300 text-red-950 border-amber-200'
+                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                }`}
+              >
+                {isChristmas ? 'Christmas Active' : isNationalDay ? 'National Day' : 'Standard'}
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Account Data Backup & Excel Export Card */}

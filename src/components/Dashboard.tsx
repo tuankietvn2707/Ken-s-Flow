@@ -4,6 +4,8 @@ import { motion } from 'motion/react';
 import { Sparkles, CalendarCheck, ArrowRight, Snowflake, Trees } from 'lucide-react';
 
 // Import our newly modularized sub-components
+import TetBanner from './dashboard/TetBanner';
+import './dashboard/tet.css';
 import MonthPicker from './dashboard/MonthPicker';
 import BentoCards from './dashboard/BentoCards';
 import RevenueTrendChart from './dashboard/RevenueTrendChart';
@@ -67,6 +69,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   const isNationalDayActive = themeSettings 
     ? (themeSettings.activeThemeId === 'national-day' && themeSettings.isNationalDayEnabled) 
     : false;
+  const isTetActive = themeSettings?.activeThemeId === 'tet';
   const isChristmasActive = themeSettings 
     ? (themeSettings.activeThemeId === 'christmas') 
     : false;
@@ -297,7 +300,10 @@ const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <Profiler id="DashboardView" onRender={onProfilerRender}>
-      <div className="space-y-8 pb-10 relative z-0 px-1 sm:px-2 pt-1">
+      <div className={`space-y-8 pb-10 relative z-0 px-1 sm:px-2 pt-1 ${isTetActive ? 'tet-dashboard' : ''}`}>
+        {isTetActive && themeSettings.showTetBanner !== false && (
+          <TetBanner motionEnabled={themeSettings.enableTetMotion !== false} />
+        )}
         {/* Background Ambient Glows depending on theme (Zero-CPU radial gradient) */}
         {isChristmasActive && (
           <div
@@ -330,7 +336,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           />
         )}
         
-        <div className="flex flex-col md:flex-row justify-between md:items-end items-start gap-4 mb-2">
+        <div className="dashboard-heading flex flex-col md:flex-row justify-between md:items-end items-start gap-4 mb-2">
           <div className="flex flex-col gap-1 items-start">
             
             {/* Theme Ribbon / Badge */}
@@ -373,10 +379,11 @@ const Dashboard: React.FC<DashboardProps> = ({
                   ? 'text-sky-950 font-black drop-shadow-xs flex items-center gap-2'
                   : isNationalDayActive
                     ? 'text-[#ffff00] font-black drop-shadow-md'
-                    : 'animate-rainbow-text text-3d-premium'
+                    : isTetActive ? 'tet-greeting' : 'animate-rainbow-text text-3d-premium'
               }`}
             >
               <span>{getGreeting()}</span>
+              {isTetActive && <img src="/don-loc/xuan/mai-vang.svg" alt="" />}
               {isChristmasActive && <Snowflake className="w-7 h-7 text-sky-600 inline-block" />}
             </motion.h1>
 
@@ -416,6 +423,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         }>
           <BentoCards 
             students={students}
+            isTetTheme={isTetActive}
             classesThisWeek={classesThisWeek}
             choThanhToan={choThanhToan}
             soTienThanhToan={soTienThanhToan}
@@ -438,7 +446,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2, duration: 0.5 }}
-          className={`mt-6 rounded-3xl p-5 sm:p-6 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative overflow-hidden group ${
+          className={`dashboard-booking mt-6 rounded-3xl p-5 sm:p-6 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative overflow-hidden group ${
             isChristmasActive
               ? 'bg-gradient-to-r from-sky-700 via-cyan-700 to-blue-800 border-2 border-sky-300/40'
               : 'bg-gradient-to-r from-teal-600 via-emerald-600 to-indigo-700'
@@ -472,11 +480,12 @@ const Dashboard: React.FC<DashboardProps> = ({
           initial={{ opacity: 0, y: 20 }} 
           animate={{ opacity: 1, y: 0 }} 
           transition={{ delay: 0.3, duration: 0.8, ease: [0.32, 0.72, 0, 1] }}
-          className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-10 sm:mt-12 pt-6 border-t border-slate-200/50"
+          className="dashboard-charts grid grid-cols-1 lg:grid-cols-2 gap-8 mt-10 sm:mt-12 pt-6 border-t border-slate-200/50"
         >
           {/* Revenue Trend Chart sub-component */}
           <RevenueTrendChart 
-            data={dynamicRevenueTrendData} 
+            data={dynamicRevenueTrendData}
+            isTetTheme={isTetActive}
             isNationalDayTheme={isNationalDayActive}
             isChristmasTheme={isChristmasActive}
             christmasSubStyle={currentChristmasSubStyle}

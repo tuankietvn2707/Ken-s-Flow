@@ -212,7 +212,9 @@ export default function App() {
               ? 'bg-transparent'
               : themeSettings.activeThemeId === 'christmas'
                 ? 'bg-gradient-to-b from-emerald-50/40 via-teal-50/20 to-slate-50'
-                : 'bg-slate-50'
+                : themeSettings.activeThemeId === 'tet' && activeTab === 'dashboard'
+                  ? 'bg-[#fff8e9]'
+                  : 'bg-slate-50'
           }`}
         >
           <Toaster position="top-center" richColors theme="light" />
@@ -326,7 +328,7 @@ export default function App() {
               <p>© 2026 TutorFlow. All rights reserved.</p>
               <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span>Version v1.35.1</span>
+                <span>Version v1.35.2</span>
               </div>
             </footer>
           </main>

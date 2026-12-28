@@ -23,6 +23,7 @@ interface RevenueTrendChartProps {
     potential: number;
     remaining: number;
   }>;
+  isTetTheme?: boolean;
   isNationalDayTheme?: boolean;
   isChristmasTheme?: boolean;
   christmasSubStyle?: ChristmasSubStyle;
@@ -114,7 +115,7 @@ const CustomAreaTooltip = ({ active, payload, label, isNationalDayTheme = false,
   return null;
 };
 
-function RevenueTrendChart({ data, isNationalDayTheme = false, isChristmasTheme = false }: RevenueTrendChartProps) {
+function RevenueTrendChart({ data, isTetTheme, isNationalDayTheme = false, isChristmasTheme = false }: RevenueTrendChartProps) {
   const [timeRange, setTimeRange] = useState<'4m' | 'all'>('4m');
   const normalizedData = (data || []).map((item: any, idx: number) => {
     const name = item.name || item.month || `T${idx + 1}`;
@@ -230,7 +231,7 @@ function RevenueTrendChart({ data, isNationalDayTheme = false, isChristmasTheme 
 
         <div className="flex-1 w-full min-h-0">
           <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-            <BarChart data={displayedData} margin={{ top: 10, right: 10, left: -20, bottom: 25 }}>
+            <BarChart data={displayedData} margin={{ top: 10, right: 10, left: isTetTheme ? 0 : -20, bottom: 25 }}>
               <defs>
                 <linearGradient id="colorPotential" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={isChristmasTheme ? "#38bdf8" : isNationalDayTheme ? "#f59e0b" : "#7dd3fc"} stopOpacity={0.95}/>
