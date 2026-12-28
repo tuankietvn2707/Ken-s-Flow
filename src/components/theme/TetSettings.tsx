@@ -39,15 +39,14 @@ export function TetSettings({ settings, onToggle, onChange }: Props) {
             />
             Hiện banner chúc mừng năm mới
           </label>
-          <label className="flex items-center gap-2 py-1 cursor-pointer has-disabled:opacity-60">
+          <label className="flex items-center gap-2 py-1 cursor-pointer">
             <input
               type="checkbox"
               className="accent-red-700"
-              disabled={!banner}
-              checked={banner && settings.enableTetMotion !== false}
+              checked={settings.enableTetMotion !== false}
               onChange={() => onChange('enableTetMotion')}
             />
-            Chuyển động nhẹ trên banner
+            Hiệu ứng hoa rơi & chuyển động Tết
           </label>
         </div>
       )}

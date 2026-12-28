@@ -257,7 +257,7 @@ export const LandingRoiFaqFooter: React.FC<LandingRoiFaqFooterProps> = ({
           <div className="flex items-center gap-3 tabular-nums">
             <span>© 2026 TutorFlow</span>
             <span aria-hidden="true">·</span>
-            <span className="font-extrabold text-indigo-600">Version v1.35.2</span>
+            <span className="font-extrabold text-indigo-600">Version v1.35.3</span>
           </div>
         </div>
       </footer>

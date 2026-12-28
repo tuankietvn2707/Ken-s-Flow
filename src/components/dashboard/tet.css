@@ -189,22 +189,6 @@
   padding-inline: 4px;
   gap: 12px;
 }
-.tet-dashboard .dashboard-heading > div > button {
-  color: #8c3020;
-  background: #fffdf6;
-  border-color: #efc890;
-}
-.tet-dashboard .dashboard-heading > div > button svg,
-.tet-dashboard .dashboard-heading > div > button span {
-  color: inherit;
-}
-.tet-dashboard .dashboard-heading > div > button:hover {
-  background: #ffebc3;
-}
-.tet-dashboard .dashboard-heading > div > button > div:first-child {
-  background: #ffe9ba;
-  border-color: #ffc975;
-}
 .tet-dashboard .dashboard-heading p {
   color: #785b46;
   font-size: 16px;
@@ -228,9 +212,16 @@
 .tet-dashboard .dashboard-charts > div,
 .tet-dashboard .dashboard-calendar {
   border: 1px solid #eacfa7;
-  border-bottom-width: 3px;
+  border-bottom-width: 4px;
+  border-bottom-color: #d6a965;
   border-radius: 22px;
-  box-shadow: 0 4px 10px #9e5b1e09;
+  box-shadow: 0 6px 18px rgba(153, 41, 19, 0.06);
+}
+.tet-dashboard .tet-chart-card:hover,
+.tet-dashboard .tet-calendar-frame:hover {
+  border-color: #dca353;
+  border-bottom-color: #aa291c;
+  box-shadow: 0 14px 30px rgba(153, 41, 19, 0.12);
 }
 .tet-card {
   --ink: var(--jade);
@@ -260,10 +251,17 @@
   --badge: #f9d480;
   --art: url('/don-loc/xuan/vang.svg');
 }
+.tet-card.metric-goal {
+  --ink: var(--jade);
+  --wash: #e5f5eb;
+  --badge: #b6dec9;
+  --art: url('/don-loc/xuan/loc-xuan.svg');
+}
 .tet-card.metric-homework {
   --ink: #993622;
   --wash: #ffefe2;
   --badge: #ffceaa;
+  --art: url('/don-loc/xuan/quat.svg');
 }
 .tet-card .metric-glow,
 .tet-card .metric-arrow {
@@ -279,9 +277,21 @@
   background: var(--art, none) center/contain no-repeat;
   pointer-events: none;
   transform: rotate(6deg);
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+.tet-card.metric-homework::after {
+  width: 11%;
+  height: 70%;
+  right: 2%;
+  top: 15%;
+  opacity: 0.16;
 }
 .tet-card:hover {
   border-color: var(--ink);
+  box-shadow: 0 12px 26px rgba(153, 41, 19, 0.1);
+}
+.tet-dashboard[data-tet-motion='true'] .tet-card:hover::after {
+  transform: rotate(2deg) scale(1.06);
 }
 .tet-card .metric-icon {
   background: var(--ink);
@@ -310,9 +320,21 @@
   animation: none;
 }
 .tet-dashboard .dashboard-booking {
-  background: linear-gradient(110deg, #105a49, #187766);
-  box-shadow: 0 4px #ceac69;
+  background:
+    radial-gradient(ellipse at top right, rgba(247, 199, 117, 0.25), transparent 55%),
+    linear-gradient(110deg, #0f5243, #146554 48%, #1a7c69);
+  box-shadow:
+    0 4px #d5ab63,
+    0 14px 28px rgba(16, 90, 73, 0.16);
   margin-top: 0;
+}
+.tet-dashboard .tet-booking-banner::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(247, 199, 117, 0.42);
+  border-radius: 18px;
+  pointer-events: none;
 }
 .tet-dashboard .dashboard-charts {
   margin-top: 0;
@@ -321,28 +343,144 @@
   gap: 20px;
 }
 .tet-dashboard .dashboard-charts > div {
-  background: linear-gradient(180deg, #fffbf1, #fff 55%);
+  background: linear-gradient(180deg, #fffbf1, #fffef9 55%, #fff9eb);
+}
+.tet-chart-top-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #aa291c, #e7ae5e 32%, #f7c775 50%, #146554 72%, #aa291c);
+  pointer-events: none;
+  z-index: 20;
 }
 .tet-card.metric-goal .justify-between {
   flex-wrap: wrap;
   gap: 12px;
 }
-.tet-dashboard .dashboard-charts :is(h2, h3, h4) {
-  color: #74382a;
-}
 .tet-dashboard .dashboard-charts .bg-noise {
   display: none;
 }
-.tet-dashboard .dashboard-charts button.bg-white {
-  background: #146554;
-  color: white;
+/* Atmosphere, corner blossoms & drifting spring petals */
+.tet-atmosphere-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 65% 38% at 50% 0%, rgba(234, 83, 48, 0.11), transparent 70%),
+    radial-gradient(circle at 6% 14%, rgba(247, 199, 117, 0.24), transparent 34%),
+    radial-gradient(circle at 94% 12%, rgba(234, 83, 48, 0.12), transparent 36%),
+    radial-gradient(circle at 88% 72%, rgba(20, 101, 84, 0.08), transparent 38%);
 }
-.tet-dashboard .dashboard-heading button.bg-indigo-600 {
-  background: var(--ruby);
-  border-color: #831910;
+.tet-atmosphere-pattern {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 180px;
+  opacity: 0.32;
+  background: radial-gradient(
+      circle at 50% 100%,
+      transparent 28%,
+      rgba(218, 152, 54, 0.22) 29% 31%,
+      transparent 32% 48%,
+      rgba(218, 152, 54, 0.18) 49% 51%,
+      transparent 52%
+    )
+    0 0 / 48px 24px;
+  mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
 }
-.tet-dashboard .dashboard-heading button.bg-indigo-600:hover {
-  background: #8b230f;
+.tet-corner-blossom {
+  position: fixed;
+  top: 4.2rem;
+  width: clamp(92px, 12vw, 170px);
+  opacity: 0.22;
+  filter: drop-shadow(0 6px 12px rgba(153, 41, 19, 0.08));
+}
+.tet-corner-blossom-left {
+  left: -18px;
+  transform: scaleY(-1) rotate(12deg);
+}
+.tet-corner-blossom-right {
+  right: -18px;
+  transform: rotate(172deg);
+}
+.tet-petals-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tet-petal {
+  position: absolute;
+  top: -24px;
+  border-radius: 70% 30% 65% 35% / 60% 40% 60% 40%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.tet-petal-mai {
+  background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b 80%);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.35);
+}
+.tet-petal-dao {
+  background: radial-gradient(circle at 35% 35%, #ffe4e6, #fb7185 82%);
+  box-shadow: 0 0 8px rgba(251, 113, 133, 0.3);
+}
+.tet-petal-gold {
+  border-radius: 999px;
+  background: radial-gradient(circle, #fff7cc, #eab308 75%);
+  box-shadow: 0 0 10px rgba(234, 179, 8, 0.5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tet-atmosphere[data-motion='true'] .tet-petal {
+    animation-name: tet-petal-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+  .tet-atmosphere[data-motion='true'] .tet-corner-blossom-left {
+    animation: tet-blossom-breeze-left 7s ease-in-out infinite;
+  }
+  .tet-atmosphere[data-motion='true'] .tet-corner-blossom-right {
+    animation: tet-blossom-breeze-right 7.6s ease-in-out infinite;
+  }
+}
+@keyframes tet-petal-fall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(var(--tet-drift, 18px), 48vh, 0) rotate(170deg);
+    opacity: 0.65;
+  }
+  88% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(calc(var(--tet-drift, 18px) * -0.5), 104vh, 0) rotate(340deg);
+    opacity: 0;
+  }
+}
+@keyframes tet-blossom-breeze-left {
+  0%,
+  100% {
+    transform: scaleY(-1) rotate(12deg);
+  }
+  50% {
+    transform: scaleY(-1) rotate(16deg) translateY(3px);
+  }
+}
+@keyframes tet-blossom-breeze-right {
+  0%,
+  100% {
+    transform: rotate(172deg);
+  }
+  50% {
+    transform: rotate(168deg) translateY(3px);
+  }
 }
 @container dashboard (max-width:1070px) {
   .tet-card::after {
@@ -498,6 +636,6 @@
 .tet-dashboard .dashboard-calendar {
   background: #fffdf5;
 }
-.tet-dashboard .dashboard-calendar h3 {
-  color: var(--jade);
+.tet-dashboard .tet-bento-frame {
+  backdrop-filter: blur(2px);
 }

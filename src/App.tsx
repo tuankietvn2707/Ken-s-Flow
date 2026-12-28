@@ -324,11 +324,29 @@ export default function App() {
               deleteSalarySlip={deleteSalarySlip}
             />
 
-            <footer className="mt-16 pt-6 border-t border-slate-100/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
+            <footer
+              className={`mt-16 pt-6 border-t flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold ${
+                themeSettings.activeThemeId === 'tet' && activeTab === 'dashboard'
+                  ? 'border-[#ebd09c] text-[#8a654a]'
+                  : 'border-slate-100/60 text-slate-400'
+              }`}
+            >
               <p>© 2026 TutorFlow. All rights reserved.</p>
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full select-none text-slate-500 hover:bg-slate-100 hover:text-slate-600 transition-all">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span>Version v1.35.2</span>
+              <div
+                className={`flex items-center gap-1.5 px-3 py-1 border rounded-full select-none transition-all ${
+                  themeSettings.activeThemeId === 'tet' && activeTab === 'dashboard'
+                    ? 'bg-[#fff5dc] border-[#e7c488] text-[#8c1d13] hover:bg-[#ffecc2]'
+                    : 'bg-slate-50 border-slate-100 text-slate-500 hover:bg-slate-100 hover:text-slate-600'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    themeSettings.activeThemeId === 'tet' && activeTab === 'dashboard'
+                      ? 'bg-[#aa291c]'
+                      : 'bg-emerald-500'
+                  }`}
+                ></span>
+                <span>Version v1.35.3</span>
               </div>
             </footer>
           </main>

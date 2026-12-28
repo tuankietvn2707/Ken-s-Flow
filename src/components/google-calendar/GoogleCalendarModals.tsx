@@ -48,6 +48,7 @@ interface GoogleCalendarModalsProps {
   onAddEvent: (e: React.FormEvent) => void;
   showCapacitorCalendarInfo: boolean;
   setShowCapacitorCalendarInfo: React.Dispatch<React.SetStateAction<boolean>>;
+  isTetTheme?: boolean;
 }
 
 export const GoogleCalendarModals: React.FC<GoogleCalendarModalsProps> = ({
@@ -76,6 +77,7 @@ export const GoogleCalendarModals: React.FC<GoogleCalendarModalsProps> = ({
   onAddEvent,
   showCapacitorCalendarInfo,
   setShowCapacitorCalendarInfo,
+  isTetTheme = false,
 }) => {
   const isGroupSelected = selectedStudentId.startsWith('group:');
   const selectedGroupObj = isGroupSelected
@@ -93,23 +95,27 @@ export const GoogleCalendarModals: React.FC<GoogleCalendarModalsProps> = ({
           <form onSubmit={onQuickRecord} className="space-y-4 pt-4">
             <div
               className={`p-4 rounded-xl border mb-6 ${
-                recordingEvent.group ? 'bg-amber-50/70 border-amber-200' : 'bg-sky-50/50 border-sky-100'
+                isTetTheme
+                  ? 'bg-[#fff6df] border-[#e7c488]'
+                  : recordingEvent.group
+                    ? 'bg-amber-50/70 border-amber-200'
+                    : 'bg-sky-50/50 border-sky-100'
               }`}
             >
               <p className="text-sm font-semibold mb-1">
                 {recordingEvent.group ? (
-                  <span className="flex items-center gap-1.5 text-amber-900">
-                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                    Lớp học nhóm: <strong className="text-amber-800">{recordingEvent.group.name}</strong> (
+                  <span className={`flex items-center gap-1.5 ${isTetTheme ? 'text-[#8c1d13]' : 'text-amber-900'}`}>
+                    <span className={`w-2 h-2 rounded-full animate-pulse ${isTetTheme ? 'bg-[#c32b19]' : 'bg-amber-500'}`}></span>
+                    Lớp học nhóm: <strong className={isTetTheme ? 'text-[#9b2116]' : 'text-amber-800'}>{recordingEvent.group.name}</strong> (
                     {recordingEvent.group.studentIds.length} học viên)
                   </span>
                 ) : (
-                  <span className="text-sky-900">
-                    Học viên: <strong className="text-sky-700">{recordingEvent.student?.name}</strong>
+                  <span className={isTetTheme ? 'text-[#74382a]' : 'text-sky-900'}>
+                    Học viên: <strong className={isTetTheme ? 'text-[#aa291c]' : 'text-sky-700'}>{recordingEvent.student?.name}</strong>
                   </span>
                 )}
               </p>
-              <p className={`text-sm font-medium ${recordingEvent.group ? 'text-amber-800' : 'text-sky-800'}`}>
+              <p className={`text-sm font-medium ${isTetTheme ? 'text-[#8e4511]' : recordingEvent.group ? 'text-amber-800' : 'text-sky-800'}`}>
                 Lịch học: {recordingEvent.dateObj.toLocaleDateString('vi-VN')}{' '}
                 {recordingEvent.event.start.dateTime
                   ? `lúc ${recordingEvent.dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`

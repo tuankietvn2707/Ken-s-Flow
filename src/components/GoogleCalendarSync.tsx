@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion } from 'motion/react';
-import { Calendar as CalendarIcon, ChevronDown, ChevronUp, Sparkles, Wand2 } from 'lucide-react';
+import { Calendar as CalendarIcon, ChevronDown, ChevronUp, Sparkles, Wand2, Flower2 } from 'lucide-react';
 import { getCachedAccessToken, auth, googleCalendarProvider, setCachedAccessToken, setSigningIn, db } from '../firebase';
 import { signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider } from 'firebase/auth';
 import { doc, updateDoc, getDoc, setDoc, getDocFromCache } from 'firebase/firestore';
@@ -25,6 +25,7 @@ interface Props {
   tutorName?: string;
   addClass?: (cls: ClassSession) => Promise<void>;
   updateStudent?: (student: Student, quiet?: boolean) => Promise<void>;
+  isTetTheme?: boolean;
   isNationalDayTheme?: boolean;
   isChristmasTheme?: boolean;
 }
@@ -156,6 +157,7 @@ export default function GoogleCalendarSync({
   tutorName = '',
   addClass,
   updateStudent,
+  isTetTheme = false,
   isNationalDayTheme = false,
   isChristmasTheme = false,
 }: Props) {
@@ -1031,22 +1033,67 @@ export default function GoogleCalendarSync({
   if (firestoreLoading) {
     return (
       <div className="flex justify-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+        <div
+          className={`animate-spin rounded-full h-8 w-8 border-b-2 ${
+            isTetTheme ? 'border-[#aa291c]' : 'border-indigo-600'
+          }`}
+        ></div>
       </div>
     );
   }
 
   if (!accessToken && events.length === 0) {
     return (
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mt-8 flex flex-col gap-4">
-        <div className="dashboard-calendar bg-gradient-to-br from-indigo-50/40 via-purple-50/20 to-indigo-50/5 rounded-[32px] p-6 lg:p-8 border-2 border-indigo-100 border-b-[8px] border-b-indigo-200 shadow-[0_4px_12px_rgba(99,102,241,0.04)] flex flex-col md:flex-row items-center justify-between gap-6 hover:shadow-[0_16px_32px_rgba(99,102,241,0.08)] hover:border-indigo-300 hover:border-b-indigo-400 transition-all duration-300">
-          <div className="flex items-center gap-4">
-            <div className="bg-white border-2 border-slate-100 p-3.5 rounded-2xl shadow-xs">
-              <CalendarIcon className="w-6 h-6 text-indigo-500" />
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mt-8 flex flex-col gap-4 relative z-10">
+        <div
+          className={`dashboard-calendar rounded-[32px] p-6 lg:p-8 border-2 border-b-[8px] flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300 relative overflow-hidden ${
+            isTetTheme
+              ? 'tet-calendar-frame bg-gradient-to-br from-[#fff5dc] via-[#fffbf0] to-[#fff4db] border-[#e7c488] border-b-[#c99649] shadow-[0_8px_24px_rgba(153,41,19,0.08)] hover:border-[#d99b44] hover:border-b-[#aa291c]'
+              : 'bg-gradient-to-br from-indigo-50/40 via-purple-50/20 to-indigo-50/5 border-indigo-100 border-b-indigo-200 shadow-[0_4px_12px_rgba(99,102,241,0.04)] hover:shadow-[0_16px_32px_rgba(99,102,241,0.08)] hover:border-indigo-300 hover:border-b-indigo-400'
+          }`}
+        >
+          {isTetTheme && (
+            <>
+              <div className="tet-chart-top-accent" aria-hidden="true" />
+              <img
+                src="/don-loc/xuan/dao-hong.svg"
+                alt=""
+                decoding="async"
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute -right-4 -top-4 w-28 opacity-20 -rotate-12"
+              />
+              <img
+                src="/don-loc/xuan/may-xuan.svg"
+                alt=""
+                decoding="async"
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute left-4 -bottom-4 w-32 opacity-25"
+              />
+            </>
+          )}
+          <div className="flex items-center gap-4 relative z-10">
+            <div
+              className={`border-2 p-3.5 rounded-2xl shadow-xs ${
+                isTetTheme
+                  ? 'bg-gradient-to-br from-[#aa291c] via-[#c32b19] to-[#d97706] border-[#f5c876]'
+                  : 'bg-white border-slate-100'
+              }`}
+            >
+              <CalendarIcon className={`w-6 h-6 ${isTetTheme ? 'text-[#fff6d6]' : 'text-indigo-500'}`} />
             </div>
             <div>
-              <h3 className="text-lg font-black text-slate-800 tracking-tight">Đồng bộ Google Calendar</h3>
-              <p className="text-slate-500 text-sm mt-1 font-medium">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className={`text-lg font-black tracking-tight ${isTetTheme ? 'text-[#8c1d13]' : 'text-slate-800'}`}>
+                  Đồng bộ Google Calendar
+                </h3>
+                {isTetTheme && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#9b2116] bg-[#fff3d2] px-2.5 py-0.5 rounded-xl border border-[#e7ae5e]">
+                    <Flower2 className="w-3 h-3 text-[#c32b19]" />
+                    <span>Lịch Xuân Đinh Mùi 2027</span>
+                  </span>
+                )}
+              </div>
+              <p className={`text-sm mt-1 font-medium ${isTetTheme ? 'text-[#7c5b44]' : 'text-slate-500'}`}>
                 Kết nối tài khoản Google để tự động lọc và nhận diện lịch dạy học viên/nhóm bằng AI trong tuần.
               </p>
             </div>
@@ -1054,7 +1101,11 @@ export default function GoogleCalendarSync({
           <button
             onClick={handleConnectGoogle}
             disabled={loading}
-            className="shrink-0 flex items-center justify-center gap-2.5 bg-white hover:bg-slate-50 text-slate-700 font-black px-6 py-3.5 rounded-2xl border-2 border-slate-200 border-b-[5px] border-b-slate-300 active:border-b-[2px] active:translate-y-[2px] shadow-sm transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+            className={`relative z-10 shrink-0 flex items-center justify-center gap-2.5 font-black px-6 py-3.5 rounded-2xl border-2 border-b-[5px] active:border-b-[2px] active:translate-y-[2px] shadow-sm transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${
+              isTetTheme
+                ? 'bg-[#fffdf6] hover:bg-[#fff2cf] text-[#7c291b] border-[#e7c488] border-b-[#c99649]'
+                : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 border-b-slate-300'
+            }`}
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -1078,15 +1129,20 @@ export default function GoogleCalendarSync({
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`dashboard-calendar mt-5 sm:mt-8 bg-white border-2 border-b-[6px] sm:border-b-[8px] shadow-[0_8px_24px_rgba(15,23,42,0.04)] rounded-[24px] sm:rounded-[32px] overflow-hidden transition-all duration-300 ${
-        isChristmasTheme
-          ? 'border-sky-200 border-b-sky-400 hover:border-sky-300'
-          : isNationalDayTheme
-          ? 'border-red-200 border-b-red-400/90 hover:border-red-300'
-          : 'border-slate-200/90 border-b-slate-300 hover:border-slate-300'
+      className={`dashboard-calendar mt-5 sm:mt-8 bg-white border-2 border-b-[6px] sm:border-b-[8px] shadow-[0_8px_24px_rgba(15,23,42,0.04)] rounded-[24px] sm:rounded-[32px] overflow-hidden transition-all duration-300 relative z-10 ${
+        isTetTheme
+          ? 'tet-calendar-frame border-[#e7c488] border-b-[#c99649] shadow-[0_10px_28px_rgba(153,41,19,0.09)] hover:border-[#d99b44]'
+          : isChristmasTheme
+            ? 'border-sky-200 border-b-sky-400 hover:border-sky-300'
+            : isNationalDayTheme
+              ? 'border-red-200 border-b-red-400/90 hover:border-red-300'
+              : 'border-slate-200/90 border-b-slate-300 hover:border-slate-300'
       }`}
     >
+      {isTetTheme && <div className="tet-chart-top-accent" aria-hidden="true" />}
+
       <GoogleCalendarHeader
+        isTetTheme={isTetTheme}
         isChristmasTheme={isChristmasTheme}
         isNationalDayTheme={isNationalDayTheme}
         weekRangeDisplay={weekMetadata.weekRangeDisplay}
@@ -1105,24 +1161,40 @@ export default function GoogleCalendarSync({
         onConfirmAllEvents={handleConfirmAllEvents}
       />
 
-      <div className="p-3 sm:p-6 bg-slate-50/40 space-y-4">
+      <div className={`p-3 sm:p-6 space-y-4 ${isTetTheme ? 'bg-[#fdf4df]/45' : 'bg-slate-50/40'}`}>
         {loading && events.length === 0 ? (
           <div className="flex justify-center py-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+            <div
+              className={`animate-spin rounded-full h-8 w-8 border-b-2 ${
+                isTetTheme ? 'border-[#aa291c]' : 'border-indigo-600'
+              }`}
+            ></div>
           </div>
         ) : error ? (
           <div className="text-center py-6">
             <p className="text-rose-500 font-medium bg-rose-50 inline-block px-4 py-2 rounded-lg">{error}</p>
           </div>
         ) : matchedEventsWithMeta.length === 0 ? (
-          <div className="text-center py-12 px-4 bg-white rounded-3xl border-2 border-dashed border-slate-200">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mx-auto mb-3 border border-indigo-100">
-              <CalendarIcon className="w-6 h-6" />
+          <div
+            className={`text-center py-12 px-4 rounded-3xl border-2 border-dashed ${
+              isTetTheme
+                ? 'bg-[#fffdf7] border-[#e7c488]'
+                : 'bg-white border-slate-200'
+            }`}
+          >
+            <div
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-3 border ${
+                isTetTheme
+                  ? 'bg-[#fff3d2] text-[#aa291c] border-[#e7ae5e]'
+                  : 'bg-indigo-50 text-indigo-500 border-indigo-100'
+              }`}
+            >
+              {isTetTheme ? <Flower2 className="w-6 h-6" /> : <CalendarIcon className="w-6 h-6" />}
             </div>
-            <p className="text-slate-700 font-extrabold text-base">
+            <p className={`font-extrabold text-base ${isTetTheme ? 'text-[#7c291b]' : 'text-slate-700'}`}>
               Chưa có lịch dạy nào khớp Học viên / Nhóm trong tuần này
             </p>
-            <p className="text-slate-400 text-xs sm:text-sm mt-1 max-w-md mx-auto">
+            <p className={`text-xs sm:text-sm mt-1 max-w-md mx-auto ${isTetTheme ? 'text-[#8e6d52]' : 'text-slate-400'}`}>
               Các lịch cá nhân hoặc việc cần làm không chứa tên Học viên / Nhóm học tập đã được tự động ẩn để bảng lịch luôn gọn gàng.
             </p>
             {events.length > 0 && (
@@ -1130,7 +1202,11 @@ export default function GoogleCalendarSync({
                 type="button"
                 onClick={() => runAiEventMatching(events, { forceAi: true, silent: false })}
                 disabled={isAiMatching}
-                className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className={`mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer disabled:opacity-50 ${
+                  isTetTheme
+                    ? 'bg-gradient-to-r from-[#aa291c] to-[#c32b19] hover:from-[#8d1f14] hover:to-[#a82214]'
+                    : 'bg-violet-600 hover:bg-violet-700'
+                }`}
               >
                 <Wand2 className="w-3.5 h-3.5" />
                 <span>{isAiMatching ? 'Đang quét AI...' : 'Nhận diện lịch dạy bằng AI'}</span>
@@ -1144,6 +1220,7 @@ export default function GoogleCalendarSync({
             students={students}
             classes={classes}
             accessToken={accessToken}
+            isTetTheme={isTetTheme}
             isChristmasTheme={isChristmasTheme}
             isNationalDayTheme={isNationalDayTheme}
             canRecord={Boolean(addClass)}
@@ -1156,35 +1233,53 @@ export default function GoogleCalendarSync({
 
         {/* Collapsible Unmatched Events Bar — ensures no group/student schedule silently disappears */}
         {unmatchedEvents.length > 0 && (
-          <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
+          <div
+            className={`rounded-2xl border overflow-hidden ${
+              isTetTheme
+                ? 'border-[#e7c488] bg-[#fffdf7]'
+                : 'border-slate-200/90 bg-white'
+            }`}
+          >
             <button
               type="button"
               onClick={() => setShowUnmatchedPanel((prev) => !prev)}
-              className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/80 transition-colors cursor-pointer"
+              className={`w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                isTetTheme ? 'hover:bg-[#fff6df]' : 'hover:bg-slate-50/80'
+              }`}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="w-4 h-4 text-violet-500 shrink-0" />
-                <span className="text-xs font-extrabold text-slate-700 truncate">
+                <Sparkles className={`w-4 h-4 shrink-0 ${isTetTheme ? 'text-[#c97a16]' : 'text-violet-500'}`} />
+                <span className={`text-xs font-extrabold truncate ${isTetTheme ? 'text-[#74382a]' : 'text-slate-700'}`}>
                   Có {unmatchedEvents.length} sự kiện Google Calendar chưa ghép nhóm/học viên (đang tạm ẩn)
                 </span>
               </div>
-              <div className="flex items-center gap-2 shrink-0 text-xs font-bold text-indigo-600">
+              <div className={`flex items-center gap-2 shrink-0 text-xs font-bold ${isTetTheme ? 'text-[#aa291c]' : 'text-indigo-600'}`}>
                 <span>{showUnmatchedPanel ? 'Thu gọn' : 'Xem & gán nhanh'}</span>
                 {showUnmatchedPanel ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </div>
             </button>
 
             {showUnmatchedPanel && (
-              <div className="border-t border-slate-100 p-3 sm:p-4 bg-slate-50/50 space-y-2.5">
+              <div
+                className={`border-t p-3 sm:p-4 space-y-2.5 ${
+                  isTetTheme
+                    ? 'border-[#f0d8ab] bg-[#fff8e7]/80'
+                    : 'border-slate-100 bg-slate-50/50'
+                }`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-                  <p className="text-[11px] font-medium text-slate-500">
+                  <p className={`text-[11px] font-medium ${isTetTheme ? 'text-[#7c5b44]' : 'text-slate-500'}`}>
                     Nếu có lịch dạy bị sót, bạn có thể bấm quét AI hoặc chọn trực tiếp Nhóm / Học viên để ghim vào bảng lịch.
                   </p>
                   <button
                     type="button"
                     onClick={() => runAiEventMatching(events, { forceAi: true, silent: false })}
                     disabled={isAiMatching}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-extrabold transition-colors cursor-pointer disabled:opacity-50"
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-[11px] font-extrabold transition-colors cursor-pointer disabled:opacity-50 ${
+                      isTetTheme
+                        ? 'bg-[#aa291c] hover:bg-[#8d1f14]'
+                        : 'bg-violet-600 hover:bg-violet-700'
+                    }`}
                   >
                     <Wand2 className="w-3 h-3" />
                     <span>{isAiMatching ? 'Đang quét AI...' : 'Quét lại tất cả bằng AI'}</span>
@@ -1207,13 +1302,17 @@ export default function GoogleCalendarSync({
                     return (
                       <div
                         key={evt.id}
-                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200/80"
+                        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl border ${
+                          isTetTheme
+                            ? 'bg-[#fffdf7] border-[#ecd1a3]'
+                            : 'bg-white border-slate-200/80'
+                        }`}
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-extrabold text-slate-800 truncate">
+                          <div className={`text-xs font-extrabold truncate ${isTetTheme ? 'text-[#613324]' : 'text-slate-800'}`}>
                             {evt.summary || '(Không có tiêu đề)'}
                           </div>
-                          <div className="text-[11px] font-semibold text-slate-400 truncate">
+                          <div className={`text-[11px] font-semibold truncate ${isTetTheme ? 'text-[#967355]' : 'text-slate-400'}`}>
                             {dateLabel}
                             {evt.description ? ` — ${evt.description}` : ''}
                           </div>
@@ -1222,7 +1321,11 @@ export default function GoogleCalendarSync({
                         <select
                           defaultValue=""
                           onChange={(e) => handleAssignUnmatchedEvent(evt.id, e.target.value)}
-                          className="text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 shrink-0 max-w-[200px] cursor-pointer focus:outline-none focus:border-indigo-400"
+                          className={`text-xs font-bold border rounded-lg px-2.5 py-1.5 shrink-0 max-w-[200px] cursor-pointer focus:outline-none ${
+                            isTetTheme
+                              ? 'text-[#74382a] bg-[#fff8e7] border-[#e7c488] focus:border-[#aa291c]'
+                              : 'text-slate-700 bg-slate-50 border-slate-200 focus:border-indigo-400'
+                          }`}
                         >
                           <option value="" disabled>
                             -- Gán Nhóm / Học viên --
@@ -1257,6 +1360,7 @@ export default function GoogleCalendarSync({
       </div>
 
       <GoogleCalendarModals
+        isTetTheme={isTetTheme}
         recordingEvent={recordingEvent}
         setRecordingEvent={setRecordingEvent}
         recordTopic={recordTopic}
