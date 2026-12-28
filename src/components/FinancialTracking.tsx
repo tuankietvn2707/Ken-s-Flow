@@ -226,8 +226,6 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
     }
   };
 
-  const getPronoun = () => 'you';
-
   const allFinancials: FinancialEntry[] = students
     .filter((s) => s.status !== 'inactive')
     .map((student) => {
@@ -445,7 +443,6 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
         isOpen={isReceiptModalOpen}
         onClose={() => setIsReceiptModalOpen(false)}
         receiptData={receiptData}
-        getPronoun={getPronoun}
       />
 
       <TransferBillModal
@@ -460,7 +457,6 @@ const FinancialTracking: React.FC<FinancialTrackingProps> = ({
         }}
         receiptData={receiptData}
         customBillData={customBillData}
-        getPronoun={getPronoun}
         bankId={bankId}
         accountNo={accountNo}
         accountName={accountName}

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 146" width="180" height="146" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Far wing and forked tail -->
+  <g stroke="#173747" stroke-width="3.4">
+    <path fill="#39798a" d="M85 80Q95 22 156 7Q134 21 122 49L118 63Z"/>
+    <path fill="#23475b" d="M86 95Q40 84 6 99Q37 102 50 107Q39 126 15 141Q60 132 86 95Z"/>
+    <path fill="#254d63" d="M49 105Q75 87 91 57Q100 34 123 36Q148 37 151 61C153 98 97 117 49 105Z"/>
+    <path fill="#fff5d7" stroke="none" d="M62 104Q93 104 107 77L148 60Q150 80 130 93Q104 110 62 104Z"/>
+    <path fill="#ec6039" stroke="none" d="M104 80Q113 66 131 66Q135 54 145 50Q155 71 138 84Q130 90 124 89Q117 80 104 80"/>
+    <path fill="#ffba39" stroke="#8a482c" stroke-width="2.7" d="M143 60L172 55L148 69Z"/>
+    <!-- Swept near wing -->
+    <path fill="#285970" d="M95 86C65 88 39 65 21 9Q38 28 64 36Q92 45 98 65Q102 76 95 86Z"/>
+  </g>
+  <path fill="#4c90a0" d="M36 27Q48 53 77 62Q90 68 95 74Q91 51 69 43Z"/>
+  <path d="M47 49Q59 66 82 72M58 67Q69 77 80 79" fill="none" stroke="#abd3c8" stroke-width="3"/>
+  <path d="M108 46Q123 36 135 46" fill="none" stroke="#79b6bc" stroke-width="3.5"/>
+  <ellipse cx="127" cy="58" rx="6.2" ry="7" fill="#132434"/>
+  <circle cx="129" cy="55" r="2.4" fill="#fff"/>
+  <ellipse cx="117" cy="69" rx="6" ry="3.2" fill="#ffb48a"/>
+  <path d="M75 2Q77 14 86 16Q76 18 75 30Q73 18 64 16Q73 14 75 2Z" fill="#ffcb42" stroke="#e79622" stroke-width="1.6"/>
+</svg>
