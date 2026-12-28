@@ -3,11 +3,17 @@ import { openDB } from 'idb';
 import { Music2, Pause, Play, Repeat1, SkipForward, Trash2, Upload, Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-const tracks = [
+const popTracks = [
+  { id: 'xuan-go-cua', title: 'Xuân Gõ Cửa', detail: 'Pop funk · Trống hội · Kèn đồng' },
+  { id: 'tet-cuoi-tuoi', title: 'Tết Cười Tươi', detail: 'Dance pop · Sáo trúc · Bộ gõ' },
+];
+const acousticTracks = [
   { id: 'loc-xuan', title: 'Lộc Xuân', detail: 'Đàn tranh · Sáo trúc · Dàn dây' },
   { id: 'mai-trong-gio', title: 'Mai Trong Gió', detail: 'Hòa tấu nhẹ nhàng' },
   { id: 'hoi-den-hoa', title: 'Hội Đèn Hoa', detail: 'Trống hội · Dàn dây' },
 ];
+
+const tracks = [...popTracks, ...acousticTracks];
 
 type Preferences = {
   enabled: boolean;
@@ -210,8 +216,11 @@ export function TetMusicControls() {
           <select aria-label="Chọn nhạc Tết" value={selected.id} disabled={busy}
             onChange={e => update({ track: e.target.value, enabled: true })}
             className="w-full truncate cursor-pointer font-black text-sm bg-transparent text-red-950">
+            <optgroup label="Tết Pop">
+              {popTracks.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </optgroup>
             <optgroup label="Nhạc xuân hòa tấu">
-              {tracks.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+              {acousticTracks.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
             </optgroup>
             {prefs.custom.length > 0 && <optgroup label="Nhạc của bạn">
               {prefs.custom.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
