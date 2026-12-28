@@ -518,3 +518,25 @@ svg {
   pointer-events: none !important;
 }
 
+
+/* Keep the tint independent of the scrolling content, including in the iOS webview. */
+html:has(.theme-overlay),
+html:has(.theme-overlay) body,
+html.is-webview:has(.theme-overlay) #root {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.theme-scrim {
+  background: rgba(15, 23, 42, 0.42);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .theme-scrim {
+    background: rgba(15, 23, 42, 0.55);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

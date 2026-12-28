@@ -1,3 +1,4 @@
+import { TetMusicProvider } from './components/theme/TetMusic';
 import React, { useState } from 'react';
 import { Toaster, toast } from 'sonner';
 import { AnimatePresence } from 'motion/react';
@@ -208,6 +209,7 @@ export default function App() {
       ) : showOnboarding && !showSplash ? (
         <Onboarding onSave={handleSaveProfile} />
       ) : (
+        <TetMusicProvider key={user.uid} uid={user.uid} active={themeSettings.activeThemeId === 'tet'}>
         <div
           data-tet-motion={themeSettings.activeThemeId === 'tet' ? String(themeSettings.enableTetMotion !== false) : undefined}
           className={`min-h-screen text-slate-900 font-sans relative ${
@@ -358,7 +360,7 @@ export default function App() {
                       : 'bg-emerald-500'
                   }`}
                 ></span>
-                <span>Version v1.35.6</span>
+                <span>Version v1.35.7</span>
               </div>
             </footer>
           </main>
@@ -397,6 +399,7 @@ export default function App() {
             sendImmediateExpenseReminder={sendImmediateExpenseReminder}
           />
         </div>
+        </TetMusicProvider>
       )}
     </>
   );
