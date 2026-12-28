@@ -5,7 +5,6 @@ import { Sparkles, CalendarCheck, ArrowRight, Snowflake, Trees, Flower2 } from '
 
 // Import our newly modularized sub-components
 import TetBanner from './dashboard/TetBanner';
-import TetAtmosphere from './dashboard/TetAtmosphere';
 import './dashboard/tet.css';
 import MonthPicker from './dashboard/MonthPicker';
 import BentoCards from './dashboard/BentoCards';
@@ -305,9 +304,6 @@ const Dashboard: React.FC<DashboardProps> = ({
         data-tet-motion={isTetActive ? String(themeSettings?.enableTetMotion !== false) : undefined}
         className={`space-y-8 pb-10 relative z-0 px-1 sm:px-2 pt-1 ${isTetActive ? 'tet-dashboard' : ''}`}
       >
-        {isTetActive && (
-          <TetAtmosphere motionEnabled={themeSettings?.enableTetMotion !== false} />
-        )}
         {isTetActive && themeSettings?.showTetBanner !== false && (
           <TetBanner motionEnabled={themeSettings?.enableTetMotion !== false} />
         )}

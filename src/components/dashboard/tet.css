@@ -484,7 +484,9 @@
 }
 @container dashboard (max-width:1070px) {
   .tet-card::after {
-    display: none;
+    width: 18%;
+    height: 28%;
+    opacity: 0.6;
   }
   .tet-card .truncate {
     white-space: normal;
@@ -638,4 +640,229 @@
 }
 .tet-dashboard .tet-bento-frame {
   backdrop-filter: blur(2px);
+}
+
+/* Global Tết Đinh Mùi 2027 design system across ALL tabs */
+.tet-app {
+  color: #4a2c23;
+  --ruby: #aa291c;
+  --jade: #146554;
+  --gold: #e7ae5e;
+}
+.tet-tab-page {
+  color: #4a2c23;
+}
+.tet-tab-heading {
+  color: #aa291c;
+  font-weight: 950;
+  line-height: 1.2;
+}
+.tet-tab-heading span {
+  background: linear-gradient(transparent 79%, #ffe297 79% 94%, transparent 94%);
+}
+.tet-tab-heading img {
+  width: 1.1em;
+  height: 1.1em;
+  display: inline-block;
+  margin-left: 0.25em;
+  vertical-align: -0.15em;
+}
+.tet-tab-surface {
+  border-color: #eacfa7;
+  border-bottom-color: #d6a965;
+  background: linear-gradient(180deg, #fffdf7 0%, #fffaf0 100%);
+  box-shadow: 0 6px 18px rgba(153, 41, 19, 0.06);
+}
+.tet-kpi {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid #eacfa7 !important;
+  border-bottom: 4px solid #d6a965 !important;
+  background: linear-gradient(130deg, #fffef9 42%, var(--tet-wash, #fff3d6) 155%) !important;
+  box-shadow: 0 6px 18px rgba(153, 41, 19, 0.06) !important;
+}
+.tet-kpi::after {
+  content: '';
+  position: absolute;
+  right: 4%;
+  top: 8%;
+  width: 22%;
+  height: 36%;
+  background: var(--tet-art, none) center/contain no-repeat;
+  pointer-events: none;
+  opacity: 0.85;
+  transform: rotate(6deg);
+  transition: transform 0.35s ease;
+}
+.tet-kpi:hover {
+  border-color: var(--tet-ink, #aa291c) !important;
+  border-bottom-color: var(--tet-ink, #aa291c) !important;
+  box-shadow: 0 14px 28px rgba(153, 41, 19, 0.12) !important;
+}
+.tet-app[data-tet-motion='true'] .tet-kpi:hover::after {
+  transform: rotate(2deg) scale(1.06);
+}
+.tet-kpi-jade {
+  --tet-ink: #146554;
+  --tet-wash: #e1f4e7;
+  --tet-badge: #b6dec9;
+  --tet-art: url('/don-loc/xuan/de-doc-sach.webp');
+}
+.tet-kpi-gold {
+  --tet-ink: #97500e;
+  --tet-wash: #fff0c4;
+  --tet-badge: #f4d48b;
+  --tet-art: url('/don-loc/xuan/quat-canh.svg');
+}
+.tet-kpi-ruby {
+  --tet-ink: #aa291c;
+  --tet-wash: #ffe4d8;
+  --tet-badge: #f9bda6;
+  --tet-art: url('/don-loc/xuan/li-xi-mai.svg');
+}
+.tet-kpi-amber {
+  --tet-ink: #8e4511;
+  --tet-wash: #ffedbd;
+  --tet-badge: #f9d480;
+  --tet-art: url('/don-loc/xuan/vang.svg');
+}
+.tet-kpi-loc {
+  --tet-ink: #146554;
+  --tet-wash: #e5f5eb;
+  --tet-badge: #b6dec9;
+  --tet-art: url('/don-loc/xuan/loc-xuan.svg');
+}
+.tet-kpi-active {
+  border-color: #aa291c !important;
+  border-bottom-color: #831910 !important;
+  box-shadow: 0 0 0 3px rgba(231, 174, 94, 0.45), 0 10px 24px rgba(153, 41, 19, 0.14) !important;
+}
+/* Harmonize nested white list/table/filter panels inside non-dashboard Tết tabs */
+.tet-tab-page .tet-harmonized-panel > div,
+.tet-tab-page .tet-harmonized-panel > section {
+  border-color: #eacfa7;
+  border-bottom-color: #d6a965;
+  background-color: #fffdf7;
+}
+.tet-tab-page .tet-harmonized-panel thead,
+.tet-tab-page .tet-harmonized-panel .bg-slate-50,
+.tet-tab-page .tet-harmonized-panel .bg-slate-50\/50,
+.tet-tab-page .tet-harmonized-panel .bg-slate-50\/80 {
+  background-color: #fff6e2;
+}
+.tet-tab-page .tet-harmonized-panel input:not([type='checkbox']):not([type='radio']),
+.tet-tab-page .tet-harmonized-panel select,
+.tet-tab-page .tet-harmonized-panel textarea {
+  border-color: #e7c488;
+  background-color: #fffef9;
+}
+.tet-tab-page .tet-harmonized-panel input:not([type='checkbox']):not([type='radio']):focus,
+.tet-tab-page .tet-harmonized-panel select:focus,
+.tet-tab-page .tet-harmonized-panel textarea:focus {
+  border-color: #aa291c;
+}
+/* Spring Garden backdrop, swaying corner lanterns, and gliding swallows (vườn hoa & chim én) */
+.tet-corner-lantern {
+  position: fixed;
+  top: 4.5rem;
+  width: 68px;
+  opacity: 0.42;
+  transform-origin: 50% 0;
+  filter: drop-shadow(0 6px 10px rgba(153, 41, 19, 0.14));
+}
+.tet-corner-lantern-left {
+  left: 1.5rem;
+}
+.tet-corner-lantern-right {
+  right: 1.5rem;
+}
+.tet-swallows-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tet-swallow-runner {
+  position: absolute;
+  left: -120px;
+  will-change: transform;
+}
+.tet-atmosphere[data-motion='false'] .tet-swallow-runner:nth-child(1) {
+  left: 14%;
+  transform: rotate(-6deg);
+}
+.tet-atmosphere[data-motion='false'] .tet-swallow-runner:nth-child(2) {
+  left: 72%;
+  transform: scaleX(-1) rotate(-8deg);
+}
+.tet-atmosphere[data-motion='false'] .tet-swallow-runner:nth-child(3) {
+  left: 46%;
+  transform: rotate(-4deg);
+}
+.tet-spring-garden {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  opacity: 0.52;
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.85) 35%, #000 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tet-atmosphere[data-motion='true'] .tet-swallow-runner {
+    animation-name: tet-swallow-glide;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+  .tet-atmosphere[data-motion='true'] .tet-corner-lantern-left {
+    animation: tet-sway 4.4s ease-in-out infinite;
+  }
+  .tet-atmosphere[data-motion='true'] .tet-corner-lantern-right {
+    animation: tet-sway 5.1s ease-in-out infinite reverse;
+  }
+  .tet-app[data-tet-motion='true'] .tet-bento-bird {
+    animation: tet-bird-bob 4.8s ease-in-out infinite;
+  }
+  .tet-app[data-tet-motion='true'] .tet-bento-lantern {
+    transform-origin: 50% 0;
+    animation: tet-sway 4.2s ease-in-out infinite;
+  }
+}
+@keyframes tet-swallow-glide {
+  0% {
+    transform: translate3d(-120px, 12px, 0) rotate(-6deg);
+  }
+  25% {
+    transform: translate3d(28vw, -10px, 0) rotate(2deg);
+  }
+  50% {
+    transform: translate3d(56vw, 8px, 0) rotate(-5deg);
+  }
+  75% {
+    transform: translate3d(84vw, -8px, 0) rotate(3deg);
+  }
+  100% {
+    transform: translate3d(calc(100vw + 140px), 6px, 0) rotate(-4deg);
+  }
+}
+@keyframes tet-bird-bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(3px, -3px, 0) rotate(-3deg);
+  }
+}
+@media (max-width: 640px) {
+  .tet-kpi::after {
+    width: 24%;
+    height: 30%;
+    top: 6%;
+    right: 3%;
+    opacity: 0.55;
+  }
+  .tet-spring-garden {
+    opacity: 0.36;
+  }
 }

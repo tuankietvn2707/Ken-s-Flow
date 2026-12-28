@@ -205,7 +205,7 @@ export const LandingBentoAndSandbox: React.FC<LandingBentoAndSandboxProps> = ({
                       : 'text-indigo-900/70 hover:text-indigo-950'
                   }`}
                 >
-                  Với TutorFlow v1.35.3
+                  Với TutorFlow v1.35.4
                 </button>
                 <button
                   type="button"

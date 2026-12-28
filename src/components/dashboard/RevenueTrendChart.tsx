@@ -15,6 +15,7 @@ import { formatVND } from '../../types';
 import { SharpStar } from './NationalDayThemeBanner';
 import { ChristmasSubStyle } from './ChristmasThemeBanner';
 import { SnowCapTopLeft } from './SnowCap';
+import { TetPanelGardenAccent } from './TetBentoDecor';
 
 interface RevenueTrendChartProps {
   data: Array<{
@@ -173,16 +174,17 @@ function RevenueTrendChart({ data, isTetTheme = false, isNationalDayTheme = fals
       {/* Snow cap on the top left corner */}
       {isChristmasTheme && <SnowCapTopLeft />}
 
-      {/* Tết Đinh Mùi 2027 subtle blossom & gold corner ornament */}
+      {/* Tết Đinh Mùi 2027 spring flower garden, swallows & gold corner ornament */}
       {isTetTheme && (
         <>
           <div className="tet-chart-top-accent" aria-hidden="true" />
+          <TetPanelGardenAccent />
           <img
             src="/don-loc/xuan/mai-vang.svg"
             alt=""
             decoding="async"
             aria-hidden="true"
-            className="pointer-events-none select-none absolute -right-5 -top-4 w-28 opacity-20 rotate-12 transition-transform duration-500 group-hover:rotate-6 group-hover:scale-105"
+            className="pointer-events-none select-none absolute -right-5 -top-4 w-28 opacity-25 rotate-12 transition-transform duration-500 group-hover:rotate-6 group-hover:scale-105"
           />
           <img
             src="/don-loc/xuan/may-xuan.svg"

@@ -7,6 +7,7 @@ import { ProgressRadial } from '../ui/ProgressRadial';
 import { SharpStar, NationalDaySubStyle } from './NationalDayThemeBanner';
 import { ChristmasSubStyle } from './ChristmasThemeBanner';
 import { SnowCapTopLeft } from './SnowCap';
+import { TetBentoDecor, TetIconBlossomBadge } from './TetBentoDecor';
 
 // Festive Santa Hat badge that perches on the top-right corner of the Bento icon container
 export const BentoSantaHat: React.FC<{ className?: string }> = ({ className = "w-6 h-6" }) => (
@@ -137,6 +138,7 @@ function BentoCards({
       >
         {/* Snow Cap effect on the top-left corner */}
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="garden-swallow" />}
 
         <div className={`metric-glow absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isChristmasTheme
@@ -176,6 +178,7 @@ function BentoCards({
                   ? 'bg-gradient-to-br from-red-600 via-rose-600 to-amber-500 text-amber-300 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-red-600/30 border-amber-300/60'
                   : 'bg-gradient-to-br from-indigo-500 to-purple-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-indigo-500/30 border-white/20'
             }`}>
+              {isTetTheme && <TetIconBlossomBadge variant="mai" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -251,6 +254,7 @@ function BentoCards({
       >
         {/* Snow Cap effect on the top-left corner */}
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="mai-bird" />}
 
         <div className={`metric-glow absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isChristmasTheme
@@ -290,6 +294,7 @@ function BentoCards({
                   ? 'bg-gradient-to-br from-emerald-600 via-teal-600 to-amber-500 text-amber-300 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-emerald-600/30 border-amber-300/60'
                   : 'bg-gradient-to-br from-teal-500 to-emerald-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-teal-500/30 border-white/20'
             }`}>
+              {isTetTheme && <TetIconBlossomBadge variant="dao" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -339,7 +344,9 @@ function BentoCards({
           </div>
         </div>
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
-          isChristmasTheme
+          isTetTheme
+            ? 'bg-gradient-to-r from-transparent via-[#ffe399]/35 to-transparent'
+            : isChristmasTheme
             ? 'bg-gradient-to-r from-transparent via-cyan-200/30 to-transparent'
             : isNationalDayTheme 
               ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' 
@@ -360,6 +367,7 @@ function BentoCards({
       >
         {/* Snow Cap effect on the top-left corner */}
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="dao-lantern" />}
 
         <div className={`metric-glow absolute top-0 right-0 w-36 h-36 rounded-full -mr-8 -mt-8 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isChristmasTheme
@@ -399,6 +407,7 @@ function BentoCards({
                   ? 'bg-gradient-to-br from-amber-500 via-yellow-500 to-red-600 text-slate-950 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 border-amber-200'
                   : 'bg-gradient-to-br from-amber-400 to-orange-500 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 border-white/20'
             }`}>
+              {isTetTheme && <TetIconBlossomBadge variant="lantern" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -450,7 +459,9 @@ function BentoCards({
           </div>
         </div>
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
-          isChristmasTheme
+          isTetTheme
+            ? 'bg-gradient-to-r from-transparent via-[#ffe399]/35 to-transparent'
+            : isChristmasTheme
             ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent'
             : isNationalDayTheme 
               ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' 
@@ -471,6 +482,7 @@ function BentoCards({
       >
         {/* Snow Cap effect on the top-left corner */}
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="gold-garden" />}
 
         <div className={`metric-glow absolute top-0 right-0 w-44 h-44 rounded-full -mr-12 -mt-12 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isChristmasTheme
@@ -510,6 +522,7 @@ function BentoCards({
                   ? 'bg-gradient-to-br from-red-600 via-rose-600 to-amber-500 text-amber-300 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-red-600/30 border-amber-300/60'
                   : 'bg-gradient-to-br from-sky-500 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 border-white/20'
             }`}>
+              {isTetTheme && <TetIconBlossomBadge variant="mai" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -561,7 +574,9 @@ function BentoCards({
           </div>
         </div>
         <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full duration-1000 ease-out transition-all pointer-events-none z-20 ${
-          isChristmasTheme
+          isTetTheme
+            ? 'bg-gradient-to-r from-transparent via-[#ffe399]/35 to-transparent'
+            : isChristmasTheme
             ? 'bg-gradient-to-r from-transparent via-blue-200/30 to-transparent'
             : isNationalDayTheme 
               ? 'bg-gradient-to-r from-transparent via-amber-200/30 to-transparent' 
@@ -581,6 +596,7 @@ function BentoCards({
       >
         {/* Snow Cap effect on the top-left corner */}
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="spring-meadow" />}
 
         <div className={`metric-glow absolute top-0 right-0 w-44 h-44 rounded-full -mr-12 -mt-12 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-lg ${
           isChristmasTheme
@@ -610,6 +626,7 @@ function BentoCards({
                     ? 'bg-gradient-to-br from-amber-500 via-red-600 to-rose-700 text-amber-200 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 border-amber-300/60'
                     : 'bg-gradient-to-br from-purple-500 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-purple-500/30 border-white/20'
               }`}>
+                {isTetTheme && <TetIconBlossomBadge variant="dao" />}
                 {isChristmasTheme && (
                   <>
                     <BentoSantaHat />
@@ -729,6 +746,7 @@ function BentoCards({
         className={`metric-homework col-span-2 md:col-span-6 bg-white overflow-hidden rounded-[20px] sm:rounded-[28px] relative group p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5 sm:gap-4 transition-colors duration-300 cursor-pointer ${cardBorderClass}`}
       >
         {isChristmasTheme && <SnowCapTopLeft />}
+        {isTetTheme && <TetBentoDecor variant="blossom-flock" />}
 
         <div className={`metric-glow absolute top-0 right-0 w-64 h-64 rounded-full -mr-16 -mt-16 transition-all duration-500 group-hover:scale-125 group-hover:opacity-80 pointer-events-none blur-2xl ${
           isChristmasTheme
@@ -746,6 +764,7 @@ function BentoCards({
                 ? 'bg-gradient-to-br from-amber-500 to-red-600 text-amber-100 group-hover:rotate-6 group-hover:scale-110 border-amber-300/60'
                 : 'bg-gradient-to-br from-teal-500 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 border-white/20'
           }`}>
+            {isTetTheme && <TetIconBlossomBadge variant="lantern" />}
             <BookOpen className="h-6 w-6 stroke-[2.2]" />
           </div>
           <div>

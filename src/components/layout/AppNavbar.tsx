@@ -21,6 +21,7 @@ interface AppNavbarProps {
   user: User | null;
   activeTab: string;
   setActiveTab: (tab: string) => void;
+  isTetTheme?: boolean;
   soundEnabled: boolean;
   toggleSound: () => void;
   notifications: any[];
@@ -57,6 +58,7 @@ export const AppNavbar: React.FC<AppNavbarProps> = ({
   user,
   activeTab,
   setActiveTab,
+  isTetTheme = false,
   soundEnabled,
   toggleSound,
   notifications,
@@ -82,21 +84,53 @@ export const AppNavbar: React.FC<AppNavbarProps> = ({
   const navRef = useRef<HTMLDivElement>(null);
 
   return (
-    <nav className="bg-white/90 border-b border-slate-200/50 fixed w-full top-0 z-50 shadow-xs transition-all pt-safe">
+    <nav
+      className={`fixed w-full top-0 z-50 shadow-xs transition-all pt-safe border-b ${
+        isTetTheme
+          ? 'bg-[#fffaf0]/95 backdrop-blur-md border-[#e7c488]'
+          : 'bg-white/90 border-slate-200/50'
+      }`}
+    >
+      {isTetTheme && (
+        <div
+          aria-hidden="true"
+          className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#aa291c] via-[#f7c775] to-[#146554] opacity-75 pointer-events-none"
+        />
+      )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center h-16 relative w-full">
           <div className="flex-1 flex items-center justify-start">
             <button
               onClick={() => window.location.reload()}
-              className="cursor-pointer hover:opacity-80 transition-opacity flex bg-transparent outline-none border-none p-0"
+              className="cursor-pointer hover:opacity-85 transition-opacity flex bg-transparent outline-none border-none p-0"
             >
               <div className="flex items-center gap-2 m-0 p-2 px-3">
-                <div className="bg-sky-500 text-white p-1.5 rounded-lg shadow-sm">
+                <div
+                  className={`p-1.5 rounded-lg shadow-sm ${
+                    isTetTheme
+                      ? 'bg-gradient-to-br from-[#aa291c] via-[#c32b19] to-[#d97706] text-[#fff6d6] border border-[#f5c876]/70'
+                      : 'bg-sky-500 text-white'
+                  }`}
+                >
                   <Wallet className="w-5 h-5" />
                 </div>
-                <span className="text-xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-sky-600 to-indigo-600 tracking-tight">
+                <span
+                  className={`text-xl font-extrabold bg-clip-text text-transparent tracking-tight ${
+                    isTetTheme
+                      ? 'bg-gradient-to-r from-[#9b2116] via-[#c32b19] to-[#b45309]'
+                      : 'bg-gradient-to-r from-sky-600 to-indigo-600'
+                  }`}
+                >
                   TutorFlow
                 </span>
+                {isTetTheme && (
+                  <img
+                    src="/don-loc/xuan/mai-vang.svg"
+                    alt=""
+                    decoding="async"
+                    className="w-5 h-5 hidden md:inline-block"
+                  />
+                )}
               </div>
             </button>
           </div>
@@ -105,7 +139,13 @@ export const AppNavbar: React.FC<AppNavbarProps> = ({
             ref={navRef}
             className="flex-shrink-0 hidden sm:flex items-center justify-center pointer-events-auto z-20"
           >
-            <div className="flex items-center bg-white/90 border border-slate-200/50 rounded-full shadow-sm p-1.5 gap-1 lg:gap-1.5 transition-all duration-300">
+            <div
+              className={`flex items-center rounded-full shadow-sm p-1.5 gap-1 lg:gap-1.5 transition-all duration-300 border ${
+                isTetTheme
+                  ? 'bg-[#fffdf6]/95 border-[#e7c488]'
+                  : 'bg-white/90 border-slate-200/50'
+              }`}
+            >
               {DESKTOP_TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 const isHovered = hoveredTabId === tab.id;
@@ -119,13 +159,25 @@ export const AppNavbar: React.FC<AppNavbarProps> = ({
                     onMouseLeave={() => setHoveredTabId(null)}
                     className={`relative flex items-center rounded-full text-xs lg:text-sm font-bold transition-all duration-300 ease-out cursor-pointer outline-none border-none bg-transparent origin-center hover:scale-[1.12] hover:-translate-y-0.5 active:scale-95 ${
                       isExpanded ? 'px-4 py-2.5' : 'px-3.5 py-2.5'
-                    } ${isActive ? 'text-sky-700' : 'text-slate-500 hover:text-slate-800'}`}
+                    } ${
+                      isTetTheme
+                        ? isActive
+                          ? 'text-[#fff6d6]'
+                          : 'text-[#8a5b42] hover:text-[#9b2116]'
+                        : isActive
+                          ? 'text-sky-700'
+                          : 'text-slate-500 hover:text-slate-800'
+                    }`}
                     title={tab.label}
                   >
                     {isActive && (
                       <motion.div
                         layoutId="activeTabPill"
-                        className="absolute inset-0 bg-gradient-to-r from-sky-50 to-indigo-50 rounded-full border border-sky-200/50"
+                        className={`absolute inset-0 rounded-full border ${
+                          isTetTheme
+                            ? 'bg-gradient-to-r from-[#aa291c] to-[#c32b19] border-[#f5c876]/80 shadow-xs'
+                            : 'bg-gradient-to-r from-sky-50 to-indigo-50 border-sky-200/50'
+                        }`}
                         transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                       />
                     )}
@@ -153,9 +205,13 @@ export const AppNavbar: React.FC<AppNavbarProps> = ({
               whileHover={{ scale: 1.05 }}
               onClick={toggleSound}
               className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-all duration-200 cursor-pointer shadow-xs ${
-                soundEnabled
-                  ? 'bg-sky-50/80 border-sky-100 text-sky-600 hover:bg-sky-100/80'
-                  : 'bg-slate-50 border-slate-200/60 text-slate-400 hover:bg-slate-100'
+                isTetTheme
+                  ? soundEnabled
+                    ? 'bg-[#fff3d2] border-[#e7c07c] text-[#aa291c] hover:bg-[#ffe7b0]'
+                    : 'bg-[#fffdf6] border-[#ecd1a3] text-[#a58262] hover:bg-[#fff3d6]'
+                  : soundEnabled
+                    ? 'bg-sky-50/80 border-sky-100 text-sky-600 hover:bg-sky-100/80'
+                    : 'bg-slate-50 border-slate-200/60 text-slate-400 hover:bg-slate-100'
               }`}
               title={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
             >

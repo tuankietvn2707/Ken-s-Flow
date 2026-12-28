@@ -206,6 +206,8 @@ export function AppActiveTabContent({
               tutorId={user?.uid || ''}
               tutorName={displayName || user?.displayName || 'Giáo viên'}
               students={students}
+              themeSettings={themeSettings}
+              onOpenThemeSettings={onOpenThemeSettings}
             />
           </React.Suspense>
         </div>

@@ -17,6 +17,7 @@ import {
 import { GoogleCalendarHeader } from './google-calendar/GoogleCalendarHeader';
 import { GoogleCalendarDayGrid, MatchedEventItem } from './google-calendar/GoogleCalendarDayGrid';
 import { GoogleCalendarModals } from './google-calendar/GoogleCalendarModals';
+import { TetPanelGardenAccent } from './dashboard/TetBentoDecor';
 
 interface Props {
   students?: Student[];
@@ -1069,6 +1070,7 @@ export default function GoogleCalendarSync({
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute left-4 -bottom-4 w-32 opacity-25"
               />
+              <TetPanelGardenAccent />
             </>
           )}
           <div className="flex items-center gap-4 relative z-10">
@@ -1139,7 +1141,12 @@ export default function GoogleCalendarSync({
               : 'border-slate-200/90 border-b-slate-300 hover:border-slate-300'
       }`}
     >
-      {isTetTheme && <div className="tet-chart-top-accent" aria-hidden="true" />}
+      {isTetTheme && (
+        <>
+          <div className="tet-chart-top-accent" aria-hidden="true" />
+          <TetPanelGardenAccent />
+        </>
+      )}
 
       <GoogleCalendarHeader
         isTetTheme={isTetTheme}
@@ -1161,7 +1168,7 @@ export default function GoogleCalendarSync({
         onConfirmAllEvents={handleConfirmAllEvents}
       />
 
-      <div className={`p-3 sm:p-6 space-y-4 ${isTetTheme ? 'bg-[#fdf4df]/45' : 'bg-slate-50/40'}`}>
+      <div className={`relative z-10 p-3 sm:p-6 space-y-4 ${isTetTheme ? 'bg-[#fdf4df]/45' : 'bg-slate-50/40'}`}>
         {loading && events.length === 0 ? (
           <div className="flex justify-center py-8">
             <div

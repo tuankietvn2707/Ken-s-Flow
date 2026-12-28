@@ -14,6 +14,7 @@ import { soundEffects } from '../utils/soundEffects';
 import { isClassHomeworkArchived, parseHomeworkPackageJson } from '../utils/homeworkArchiveUtils';
 import HomeworkArchiveModal from './homework/HomeworkArchiveModal';
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
+import TetTabRibbon from './dashboard/TetTabRibbon';
 import { ThemeSettings } from './ThemeSettingsModal';
 import {
   QUESTION_TYPE_CONFIG,
@@ -49,7 +50,10 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   onCloseHomeworkArchiveModal,
 }) => {
   const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
-  const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
+  const isNationalDayActive = themeSettings
+    ? themeSettings.activeThemeId === 'national-day' && themeSettings.isNationalDayEnabled
+    : false;
+  const isTetActive = themeSettings?.activeThemeId === 'tet';
   const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
 
   const [archiveOverrides, setArchiveOverrides] = useState<Record<string,boolean>>({});
@@ -655,8 +659,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   }, [homeworkSessions, getSubmissionStatus]);
 
   return (
-    <div className="space-y-6 relative z-0 px-1 sm:px-2 pt-1">
-      {!isNationalDayActive && (
+    <div className={`space-y-6 relative z-0 px-1 sm:px-2 pt-1 ${isTetActive ? 'tet-tab-page' : ''}`}>
+      {!isNationalDayActive && !isTetActive && (
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-sky-400/15 via-indigo-400/10 to-transparent rounded-full pointer-events-none -z-10 blur-3xl" />
       )}
 
@@ -675,16 +679,37 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4"
       >
         <div className="flex flex-col gap-1 items-start min-w-0">
+          {isTetActive && (
+            <TetTabRibbon
+              label="Tết Đinh Mùi 2027 · Bài Tập Về Nhà"
+              onOpenThemeSettings={onOpenThemeSettings}
+            />
+          )}
           <h1
             className={`text-2xl sm:text-4xl font-extrabold tracking-tight pb-0.5 ${
-              isNationalDayActive ? 'text-[#ffff00] font-black drop-shadow-md' : 'animate-rainbow-text text-3d-premium'
+              isNationalDayActive
+                ? 'text-[#ffff00] font-black drop-shadow-md'
+                : isTetActive
+                ? 'tet-tab-heading'
+                : 'animate-rainbow-text text-3d-premium'
             }`}
           >
-            Homework Management
+            {isTetActive ? (
+              <>
+                <span>Homework Management</span>
+                <img src="/don-loc/xuan/mai-vang.svg" alt="" aria-hidden="true" />
+              </>
+            ) : (
+              'Homework Management'
+            )}
           </h1>
           <p
             className={`font-medium text-sm sm:text-base ${
-              isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'
+              isNationalDayActive
+                ? 'text-white/90 drop-shadow-sm'
+                : isTetActive
+                ? 'text-[#785b46]'
+                : 'text-slate-600'
             }`}
           >
             Giao bài tập, chấm điểm và phản hồi trực tiếp cho học viên
@@ -709,11 +734,13 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
             className={`flex items-center gap-2 font-black h-11 px-4 sm:px-5 text-xs sm:text-sm rounded-2xl border-2 border-b-[5px] active:border-b-[2px] active:translate-y-[3px] transition-all duration-75 select-none shrink-0 ${
               isNationalDayActive
                 ? 'text-amber-200 bg-red-950/80 hover:bg-red-900 border-red-800 border-b-red-900'
+                : isTetActive
+                ? 'text-[#146554] bg-[#eef8f1] hover:bg-[#e1f4e7] border-[#9fd4b9] border-b-[#146554]'
                 : 'text-sky-800 bg-sky-50/90 hover:bg-sky-100 border-sky-200 border-b-sky-300'
             }`}
             title="Tải lên file bài tập (.json) đã có sẵn để giao bài ngay không cần tạo lại bằng AI"
           >
-            <Upload className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-sky-600" />
+            <Upload className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${isTetActive ? 'text-[#146554]' : 'text-sky-600'}`} />
             <span>Upload File Đề Bài</span>
           </Button>
 
@@ -726,11 +753,13 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
             className={`flex items-center gap-2 font-black h-11 px-4 sm:px-5 text-xs sm:text-sm rounded-2xl border-2 border-b-[5px] active:border-b-[2px] active:translate-y-[3px] transition-all duration-75 select-none shrink-0 ${
               isNationalDayActive
                 ? 'text-amber-200 bg-amber-950/80 hover:bg-amber-900 border-amber-800 border-b-amber-900'
+                : isTetActive
+                ? 'text-[#8e4511] bg-[#fff5d9] hover:bg-[#ffebb5] border-[#e7ae5e] border-b-[#b87324]'
                 : 'text-amber-800 bg-amber-50/90 hover:bg-amber-100 border-amber-200 border-b-amber-300'
             }`}
             title="Xem các bài tập cũ hơn 1 tháng đã được tự động lưu trữ"
           >
-            <Archive className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-amber-600" />
+            <Archive className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${isTetActive ? 'text-[#97500e]' : 'text-amber-600'}`} />
             <span>Kho Lưu Trữ ({archivedHomeworkSessions.length})</span>
           </Button>
 
@@ -750,6 +779,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
             className={`flex items-center gap-2 ${
               isNationalDayActive
                 ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] hover:border-[#ffff00] hover:shadow-[0_0_15px_rgba(255,255,0,0.6)] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20'
+                : isTetActive
+                ? 'text-[#fff7dc] bg-gradient-to-b from-[#c32b19] to-[#a11d14] hover:from-[#d43522] hover:to-[#b32218] border-[#e7ae5e] border-b-[#7c160e] shadow-[#aa291c]/20'
                 : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'
             } font-black h-11 px-4 sm:px-5 text-xs sm:text-sm rounded-2xl border-2 border-b-[5px] active:border-b-[2px] active:translate-y-[3px] transition-all duration-75 select-none shrink-0`}
           >
@@ -759,20 +790,35 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         </div>
       </motion.div>
 
-      <HomeworkStats
-        totalHomeworks={totalHomeworks}
-        pendingHomeworks={pendingHomeworks}
-        reviewedHomeworks={reviewedHomeworks}
-        noSubmissionHomeworks={noSubmissionHomeworks}
-        isNationalDayTheme={isNationalDayActive}
-        filterStatus={filterStatus}
-        onSelectFilter={setFilterStatus}
-      />
+      <div
+        className={
+          isTetActive
+            ? 'rounded-[28px] border border-[#e7c488]/80 bg-gradient-to-b from-[#fffbf0]/85 to-[#fff5dd]/70 p-2.5 sm:p-3.5 shadow-[0_8px_28px_rgba(153,41,19,0.06)]'
+            : ''
+        }
+      >
+        <HomeworkStats
+          totalHomeworks={totalHomeworks}
+          pendingHomeworks={pendingHomeworks}
+          reviewedHomeworks={reviewedHomeworks}
+          noSubmissionHomeworks={noSubmissionHomeworks}
+          isNationalDayTheme={isNationalDayActive}
+          isTetTheme={isTetActive}
+          filterStatus={filterStatus}
+          onSelectFilter={setFilterStatus}
+        />
+      </div>
 
       {archivedHomeworkSessions.length > 0 && (
-        <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3 px-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-amber-900 shadow-2xs">
+        <div
+          className={`rounded-2xl p-3 px-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs shadow-2xs border ${
+            isTetActive
+              ? 'bg-[#fff5dc]/90 border-[#e7c488] text-[#6d3914]'
+              : 'bg-amber-50/70 border-amber-200/80 text-amber-900'
+          }`}
+        >
           <div className="flex items-center gap-2.5">
-            <Archive className="w-4 h-4 text-amber-600 shrink-0" />
+            <Archive className={`w-4 h-4 shrink-0 ${isTetActive ? 'text-[#aa291c]' : 'text-amber-600'}`} />
             <span>
               Đang hiển thị <b>{activeHomeworkSessions.length} bài tập</b> trong 30 ngày gần nhất. Đã tự động lưu trữ{' '}
               <b>{archivedHomeworkSessions.length} bài tập cũ hơn 1 tháng</b> để chống giật lag.
@@ -784,7 +830,11 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
               soundEffects.playOpen();
               setIsArchiveModalOpenInternal(true);
             }}
-            className="px-3 py-1 font-bold text-amber-800 bg-white hover:bg-amber-100 rounded-lg border border-amber-300 shadow-2xs transition-colors shrink-0 cursor-pointer"
+            className={`px-3 py-1 font-bold rounded-lg border shadow-2xs transition-colors shrink-0 cursor-pointer ${
+              isTetActive
+                ? 'text-[#aa291c] bg-[#fffdf7] hover:bg-[#ffefc8] border-[#e7ae5e]'
+                : 'text-amber-800 bg-white hover:bg-amber-100 border-amber-300'
+            }`}
           >
             Mở Kho Lưu Trữ Bài Tập
           </button>
@@ -792,7 +842,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 space-y-4">
+        <div className={`lg:col-span-5 space-y-4 ${isTetActive ? 'tet-harmonized-panel' : ''}`}>
           <StudentSelector
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
@@ -806,7 +856,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
           />
         </div>
 
-        <div className="lg:col-span-7 space-y-3">
+        <div className={`lg:col-span-7 space-y-3 ${isTetActive ? 'tet-harmonized-panel' : ''}`}>
           {isLoadingSelectedClass && (
             <div className="px-4 py-2.5 bg-sky-50 text-sky-700 text-xs font-semibold rounded-2xl border border-sky-200 flex items-center gap-2">
               <div className="w-3.5 h-3.5 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />

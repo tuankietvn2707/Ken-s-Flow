@@ -7,6 +7,7 @@ import { Modal } from './ui/Modal';
 import { soundEffects } from '../utils/soundEffects';
 import { ThemeSettings } from './ThemeSettingsModal';
 import NationalDayThemeBanner, { NationalDaySubStyle } from './dashboard/NationalDayThemeBanner';
+import TetTabRibbon from './dashboard/TetTabRibbon';
 import { ClassTrackerKpiCards } from './class-tracker/ClassTrackerKpiCards';
 import { ClassSessionFormModal } from './class-tracker/ClassSessionFormModal';
 import { ClassArchiveModal } from './class-tracker/ClassArchiveModal';
@@ -59,7 +60,10 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({
   });
 
   const [localSubStyle, setLocalSubStyle] = useState<NationalDaySubStyle>('classic-red');
-  const isNationalDayActive = themeSettings ? themeSettings.isNationalDayEnabled : true;
+  const isNationalDayActive = themeSettings
+    ? themeSettings.activeThemeId === 'national-day' && themeSettings.isNationalDayEnabled
+    : false;
+  const isTetActive = themeSettings?.activeThemeId === 'tet';
   const currentSubStyle = themeSettings ? themeSettings.subStyle : localSubStyle;
 
   const handleSubStyleChange = (newStyle: NationalDaySubStyle) => {
@@ -75,8 +79,8 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({
   };
 
   return (
-    <div className="space-y-8 pb-10 relative z-0 px-1 sm:px-2 pt-1">
-      {!isNationalDayActive && (
+    <div className={`space-y-8 pb-10 relative z-0 px-1 sm:px-2 pt-1 ${isTetActive ? 'tet-tab-page' : ''}`}>
+      {!isNationalDayActive && !isTetActive && (
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-sky-400/15 via-indigo-400/10 to-transparent rounded-full pointer-events-none -z-10 blur-3xl"></div>
       )}
 
@@ -95,18 +99,37 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({
         className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
       >
         <div className="flex flex-col gap-1 items-start">
+          {isTetActive && (
+            <TetTabRibbon
+              label="Tết Đinh Mùi 2027 · Quản Lý Buổi Học"
+              onOpenThemeSettings={onOpenThemeSettings}
+            />
+          )}
           <h1
             className={`text-3xl sm:text-4xl font-extrabold tracking-tight pb-1 ${
               isNationalDayActive
                 ? 'text-[#ffff00] font-black drop-shadow-md'
+                : isTetActive
+                ? 'tet-tab-heading'
                 : 'animate-rainbow-text text-3d-premium'
             }`}
           >
-            Classes Tracker
+            {isTetActive ? (
+              <>
+                <span>Classes Tracker</span>
+                <img src="/don-loc/xuan/mai-vang.svg" alt="" aria-hidden="true" />
+              </>
+            ) : (
+              'Classes Tracker'
+            )}
           </h1>
           <p
             className={`font-medium text-lg ${
-              isNationalDayActive ? 'text-white/90 drop-shadow-sm' : 'text-slate-600'
+              isNationalDayActive
+                ? 'text-white/90 drop-shadow-sm'
+                : isTetActive
+                ? 'text-[#785b46]'
+                : 'text-slate-600'
             }`}
           >
             Manage schedule and payment status
@@ -120,6 +143,8 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({
           className={`flex items-center gap-2 ${
             isNationalDayActive
               ? 'text-[#ffff00] bg-[#da251d] hover:bg-[#eb2d25] hover:border-[#ffff00] hover:shadow-[0_0_15px_rgba(255,255,0,0.6)] border-[#b01e18] border-b-[#8a1713] shadow-[#da251d]/20'
+              : isTetActive
+              ? 'text-[#fff7dc] bg-gradient-to-b from-[#c32b19] to-[#a11d14] hover:from-[#d43522] hover:to-[#b32218] border-[#e7ae5e] border-b-[#7c160e] shadow-[#aa291c]/20'
               : 'text-white bg-sky-500 hover:bg-sky-400 border-sky-600 border-b-sky-700 shadow-sky-500/15'
           } font-black h-12 px-6 rounded-2xl border-2 border-b-[6px] active:border-b-[2px] active:translate-y-[4px] transition-all duration-75 select-none shrink-0`}
         >
@@ -128,13 +153,22 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({
         </Button>
       </motion.div>
 
-      <ClassTrackerKpiCards
-        isNationalDayActive={isNationalDayActive}
-        totalClassesRecorded={c.totalClassesRecorded}
-        totalPaidClasses={c.totalPaidClasses}
-        totalUnpaidClasses={c.totalUnpaidClasses}
-        totalCollectedRevenue={c.totalCollectedRevenue}
-      />
+      <div
+        className={
+          isTetActive
+            ? 'rounded-[28px] border border-[#e7c488]/80 bg-gradient-to-b from-[#fffbf0]/85 to-[#fff5dd]/70 p-2.5 sm:p-3.5 shadow-[0_8px_28px_rgba(153,41,19,0.06)]'
+            : ''
+        }
+      >
+        <ClassTrackerKpiCards
+          isNationalDayActive={isNationalDayActive}
+          isTetActive={isTetActive}
+          totalClassesRecorded={c.totalClassesRecorded}
+          totalPaidClasses={c.totalPaidClasses}
+          totalUnpaidClasses={c.totalUnpaidClasses}
+          totalCollectedRevenue={c.totalCollectedRevenue}
+        />
+      </div>
 
       <ClassSessionFormModal
         isOpen={c.isFormOpen}
@@ -166,28 +200,30 @@ const ClassTracker: React.FC<ClassTrackerProps> = ({
         uploadProgress={c.uploadProgress}
       />
 
-      <ClassRecentSessionsCard
-        sortedClasses={c.sortedClasses}
-        paginatedClasses={c.paginatedClasses}
-        searchQuery={c.searchQuery}
-        setSearchQuery={c.setSearchQuery}
-        filterMonth={c.filterMonth}
-        setFilterMonth={c.setFilterMonth}
-        filterYear={c.filterYear}
-        setFilterYear={c.setFilterYear}
-        availableYears={c.availableYears}
-        statusFilter={c.statusFilter}
-        setStatusFilter={c.setStatusFilter}
-        filterCounts={c.filterCounts}
-        currentPage={c.currentPage}
-        setCurrentPage={c.setCurrentPage}
-        itemsPerPage={c.itemsPerPage}
-        totalPages={c.totalPages}
-        getStudentName={c.getStudentName}
-        getStudentRole={c.getStudentRole}
-        onEdit={c.editClass}
-        onDelete={(id) => c.setConfirmDeleteId(id)}
-      />
+      <div className={isTetActive ? 'tet-harmonized-panel' : ''}>
+        <ClassRecentSessionsCard
+          sortedClasses={c.sortedClasses}
+          paginatedClasses={c.paginatedClasses}
+          searchQuery={c.searchQuery}
+          setSearchQuery={c.setSearchQuery}
+          filterMonth={c.filterMonth}
+          setFilterMonth={c.setFilterMonth}
+          filterYear={c.filterYear}
+          setFilterYear={c.setFilterYear}
+          availableYears={c.availableYears}
+          statusFilter={c.statusFilter}
+          setStatusFilter={c.setStatusFilter}
+          filterCounts={c.filterCounts}
+          currentPage={c.currentPage}
+          setCurrentPage={c.setCurrentPage}
+          itemsPerPage={c.itemsPerPage}
+          totalPages={c.totalPages}
+          getStudentName={c.getStudentName}
+          getStudentRole={c.getStudentRole}
+          onEdit={c.editClass}
+          onDelete={(id) => c.setConfirmDeleteId(id)}
+        />
+      </div>
 
       <Modal
         isOpen={!!c.confirmDeleteId}
