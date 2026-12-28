@@ -4,6 +4,7 @@ import { Music2, Pause, Play, Repeat1, SkipForward, Trash2, Upload, Volume2 } fr
 import { toast } from 'sonner';
 
 const popTracks = [
+  { id: 'van-su-nhu-y-lounge', title: 'Vạn Sự Như Ý', detail: 'Trúc Nhân · Premium Lounge · 4:03' },
   { id: 'xuan-go-cua', title: 'Xuân Gõ Cửa', detail: 'Pop funk · Trống hội · Kèn đồng' },
   { id: 'tet-cuoi-tuoi', title: 'Tết Cười Tươi', detail: 'Dance pop · Sáo trúc · Bộ gõ' },
 ];
@@ -22,7 +23,7 @@ type Preferences = {
   repeat: boolean;
   custom: { id: string; title: string }[];
 };
-const defaults: Preferences = { enabled: true, volume: 0.25, track: tracks[0].id, repeat: false, custom: [] };
+const defaults: Preferences = { enabled: true, volume: 0.25, track: tracks[0].id, repeat: true, custom: [] };
 
 function readSettings(key: string): Preferences {
   try {
