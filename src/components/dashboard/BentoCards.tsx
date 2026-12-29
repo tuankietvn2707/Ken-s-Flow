@@ -7,7 +7,7 @@ import { ProgressRadial } from '../ui/ProgressRadial';
 import { SharpStar, NationalDaySubStyle } from './NationalDayThemeBanner';
 import { ChristmasSubStyle } from './ChristmasThemeBanner';
 import { SnowCapTopLeft } from './SnowCap';
-import { TetBentoDecor, TetIconBlossomBadge } from './TetBentoDecor';
+import { TetBentoDecor } from './TetBentoDecor';
 
 // Festive Santa Hat badge that perches on the top-right corner of the Bento icon container
 export const BentoSantaHat: React.FC<{ className?: string }> = ({ className = "w-6 h-6" }) => (
@@ -170,7 +170,7 @@ function BentoCards({
           </div>
         </div>
         <div className="relative z-10 flex flex-col h-full justify-between">
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="metric-heading flex items-center gap-2 sm:gap-3">
             <div className={`p-2 sm:p-3.5 rounded-xl sm:rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
               isChristmasTheme
                 ? 'bg-gradient-to-br from-sky-500 via-cyan-500 to-blue-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 border-sky-300/80'
@@ -178,7 +178,6 @@ function BentoCards({
                   ? 'bg-gradient-to-br from-red-600 via-rose-600 to-amber-500 text-amber-300 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-red-600/30 border-amber-300/60'
                   : 'bg-gradient-to-br from-indigo-500 to-purple-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-indigo-500/30 border-white/20'
             }`}>
-              {isTetTheme && <TetIconBlossomBadge variant="mai" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -202,6 +201,7 @@ function BentoCards({
               </span>
               <span className="text-[11px] sm:text-[13px] font-bold text-slate-500 group-hover:text-slate-700 mt-0.5 truncate transition-colors">Danh sách & thông tin</span>
             </div>
+            {isTetTheme && <span className="tet-illustration" aria-hidden="true" />}
           </div>
           <div className="mt-3 sm:mt-6 flex flex-col items-start gap-1.5 sm:gap-2">
             <span className={`text-[10px] sm:text-xs font-extrabold px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border-2 metric-tag shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
@@ -286,7 +286,7 @@ function BentoCards({
           </div>
         </div>
         <div className="relative z-10 flex flex-col h-full justify-between">
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="metric-heading flex items-center gap-2 sm:gap-3">
             <div className={`p-2 sm:p-3.5 rounded-xl sm:rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
               isChristmasTheme
                 ? 'bg-gradient-to-br from-cyan-500 via-teal-500 to-sky-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-cyan-500/30 border-cyan-300/60'
@@ -294,7 +294,6 @@ function BentoCards({
                   ? 'bg-gradient-to-br from-emerald-600 via-teal-600 to-amber-500 text-amber-300 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-emerald-600/30 border-amber-300/60'
                   : 'bg-gradient-to-br from-teal-500 to-emerald-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-teal-500/30 border-white/20'
             }`}>
-              {isTetTheme && <TetIconBlossomBadge variant="dao" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -318,6 +317,7 @@ function BentoCards({
               </span>
               <span className="text-[11px] sm:text-[13px] font-bold text-slate-500 group-hover:text-slate-700 mt-0.5 truncate transition-colors">Lịch học tuần này</span>
             </div>
+            {isTetTheme && <span className="tet-illustration" aria-hidden="true" />}
           </div>
           <div className="mt-3 sm:mt-6 flex flex-col items-start gap-1.5 sm:gap-2">
             <span className={`text-[10px] sm:text-xs font-extrabold px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border-2 metric-tag shadow-xs flex items-center gap-1.5 transition-colors duration-300 group-hover:scale-105 ${
@@ -399,7 +399,7 @@ function BentoCards({
           </div>
         </div>
         <div className="relative z-10 flex flex-col h-full justify-between">
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="metric-heading flex items-center gap-2.5 sm:gap-3">
             <div className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
               isChristmasTheme
                 ? 'bg-gradient-to-br from-amber-400 via-amber-500 to-orange-500 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 border-amber-200'
@@ -407,7 +407,6 @@ function BentoCards({
                   ? 'bg-gradient-to-br from-amber-500 via-yellow-500 to-red-600 text-slate-950 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 border-amber-200'
                   : 'bg-gradient-to-br from-amber-400 to-orange-500 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 border-white/20'
             }`}>
-              {isTetTheme && <TetIconBlossomBadge variant="lantern" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -431,6 +430,7 @@ function BentoCards({
               </span>
               <span className="text-[12px] sm:text-[13px] font-bold text-slate-500 group-hover:text-slate-700 mt-0.5 transition-colors">Học phí chờ duyệt</span>
             </div>
+            {isTetTheme && <span className="tet-illustration" aria-hidden="true" />}
           </div>
           <div className="mt-3 sm:mt-6 flex flex-row sm:flex-col items-center sm:items-start justify-between gap-2">
             <span className={`text-xs font-extrabold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl border-2 metric-tag shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
@@ -514,7 +514,7 @@ function BentoCards({
           </div>
         </div>
         <div className="relative z-10 flex flex-col h-full justify-between">
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="metric-heading flex items-center gap-2.5 sm:gap-3">
             <div className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
               isChristmasTheme
                 ? 'bg-gradient-to-br from-blue-600 via-indigo-600 to-sky-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-blue-500/30 border-blue-300/60'
@@ -522,7 +522,6 @@ function BentoCards({
                   ? 'bg-gradient-to-br from-red-600 via-rose-600 to-amber-500 text-amber-300 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-red-600/30 border-amber-300/60'
                   : 'bg-gradient-to-br from-sky-500 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 border-white/20'
             }`}>
-              {isTetTheme && <TetIconBlossomBadge variant="mai" />}
               {isChristmasTheme && (
                 <>
                   <BentoSantaHat />
@@ -546,6 +545,7 @@ function BentoCards({
               </span>
               <span className="text-[12px] sm:text-[13px] font-bold text-slate-500 group-hover:text-slate-700 mt-0.5 transition-colors">Thu nhập cá nhân thực tế</span>
             </div>
+            {isTetTheme && <span className="tet-illustration" aria-hidden="true" />}
           </div>
           <div className="mt-3 sm:mt-6 flex flex-row sm:flex-col items-center sm:items-start justify-between gap-2">
             <span className={`text-xs font-extrabold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl border-2 metric-tag shadow-xs transition-colors duration-300 flex items-center gap-1 group-hover:scale-105 ${
@@ -619,6 +619,7 @@ function BentoCards({
         <div className="relative z-10 flex flex-col h-full justify-between">
           <div className="flex justify-between items-start">
             <div className="flex items-center gap-3">
+              {isTetTheme && <span className="tet-illustration" aria-hidden="true" />}
               <div className={`p-3.5 rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative ${
                 isChristmasTheme
                   ? 'bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-sky-500/30 border-sky-300/60'
@@ -626,7 +627,6 @@ function BentoCards({
                     ? 'bg-gradient-to-br from-amber-500 via-red-600 to-rose-700 text-amber-200 group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-amber-500/30 border-amber-300/60'
                     : 'bg-gradient-to-br from-purple-500 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-purple-500/30 border-white/20'
               }`}>
-                {isTetTheme && <TetIconBlossomBadge variant="dao" />}
                 {isChristmasTheme && (
                   <>
                     <BentoSantaHat />
@@ -757,6 +757,7 @@ function BentoCards({
         }`}></div>
 
         <div className="relative z-10 flex items-center gap-4">
+          {isTetTheme && <span className="tet-illustration" aria-hidden="true" />}
           <div className={`p-4 rounded-2xl metric-icon shadow-md transition-transform duration-300 border-2 relative shrink-0 ${
             isChristmasTheme
               ? 'bg-gradient-to-br from-teal-500 to-sky-600 text-white group-hover:rotate-6 group-hover:scale-110 border-sky-300/60'
@@ -764,7 +765,6 @@ function BentoCards({
                 ? 'bg-gradient-to-br from-amber-500 to-red-600 text-amber-100 group-hover:rotate-6 group-hover:scale-110 border-amber-300/60'
                 : 'bg-gradient-to-br from-teal-500 to-indigo-600 text-white group-hover:rotate-6 group-hover:scale-110 border-white/20'
           }`}>
-            {isTetTheme && <TetIconBlossomBadge variant="lantern" />}
             <BookOpen className="h-6 w-6 stroke-[2.2]" />
           </div>
           <div>

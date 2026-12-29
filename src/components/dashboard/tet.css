@@ -1,4 +1,4 @@
-/* The paper and illustrations belong to the tutor dashboard only. */
+/* Tết dashboard and shared seasonal surfaces. */
 @font-face {
   font-family: TetScript;
   font-weight: 700;
@@ -187,6 +187,7 @@
 }
 .tet-dashboard .dashboard-heading {
   padding-inline: 4px;
+  text-shadow: 0 1px 3px #fff8e9;
   gap: 12px;
 }
 .tet-dashboard .dashboard-heading p {
@@ -212,7 +213,7 @@
 .tet-dashboard .dashboard-charts > div,
 .tet-dashboard .dashboard-calendar {
   border: 1px solid #eacfa7;
-  border-bottom-width: 4px;
+  border-bottom-width: 2px;
   border-bottom-color: #d6a965;
   border-radius: 22px;
   box-shadow: 0 6px 18px rgba(153, 41, 19, 0.06);
@@ -228,70 +229,201 @@
   --wash: #e1f4e7;
   --badge: #b6dec9;
   container-type: inline-size;
-  background: linear-gradient(125deg, #fffef9 40%, var(--wash) 155%);
-}
-.tet-card.metric-students {
-  --art: url('/don-loc/xuan/de-doc-sach.webp');
+  isolation: isolate;
+  background: linear-gradient(130deg, #fffefa 36%, var(--wash) 153%);
 }
 .tet-card.metric-week {
   --ink: #97500e;
   --wash: #fff0c4;
   --badge: #f4d48b;
-  --art: url('/don-loc/xuan/quat-canh.svg');
 }
 .tet-card.metric-pending {
   --ink: var(--ruby);
   --wash: #ffe4d8;
   --badge: #f9bda6;
-  --art: url('/don-loc/xuan/li-xi-mai.svg');
 }
 .tet-card.metric-salary {
   --ink: #8e4511;
   --wash: #ffedbd;
   --badge: #f9d480;
-  --art: url('/don-loc/xuan/vang.svg');
 }
 .tet-card.metric-goal {
   --ink: var(--jade);
   --wash: #e5f5eb;
   --badge: #b6dec9;
-  --art: url('/don-loc/xuan/loc-xuan.svg');
 }
 .tet-card.metric-homework {
   --ink: #993622;
   --wash: #ffefe2;
   --badge: #ffceaa;
-  --art: url('/don-loc/xuan/quat.svg');
 }
 .tet-card .metric-glow,
 .tet-card .metric-arrow {
   display: none;
 }
-.tet-card::after {
-  content: '';
-  position: absolute;
-  right: 4%;
-  top: 6%;
-  width: 20%;
-  height: 34%;
-  background: var(--art, none) center/contain no-repeat;
+/* Six illustrations share one 3 × 2 sheet. Each takes a real slot in the heading. */
+.tet-illustration {
+  display: block;
+  flex: none;
+  width: clamp(62px, 28cqw, 94px);
+  aspect-ratio: 1;
+  margin: -10px 0 -12px auto;
+  background: url('/don-loc/hoi-an/minh-hoa.webp') no-repeat 0 0 / 300% 200%;
+  mix-blend-mode: multiply;
   pointer-events: none;
-  transform: rotate(6deg);
-  transition: transform 0.35s ease, opacity 0.35s ease;
 }
-.tet-card.metric-homework::after {
-  width: 11%;
-  height: 70%;
-  right: 2%;
-  top: 15%;
-  opacity: 0.16;
+.metric-week .tet-illustration {
+  background-position: 50% 0;
+}
+.metric-pending .tet-illustration {
+  background-position: 100% 0;
+}
+.metric-salary .tet-illustration {
+  background-position: 0 100%;
+}
+.metric-goal .tet-illustration {
+  background-position: 50% 100%;
+  width: 68px;
+  margin: -6px 0;
+}
+.metric-homework .tet-illustration {
+  background-position: 100% 100%;
+  width: 74px;
+  margin: 0;
+}
+.tet-card:is(.metric-goal, .metric-homework) .metric-icon {
+  display: none;
+}
+/* Avoid an extra stacking context between the watercolor and the tinted paper. */
+.tet-card > div:has(.tet-illustration) {
+  z-index: auto;
+}
+.tet-card .metric-heading {
+  min-width: 0;
+  gap: 10px;
+}
+.tet-card .metric-heading .uppercase {
+  font-size: clamp(10px, 3.7cqw, 12px);
+  letter-spacing: 0.06em;
+}
+.tet-card.metric-salary .tet-illustration {
+  width: 88px;
+}
+.tet-card .metric-heading .metric-icon {
+  padding: 9px;
+}
+.tet-card .metric-heading > div:not(.metric-icon) {
+  min-width: 0;
+}
+.tet-card .metric-heading span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tet-card.metric-goal .metric-amount {
+  font-size: clamp(20px, 7cqw, 36px);
+}
+.tet-card.metric-goal .metric-tag {
+  white-space: normal;
+}
+.tet-card.metric-goal .metric-tag span {
+  overflow-wrap: anywhere;
+}
+@container (max-width:290px) {
+  .tet-card .metric-heading .metric-icon {
+    display: none;
+  }
+  .tet-card .metric-heading .tet-illustration {
+    width: clamp(46px, 29cqw, 70px);
+    margin: 0 0 0 auto;
+  }
+  .tet-card .metric-heading {
+    gap: 6px;
+  }
+}
+@container (max-width:185px) {
+  .tet-card .metric-heading .uppercase {
+    font-size: 10.5px;
+  }
+  .tet-card .metric-heading {
+    flex-direction: column-reverse;
+    align-items: start;
+  }
+  .tet-card .metric-heading .tet-illustration {
+    width: 54px;
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .tet-dashboard[data-tet-motion='true'] .tet-illustration {
+    transition: transform 0.25s ease;
+  }
+  .tet-dashboard[data-tet-motion='true'] .tet-card:hover .tet-illustration {
+    transform: translateY(-2px) rotate(3deg);
+  }
+}
+/* Each painted strip occupies the blank lower corner. No repeating flowers behind numbers. */
+.tet-garden-edge {
+  position: absolute;
+  pointer-events: none;
+  bottom: -1px;
+  left: 0;
+  width: min(65%, 222px);
+  aspect-ratio: 4.7;
+  background: url('/don-loc/hoi-an/vuon-hoa.webp') no-repeat left 0/100% 313%;
+  mix-blend-mode: multiply;
+}
+.tet-garden-edge[data-garden='mai-bird'],
+.tet-garden-edge[data-garden='gold-garden'] {
+  background-position-y: 49.8%;
+}
+.tet-garden-edge[data-garden='dao-lantern'],
+.tet-garden-edge[data-garden='blossom-flock'] {
+  background-position-y: 98.5%;
+}
+.metric-pending .tet-garden-edge {
+  width: min(47%, 158px);
+}
+.metric-salary .tet-garden-edge {
+  width: min(49%, 254px);
+}
+.tet-kpi .tet-garden-edge,
+.metric-homework .tet-garden-edge,
+.metric-goal .tet-garden-edge {
+  left: auto;
+  right: 0;
+  width: min(36%, 160px);
+  transform: scaleX(-1);
+}
+.tet-kpi .tet-garden-small {
+  width: min(35%, 128px);
+}
+.metric-homework .tet-garden-edge {
+  width: 100px;
+}
+.tet-garden-panel {
+  width: min(32%, 158px);
+  opacity: 0.72;
+}
+@media (max-width: 767px) {
+  .tet-card .tet-garden-edge {
+    max-width: 105px;
+  }
+  .tet-card .metric-heading .tet-illustration {
+    margin-bottom: 0;
+  }
+  .tet-card.metric-salary .metric-heading .tet-illustration {
+    width: min(24cqw, 88px);
+  }
+  .tet-card.metric-homework .tet-illustration {
+    width: 52px;
+  }
+  .tet-card.metric-goal .tet-illustration {
+    width: 54px;
+  }
 }
 .tet-card:hover {
   border-color: var(--ink);
   box-shadow: 0 12px 26px rgba(153, 41, 19, 0.1);
-}
-.tet-dashboard[data-tet-motion='true'] .tet-card:hover::after {
-  transform: rotate(2deg) scale(1.06);
 }
 .tet-card .metric-icon {
   background: var(--ink);
@@ -303,11 +435,15 @@
   font-family: inherit;
 }
 .tet-card .metric-amount {
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   max-width: 100%;
   font-size: clamp(20px, 10cqw, 38px);
 }
 .tet-card .metric-tag {
+  max-width: 100%;
   background: var(--wash);
   border: 1px solid var(--badge);
   color: var(--ink);
@@ -355,139 +491,78 @@
   pointer-events: none;
   z-index: 20;
 }
-.tet-card.metric-goal .justify-between {
+.tet-card.metric-goal .justify-between > .justify-between {
   flex-wrap: wrap;
   gap: 12px;
 }
 .tet-dashboard .dashboard-charts .bg-noise {
   display: none;
 }
-/* Atmosphere, corner blossoms & drifting spring petals */
-.tet-atmosphere-glow {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 65% 38% at 50% 0%, rgba(234, 83, 48, 0.11), transparent 70%),
-    radial-gradient(circle at 6% 14%, rgba(247, 199, 117, 0.24), transparent 34%),
-    radial-gradient(circle at 94% 12%, rgba(234, 83, 48, 0.12), transparent 36%),
-    radial-gradient(circle at 88% 72%, rgba(20, 101, 84, 0.08), transparent 38%);
-}
-.tet-atmosphere-pattern {
-  position: absolute;
+/* Anchor each bank to its own edge, so the lanterns stay visible on tall screens. */
+.tet-atmosphere {
   top: 0;
-  left: 0;
-  right: 0;
-  height: 180px;
-  opacity: 0.32;
-  background: radial-gradient(
-      circle at 50% 100%,
-      transparent 28%,
-      rgba(218, 152, 54, 0.22) 29% 31%,
-      transparent 32% 48%,
-      rgba(218, 152, 54, 0.18) 49% 51%,
-      transparent 52%
-    )
-    0 0 / 48px 24px;
-  mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+  background-color: #fff5df;
 }
-.tet-corner-blossom {
-  position: fixed;
-  top: 4.2rem;
-  width: clamp(92px, 12vw, 170px);
-  opacity: 0.22;
-  filter: drop-shadow(0 6px 12px rgba(153, 41, 19, 0.08));
-}
-.tet-corner-blossom-left {
-  left: -18px;
-  transform: scaleY(-1) rotate(12deg);
-}
-.tet-corner-blossom-right {
-  right: -18px;
-  transform: rotate(172deg);
-}
-.tet-petals-layer {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.tet-petal {
+.tet-atmosphere::before,
+.tet-atmosphere::after {
   position: absolute;
-  top: -24px;
-  border-radius: 70% 30% 65% 35% / 60% 40% 60% 40%;
-  opacity: 0;
-  will-change: transform, opacity;
+  content: '';
+  inset: 3rem 50% 0 0;
+  background: url('/don-loc/hoi-an/pho-xuan.webp') no-repeat left center / auto 100%;
+  mask-image: linear-gradient(to right, #000 8%, #000a 13%, #0002 18%, transparent 39%);
 }
-.tet-petal-mai {
-  background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b 80%);
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.35);
+.tet-atmosphere::after {
+  inset: 3rem 0 0 50%;
+  background-position: right center;
+  mask-image: linear-gradient(to left, #000 8%, #000a 13%, #0002 18%, transparent 39%);
 }
-.tet-petal-dao {
-  background: radial-gradient(circle at 35% 35%, #ffe4e6, #fb7185 82%);
-  box-shadow: 0 0 8px rgba(251, 113, 133, 0.3);
-}
-.tet-petal-gold {
-  border-radius: 999px;
-  background: radial-gradient(circle, #fff7cc, #eab308 75%);
-  box-shadow: 0 0 10px rgba(234, 179, 8, 0.5);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .tet-atmosphere[data-motion='true'] .tet-petal {
-    animation-name: tet-petal-fall;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
+@media (min-width: 1150px) {
+  .tet-app > main:has(.tet-dashboard) {
+    width: max(1100px, 89%);
   }
-  .tet-atmosphere[data-motion='true'] .tet-corner-blossom-left {
-    animation: tet-blossom-breeze-left 7s ease-in-out infinite;
+}
+@media (max-width: 1149px) {
+  .tet-atmosphere {
+    opacity: 0.42;
   }
-  .tet-atmosphere[data-motion='true'] .tet-corner-blossom-right {
-    animation: tet-blossom-breeze-right 7.6s ease-in-out infinite;
+}
+@media (max-width: 767px) {
+  .tet-atmosphere {
+    opacity: 0.32;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+  .tet-petal {
+    position: absolute;
+    top: -24px;
+    width: 10px;
+    height: 13px;
+    border-radius: 70% 30% 65% 35%;
+    background: linear-gradient(120deg, #ffd98c, #f69017);
+    animation: tet-petal-fall linear infinite;
+  }
+  .tet-petal:nth-child(n + 4) {
+    background: linear-gradient(125deg, #ffc6be, #e7696d);
   }
 }
 @keyframes tet-petal-fall {
   0% {
-    transform: translate3d(0, -10px, 0) rotate(0deg);
+    transform: translateY(0) rotate(0deg);
     opacity: 0;
   }
-  10% {
-    opacity: 0.72;
+  12%,
+  80% {
+    opacity: 0.75;
   }
   50% {
-    transform: translate3d(var(--tet-drift, 18px), 48vh, 0) rotate(170deg);
-    opacity: 0.65;
-  }
-  88% {
-    opacity: 0.55;
+    transform: translate(20px, 48vh) rotate(160deg);
   }
   100% {
-    transform: translate3d(calc(var(--tet-drift, 18px) * -0.5), 104vh, 0) rotate(340deg);
+    transform: translateY(100vh) rotate(340deg);
     opacity: 0;
-  }
-}
-@keyframes tet-blossom-breeze-left {
-  0%,
-  100% {
-    transform: scaleY(-1) rotate(12deg);
-  }
-  50% {
-    transform: scaleY(-1) rotate(16deg) translateY(3px);
-  }
-}
-@keyframes tet-blossom-breeze-right {
-  0%,
-  100% {
-    transform: rotate(172deg);
-  }
-  50% {
-    transform: rotate(168deg) translateY(3px);
   }
 }
 @container dashboard (max-width:1070px) {
-  .tet-card::after {
-    width: 18%;
-    height: 28%;
-    opacity: 0.6;
-  }
   .tet-card .truncate {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -602,9 +677,6 @@
   .tet-dashboard .dashboard-heading > div:last-child > button > svg {
     margin-left: auto;
   }
-  .tet-card:is(.metric-students, .metric-week) .metric-icon {
-    display: none;
-  }
   .tet-card:is(.metric-salary, .metric-pending) .justify-between {
     flex-wrap: wrap;
   }
@@ -615,6 +687,7 @@
     font-size: clamp(21px, 7.4cqw, 26px);
   }
   .tet-card .metric-tag {
+    font-size: 10px;
     padding: 4px 6px;
   }
 }
@@ -629,17 +702,14 @@
     right: 1%;
   }
 }
-@container dashboard (max-width:830px) {
-  .tet-card:is(.metric-students, .metric-week) .metric-icon {
-    display: none;
-  }
-}
 
 .tet-dashboard .dashboard-calendar {
   background: #fffdf5;
 }
 .tet-dashboard .tet-bento-frame {
-  backdrop-filter: blur(2px);
+  background: rgba(255, 248, 232, 0.78);
+  border-color: #f4d5a5;
+  box-shadow: 0 8px 24px #8744090a;
 }
 
 /* Global Tết Đinh Mùi 2027 design system across ALL tabs */
@@ -674,68 +744,50 @@
   box-shadow: 0 6px 18px rgba(153, 41, 19, 0.06);
 }
 .tet-kpi {
+  isolation: isolate;
   position: relative;
   overflow: hidden;
   border: 1.5px solid #eacfa7 !important;
-  border-bottom: 4px solid #d6a965 !important;
+  border-bottom: 2px solid #d6a965 !important;
   background: linear-gradient(130deg, #fffef9 42%, var(--tet-wash, #fff3d6) 155%) !important;
   box-shadow: 0 6px 18px rgba(153, 41, 19, 0.06) !important;
-}
-.tet-kpi::after {
-  content: '';
-  position: absolute;
-  right: 4%;
-  top: 8%;
-  width: 22%;
-  height: 36%;
-  background: var(--tet-art, none) center/contain no-repeat;
-  pointer-events: none;
-  opacity: 0.85;
-  transform: rotate(6deg);
-  transition: transform 0.35s ease;
 }
 .tet-kpi:hover {
   border-color: var(--tet-ink, #aa291c) !important;
   border-bottom-color: var(--tet-ink, #aa291c) !important;
   box-shadow: 0 14px 28px rgba(153, 41, 19, 0.12) !important;
 }
-.tet-app[data-tet-motion='true'] .tet-kpi:hover::after {
-  transform: rotate(2deg) scale(1.06);
-}
 .tet-kpi-jade {
   --tet-ink: #146554;
   --tet-wash: #e1f4e7;
   --tet-badge: #b6dec9;
-  --tet-art: url('/don-loc/xuan/de-doc-sach.webp');
 }
 .tet-kpi-gold {
   --tet-ink: #97500e;
   --tet-wash: #fff0c4;
   --tet-badge: #f4d48b;
-  --tet-art: url('/don-loc/xuan/quat-canh.svg');
 }
 .tet-kpi-ruby {
   --tet-ink: #aa291c;
   --tet-wash: #ffe4d8;
   --tet-badge: #f9bda6;
-  --tet-art: url('/don-loc/xuan/li-xi-mai.svg');
 }
 .tet-kpi-amber {
   --tet-ink: #8e4511;
   --tet-wash: #ffedbd;
   --tet-badge: #f9d480;
-  --tet-art: url('/don-loc/xuan/vang.svg');
 }
 .tet-kpi-loc {
   --tet-ink: #146554;
   --tet-wash: #e5f5eb;
   --tet-badge: #b6dec9;
-  --tet-art: url('/don-loc/xuan/loc-xuan.svg');
 }
 .tet-kpi-active {
   border-color: #aa291c !important;
   border-bottom-color: #831910 !important;
-  box-shadow: 0 0 0 3px rgba(231, 174, 94, 0.45), 0 10px 24px rgba(153, 41, 19, 0.14) !important;
+  box-shadow:
+    0 0 0 3px rgba(231, 174, 94, 0.45),
+    0 10px 24px rgba(153, 41, 19, 0.14) !important;
 }
 /* Harmonize nested white list/table/filter panels inside non-dashboard Tết tabs */
 .tet-tab-page .tet-harmonized-panel > div,
@@ -760,109 +812,4 @@
 .tet-tab-page .tet-harmonized-panel select:focus,
 .tet-tab-page .tet-harmonized-panel textarea:focus {
   border-color: #aa291c;
-}
-/* Spring Garden backdrop, swaying corner lanterns, and gliding swallows (vườn hoa & chim én) */
-.tet-corner-lantern {
-  position: fixed;
-  top: 4.5rem;
-  width: 68px;
-  opacity: 0.42;
-  transform-origin: 50% 0;
-  filter: drop-shadow(0 6px 10px rgba(153, 41, 19, 0.14));
-}
-.tet-corner-lantern-left {
-  left: 1.5rem;
-}
-.tet-corner-lantern-right {
-  right: 1.5rem;
-}
-.tet-swallows-layer {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.tet-swallow-runner {
-  position: absolute;
-  left: -120px;
-  will-change: transform;
-}
-.tet-atmosphere[data-motion='false'] .tet-swallow-runner:nth-child(1) {
-  left: 14%;
-  transform: rotate(-6deg);
-}
-.tet-atmosphere[data-motion='false'] .tet-swallow-runner:nth-child(2) {
-  left: 72%;
-  transform: scaleX(-1) rotate(-8deg);
-}
-.tet-atmosphere[data-motion='false'] .tet-swallow-runner:nth-child(3) {
-  left: 46%;
-  transform: rotate(-4deg);
-}
-.tet-spring-garden {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  pointer-events: none;
-  opacity: 0.52;
-  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.85) 35%, #000 100%);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .tet-atmosphere[data-motion='true'] .tet-swallow-runner {
-    animation-name: tet-swallow-glide;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-  }
-  .tet-atmosphere[data-motion='true'] .tet-corner-lantern-left {
-    animation: tet-sway 4.4s ease-in-out infinite;
-  }
-  .tet-atmosphere[data-motion='true'] .tet-corner-lantern-right {
-    animation: tet-sway 5.1s ease-in-out infinite reverse;
-  }
-  .tet-app[data-tet-motion='true'] .tet-bento-bird {
-    animation: tet-bird-bob 4.8s ease-in-out infinite;
-  }
-  .tet-app[data-tet-motion='true'] .tet-bento-lantern {
-    transform-origin: 50% 0;
-    animation: tet-sway 4.2s ease-in-out infinite;
-  }
-}
-@keyframes tet-swallow-glide {
-  0% {
-    transform: translate3d(-120px, 12px, 0) rotate(-6deg);
-  }
-  25% {
-    transform: translate3d(28vw, -10px, 0) rotate(2deg);
-  }
-  50% {
-    transform: translate3d(56vw, 8px, 0) rotate(-5deg);
-  }
-  75% {
-    transform: translate3d(84vw, -8px, 0) rotate(3deg);
-  }
-  100% {
-    transform: translate3d(calc(100vw + 140px), 6px, 0) rotate(-4deg);
-  }
-}
-@keyframes tet-bird-bob {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-  }
-  50% {
-    transform: translate3d(3px, -3px, 0) rotate(-3deg);
-  }
-}
-@media (max-width: 640px) {
-  .tet-kpi::after {
-    width: 24%;
-    height: 30%;
-    top: 6%;
-    right: 3%;
-    opacity: 0.55;
-  }
-  .tet-spring-garden {
-    opacity: 0.36;
-  }
 }

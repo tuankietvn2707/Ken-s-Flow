@@ -89,7 +89,7 @@ export function ExportDataModal({
         salarySlips,
         goals: exportGoals,
         initialBalance,
-        appVersion: 'v1.35.6'
+        appVersion: 'v1.35.7'
       });
 
       setIsExporting(false);
