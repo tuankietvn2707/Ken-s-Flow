@@ -1,3 +1,4 @@
+import { PortalThemeSwitch } from './theme/PortalThemeSwitch';
 import React, { useState, useMemo, useCallback, Profiler, ProfilerOnRenderCallback } from 'react';
 import { Student, StudentGroup, ClassSession, SalarySlip } from '../types';
 import { motion } from 'motion/react';
@@ -342,48 +343,55 @@ const Dashboard: React.FC<DashboardProps> = ({
         <div className="dashboard-heading flex flex-col md:flex-row justify-between md:items-end items-start gap-4 mb-2 relative z-20">
           <div className="flex flex-col gap-1 items-start">
             
-            {/* Theme Ribbon / Badge */}
-            {isTetActive ? (
-              <motion.button
-                type="button"
-                onClick={onOpenThemeSettings}
-                initial={{ scale: 0.92, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                whileHover={{ y: -1 }}
-                className="tet-theme-ribbon inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#fff3cf] via-[#fffae8] to-[#ffecc0] border border-[#e7ae5e] text-[#9b2116] text-xs font-black shadow-xs mb-1 cursor-pointer transition-all hover:shadow-sm"
-              >
-                <Flower2 className="w-3.5 h-3.5 text-[#c32b19] shrink-0" />
-                <span>Tết Đinh Mùi 2027 · Khai Xuân Đón Lộc</span>
-              </motion.button>
-            ) : isChristmasActive ? (
-              <motion.div 
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100/90 border border-sky-300 text-sky-900 text-xs font-black shadow-xs mb-1"
-              >
-                <Snowflake className="w-3.5 h-3.5 text-sky-600" />
-                <span>❄️ Giáng Sinh 2026 - Xanh Tuyết Trắng</span>
-              </motion.div>
-            ) : isNationalDayActive ? (
-              <motion.div 
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 border border-red-300 text-red-800 text-xs font-black shadow-xs mb-1"
-              >
-                <SharpStar className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-                <span>🇻🇳 Chào Mừng Quốc Khánh 2/9</span>
-              </motion.div>
-            ) : (
-              onOpenThemeSettings && (
-                <button
+            <div className="flex items-center flex-wrap gap-2 mb-1">
+              {/* Theme Ribbon / Badge */}
+              {isTetActive ? (
+                <motion.button
+                  type="button"
                   onClick={onOpenThemeSettings}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-bold transition-all cursor-pointer mb-1"
+                  initial={{ scale: 0.92, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  whileHover={{ y: -1 }}
+                  className="tet-theme-ribbon inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#fff3cf] via-[#fffae8] to-[#ffecc0] border border-[#e7ae5e] text-[#9b2116] text-xs font-black shadow-xs cursor-pointer transition-all hover:shadow-sm"
                 >
-                  <Palette className="w-3.5 h-3.5 text-sky-600" />
-                  <span>Kho & Cài Đặt Theme (TutorFlow Standard)</span>
-                </button>
-              )
-            )}
+                  <Flower2 className="w-3.5 h-3.5 text-[#c32b19] shrink-0" />
+                  <span>Tết Đinh Mùi 2027 · Khai Xuân Đón Lộc</span>
+                </motion.button>
+              ) : isChristmasActive ? (
+                <motion.button
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  onClick={onOpenThemeSettings}
+                  type="button"
+                  className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100/90 border border-sky-300 text-sky-900 text-xs font-black shadow-xs"
+                >
+                  <Snowflake className="w-3.5 h-3.5 text-sky-600" />
+                  <span>Giáng Sinh 2026</span>
+                </motion.button>
+              ) : isNationalDayActive ? (
+                <motion.button
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  onClick={onOpenThemeSettings}
+                  type="button"
+                  className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 border border-red-300 text-red-800 text-xs font-black shadow-xs"
+                >
+                  <SharpStar className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                  <span>🇻🇳 Chào Mừng Quốc Khánh 2/9</span>
+                </motion.button>
+              ) : (
+                onOpenThemeSettings && (
+                  <button
+                    onClick={onOpenThemeSettings}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+                  >
+                    <Palette className="w-3.5 h-3.5 text-sky-600" />
+                    <span>Kho & Cài Đặt Theme (TutorFlow Standard)</span>
+                  </button>
+                )
+              )}
+              {themeSettings && <PortalThemeSwitch theme={themeSettings.activeThemeId} compact />}
+            </div>
 
             <motion.h1 
               initial={{ opacity: 0, y: -20 }} 

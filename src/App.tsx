@@ -1,3 +1,4 @@
+import { ThemeSharingContext } from './components/theme/PortalThemeSwitch';
 import { CURRENT_APP_VERSION } from './appVersion';
 import React, { useState } from 'react';
 import { Toaster, toast } from 'sonner';
@@ -101,6 +102,7 @@ export default function App() {
     notifications,
     themeSettings,
     setThemeSettings,
+    sharing,
     activeTab,
     setActiveTab,
     showInstallGuide,
@@ -185,7 +187,7 @@ export default function App() {
   const archivedClasses = classes.filter((c) => parseDateSafe(c.date) < cutoffDate);
 
   return (
-    <>
+    <ThemeSharingContext.Provider value={sharing}>
       <AnimatePresence>
         {(loadingAuth || (Boolean(user) && showSplash)) && (
           <DataSyncSplash
@@ -399,6 +401,6 @@ export default function App() {
           />
         </div>
       )}
-    </>
+    </ThemeSharingContext.Provider>
   );
 }

@@ -1,3 +1,5 @@
+import { PortalThemeSwitch } from './theme/PortalThemeSwitch';
+import { themeNames } from '../utils/portalTheme';
 import { createPortal } from 'react-dom';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -18,6 +20,7 @@ interface ThemeSettingsModalProps {
   themeSettings: ThemeSettings;
   setThemeSettings: React.Dispatch<React.SetStateAction<ThemeSettings>>;
   studentName?: string;
+  followsTutorTheme?: boolean;
   onNavigateToProfile?: () => void;
   onExportData?: () => void;
 }
@@ -28,6 +31,7 @@ export function ThemeSettingsModal({
   themeSettings,
   setThemeSettings,
   studentName,
+  followsTutorTheme = false,
   onNavigateToProfile,
   onExportData,
 }: ThemeSettingsModalProps) {
@@ -260,6 +264,30 @@ export function ThemeSettingsModal({
   const isChristmas = themeSettings.activeThemeId === 'christmas';
   const isNationalDay = themeSettings.activeThemeId === 'national-day' && themeSettings.isNationalDayEnabled;
 
+  if (followsTutorTheme) {
+    if (!isOpen) return null;
+    return createPortal(
+      <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/55 p-4" onClick={onClose}>
+        <section role="dialog" aria-modal="true" aria-labelledby="shared-theme-name"
+          className="max-w-sm w-full rounded-3xl bg-white p-6 text-slate-900 shadow-xl"
+          onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-sm font-bold text-emerald-800">
+              <Palette size={18}/> Giao diện từ giáo viên
+            </span>
+            <button autoFocus type="button" onClick={onClose} aria-label="Đóng" className="cursor-pointer rounded-full p-2 hover:bg-slate-100"><X size={18}/></button>
+          </div>
+          <h2 id="shared-theme-name" className="text-xl font-black mt-2">{themeNames[themeSettings.activeThemeId]}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            Cổng học viên tự đổi giao diện theo giáo viên. Khi giáo viên tắt đồng bộ, giao diện bạn chọn trước đó sẽ trở lại.
+          </p>
+          <button type="button" onClick={onNavigateToProfile}
+            className="cursor-pointer mt-5 rounded-xl bg-emerald-800 text-white text-sm font-bold px-4 py-3 w-full">Xem hồ sơ học viên</button>
+        </section>
+      </div>, document.body
+    );
+  }
+
   return createPortal(
     <AnimatePresence>
       {isOpen && (
@@ -272,7 +300,7 @@ export function ThemeSettingsModal({
             animate={{ scale: 1, y: 0, opacity: 1 }}
             exit={{ scale: 0.95, y: 15, opacity: 0 }}
             transition={{ type: 'spring', duration: 0.45 }}
-            className="bg-white rounded-[32px] max-w-2xl w-full shadow-[0_32px_64px_rgba(0,0,0,0.18)] border-2 border-slate-100 overflow-hidden text-left flex flex-col my-auto relative"
+            className="bg-white max-h-[94dvh] rounded-[32px] max-w-2xl w-full shadow-[0_32px_64px_rgba(0,0,0,0.18)] border-2 border-slate-100 overflow-hidden text-left flex flex-col my-auto relative"
             onClick={(e) => e.stopPropagation()}
           >
             <div
@@ -388,7 +416,8 @@ export function ThemeSettingsModal({
               </button>
             </div>
 
-            <div className="p-4 sm:p-6 space-y-6 max-h-[70vh] overflow-y-auto">
+            <div className="p-4 sm:p-6 space-y-4 min-h-0 max-h-[70vh] overflow-y-auto">
+              {!onNavigateToProfile && <PortalThemeSwitch theme={themeSettings.activeThemeId} />}
               {activeTab === 'settings' ? (
                 <>
                   <TetSettings

@@ -103,6 +103,7 @@ export const useStudentPortalData = (tutorId: string, studentId: string) => {
     isThemeSettingsOpen: sync.isThemeSettingsOpen,
     setIsThemeSettingsOpen: sync.setIsThemeSettingsOpen,
     themeSettings: sync.themeSettings,
+    followsTutorTheme: sync.followsTutorTheme,
     setThemeSettings: sync.setThemeSettings,
     isNationalDayActive: sync.isNationalDayActive,
     isChristmasActive: sync.isChristmasActive,

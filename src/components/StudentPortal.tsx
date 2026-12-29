@@ -225,7 +225,7 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
             classes={s.classes}
             isNationalDayTheme={s.isNationalDayActive}
             subStyle={s.themeSettings.subStyle}
-            onChangeSubStyle={(style) => {
+            onChangeSubStyle={s.followsTutorTheme ? undefined : (style) => {
               s.setThemeSettings((prev) => ({
                 ...prev,
                 subStyle: style,
@@ -478,6 +478,7 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
             onClose={() => s.setIsThemeSettingsOpen(false)}
             themeSettings={s.themeSettings}
             setThemeSettings={s.setThemeSettings}
+            followsTutorTheme={s.followsTutorTheme}
             studentName={s.student?.name}
             onNavigateToProfile={() => {
               s.setActivePortalTab('profile');

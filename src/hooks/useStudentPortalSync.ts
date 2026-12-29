@@ -1,3 +1,5 @@
+import { usePortalTheme } from './usePortalTheme';
+import { studentTheme } from '../utils/portalTheme';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   doc,
@@ -62,7 +64,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
   const [activePortalTab, setActivePortalTabState] = useState<PortalTabType>(initialPortalTab);
 
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
-  const [themeSettings, setThemeSettings] = useState<ThemeSettings>(() => {
+  const [personalTheme, setThemeSettings] = useState<ThemeSettings>(() => {
     const initialTheme: ThemeSettings = {
       isNationalDayEnabled: false,
       subStyle: 'classic-red',
@@ -132,9 +134,12 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     };
   }, [tutorId, weekStart]);
 
+  const { appearance } = usePortalTheme(student?.role === 'client' ? undefined : tutorId);
+  const themeSettings = useMemo(() => studentTheme(personalTheme, appearance), [personalTheme, appearance]);
+
   useEffect(() => {
-    persistThemeSettings('tutorflow_student_theme_settings', themeSettings);
-  }, [themeSettings]);
+    persistThemeSettings('tutorflow_student_theme_settings', personalTheme);
+  }, [personalTheme]);
 
   const isNationalDayActive = themeSettings.activeThemeId === 'national-day' && themeSettings.isNationalDayEnabled;
   const isChristmasActive = themeSettings.activeThemeId === 'christmas';
@@ -356,6 +361,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     isThemeSettingsOpen,
     setIsThemeSettingsOpen,
     themeSettings,
+    followsTutorTheme: Boolean(appearance),
     setThemeSettings,
     isNationalDayActive,
     isChristmasActive,

@@ -57,7 +57,7 @@ import {
   FinanceHistoryRecord,
   SalarySlip,
 } from '../types';
-import type { ThemeSettings } from '../components/ThemeSettingsModal';
+import { useTutorTheme } from './usePortalTheme';
 
 interface UseTutorSyncAndNavigationParams {
   isAnyModalOpen: boolean;
@@ -129,17 +129,7 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
   const [loadingData, setLoadingData] = useState(!initialHasCache);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const [themeSettings, setThemeSettings] = useState<ThemeSettings>(() => {
-    try {
-      const saved = localStorage.getItem('tutorflow_theme_settings');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return {
-      isNationalDayEnabled: true,
-      subStyle: 'classic-red',
-      activeThemeId: 'national-day',
-    };
-  });
+  const { themeSettings, setThemeSettings, sharing } = useTutorTheme(user?.uid);
 
   const [notificationConfig, setNotificationConfig] = useState<{
     expenseNotificationEnabled: boolean;
@@ -967,6 +957,7 @@ export function useTutorSyncAndNavigation({ isAnyModalOpen }: UseTutorSyncAndNav
     notifications,
     themeSettings,
     setThemeSettings,
+    sharing,
     activeTab,
     setActiveTab,
     showInstallGuide,
