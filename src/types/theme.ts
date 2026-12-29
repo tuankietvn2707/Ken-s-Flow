@@ -5,6 +5,7 @@ export interface ThemeSettings {
   isNationalDayEnabled: boolean;
   subStyle: NationalDaySubStyle;
   activeThemeId: 'national-day' | 'default' | 'tet' | 'christmas';
+  tetNight?: boolean;
   showTetBanner?: boolean;
   enableTetMotion?: boolean;
   enableFireworks?: boolean;

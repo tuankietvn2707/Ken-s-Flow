@@ -1,0 +1,641 @@
+/* Local to the teacher dashboard and its portalled theme dialog. */
+.tet-light-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 99px;
+  background: #fffaf1;
+  border: 1px solid #e6bd81;
+  box-shadow: 0 2px 5px #88400d12;
+}
+.tet-light-switch button {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: inherit;
+  padding: 5px 10px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 850;
+  color: #785239;
+}
+.tet-light-switch button:hover {
+  background: #faeacc;
+}
+.tet-light-switch button[aria-pressed='true'] {
+  color: #fff7df;
+  background: #a32c18;
+  box-shadow: 0 1px 4px #70280c3d;
+}
+.tet-light-switch button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.tet-shadow-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: blur(5px);
+}
+[data-tet-light='day'] .tet-dashboard .tet-card {
+  box-shadow:
+    inset 1px 2px 1px #ffffffcf,
+    1px 2px 3px #7e2d121a;
+}
+[data-tet-light='day'] .tet-dashboard :is(.dashboard-calendar, .tet-chart-card, .tet-bento-frame) {
+  box-shadow:
+    2px 4px 6px #79340a12,
+    6px 12px 25px #79340a12;
+}
+[data-tet-light='day'] .tet-art img {
+  filter: drop-shadow(3px 5px 3px #720e1459);
+}
+[data-tet-light='night'] {
+  color-scheme: dark;
+  --paper: #14233a;
+  --layer: #1e314a;
+  --line: #43536a;
+  --moon: #ffe2a2;
+  --mist: #c0cde0;
+  --jade: #81e4c3;
+  --ruby: #ffab96;
+  --depth: 0 5px 10px #02091666, 0 13px 25px #00071961;
+}
+.tet-app[data-tet-light='night'] {
+  background: #09162a;
+  color: #f5ebd9;
+}
+[data-tet-light='night'] .tet-atmosphere {
+  background: radial-gradient(ellipse at top, #172946, #0a192f 60%, #081426);
+  opacity: 1;
+}
+[data-tet-light='night'] .tet-atmosphere::before,
+[data-tet-light='night'] .tet-atmosphere::after {
+  background-image: url('/don-loc/hoi-an/dem-xuan.webp');
+  background-size: auto 100%;
+  background-position-y: top;
+}
+[data-tet-light='night'] .tet-atmosphere::before {
+  mask-image: linear-gradient(to right, #000 10%, #000c 15%, #0001 23%, transparent 50%);
+}
+[data-tet-light='night'] .tet-atmosphere::after {
+  mask-image: linear-gradient(to left, #000 10%, #000c 15%, #0001 23%, transparent 50%);
+}
+[data-tet-light='night'] .tet-petal {
+  z-index: 1;
+  background: linear-gradient(115deg, #fff8c3, #ffb639 76%);
+  box-shadow:
+    0 0 5px #ffce7c,
+    0 0 14px #ff9c31ab;
+}
+[data-tet-light='night'] .tet-petal:nth-child(even) {
+  background: linear-gradient(115deg, #fff1d1, #ff928c);
+  box-shadow:
+    0 0 4px #ff946d,
+    0 0 16px #ff6d60a3;
+}
+[data-tet-light='night'] .tet-petal:nth-child(3n) {
+  border-radius: 99% 0;
+  background: linear-gradient(115deg, #fff6ab, #80d4ad);
+  box-shadow: 0 0 9px #84f4ba99;
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+  [data-tet-light='night'] .tet-petal:is(:first-child, :nth-child(4)) {
+    width: 6px;
+    height: 6px;
+    background: #fff9c9;
+    color: #ffba5c;
+    border-radius: 50%;
+    box-shadow:
+      0 -4px,
+      4px -1px,
+      2.5px 3px,
+      -2.5px 3px,
+      -4px -1px,
+      0 0 10px 5px #ffbb5680;
+  }
+  [data-tet-light='night'] .tet-petal:nth-child(4) {
+    color: #ffa0a0;
+  }
+}
+/* A moonlit river below the title, with the same keepsakes as the daylight banner. */
+[data-tet-light='night'] .tet-banner {
+  border-color: #b78356;
+  background:
+    radial-gradient(ellipse 21% 88% at 16% 20%, #ff92344d, transparent),
+    radial-gradient(ellipse 24% 94% at 86% 57%, #ffb44938, transparent),
+    linear-gradient(#0c112c70, #14203914 65%, #04102744),
+    url('/don-loc/hoi-an/dem-xuan.webp') center 85% / 160% auto no-repeat,
+    #0c1b36;
+  box-shadow:
+    0 3px #745139,
+    var(--depth),
+    inset 0 0 30px #040c21;
+}
+[data-tet-light='night'] .tet-banner::before {
+  background:
+    radial-gradient(circle, #fff7d8 0.6px, transparent 1.4px) 0 0/71px 67px,
+    radial-gradient(circle, #ffc374 0.8px, transparent 1.7px) 11px 32px/123px 77px;
+  mask-image: linear-gradient(#000, transparent 74%);
+}
+[data-tet-light='night'] .tet-banner::after {
+  border-color: #dfb26d9e;
+  box-shadow: 0 0 6px #ffb35b29;
+}
+[data-tet-light='night'] .tet-year {
+  color: var(--moon);
+}
+[data-tet-light='night'] .tet-wishes {
+  text-shadow:
+    0 2px 5px #020a1e,
+    0 0 8px #030816;
+}
+[data-tet-light='night'] .tet-wishes h2 {
+  color: #fff0c1;
+  text-shadow:
+    0 2px 5px #130e27,
+    0 0 20px #ffcb6659;
+}
+[data-tet-light='night'] .tet-art img {
+  filter: brightness(0.88) drop-shadow(0 5px 5px #0307168a);
+}
+[data-tet-light='night'] .tet-art .lanterns {
+  filter: brightness(1.25) drop-shadow(0 0 5px #ff953fc9) drop-shadow(0 0 14px #ff662891);
+}
+[data-tet-light='night'] .tet-art .goat {
+  filter: brightness(0.96) drop-shadow(0 0 11px #ffac5e61);
+}
+[data-tet-light='night'] .tet-art :is(.cloud-left, .cloud-right) {
+  opacity: 0.58;
+}
+[data-tet-light='night'] .tet-art .swallow {
+  filter: drop-shadow(0 0 5px #fff0a999);
+}
+[data-tet-light='night'] .tet-art::before {
+  content: '';
+  position: absolute;
+  left: 69%;
+  top: 13%;
+  width: 4%;
+  aspect-ratio: 1;
+  border-radius: 100%;
+  background: radial-gradient(circle at 32% 36%, #fffbe4, #ffdb95);
+  box-shadow:
+    0 0 12px #fde2a382,
+    0 0 36px 8px #ffdb9559;
+}
+[data-tet-light='night'] .tet-dashboard {
+  color: #f4eada;
+  --jade: #81e4c3;
+  --ruby: #ffab96;
+}
+[data-tet-light='night'] .dashboard-heading {
+  text-shadow: 0 2px 4px #031124;
+}
+[data-tet-light='night'] .dashboard-heading p {
+  color: var(--mist);
+}
+[data-tet-light='night'] .tet-greeting {
+  color: var(--moon);
+}
+[data-tet-light='night'] .tet-greeting span {
+  background: linear-gradient(transparent 82%, #e5a45830 82% 94%, transparent 94%);
+}
+[data-tet-light='night'] .tet-theme-ribbon {
+  color: var(--moon);
+  background: linear-gradient(110deg, #55272d, #3e2632);
+  border-color: #a96950;
+}
+[data-tet-light='night'] .tet-theme-ribbon svg {
+  color: #ffaf7a;
+}
+[data-tet-light='night'] :is(.tet-light-switch, .dashboard-heading button[role='switch']) {
+  background: var(--layer);
+  border-color: var(--line);
+  color: var(--mist);
+}
+[data-tet-light='night'] .tet-light-switch button {
+  color: var(--mist);
+}
+[data-tet-light='night'] .tet-light-switch button:hover {
+  background: #334562;
+}
+[data-tet-light='night'] .tet-light-switch button[aria-pressed='true'] {
+  background: #ffda91;
+  color: #302137;
+  box-shadow: 0 0 10px #ffd27940;
+}
+[data-tet-light='night'] .dashboard-heading button[aria-checked='true'] {
+  color: var(--jade);
+  background: #163b3e;
+  border-color: #347c6d;
+}
+/* Card colors use the same order as daylight: jade, amber, persimmon. */
+[data-tet-light='night'] .tet-dashboard .tet-bento-frame {
+  background: #101f34e6;
+  border-color: #39485d;
+  box-shadow:
+    inset 0 1px #fbd39429,
+    var(--depth);
+}
+[data-tet-light='night'] .tet-card {
+  --ink: var(--jade);
+  --wash: #143e40;
+  --badge: #386866;
+  --rim: 0%;
+  background:
+    radial-gradient(ellipse at var(--rim) 0%, #ffc57610, transparent 64%),
+    linear-gradient(135deg, #192940, color-mix(in srgb, var(--wash) 42%, #142238));
+  border-color: color-mix(in srgb, var(--badge) 68%, #263c55);
+  border-bottom-color: var(--badge);
+  box-shadow:
+    inset 0 1px #ffe3ac14,
+    0 2px 3px #0003;
+}
+[data-tet-light='night'] .tet-card:is(.metric-week, .metric-salary) {
+  --ink: #ffcf83;
+  --badge: #77583c;
+  --wash: #493624;
+}
+[data-tet-light='night'] .tet-card:is(.metric-pending, .metric-homework) {
+  --ink: #ffac97;
+  --badge: #824650;
+  --wash: #502b33;
+}
+[data-tet-light='night'] .tet-card:is(.metric-pending, .metric-goal) {
+  --rim: 100%;
+}
+[data-tet-light='night'] .tet-card:hover {
+  border-color: var(--ink);
+  box-shadow:
+    inset 0 0 22px #ffe5a208,
+    0 5px 18px #0005;
+}
+[data-tet-light='night'] .tet-card .metric-icon {
+  background: var(--wash);
+  border: 1px solid var(--badge);
+  color: var(--ink);
+  box-shadow: 0 3px 6px #0003;
+}
+[data-tet-light='night'] .tet-card .text-slate-500,
+[data-tet-light='night'] .tet-card p {
+  color: var(--mist);
+}
+[data-tet-light='night'] .tet-card :is(.metric-amount, .uppercase, .metric-tag) {
+  color: var(--ink);
+}
+[data-tet-light='night'] .metric-goal circle:first-child {
+  stroke: #37515c;
+}
+[data-tet-light='night'] .metric-goal circle:last-child {
+  stroke: var(--jade);
+}
+[data-tet-light='night'] .metric-goal .font-display {
+  color: var(--moon);
+}
+[data-tet-light='night'] .metric-homework h4 {
+  color: #ffe4bb;
+}
+[data-tet-light='night'] .metric-homework .uppercase + span {
+  background: var(--jade);
+  box-shadow: 0 0 8px #7ae1ac91;
+}
+/* Transparent assets keep their edges on midnight rather than multiplying white paper into blue. */
+[data-tet-light='night'] .tet-illustration {
+  background: url('/don-loc/xuan/de-doc-sach.webp') center / contain no-repeat;
+  mix-blend-mode: normal;
+  filter: drop-shadow(0 0 7px #ffb14738);
+}
+[data-tet-light='night'] .metric-week .tet-illustration {
+  background-image: url('/don-loc/xuan/quat-canh.svg');
+}
+[data-tet-light='night'] .metric-pending .tet-illustration {
+  background-image: url('/don-loc/xuan/li-xi-mai.svg');
+}
+[data-tet-light='night'] .metric-salary .tet-illustration {
+  background-image: url('/don-loc/xuan/vang.svg');
+}
+[data-tet-light='night'] .metric-goal .tet-illustration {
+  background-image: url('/don-loc/xuan/den-long.svg');
+}
+[data-tet-light='night'] .metric-homework .tet-illustration {
+  background-image: url('/don-loc/xuan/de-li-xi.webp');
+}
+[data-tet-light='night'] .tet-garden-edge {
+  background: url('/don-loc/xuan/mai-vang.svg') left bottom 38% / contain no-repeat;
+  mix-blend-mode: normal;
+  width: min(48%, 148px);
+  aspect-ratio: 3.4;
+  opacity: 0.8;
+  filter: drop-shadow(0 0 4px #ffb65652);
+}
+[data-tet-light='night']
+  .tet-garden-edge:is(
+    [data-garden='mai-bird'],
+    [data-garden='dao-lantern'],
+    [data-garden='spring-meadow']
+  ) {
+  background-image: url('/don-loc/xuan/dao-hong.svg');
+}
+
+/* Navigation, month filter and bookings */
+[data-tet-light='night'] > nav {
+  background: #0d192df7;
+  border-color: #695342;
+  box-shadow: 0 3px 16px #0004;
+}
+[data-tet-light='night'] > nav .bg-clip-text {
+  color: var(--moon);
+  background: none;
+}
+[data-tet-light='night']
+  > nav
+  :is([class*='bg-[#fffdf6]'], [class*='bg-[#fff3d2]'], button[title].bg-white) {
+  background: var(--layer);
+  border-color: var(--line);
+  color: var(--moon);
+}
+[data-tet-light='night'] > nav :is([class*='text-[#8a5b42]'], [class*='text-[#9b7658]']) {
+  color: var(--mist);
+}
+[data-tet-light='night'] > nav button[title]:hover {
+  color: var(--moon);
+}
+[data-tet-light='night'] main footer {
+  color: var(--mist);
+  border-color: var(--line);
+}
+[data-tet-light='night'] main footer > div {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--moon);
+}
+[data-tet-light='night'] .dashboard-heading > div:last-child :is(button, div, span, svg) {
+  border-color: var(--line);
+  color: var(--moon);
+}
+[data-tet-light='night']
+  .dashboard-heading
+  > div:last-child
+  :is(button:not([class*='bg-gradient']), [class*='bg-[#ff']) {
+  background: var(--layer);
+}
+[data-tet-light='night'] .dashboard-heading > div:last-child > .absolute {
+  background: var(--paper);
+  box-shadow: var(--depth);
+}
+[data-tet-light='night'] .dashboard-heading > div:last-child button:hover {
+  background: #453342;
+  border-color: #ad8356;
+}
+[data-tet-light='night'] .dashboard-heading > div:last-child > button > div:first-child {
+  background: #50302d;
+  border-color: #9c684b;
+}
+[data-tet-light='night'] .dashboard-booking {
+  background:
+    radial-gradient(ellipse at top right, #bc86382b, transparent 55%),
+    linear-gradient(110deg, #102c38, #134441);
+  box-shadow: var(--depth);
+  border-color: #69634e;
+}
+[data-tet-light='night'] .dashboard-booking button {
+  background: #772f29;
+  color: #ffe1ac;
+  border-color: #b57752;
+}
+[data-tet-light='night'] .dashboard-booking button:hover {
+  background: #963e2c;
+}
+[data-tet-light='night'] .metric-homework .tet-garden-edge {
+  width: 92px;
+}
+
+/* Use the existing Tết swatches consistently across the chart legends and calendar. */
+[data-tet-light='night'] .tet-dashboard :is(.dashboard-charts > div, .dashboard-calendar) {
+  background: linear-gradient(155deg, #192a41, #121f34);
+  border-color: var(--line);
+  box-shadow: var(--depth);
+}
+[data-tet-light='night'] .tet-chart-top-accent {
+  background: linear-gradient(90deg, #b14e41, #d9a863, #f7c775, #478578, #9e4651);
+  opacity: 0.8;
+}
+[data-tet-light='night'] :is(.dashboard-calendar, .dashboard-charts, .metric-homework) {
+  &
+    :is(
+      [class*='from-[#fff'],
+      [class*='bg-[#fff'],
+      [class*='bg-[#fdf'],
+      [class*='bg-[#f6e'],
+      [class*='bg-[#ffe']
+    ) {
+    background: var(--layer);
+    border-color: var(--line);
+  }
+  & :where([class*='text-[#']:not([class*='text-[#ff'])) {
+    color: #f5ddba;
+  }
+  &
+    :is(
+      [class~='text-[#8e6d52]'],
+      [class~='text-[#7c5b44]'],
+      [class~='text-[#785b46]'],
+      [class~='text-[#9e7758]'],
+      [class~='text-[#967355]']
+    ) {
+    color: var(--mist);
+  }
+  & :is([class~='text-[#b22819]'], [class~='text-[#aa291c]'], [class~='text-[#c32b19]']) {
+    color: var(--ruby);
+  }
+  & [class~='text-[#146554]'] {
+    color: var(--jade);
+  }
+  & [class~='bg-[#e1f4e7]'] {
+    color: var(--jade);
+    background: #123e3f;
+    border-color: #37685e;
+  }
+  & [class~='bg-[#ffe4d8]'] {
+    color: var(--ruby);
+    background: #502b33;
+    border-color: #804853;
+  }
+  & [class~='bg-[#fff3d6]'] {
+    color: var(--moon);
+    background: #433525;
+    border-color: #72543e;
+  }
+  &
+    :is(
+      [class*='border-[#ea'],
+      [class*='border-[#f0'],
+      [class*='border-[#eb'],
+      [class*='border-[#ee'],
+      [class*='border-[#f1']
+    ) {
+    border-color: var(--line);
+  }
+  & button:hover:not([class*='bg-gradient']) {
+    background: #334660;
+    color: #ffebbf;
+  }
+}
+[data-tet-light='night'] .tet-dashboard .metric-homework .uppercase {
+  color: var(--ruby);
+}
+[data-tet-light='night'] .dashboard-charts {
+  & .recharts-cartesian-grid line {
+    stroke: #495c70;
+  }
+  & svg text {
+    fill: var(--mist);
+  }
+  & [class~='bg-[#146554]'] {
+    background: #50bc98;
+  }
+  & [class~='bg-[#c9331f]'] {
+    background: #ff8771;
+  }
+  & .recharts-legend-item-text {
+    color: var(--mist) !important;
+  }
+  & [fill='#146554'],
+  & [fill='#10b981'] {
+    fill: #50bc98;
+  }
+  & [fill='#c9331f'] {
+    fill: #ff8771;
+  }
+  & [stop-color='#146554'] {
+    stop-color: #50bc98;
+  }
+  & [stop-color='#c9331f'] {
+    stop-color: #ff8771;
+  }
+  & [stop-color='#e09f1f'] {
+    stop-color: #ffca69;
+  }
+  & .recharts-tooltip-cursor {
+    fill: #51647a;
+    opacity: 0.35;
+  }
+  & .recharts-default-tooltip {
+    background: var(--layer) !important;
+    border-color: var(--line) !important;
+  }
+  & .recharts-tooltip-item {
+    color: var(--mist) !important;
+  }
+  & [class*='from-[#fff5d6]'] {
+    background: radial-gradient(ellipse, #ffba6421, transparent 77%);
+  }
+}
+
+/* Settings render through a React portal, so scope the palette to this dialog too. */
+.theme-dialog[data-tet-light='night'],
+[data-tet-light='night'] > nav .fixed {
+  background: var(--paper);
+  border-color: var(--line);
+  color: #f5ebd9;
+  &
+    :is(
+      .bg-white,
+      [class*='bg-slate-50'],
+      [class*='bg-slate-100'],
+      [class*='bg-slate-200'],
+      [class*='from-slate-50'],
+      [class*='from-white']
+    ) {
+    background: var(--layer);
+    border-color: var(--line);
+  }
+  & :is([class*='border-slate-'], [class*='border-gray-']) {
+    border-color: var(--line);
+  }
+  & :is([class*='text-slate-'], [class*='text-gray-']) {
+    color: var(--mist);
+  }
+  & :is(.text-slate-900, .text-slate-800, .text-slate-700) {
+    color: #f4eadb;
+  }
+  & :is(.bg-emerald-50, .bg-emerald-50\/60, .bg-emerald-100) {
+    background: #143737;
+    border-color: #2b6758;
+  }
+  & :is([class*='text-emerald-'], [class*='text-teal-']) {
+    color: var(--jade);
+  }
+  & :is(.bg-amber-50, .bg-red-50, .bg-orange-50) {
+    background: #382b33;
+    border-color: #76503f;
+  }
+  & :is([class*='text-amber-'], [class*='text-red-'], [class*='text-orange-'], [class*='text-rose-']) {
+    color: var(--moon);
+  }
+  & :is([class*='text-indigo-'], [class*='text-sky-'], [class*='text-blue-']) {
+    color: #acccff;
+  }
+  & :is(.bg-indigo-50, .bg-sky-50, .bg-blue-50) {
+    background: #223e5c;
+    border-color: #446791;
+  }
+  & button:hover:not(.tet-light-switch button) {
+    background: #34485d;
+    color: var(--moon);
+  }
+  & :is(.bg-red-100, .bg-amber-100) {
+    background: #55332d;
+    color: var(--moon);
+  }
+  & .bg-sky-100 {
+    background: #213e5b;
+    color: #bad9ff;
+  }
+  & button[role='switch'] > span > span {
+    background: white;
+  }
+}
+@media (max-width: 1149px) {
+  [data-tet-light='night'] .tet-atmosphere::before,
+  [data-tet-light='night'] .tet-atmosphere::after {
+    background-size: auto 100%;
+    opacity: 0.42;
+  }
+}
+@media (max-width: 767px) {
+  [data-tet-light='night'] .tet-atmosphere::before,
+  [data-tet-light='night'] .tet-atmosphere::after {
+    background-size: auto 100%;
+    opacity: 0.28;
+  }
+  [data-tet-light='night'] .tet-banner {
+    background-size: auto, auto, auto, cover;
+  }
+  [data-tet-light='night'] .tet-dashboard .tet-garden-edge {
+    width: 82px;
+  }
+  .tet-light-switch button {
+    padding-inline: 8px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 767px) {
+  [data-tet-light='night'] .tet-petal:is(:first-child, :last-child) {
+    position: absolute;
+    top: -16px;
+    width: 6px;
+    height: 9px;
+    border-radius: 70% 30% 65% 35%;
+    animation-name: tet-petal-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+  [data-tet-light='night'] .tet-petal:last-child {
+    margin-left: -10px;
+  }
+}

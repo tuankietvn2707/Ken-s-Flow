@@ -7,6 +7,9 @@ import { Sparkles, CalendarCheck, ArrowRight, Snowflake, Trees, Flower2 } from '
 // Import our newly modularized sub-components
 import TetBanner from './dashboard/TetBanner';
 import './dashboard/tet.css';
+import './dashboard/tetLight.css';
+import { TetLightSwitch } from './theme/TetLightSwitch';
+import { TetShadowMap } from './dashboard/TetShadowMap';
 import MonthPicker from './dashboard/MonthPicker';
 import BentoCards from './dashboard/BentoCards';
 import RevenueTrendChart from './dashboard/RevenueTrendChart';
@@ -390,6 +393,9 @@ const Dashboard: React.FC<DashboardProps> = ({
                   </button>
                 )
               )}
+              {isTetActive && setThemeSettings && (
+                <TetLightSwitch settings={themeSettings} setSettings={setThemeSettings} />
+              )}
               {themeSettings && <PortalThemeSwitch theme={themeSettings.activeThemeId} compact />}
             </div>
 
@@ -451,6 +457,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 ? "p-2 rounded-[32px] bg-gradient-to-r from-red-100/60 via-amber-100/40 to-rose-100/60 border border-red-200/80 shadow-xs" 
                 : "p-1"
         }>
+          {isTetActive && <TetShadowMap night={themeSettings?.tetNight === true} />}
           <BentoCards 
             students={students}
             isTetTheme={isTetActive}

@@ -7,6 +7,7 @@ import { X, Palette, Sparkles, FolderHeart, ShieldCheck, Snowflake } from 'lucid
 import { ThemeSettings, NationalDaySubStyle, ChristmasSubStyle } from '../types/theme';
 import { christmasMusic } from '../utils/christmasMusic';
 import { toast } from 'sonner';
+import { TetLightSwitch } from './theme/TetLightSwitch';
 import { TetSettings } from './theme/TetSettings';
 import { ThemeSettingsTab } from './theme/ThemeSettingsTab';
 import { ThemeStorageTab } from './theme/ThemeStorageTab';
@@ -300,7 +301,9 @@ export function ThemeSettingsModal({
             animate={{ scale: 1, y: 0, opacity: 1 }}
             exit={{ scale: 0.95, y: 15, opacity: 0 }}
             transition={{ type: 'spring', duration: 0.45 }}
-            className="bg-white max-h-[94dvh] rounded-[32px] max-w-2xl w-full shadow-[0_32px_64px_rgba(0,0,0,0.18)] border-2 border-slate-100 overflow-hidden text-left flex flex-col my-auto relative"
+            data-tet-light={!onNavigateToProfile && themeSettings.activeThemeId === 'tet'
+              ? (themeSettings.tetNight ? 'night' : 'day') : undefined}
+            className="theme-dialog bg-white max-h-[94dvh] rounded-[32px] max-w-2xl w-full shadow-[0_32px_64px_rgba(0,0,0,0.18)] border-2 border-slate-100 overflow-hidden text-left flex flex-col my-auto relative"
             onClick={(e) => e.stopPropagation()}
           >
             <div
@@ -422,6 +425,7 @@ export function ThemeSettingsModal({
                 <>
                   <TetSettings
                     settings={themeSettings}
+                    lightSwitch={!onNavigateToProfile && <TetLightSwitch settings={themeSettings} setSettings={setThemeSettings} />}
                     onToggle={() => handleApplyThemeFromStorage(themeSettings.activeThemeId === 'tet' ? 'default' : 'tet')}
                     onChange={handleTetOption}
                   />

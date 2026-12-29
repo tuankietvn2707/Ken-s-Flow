@@ -182,6 +182,9 @@ export default function App() {
   };
 
   const now = new Date();
+  const dashboardLight = themeSettings.activeThemeId === 'tet' && activeTab === 'dashboard'
+    ? (themeSettings.tetNight ? 'night' : 'day')
+    : undefined;
   const cutoffDate = new Date(now.getFullYear(), now.getMonth() - 3, 1);
   const activeClasses = classes.filter((c) => parseDateSafe(c.date) >= cutoffDate);
   const archivedClasses = classes.filter((c) => parseDateSafe(c.date) < cutoffDate);
@@ -212,6 +215,7 @@ export default function App() {
         <Onboarding onSave={handleSaveProfile} />
       ) : (
         <div
+          data-tet-light={dashboardLight}
           data-tet-motion={themeSettings.activeThemeId === 'tet' ? String(themeSettings.enableTetMotion !== false) : undefined}
           className={`min-h-screen text-slate-900 font-sans relative ${
             themeSettings.activeThemeId === 'national-day'
@@ -223,7 +227,7 @@ export default function App() {
                   : 'bg-slate-50'
           }`}
         >
-          <Toaster position="top-center" richColors theme="light" />
+          <Toaster position="top-center" richColors theme={dashboardLight === 'night' ? 'dark' : 'light'} />
           <WaterDropletToastContainer />
 
           {themeSettings.activeThemeId === 'tet' && (
