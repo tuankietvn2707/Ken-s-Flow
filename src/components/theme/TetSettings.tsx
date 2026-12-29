@@ -1,3 +1,4 @@
+import { TetMusicControls } from './TetMusic';
 import React from 'react';
 import { Flower2 } from 'lucide-react';
 import type { ThemeSettings } from '../../types/theme';
@@ -55,6 +56,7 @@ export function TetSettings({ settings, onToggle, onChange, lightSwitch }: Props
             />
             Hiệu ứng hoa rơi & chuyển động Tết
           </label>
+          <TetMusicControls />
         </div>
       )}
     </section>

@@ -47,6 +47,14 @@ export function ThemeSettingsModal({
     return unsub;
   }, []);
 
+  const closeRef = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.activeElement;
+    closeRef.current?.focus({ preventScroll: true });
+    return () => { if (previous instanceof HTMLElement) previous.focus({ preventScroll: true }); };
+  }, [isOpen]);
+
   const handleToggleFireworks = () => {
     setThemeSettings((prev) => {
       const nextEnabled = prev.enableFireworks === true ? false : true;
@@ -293,10 +301,20 @@ export function ThemeSettingsModal({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-[100] flex items-center justify-center p-4 overflow-y-auto"
+          className="theme-overlay fixed inset-0 z-[150] flex items-center justify-center p-2 sm:p-4"
+          onKeyDown={e => {
+            if (e.key === 'Escape') onClose();
+            if (e.key !== 'Tab') return;
+            const focusable = (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('button:enabled, select:enabled, input:enabled, a[href]');
+            const first = focusable[0], last = focusable[focusable.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+            if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+          }}
           onClick={onClose}
         >
+          <div aria-hidden="true" className="theme-scrim pointer-events-none absolute inset-0" />
           <motion.div
+            role="dialog" aria-modal="true" aria-labelledby="theme-modal-title"
             initial={{ scale: 0.95, y: 15, opacity: 0 }}
             animate={{ scale: 1, y: 0, opacity: 1 }}
             exit={{ scale: 0.95, y: 15, opacity: 0 }}
@@ -307,7 +325,7 @@ export function ThemeSettingsModal({
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className={`h-2.5 w-full ${
+              className={`shrink-0 h-2.5 w-full ${
                 isNationalDay || themeSettings.activeThemeId === 'tet'
                   ? 'bg-gradient-to-r from-red-600 via-amber-400 to-rose-600'
                   : isChristmas
@@ -317,7 +335,7 @@ export function ThemeSettingsModal({
             />
 
             <div
-              className={`p-6 border-b flex items-center justify-between ${
+              className={`shrink-0 p-3 sm:p-6 border-b flex items-center justify-between ${
                 isNationalDay
                   ? 'bg-gradient-to-tr from-red-50/60 via-amber-50/40 to-slate-50 border-red-100/80'
                   : isChristmas
@@ -343,7 +361,7 @@ export function ThemeSettingsModal({
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-extrabold text-lg text-slate-900 tracking-tight">Cài Đặt & Kho Lưu Trữ Theme</h3>
+                    <h3 id="theme-modal-title" className="font-extrabold text-base sm:text-lg text-slate-900 tracking-tight">Cài Đặt & Kho Lưu Trữ Theme</h3>
                     {isNationalDay && (
                       <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider bg-red-100 text-red-700 rounded-full border border-red-200">
                         2/9 Special
@@ -360,7 +378,7 @@ export function ThemeSettingsModal({
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5">
+                  <p className="hidden sm:block text-xs text-slate-500 font-medium mt-0.5">
                     Tùy chỉnh giao diện và chọn chủ đề trong kho theme TutorFlow
                   </p>
                 </div>
@@ -368,6 +386,8 @@ export function ThemeSettingsModal({
 
               <button
                 type="button"
+                ref={closeRef}
+                aria-label="Đóng cài đặt giao diện"
                 onClick={onClose}
                 className="p-2 hover:bg-slate-200/60 text-slate-400 hover:text-slate-700 rounded-full transition-all border-none bg-transparent cursor-pointer"
               >
@@ -375,11 +395,11 @@ export function ThemeSettingsModal({
               </button>
             </div>
 
-            <div className="px-6 pt-4 bg-slate-50/80 border-b border-slate-200/60 flex gap-2">
+            <div className="shrink-0 px-2 sm:px-6 pt-2 sm:pt-4 bg-slate-50/80 border-b border-slate-200/60 flex gap-2">
               <button
                 type="button"
                 onClick={() => setActiveTab('settings')}
-                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-black rounded-t-2xl border-t-2 border-x-2 transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-2 sm:px-4 py-2.5 text-xs font-black rounded-t-2xl border-t-2 border-x-2 transition-all cursor-pointer ${
                   activeTab === 'settings'
                     ? isNationalDay
                       ? 'bg-white text-red-700 border-red-200 shadow-xs border-b-white -mb-[1px]'
@@ -400,7 +420,7 @@ export function ThemeSettingsModal({
               <button
                 type="button"
                 onClick={() => setActiveTab('storage')}
-                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-black rounded-t-2xl border-t-2 border-x-2 transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-2 sm:px-4 py-2.5 text-xs font-black rounded-t-2xl border-t-2 border-x-2 transition-all cursor-pointer ${
                   activeTab === 'storage'
                     ? isNationalDay
                       ? 'bg-white text-red-700 border-red-200 shadow-xs border-b-white -mb-[1px]'
@@ -419,7 +439,7 @@ export function ThemeSettingsModal({
               </button>
             </div>
 
-            <div className="p-4 sm:p-6 space-y-4 min-h-0 max-h-[70vh] overflow-y-auto">
+            <div className="p-3 sm:p-6 space-y-4 min-h-0 max-h-[70dvh] overflow-y-auto overscroll-contain">
               {!onNavigateToProfile && <PortalThemeSwitch theme={themeSettings.activeThemeId} />}
               {activeTab === 'settings' ? (
                 <>
@@ -460,8 +480,8 @@ export function ThemeSettingsModal({
               )}
             </div>
 
-            <div className="p-5 bg-slate-50/90 border-t border-slate-200/80 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs text-slate-500">
+            <div className="shrink-0 p-3 sm:p-5 bg-slate-50/90 border-t border-slate-200/80 flex items-center justify-between">
+              <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />
                 <span>Đã lưu tự động vào trình duyệt</span>
               </div>

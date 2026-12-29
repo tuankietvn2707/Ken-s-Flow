@@ -1,3 +1,4 @@
+import { TetMusicProvider } from './components/theme/TetMusic';
 import { ThemeSharingContext } from './components/theme/PortalThemeSwitch';
 import { CURRENT_APP_VERSION } from './appVersion';
 import React, { useState } from 'react';
@@ -214,6 +215,7 @@ export default function App() {
       ) : showOnboarding && !showSplash ? (
         <Onboarding onSave={handleSaveProfile} />
       ) : (
+        <TetMusicProvider key={user.uid} uid={user.uid} active={themeSettings.activeThemeId === 'tet'}>
         <div
           data-tet-light={dashboardLight}
           data-tet-motion={themeSettings.activeThemeId === 'tet' ? String(themeSettings.enableTetMotion !== false) : undefined}
@@ -404,6 +406,7 @@ export default function App() {
             sendImmediateExpenseReminder={sendImmediateExpenseReminder}
           />
         </div>
+        </TetMusicProvider>
       )}
     </ThemeSharingContext.Provider>
   );
