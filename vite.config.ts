@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite';
+import { CURRENT_APP_VERSION } from './src/appVersion';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
@@ -12,13 +13,25 @@ export default defineConfig(() => {
 
   return {
     plugins: [
-      react(), 
+      react(),
+      {
+        name: 'deployment-version',
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'version.json',
+            source: JSON.stringify({ version: CURRENT_APP_VERSION }),
+          });
+        },
+      },
       tailwindcss(),
       VitePWA({
         disable: hasSingleQuote,
         registerType: 'autoUpdate',
         includeAssets: ['images/learner-avatars-v1.webp', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'favicon.png', 'favicon-32x32.png', 'icon.svg'],
         workbox: {
+          // An older app must be able to discover a newer deployment.
+          globIgnores: ['**/version.json'],
           inlineWorkboxRuntime: true,
           maximumFileSizeToCacheInBytes: 4000000,
         },

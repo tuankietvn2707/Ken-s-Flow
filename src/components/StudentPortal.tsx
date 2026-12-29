@@ -1,14 +1,16 @@
+import { CURRENT_APP_VERSION } from '../appVersion';
 import { HomeworkContext } from './student-portal/HomeworkDetail';
 import { ensurePortalAccessSession } from '../utils/portalAuthSession';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence } from 'motion/react';
-import { AlertCircle, ArrowRight, BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
-import { formatVND } from '../types';
-import { getLearningLaunchUrl } from '../utils/learningAccess';
+import { AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { DataSyncSplash } from './ui/DataSyncSplash';
 import { WaterDropletToastContainer } from './ui/WaterDropletToast';
+import TetAtmosphere from './dashboard/TetAtmosphere';
+import './dashboard/tet.css';
+import './student-portal/portal.css';
 import { SharpStar } from './dashboard/NationalDayThemeBanner';
 
 const ClientPortal = React.lazy(() => import('./ClientPortal'));
@@ -25,17 +27,13 @@ const ChristmasMusicFloatingWidget = React.lazy(
 import { DashboardTab } from './student-portal/DashboardTab';
 import { ProfileTab } from './student-portal/ProfileTab';
 import { HistoryTab } from './student-portal/HistoryTab';
-import { PaymentTab } from './student-portal/PaymentTab';
 import { HomeworkTab } from './student-portal/HomeworkTab';
 import { StudentBooking } from './student-portal/StudentBooking';
 import { DuolingoQuiz } from './student-portal/DuolingoQuiz';
 import { StudentAppUpdateBanner } from './student-portal/StudentAppUpdateBanner';
 
-import { getPortalWeekStart, getVietQrBankId } from './student-portal/StudentPortalUtils';
 import { StudentPortalHeader } from './student-portal/StudentPortalHeader';
-import { StudentZoomedQrModal } from './student-portal/StudentZoomedQrModal';
 import { StudentWeeklyScheduleModal } from './student-portal/StudentWeeklyScheduleModal';
-import { StudentInstallGuideModal } from './student-portal/StudentInstallGuideModal';
 import { StudentMobileBottomNav } from './student-portal/StudentMobileBottomNav';
 import {
   useStudentPortalData,
@@ -121,8 +119,10 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
     );
   }
 
+  const isTet = s.themeSettings.activeThemeId === 'tet';
   return (
     <div
+      data-portal-theme={isTet ? 'tet' : s.isNationalDayActive ? 'national-day' : 'default'}
       onTouchStart={s.handleStudentTouchStart}
       onTouchEnd={s.handleStudentTouchEnd}
       style={{ fontFamily: "'Nunito', sans-serif" }}
@@ -132,6 +132,7 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
           : 'bg-[#F7FAFF] bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-sky-50/40 via-[#F7FAFF] to-[#F7FAFF] text-[#1B2745]'
       }`}
     >
+      {isTet && <TetAtmosphere motionEnabled={s.themeSettings.enableTetMotion !== false} />}
       <WaterDropletToastContainer />
 
       {s.isNationalDayActive && (
@@ -170,24 +171,23 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
         activePortalTab={s.activePortalTab}
         setActivePortalTab={s.setActivePortalTab}
         setCurrentPage={s.setCurrentPage}
-        setShowFee={s.setShowFee}
         isNationalDayActive={s.isNationalDayActive}
-        isStandalonePwa={s.isStandalonePwa}
-        handleInstallClick={s.handleInstallClick}
-        partial={s.hasMore}
-        completedHomeworkCount={s.completedHomeworkCount}
-        totalHomeworkCount={s.totalHomeworkCount}
         pendingHomeworkBadgeCount={s.pendingHomeworkBadgeCount}
         onNavigateToHomework={s.handleNavigateToHomework}
         onOpenThemeSettings={() => s.setIsThemeSettingsOpen(true)}
       />
 
-      {s.hasMore && ['history', 'homework', 'home'].includes(s.activePortalTab) && (
-        <section className="relative mx-auto max-w-7xl px-4 sm:px-6 mt-4">
+      <StudentAppUpdateBanner
+        tutorId={tutorId}
+        busy={Boolean(s.selectedHomeworkId || s.activeHomeworkFormType || s.submittingAnswer || s.autoSaveStatus === 'saving')}
+      />
+
+      {s.hasMore && ['history', 'homework'].includes(s.activePortalTab) && (
+        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 mt-4">
           <div className="flex flex-wrap items-center gap-3 justify-between rounded-2xl border border-sky-100 bg-white px-4 py-3 text-sm text-slate-700">
             <p role="status" className="flex-1 min-w-48">
               {s.loadingMore ? 'Đang tải các buổi học trước…' :
-                `Đã tải ${s.classes.length} buổi. Thống kê và tìm kiếm chỉ tính các buổi đã tải. Học phí đã tính đủ các buổi chưa thanh toán.`}
+                `Đã tải ${s.classes.length} buổi. Thống kê và tìm kiếm chỉ tính các buổi đã tải.`}
             </p>
             {s.activePortalTab === 'history' && s.searchQuery.trim() && (
               <button type="button" onClick={() => s.setReadRest(!s.readRest)}
@@ -195,7 +195,7 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
                 {s.readRest ? 'Dừng tìm' : 'Tìm trong toàn bộ lịch sử'}
               </button>
             )}
-            <button type="button" disabled={s.loadingMore || s.readRest} onClick={s.activePortalTab === 'home' ? s.loadMore : s.showOlder}
+            <button type="button" disabled={s.loadingMore || s.readRest} onClick={s.showOlder}
               className="rounded-xl bg-sky-600 text-white font-semibold px-4 py-2 disabled:opacity-50">
               Tải thêm buổi cũ
             </button>
@@ -205,42 +205,17 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
 
       {s.activePortalTab === 'home' && (
         <div className="block relative z-10 animate-fade-in">
-          <section className="mx-4 sm:mx-6 mt-5 mb-5 rounded-3xl border border-sky-200 border-b-4 bg-gradient-to-br from-sky-50 via-white to-violet-50 p-5 sm:p-6 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="rounded-2xl border border-sky-200 border-b-4 bg-white p-3 text-sky-500">
-                  <BookOpen className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-sky-600">
-                    Ken’s Learning
-                  </p>
-                  <h2 className="mt-1 text-lg font-black text-slate-700">Góc tự học của bạn</h2>
-                  <p className="mt-1 text-xs text-slate-500">Từ vựng · Ngữ pháp · Đọc hiểu</p>
-                </div>
-              </div>
-              {getLearningLaunchUrl(s.student) ? (
-                <a
-                  href={getLearningLaunchUrl(s.student)!}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-2xl border-b-4 border-indigo-500 bg-gradient-to-r from-violet-500 to-sky-500 px-5 py-3 text-sm font-black text-white hover:brightness-105"
-                >
-                  Vào góc tự học <ArrowRight className="w-4 h-4" />
-                </a>
-              ) : (
-                <p className="max-w-xs text-xs leading-relaxed text-slate-500">
-                  Tài khoản tự học đang chờ giáo viên kích hoạt. Bạn không cần tự đăng ký.
-                </p>
-              )}
-            </div>
-          </section>
           <DashboardTab
             student={s.student}
-            studentId={studentId}
             studentFullName={s.studentFullName}
-            setShowWeeklyScheduleModal={s.setShowWeeklyScheduleModal}
-            getWeekStart={getPortalWeekStart}
+            themeSettings={s.themeSettings}
+            currentBookingTime={s.currentBookingTime}
+            loadMore={s.loadMore}
+            loadingMore={s.loadingMore}
+            openSchedule={(week) => {
+              s.setModalScheduleWeekFilter(week);
+              s.setShowWeeklyScheduleModal(true);
+            }}
             searchQuery={s.searchQuery}
             setSearchQuery={s.setSearchQuery}
             setCurrentPage={s.setCurrentPage}
@@ -248,7 +223,6 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
             homeworkSessions={s.homeworkSessions}
             partial={s.hasMore}
             classes={s.classes}
-            formatVND={formatVND}
             isNationalDayTheme={s.isNationalDayActive}
             subStyle={s.themeSettings.subStyle}
             onChangeSubStyle={(style) => {
@@ -260,7 +234,6 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
               }));
             }}
             onOpenThemeSettings={() => s.setIsThemeSettingsOpen(true)}
-            bookingConfig={s.bookingConfig}
             bookingWindow={s.bookingWindow}
             studentBookedSlots={s.studentBookedSlots}
             onDownloadHomework={s.handleDownloadHomework}
@@ -269,7 +242,7 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6 mt-6 relative z-20">
+      <div className="portal-tabs max-w-7xl mx-auto px-4 sm:px-6 space-y-6 mt-6 relative z-20">
         {s.activePortalTab === 'booking' && (
           <div className="w-full animate-fade-in">
             <StudentBooking
@@ -291,8 +264,6 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
               setCurrentPage={s.setCurrentPage}
               paginatedClasses={s.paginatedClasses}
               sortedClasses={s.sortedClasses}
-              student={s.student}
-              showFee={s.showFee}
               downloadingFileId={s.downloadingFileId}
               handleDownloadHomework={s.handleDownloadHomework}
               partial={s.hasMore}
@@ -342,40 +313,11 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
           </div>
         )}
 
-        {s.activePortalTab === 'payment' && (
-          <div className="w-full animate-fade-in">
-            <PaymentTab
-              paymentSettings={s.paymentSettings}
-              student={s.student}
-              showFee={s.showFee}
-              setShowFee={s.setShowFee}
-              unpaidTotal={s.unpaidTotal}
-              getVietQrBankId={getVietQrBankId}
-              getTransferNote={s.getTransferNote}
-              setZoomedQr={s.setZoomedQr}
-              downloadQrCode={s.downloadQrCode}
-              pendingNotification={s.pendingNotification}
-              handleConfirmPayment={s.handleConfirmPayment}
-              submittingPayment={s.submittingPayment}
-              qrNonce={s.qrNonce}
-              isExpired={s.isQrExpired}
-              isRefreshing={s.isQrRefreshing}
-              secondsRemaining={s.qrSecondsRef.current}
-              handleRefreshQr={s.handleRefreshQr}
-              isNationalDayTheme={s.isNationalDayActive}
-            />
-          </div>
-        )}
-
         {s.activePortalTab === 'profile' && (
           <div className="w-full animate-fade-in">
             <ProfileTab
               student={s.student}
               studentFullName={s.studentFullName}
-              sysPermission={s.sysPermission}
-              requestSysPermission={s.requestSysPermission}
-              sendSysTestNotification={s.sendSysTestNotification}
-              handleInstallClick={s.handleInstallClick}
               setActivePortalTab={s.setActivePortalTab}
               onUpdateStudent={s.handleUpdateStudentFromPortal}
               isNationalDayTheme={s.isNationalDayActive}
@@ -451,23 +393,15 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
         )}
       </div>
 
-      <StudentZoomedQrModal
-        isOpen={s.zoomedQr}
-        onClose={() => s.setZoomedQr(false)}
-        paymentSettings={s.paymentSettings}
-        qrNonce={s.qrNonce}
-        isQrExpired={s.isQrExpired}
-        getTransferNote={s.getTransferNote}
-        onDownloadQrCode={s.downloadQrCode}
-      />
-
       <StudentWeeklyScheduleModal
         isOpen={s.showWeeklyScheduleModal}
         onClose={() => s.setShowWeeklyScheduleModal(false)}
         student={s.student}
         studentBookedSlots={s.studentBookedSlots}
         currentBookingTime={s.currentBookingTime}
-        bookingConfig={s.bookingConfig}
+        classes={s.classes}
+        isTet={isTet}
+        bookingWindow={s.bookingWindow}
         modalScheduleWeekFilter={s.modalScheduleWeekFilter}
         setModalScheduleWeekFilter={s.setModalScheduleWeekFilter}
         isNationalDayActive={s.isNationalDayActive}
@@ -475,18 +409,6 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
           s.setActivePortalTab(tab);
           s.setCurrentPage(1);
         }}
-      />
-
-      <StudentInstallGuideModal
-        isOpen={s.showInstallGuide}
-        onClose={() => s.setShowInstallGuide(false)}
-        installActiveTab={s.installActiveTab}
-        setInstallActiveTab={s.setInstallActiveTab}
-        deferredPrompt={s.deferredPrompt}
-        onTriggerInstall={s.handleInstallClick}
-        tutorId={tutorId}
-        studentId={studentId}
-        studentFullName={s.studentFullName}
       />
 
       {typeof document !== 'undefined' &&
@@ -533,24 +455,21 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
           activePortalTab={s.activePortalTab}
           setActivePortalTab={s.setActivePortalTab}
           setCurrentPage={s.setCurrentPage}
-          setShowFee={s.setShowFee}
           isNationalDayActive={s.isNationalDayActive}
           pendingHomeworkBadgeCount={s.pendingHomeworkBadgeCount}
         />
       )}
 
-      <footer className="max-w-7xl mx-auto mt-16 pt-8 pb-12 border-t border-slate-200/50 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
+      <footer className="relative max-w-7xl mx-auto mt-16 pt-8 pb-12 border-t border-slate-200/50 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-400">
         <p>
           © 2026 TutorFlow. Được gửi từ{' '}
           <span className="font-bold text-slate-500">TutorFlow Platform</span>.
         </p>
         <div className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200/50 rounded-full select-none text-slate-500 hover:bg-slate-50 hover:text-slate-600 transition-all">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          <span>Version v1.35.7</span>
+          <span>Version {CURRENT_APP_VERSION}</span>
         </div>
       </footer>
-
-      <StudentAppUpdateBanner tutorId={tutorId} currentAppVersion="v1.35.7" />
 
       {s.isThemeSettingsOpen && (
         <React.Suspense fallback={null}>

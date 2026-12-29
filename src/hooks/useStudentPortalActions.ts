@@ -2,20 +2,16 @@ import { portalLoader, needsDetail } from '../lib/portalHomework';
 import { commitSubmission, createAttachmentCache, prepareSubmission } from '../lib/homeworkSubmissions';
 import { isQuizMarker } from '../lib/homeworkStorage';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { doc, collection, updateDoc, addDoc } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { db } from '../firebase';
-import { Student, ClassSession, PaymentSettings } from '../types';
+import { Student, ClassSession } from '../types';
 import { isSlotOwnedByStudent } from '../services/bookingService';
 import { getStudentBookingWindow } from '../utils/bookingScheduleUtils';
 import { BookingSystemConfig, TimeSlot } from '../types/booking';
-import { prepareStudentPortalUrlForHomeScreenPin } from '../utils/studentPortalPwa';
-import { calculateSessionFee } from '../utils/financialCalculations';
 import {
   PortalTabType,
   STUDENT_PORTAL_TAB_ORDER,
-  getVietQrBankId,
-  buildStudentTransferNote,
   sanitizeForFirestore,
 } from '../components/student-portal/StudentPortalUtils';
 import {
@@ -26,7 +22,7 @@ import {
   gradeQuizSubmissionViaServer,
   ProtectedQuizQuestion,
 } from '../utils/quizSecurityUtils';
-import { QR_SESSION_SECONDS, STUDENT_CLASSES_PER_PAGE } from './useStudentPortalSync';
+import { STUDENT_CLASSES_PER_PAGE } from './useStudentPortalSync';
 
 interface UseStudentPortalActionsParams {
   tutorId: string;
@@ -34,14 +30,7 @@ interface UseStudentPortalActionsParams {
   student: Student | null;
   setStudent: React.Dispatch<React.SetStateAction<Student | null>>;
   classes: ClassSession[];
-  paymentSettings: PaymentSettings | null;
   studentFullName: string;
-  qrNonce: number;
-  setQrNonce: React.Dispatch<React.SetStateAction<number>>;
-  setIsQrExpired: React.Dispatch<React.SetStateAction<boolean>>;
-  setIsQrRefreshing: React.Dispatch<React.SetStateAction<boolean>>;
-  qrSecondsRef: React.MutableRefObject<number>;
-  setPendingNotification: React.Dispatch<React.SetStateAction<any>>;
   bookingConfig: BookingSystemConfig;
   currentBookingTime: Date;
   tutorSlots: TimeSlot[];
@@ -53,10 +42,6 @@ interface UseStudentPortalActionsParams {
   currentPage: number;
   setCurrentPage: React.Dispatch<React.SetStateAction<number>>;
   isThemeSettingsOpen: boolean;
-  deferredPrompt: any;
-  setDeferredPrompt: React.Dispatch<React.SetStateAction<any>>;
-  setShowInstallGuide: React.Dispatch<React.SetStateAction<boolean>>;
-  setIsStandalonePwa: React.Dispatch<React.SetStateAction<boolean>>;
   selectedHomeworkId: string | null;
   setSelectedHomeworkId: React.Dispatch<React.SetStateAction<string | null>>;
   activeHomeworkFormType: 'file' | 'quiz' | null;
@@ -69,14 +54,7 @@ export function useStudentPortalActions({
   student,
   setStudent,
   classes,
-  paymentSettings,
   studentFullName,
-  qrNonce,
-  setQrNonce,
-  setIsQrExpired,
-  setIsQrRefreshing,
-  qrSecondsRef,
-  setPendingNotification,
   bookingConfig,
   currentBookingTime,
   tutorSlots,
@@ -85,18 +63,11 @@ export function useStudentPortalActions({
   currentPage,
   setCurrentPage,
   isThemeSettingsOpen,
-  deferredPrompt,
-  setDeferredPrompt,
-  setShowInstallGuide,
-  setIsStandalonePwa,
   selectedHomeworkId,
   setSelectedHomeworkId,
   activeHomeworkFormType,
   setActiveHomeworkFormType,
 }: UseStudentPortalActionsParams) {
-  const [showFee, setShowFee] = useState(false);
-  const [zoomedQr, setZoomedQr] = useState(false);
-  const [submittingPayment, setSubmittingPayment] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showWeeklyScheduleModal, setShowWeeklyScheduleModal] = useState(false);
   const [modalScheduleWeekFilter, setModalScheduleWeekFilter] = useState<'current' | 'target'>(
@@ -251,138 +222,10 @@ export function useStudentPortalActions({
     );
   }, [tutorSlots, studentId, studentFullName, studentAliases, student]);
 
-  const completedHomeworkCount = useMemo(
-    () =>
-      classes.filter(
-        (c) =>
-          (c.studentSubmission && !c.studentSubmission.isDraft) ||
-          (c.studentQuizSubmission && !c.studentQuizSubmission.isDraft)
-      ).length,
-    [classes]
-  );
-
-  const totalHomeworkCount = useMemo(
-    () =>
-      classes.filter((c) => c.homeworkFile || (c.homeworkQuiz && c.homeworkQuiz.length > 0))
-        .length || 1,
-    [classes]
-  );
-
   const sortedClasses = useMemo(
     () => classes.filter((c) => !c.isSupplementary),
     [classes]
   );
-
-  const unpaidClassesCount = useMemo(
-    () =>
-      classes
-        .filter((c) => !c.isPaid && !c.isSupplementary)
-        .reduce((sum, c) => sum + (c.duration !== undefined ? Number(c.duration) : 1), 0),
-    [classes]
-  );
-
-  const unpaidTotal = useMemo(() => {
-    if (!student) return 0;
-    return classes
-      .filter((c) => !c.isPaid)
-      .reduce((sum, c) => sum + calculateSessionFee(c, student), 0);
-  }, [classes, student]);
-
-  const getTransferNote = (suffix?: string) =>
-    buildStudentTransferNote(paymentSettings, student, studentFullName, suffix);
-
-  const handleRefreshQr = (isAuto = false) => {
-    setIsQrRefreshing(true);
-    setQrNonce(Date.now());
-    qrSecondsRef.current = QR_SESSION_SECONDS;
-    setIsQrExpired(false);
-    toast[isAuto ? 'info' : 'success'](
-      isAuto
-        ? 'Đã tự động cập nhật mã QR động bảo mật mới!'
-        : 'Đã làm mới mã QR động thành công!'
-    );
-    setTimeout(() => setIsQrRefreshing(false), 400);
-  };
-
-  const downloadQrCode = async () => {
-    if (!paymentSettings) return;
-    const qrUrl = `https://img.vietqr.io/image/${getVietQrBankId(
-      paymentSettings.bankId
-    )}-${paymentSettings.accountNo}-${paymentSettings.qrTemplate}.png?addInfo=${encodeURIComponent(
-      getTransferNote(qrNonce.toString().slice(-4))
-    )}&accountName=${encodeURIComponent(paymentSettings.accountName)}&t=${qrNonce}`;
-    try {
-      const response = await fetch(qrUrl);
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `vietqr_${student?.name || 'hoc_phi'}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-      toast.success('Đã tải mã QR xuống!');
-    } catch (err) {
-      console.error('CORS download failed, opening in new tab:', err);
-      window.open(qrUrl, '_blank');
-      toast.success('Đã mở ảnh mã QR ở tab mới. Bạn có thể nhấn giữ hoặc click chuột phải để lưu!');
-    }
-  };
-
-  const handleConfirmPayment = async () => {
-    if (unpaidTotal === 0 || !student) return;
-    setSubmittingPayment(true);
-    try {
-      const unpaidClasses = classes.filter((c) => !c.isPaid);
-      const classIds = unpaidClasses.map((c) => c.id);
-      const notificationData = {
-        studentId,
-        studentName: studentFullName || 'Học viên',
-        type: 'payment',
-        message: `${studentFullName || 'Học viên'} đã báo chuyển khoản học phí số tiền ${new Intl.NumberFormat(
-          'vi-VN',
-          { style: 'currency', currency: 'VND' }
-        ).format(unpaidTotal || 0)} cho ${unpaidClassesCount} buổi học.`,
-        amount: unpaidTotal || 0,
-        transferNote: getTransferNote() || 'THANH TOAN',
-        timestamp: new Date().toISOString(),
-        status: 'pending',
-        classesCount: Number(unpaidClassesCount) || 0,
-        classIds: classIds || [],
-      };
-      const docRef = await addDoc(
-        collection(db, `users/${tutorId}/notifications`),
-        notificationData
-      );
-      setPendingNotification({ id: docRef.id, ...notificationData });
-      toast.success('Đã gửi thông báo chuyển khoản học phí thành công tới giáo viên!');
-    } catch (err: any) {
-      console.error('Error confirming payment:', err);
-      toast.error('Gửi thông báo thất bại: ' + (err?.message || String(err)));
-    } finally {
-      setSubmittingPayment(false);
-    }
-  };
-
-  const handleInstallClick = async () => {
-    prepareStudentPortalUrlForHomeScreenPin(tutorId, studentId, studentFullName || student?.name);
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      try {
-        const { outcome } = await deferredPrompt.userChoice;
-        if (outcome === 'accepted') {
-          setDeferredPrompt(null);
-          setIsStandalonePwa(true);
-          toast.success('Đang ghim Cổng Học Viên vào màn hình chính!');
-        }
-      } catch (err) {
-        console.error('PWA Installation failed', err);
-      }
-    } else {
-      setShowInstallGuide(true);
-    }
-  };
 
   const homeworkSessions = useMemo(
     () =>
@@ -673,22 +516,15 @@ export function useStudentPortalActions({
         const nextTab = STUDENT_PORTAL_TAB_ORDER[currentIndex + 1];
         setActivePortalTab(nextTab);
         setCurrentPage(1);
-        if (nextTab === 'payment') setShowFee(true);
       } else if (deltaX > 65 && currentIndex > 0) {
         const prevTab = STUDENT_PORTAL_TAB_ORDER[currentIndex - 1];
         setActivePortalTab(prevTab);
         setCurrentPage(1);
-        if (prevTab === 'payment') setShowFee(true);
       }
     }
   };
 
   return {
-    showFee,
-    setShowFee,
-    zoomedQr,
-    setZoomedQr,
-    submittingPayment,
     searchQuery,
     setSearchQuery,
     showWeeklyScheduleModal,
@@ -720,15 +556,7 @@ export function useStudentPortalActions({
     bookingWindow,
     studentAliases,
     studentBookedSlots,
-    completedHomeworkCount,
-    totalHomeworkCount,
     sortedClasses,
-    unpaidTotal,
-    getTransferNote,
-    handleRefreshQr,
-    downloadQrCode,
-    handleConfirmPayment,
-    handleInstallClick,
     homeworkSessions,
     filteredClasses,
     totalPages,

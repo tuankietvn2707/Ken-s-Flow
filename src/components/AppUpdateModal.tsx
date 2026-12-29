@@ -1,3 +1,4 @@
+import { CURRENT_APP_VERSION } from '../appVersion';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -14,7 +15,7 @@ interface Props {
   tutorId?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v1.35.7';
+export { CURRENT_APP_VERSION };
 
 const getNextAppVersion = (ver: string) => {
   const clean = ver.replace(/^v/i, '').trim().split('.').map(n => parseInt(n, 10) || 0);

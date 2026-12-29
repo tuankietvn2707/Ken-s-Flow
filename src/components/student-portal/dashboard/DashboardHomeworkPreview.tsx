@@ -18,7 +18,7 @@ interface DashboardHomeworkPreviewProps {
   homeworkSessions: ClassSession[];
   expandedQuizClassIds: Record<string, boolean>;
   setExpandedQuizClassIds: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
-  setActivePortalTab: (tab: 'home' | 'booking' | 'history' | 'homework' | 'payment' | 'profile') => void;
+  setActivePortalTab: (tab: 'home' | 'booking' | 'history' | 'homework' | 'profile') => void;
   setCurrentPage: (page: number) => void;
   onDownloadHomework: (cls: ClassSession) => void;
   onStartHomework?: (cls: ClassSession, type: 'file' | 'quiz') => void;
@@ -51,7 +51,7 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
   const [visible, setVisible] = React.useState(5);
   return (
   <>
-    <div className="grid grid-cols-2 sm:grid-cols-2 gap-3 sm:gap-4 mt-4 sm:mt-6">
+    <div className="portal-homework grid grid-cols-2 sm:grid-cols-2 gap-3 sm:gap-4 mt-4 sm:mt-6">
       <div
         onClick={() => {
           setActivePortalTab('homework');

@@ -3,9 +3,8 @@ import { isQuizMarker } from '../../lib/homeworkStorage';
 import React from 'react';
 import { motion } from 'motion/react';
 import { Search, BookOpen, Check, Clock, FileText, Paperclip } from 'lucide-react';
-import { Student, ClassSession } from '../../types';
+import { ClassSession } from '../../types';
 import { formatFileSize, calculateQuizSize } from '../../lib/utils';
-import { calculateSessionFee } from '../../utils/financialCalculations';
 
 interface HistoryTabProps {
   partial?: boolean;
@@ -14,8 +13,6 @@ interface HistoryTabProps {
   filteredClasses: ClassSession[];
   paginatedClasses: ClassSession[];
   sortedClasses: ClassSession[];
-  student: Student;
-  showFee: boolean;
   downloadingFileId: string | null;
   handleDownloadHomework: (cls: ClassSession) => void;
   onNavigateToHomework: (id: string) => void;
@@ -30,8 +27,6 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
   filteredClasses,
   paginatedClasses,
   sortedClasses,
-  student,
-  showFee,
   downloadingFileId,
   handleDownloadHomework,
   onNavigateToHomework,
@@ -99,7 +94,6 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
           {paginatedClasses.map((cls, idx) => {
             const classIndex = sortedClasses.length - sortedClasses.findIndex(c => c.id === cls.id);
             const isExam = cls.type === 'exam_solve';
-            const classPrice = calculateSessionFee(cls, student);
 
             const weekdayName = (() => {
               const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
@@ -188,11 +182,6 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
                     {cls.duration !== undefined && (
                       <p className={`text-xs font-semibold mt-1 ${isNationalDayTheme ? 'text-amber-200/80' : 'text-slate-400'}`}>
                         Thời lượng học: <strong className={isNationalDayTheme ? 'text-white font-bold' : 'text-slate-600 font-bold'}>{cls.duration} buổi</strong>
-                        {!cls.isSupplementary && (
-                          <span className="ml-3">
-                            Học phí: <strong className={isNationalDayTheme ? 'text-[#ffff00] font-bold' : 'text-slate-700 font-bold'}>{showFee ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(classPrice) : '****** ₫'}</strong>
-                          </span>
-                        )}
                       </p>
                     )}
                   </div>

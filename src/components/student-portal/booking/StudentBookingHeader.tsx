@@ -97,7 +97,7 @@ export const StudentBookingHeader: React.FC<StudentBookingHeaderProps> = ({
 }) => {
   return (
     <>
-      <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-700 rounded-2xl sm:rounded-3xl p-4 sm:p-7 text-white shadow-xl relative overflow-hidden">
+      <div className="portal-booking-header bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-700 rounded-2xl sm:rounded-3xl p-4 sm:p-7 text-white shadow-xl relative overflow-hidden">
         <div className="absolute -top-16 -right-16 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
 
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">

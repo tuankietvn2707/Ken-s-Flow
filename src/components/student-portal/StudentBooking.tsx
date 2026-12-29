@@ -19,6 +19,8 @@ import {
 } from '../../services/bookingService';
 import {
   getStudentBookingWindow,
+  toHoChiMinhTime,
+  parseYYYYMMDD,
   getWeekBookingStatus,
   WeekBookingStatus,
   getWeekInfoFromDate,
@@ -143,7 +145,7 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
     }
   }, [errorMessage]);
 
-  const currentWeekInfo = useMemo(() => getWeekInfoFromDate(currentTime), [currentTime]);
+  const currentWeekInfo = useMemo(() => getWeekInfoFromDate(toHoChiMinhTime(currentTime)), [currentTime]);
   const nextWeekInfo = useMemo(() => getNextWeekInfo(currentWeekInfo), [currentWeekInfo]);
 
   const currentWeekSlots = useMemo(
@@ -275,7 +277,7 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
 
   const handleBook = async (slot: TimeSlot) => {
     if (actionSlotId) return;
-    const slotWeek = getWeekInfoFromDate(new Date(slot.date), currentTime);
+    const slotWeek = getWeekInfoFromDate(parseYYYYMMDD(slot.date), toHoChiMinhTime(currentTime));
     const slotWeekStatus = getWeekBookingStatus(slotWeek, currentTime, bookingConfig);
 
     if (!slotWeekStatus.isOpen) {

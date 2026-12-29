@@ -1,3 +1,4 @@
+import { CURRENT_APP_VERSION } from './appVersion';
 import React, { useState } from 'react';
 import { Toaster, toast } from 'sonner';
 import { AnimatePresence } from 'motion/react';
@@ -358,7 +359,7 @@ export default function App() {
                       : 'bg-emerald-500'
                   }`}
                 ></span>
-                <span>Version v1.35.7</span>
+                <span>Version {CURRENT_APP_VERSION}</span>
               </div>
             </footer>
           </main>

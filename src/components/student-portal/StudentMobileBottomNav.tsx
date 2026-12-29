@@ -1,13 +1,12 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { BookOpen, CalendarCheck, Gem, Home, Target, User } from 'lucide-react';
+import { BookOpen, CalendarCheck, Home, Target, User } from 'lucide-react';
 import { PortalTabType } from './StudentPortalUtils';
 
 interface StudentMobileBottomNavProps {
   activePortalTab: PortalTabType;
   setActivePortalTab: (tab: PortalTabType) => void;
   setCurrentPage: (page: number) => void;
-  setShowFee: (show: boolean) => void;
   isNationalDayActive: boolean;
   pendingHomeworkBadgeCount: number;
 }
@@ -16,7 +15,6 @@ export const StudentMobileBottomNav: React.FC<StudentMobileBottomNavProps> = ({
   activePortalTab,
   setActivePortalTab,
   setCurrentPage,
-  setShowFee,
   isNationalDayActive,
   pendingHomeworkBadgeCount,
 }) => {
@@ -63,16 +61,6 @@ export const StudentMobileBottomNav: React.FC<StudentMobileBottomNavProps> = ({
       inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-slate-600',
     },
     {
-      id: 'payment' as PortalTabType,
-      icon: Gem,
-      label: 'Thanh toán',
-      activePill: isNationalDayActive
-        ? 'bg-emerald-400/95 text-red-950 border border-emerald-300'
-        : 'bg-rose-50 text-rose-500 border border-rose-200',
-      activeIconColor: isNationalDayActive ? 'text-red-950' : 'text-rose-500',
-      inactiveColor: isNationalDayActive ? 'text-amber-200/70 hover:text-white' : 'text-slate-400 hover:text-slate-600',
-    },
-    {
       id: 'profile' as PortalTabType,
       icon: User,
       label: 'Hồ sơ',
@@ -87,7 +75,7 @@ export const StudentMobileBottomNav: React.FC<StudentMobileBottomNavProps> = ({
   return (
     <nav
       aria-label="Student Mobile Navigation"
-      className={`sm:hidden fixed bottom-[calc(0.85rem+env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 sm:left-4 sm:right-4 max-w-md mx-auto z-50 pointer-events-auto backdrop-blur-xl border rounded-full px-2 py-1.5 transition-all shadow-lg shadow-slate-900/5 ${
+      className={`md:hidden fixed bottom-[calc(0.85rem+env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 sm:left-4 sm:right-4 max-w-md mx-auto z-50 pointer-events-auto backdrop-blur-xl border rounded-full px-2 py-1.5 transition-all shadow-lg shadow-slate-900/5 ${
         isNationalDayActive
           ? 'bg-red-950/90 border-[#ffc107]/40 text-white'
           : 'bg-white/90 dark:bg-slate-900/90 border-slate-200/80 dark:border-white/10'
@@ -104,9 +92,9 @@ export const StudentMobileBottomNav: React.FC<StudentMobileBottomNavProps> = ({
               onClick={() => {
                 setActivePortalTab(tab.id);
                 setCurrentPage(1);
-                if (tab.id === 'payment') setShowFee(true);
               }}
               className="relative flex items-center justify-center flex-1 max-w-[44px] min-w-0 aspect-square rounded-full transition-all duration-200 outline-none cursor-pointer"
+              aria-current={isActive ? 'page' : undefined}
               title={tab.label}
               aria-label={tab.label}
             >

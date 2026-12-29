@@ -1,22 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { useSystemNotifications } from './useSystemNotifications';
 import {
-  QR_SESSION_SECONDS,
   STUDENT_CLASSES_PER_PAGE,
   useStudentPortalSync,
 } from './useStudentPortalSync';
 import { useStudentPortalActions } from './useStudentPortalActions';
 
-export { QR_SESSION_SECONDS, STUDENT_CLASSES_PER_PAGE };
+export { STUDENT_CLASSES_PER_PAGE };
 
 export const useStudentPortalData = (tutorId: string, studentId: string) => {
-  const {
-    permission: sysPermission,
-    requestPermission: requestSysPermission,
-    sendTestNotification: sendSysTestNotification,
-  } = useSystemNotifications();
-
   const sync = useStudentPortalSync(tutorId, studentId);
 
   const actions = useStudentPortalActions({
@@ -25,14 +17,7 @@ export const useStudentPortalData = (tutorId: string, studentId: string) => {
     student: sync.student,
     setStudent: sync.setStudent,
     classes: sync.classes,
-    paymentSettings: sync.paymentSettings,
     studentFullName: sync.studentFullName,
-    qrNonce: sync.qrNonce,
-    setQrNonce: sync.setQrNonce,
-    setIsQrExpired: sync.setIsQrExpired,
-    setIsQrRefreshing: sync.setIsQrRefreshing,
-    qrSecondsRef: sync.qrSecondsRef,
-    setPendingNotification: sync.setPendingNotification,
     bookingConfig: sync.bookingConfig,
     currentBookingTime: sync.currentBookingTime,
     tutorSlots: sync.tutorSlots,
@@ -41,10 +26,6 @@ export const useStudentPortalData = (tutorId: string, studentId: string) => {
     currentPage: sync.currentPage,
     setCurrentPage: sync.setCurrentPage,
     isThemeSettingsOpen: sync.isThemeSettingsOpen,
-    deferredPrompt: sync.deferredPrompt,
-    setDeferredPrompt: sync.setDeferredPrompt,
-    setShowInstallGuide: sync.setShowInstallGuide,
-    setIsStandalonePwa: sync.setIsStandalonePwa,
     selectedHomeworkId: sync.selectedHomeworkId,
     setSelectedHomeworkId: sync.setSelectedHomeworkId,
     activeHomeworkFormType: sync.activeHomeworkFormType,
@@ -110,20 +91,9 @@ export const useStudentPortalData = (tutorId: string, studentId: string) => {
     setReadRest,
     loadHomework: actions.loadHomework,
     activeQuizClass: actions.activeQuizClass,
-    paymentSettings: sync.paymentSettings,
-    showFee: actions.showFee,
-    setShowFee: actions.setShowFee,
-    zoomedQr: actions.zoomedQr,
-    setZoomedQr: actions.setZoomedQr,
-    qrNonce: sync.qrNonce,
-    isQrExpired: sync.isQrExpired,
-    isQrRefreshing: sync.isQrRefreshing,
-    qrSecondsRef: sync.qrSecondsRef,
-    pendingNotification: sync.pendingNotification,
     bookingConfig: sync.bookingConfig,
     currentBookingTime: sync.currentBookingTime,
     syncStatusText: sync.syncStatusText,
-    submittingPayment: actions.submittingPayment,
     loading: sync.loading,
     error: sync.error,
     currentPage: sync.currentPage,
@@ -146,15 +116,6 @@ export const useStudentPortalData = (tutorId: string, studentId: string) => {
     downloadProgress: actions.downloadProgress,
     expandedHomeworkIds: actions.expandedHomeworkIds,
     setExpandedHomeworkIds: actions.setExpandedHomeworkIds,
-    deferredPrompt: sync.deferredPrompt,
-    showInstallGuide: sync.showInstallGuide,
-    setShowInstallGuide: sync.setShowInstallGuide,
-    installActiveTab: sync.installActiveTab,
-    setInstallActiveTab: sync.setInstallActiveTab,
-    isStandalonePwa: sync.isStandalonePwa,
-    sysPermission,
-    requestSysPermission,
-    sendSysTestNotification,
     selectedHomeworkId: sync.selectedHomeworkId,
     setSelectedHomeworkId: sync.setSelectedHomeworkId,
     activeHomeworkFormType: sync.activeHomeworkFormType,
@@ -181,15 +142,7 @@ export const useStudentPortalData = (tutorId: string, studentId: string) => {
     studentBookedSlots: actions.studentBookedSlots,
     portalSyncProgress: sync.portalSyncProgress,
     handlePortalSplashComplete: sync.handlePortalSplashComplete,
-    completedHomeworkCount: actions.completedHomeworkCount,
-    totalHomeworkCount: actions.totalHomeworkCount,
     sortedClasses: actions.sortedClasses,
-    unpaidTotal: actions.unpaidTotal,
-    getTransferNote: actions.getTransferNote,
-    handleRefreshQr: actions.handleRefreshQr,
-    downloadQrCode: actions.downloadQrCode,
-    handleConfirmPayment: actions.handleConfirmPayment,
-    handleInstallClick: actions.handleInstallClick,
     homeworkSessions: actions.homeworkSessions,
     filteredClasses: actions.filteredClasses,
     totalPages: actions.totalPages,

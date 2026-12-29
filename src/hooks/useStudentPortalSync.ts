@@ -1,20 +1,17 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   doc,
-  collection,
-  query,
-  where,
   onSnapshot,
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import { Student, ClassSession, PaymentSettings } from '../types';
+import { Student } from '../types';
 import { soundEffects } from '../utils/soundEffects';
 import { christmasMusic } from '../utils/christmasMusic';
 import {
   subscribeBookingSystemConfig,
   subscribeTimeSlotsByDateRange,
 } from '../services/bookingService';
-import { getWeekInfoFromDate, getNextWeekInfo } from '../utils/bookingScheduleUtils';
+import { getWeekInfoFromDate, getNextWeekInfo, parseYYYYMMDD, toHoChiMinhTime } from '../utils/bookingScheduleUtils';
 import { BookingSystemConfig, DEFAULT_BOOKING_SYSTEM_CONFIG, TimeSlot } from '../types/booking';
 import { syncStudentPortalPwaState } from '../utils/studentPortalPwa';
 import { watchPortalClasses, type PortalPage } from '../services/portalClassPages';
@@ -31,7 +28,6 @@ import {
   parsePortalTabFromUrl,
 } from '../components/student-portal/StudentPortalUtils';
 
-export const QR_SESSION_SECONDS = 300;
 export const STUDENT_CLASSES_PER_PAGE = 5;
 
 export function useStudentPortalSync(tutorId: string, studentId: string) {
@@ -47,20 +43,6 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
   const pager = useRef<ReturnType<typeof watchPortalClasses> | null>(null);
   const loadMore = useCallback(() => pager.current?.more(), []);
 
-  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(() => {
-    try {
-      const cached = localStorage.getItem(`tutorflow_cache_payment_${tutorId}`);
-      if (cached) return JSON.parse(cached);
-    } catch {}
-    return null;
-  });
-
-  const [qrNonce, setQrNonce] = useState<number>(() => Date.now());
-  const [isQrExpired, setIsQrExpired] = useState<boolean>(false);
-  const [isQrRefreshing, setIsQrRefreshing] = useState<boolean>(false);
-  const qrSecondsRef = useRef<number>(QR_SESSION_SECONDS);
-  const [pendingNotification, setPendingNotification] = useState<any>(null);
-
   const [bookingConfig, setBookingConfig] = useState<BookingSystemConfig>(
     DEFAULT_BOOKING_SYSTEM_CONFIG
   );
@@ -68,10 +50,8 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
   const [tutorSlots, setTutorSlots] = useState<TimeSlot[]>([]);
   const [syncSteps, setSyncSteps] = useState({
     student: false,
-    payment: false,
     classes: false,
     booking: false,
-    notifications: false,
   });
   const [syncStatusText, setSyncStatusText] = useState<string>('Đang kết nối Cổng Học Viên...');
   const [loading, setLoading] = useState<boolean>(true);
@@ -83,44 +63,25 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
 
   const [isThemeSettingsOpen, setIsThemeSettingsOpen] = useState(false);
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(() => {
-    const standardTheme: ThemeSettings = {
+    const initialTheme: ThemeSettings = {
       isNationalDayEnabled: false,
       subStyle: 'classic-red',
-      activeThemeId: 'default',
+      activeThemeId: 'tet',
+      showTetBanner: true,
       enableFireworks: false,
     };
     try {
-      const isForcedStandard = localStorage.getItem('tutorflow_student_theme_forced_standard_v1');
-      if (!isForcedStandard) {
-        localStorage.setItem('tutorflow_student_theme_forced_standard_v1', 'true');
-        persistThemeSettings('tutorflow_student_theme_settings', standardTheme);
-        return standardTheme;
-      }
       const saved = localStorage.getItem('tutorflow_student_theme_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object') return parsed;
+        if (parsed && typeof parsed === 'object') {
+          // Migrate the previous forced default once. An explicit switch back stays saved.
+          const previousDefault = parsed.activeThemeId === 'default' && parsed.showTetBanner === undefined;
+          return { ...initialTheme, ...parsed, ...(previousDefault ? { activeThemeId: 'tet' } : {}) };
+        }
       }
     } catch {}
-    return standardTheme;
-  });
-
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [showInstallGuide, setShowInstallGuide] = useState(false);
-  const [installActiveTab, setInstallActiveTab] = useState<'ios' | 'android' | 'desktop'>(() => {
-    if (typeof window !== 'undefined' && window.navigator) {
-      const ua = window.navigator.userAgent.toLowerCase();
-      if (/iphone|ipad|ipod/.test(ua)) return 'ios';
-      if (/android/.test(ua)) return 'android';
-    }
-    return 'desktop';
-  });
-  const [isStandalonePwa, setIsStandalonePwa] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return (
-      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-      (window.navigator as any).standalone === true
-    );
+    return initialTheme;
   });
 
   const [selectedHomeworkId, setSelectedHomeworkId] = useState<string | null>(null);
@@ -143,17 +104,20 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     };
   }, []);
 
+  const weekStart = useMemo(
+    () => getWeekInfoFromDate(toHoChiMinhTime(currentBookingTime)).startDateStr,
+    [currentBookingTime]
+  );
   useEffect(() => {
     if (!tutorId) return;
     let cancelled = false;
-    const activeWeek = getWeekInfoFromDate(new Date());
-    const followingWeek = getNextWeekInfo(activeWeek);
+    const followingWeek = getNextWeekInfo(getWeekInfoFromDate(parseYYYYMMDD(weekStart)));
     const unsubCfg = subscribeBookingSystemConfig(tutorId, (cfg) => {
       if (!cancelled) setBookingConfig(cfg);
     });
     const unsubSlots = subscribeTimeSlotsByDateRange(
       tutorId,
-      activeWeek.startDateStr,
+      weekStart,
       followingWeek.endDateStr,
       (slots) => {
         if (cancelled) return;
@@ -166,48 +130,13 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
       unsubCfg();
       unsubSlots();
     };
-  }, [tutorId]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (document.hidden) return;
-      if (qrSecondsRef.current <= 1) {
-        setIsQrExpired(true);
-        clearInterval(timer);
-        return;
-      }
-      qrSecondsRef.current -= 1;
-
-      const timeEl = document.getElementById('student-qr-time');
-      if (timeEl) {
-        const mins = Math.floor(qrSecondsRef.current / 60);
-        const secs = qrSecondsRef.current % 60;
-        timeEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-      }
-      const progressEl = document.getElementById('student-qr-progress');
-      if (progressEl) {
-        progressEl.style.width = `${(qrSecondsRef.current / QR_SESSION_SECONDS) * 100}%`;
-        progressEl.className = `h-full transition-all duration-1000 ${
-          qrSecondsRef.current < 60
-            ? 'bg-rose-500'
-            : qrSecondsRef.current < 120
-              ? 'bg-amber-500'
-              : 'bg-emerald-500'
-        }`;
-      }
-      const minEl = document.getElementById('student-qr-min');
-      if (minEl) {
-        minEl.textContent = Math.ceil(qrSecondsRef.current / 60).toString();
-      }
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  }, [tutorId, weekStart]);
 
   useEffect(() => {
     persistThemeSettings('tutorflow_student_theme_settings', themeSettings);
   }, [themeSettings]);
 
-  const isNationalDayActive = themeSettings.isNationalDayEnabled;
+  const isNationalDayActive = themeSettings.activeThemeId === 'national-day' && themeSettings.isNationalDayEnabled;
   const isChristmasActive = themeSettings.activeThemeId === 'christmas';
 
   useEffect(() => {
@@ -228,15 +157,6 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     themeSettings.christmasMusicVolume,
     themeSettings.customChristmasMusicData,
   ]);
-
-  useEffect(() => {
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-    };
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-  }, []);
 
   const studentFullName =
     student?.lastName && student?.firstName
@@ -286,16 +206,19 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
   );
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !student || student.role === 'client') return;
     const currentTab = parsePortalTabFromUrl();
     const basePath = getPortalBasePath();
     const targetPath = currentTab === 'home' ? basePath : `${basePath}/${currentTab}`;
-    window.history.replaceState({ portalTab: currentTab }, '', targetPath + window.location.search);
+    const params = new URLSearchParams(window.location.search);
+    params.delete('tab');
+    const search = params.toString();
+    window.history.replaceState({ portalTab: currentTab }, '', targetPath + (search ? '?' + search : '') + window.location.hash);
     const studentSuffix = student?.name ? ` - ${student.name}` : '';
     document.title = (STUDENT_PORTAL_TAB_TITLES[currentTab] || 'Cổng Học Viên') + studentSuffix;
 
-    const handlePopState = (e: PopStateEvent) => {
-      const targetTab = (e.state?.portalTab as PortalTabType) || parsePortalTabFromUrl();
+    const handlePopState = () => {
+      const targetTab = parsePortalTabFromUrl();
       setActivePortalTabState(targetTab);
       const sSuffix = student?.name ? ` - ${student.name}` : '';
       document.title = (STUDENT_PORTAL_TAB_TITLES[targetTab] || 'Cổng Học Viên') + sSuffix;
@@ -303,9 +226,10 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [getPortalBasePath, student?.name]);
+  }, [getPortalBasePath, student?.name, student?.role]);
 
   useEffect(() => {
+    if (student?.role === 'client') return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
       if (selectedHomeworkId !== null || activeHomeworkFormType !== null) return;
@@ -326,15 +250,12 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
       } else if (e.key === '2') {
         e.preventDefault();
         setActivePortalTab('homework');
-      } else if (e.key === '3') {
-        e.preventDefault();
-        setActivePortalTab('payment');
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedHomeworkId, activeHomeworkFormType, setActivePortalTab]);
+  }, [selectedHomeworkId, activeHomeworkFormType, setActivePortalTab, student?.role]);
 
   useEffect(() => {
     if (activePortalTab !== 'homework' || !selectedHomeworkId) setCurrentPage(1);
@@ -344,13 +265,7 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     if (!tutorId || !studentId) return;
 
     setLoading(true);
-    setSyncSteps({
-      student: false,
-      payment: false,
-      classes: false,
-      booking: false,
-      notifications: false,
-    });
+    setSyncSteps(prev => ({ ...prev, student: false, classes: false }));
     setSyncStatusText('Đang đồng bộ hồ sơ & dữ liệu học tập...');
 
     const unsubStudent = onSnapshot(
@@ -379,72 +294,21 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
       }
     );
 
-    const unsubPayment = onSnapshot(
-      doc(db, `users/${tutorId}/settings/payment`),
-      (snap) => {
-        if (snap.exists()) {
-          const pSettings = snap.data() as PaymentSettings;
-          setPaymentSettings(pSettings);
-          safeSetCacheItem(`tutorflow_cache_payment_${tutorId}`, JSON.stringify(pSettings));
-        }
-        setSyncStatusText('Đã đồng bộ cấu hình học phí...');
-        setSyncSteps((prev) => (prev.payment ? prev : { ...prev, payment: true }));
-      },
-      (err) => {
-        console.error('Error watching payment settings:', err);
-        setSyncSteps((prev) => (prev.payment ? prev : { ...prev, payment: true }));
-      }
-    );
-
     setPage(null);
     const listener = watchPortalClasses(db, tutorId, studentId, next => {
       setPage(next);
-      setSyncStatusText('Đã đồng bộ lịch học và học phí.');
+      setSyncStatusText('Đã đồng bộ lịch học.');
       setSyncSteps(prev => prev.classes ? prev : {...prev, classes: true});
     }, () => {
-      setError('Chưa đồng bộ được lịch học và học phí. Vui lòng kiểm tra kết nối và thử lại.');
+      setError('Chưa đồng bộ được lịch học. Vui lòng kiểm tra kết nối và thử lại.');
       setLoading(false);
     });
     pager.current = listener;
-
-    const pendingQuery = query(
-      collection(db, `users/${tutorId}/notifications`),
-      where('studentId', '==', studentId),
-      where('status', '==', 'pending')
-    );
-    const unsubPending = onSnapshot(
-      pendingQuery,
-      (snap) => {
-        if (!snap.empty) {
-          const matched = snap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as any) }))
-            .find((n) => !n.type || n.type === 'payment');
-          setPendingNotification(matched || null);
-        } else {
-          setPendingNotification(null);
-        }
-      },
-      (err) => console.error('Error watching pending notification:', err)
-    );
-
-    const unsubStudentNotifications = onSnapshot(
-      collection(db, `users/${tutorId}/students/${studentId}/notifications`),
-      () => {
-        setSyncSteps((prev) => (prev.notifications ? prev : { ...prev, notifications: true }));
-      },
-      (err) => {
-        console.error('Error watching student notifications in portal:', err);
-        setSyncSteps((prev) => (prev.notifications ? prev : { ...prev, notifications: true }));
-      }
-    );
 
     return () => {
       listener.stop();
       pager.current = null;
       unsubStudent();
-      unsubPayment();
-      unsubPending();
-      unsubStudentNotifications();
     };
   }, [tutorId, studentId]);
 
@@ -452,10 +316,8 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     const timer = setTimeout(() => {
       setSyncSteps({
         student: true,
-        payment: true,
         classes: true,
         booking: true,
-        notifications: true,
       });
       setTimeout(() => setLoading(false), 250);
     }, 10000);
@@ -464,11 +326,9 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
 
   const portalSyncProgress = useMemo(() => {
     let p = 10;
-    if (syncSteps.student) p += 25;
-    if (syncSteps.booking) p += 15;
-    if (syncSteps.payment) p += 15;
-    if (syncSteps.notifications) p += 10;
-    if (syncSteps.classes) p += 25;
+    if (syncSteps.student) p += 30;
+    if (syncSteps.booking) p += 25;
+    if (syncSteps.classes) p += 35;
     return Math.min(100, p);
   }, [syncSteps]);
 
@@ -483,22 +343,12 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     hasMore: Boolean(page?.hasMore),
     loadingMore: Boolean(page?.loadingMore),
     loadMore,
-    paymentSettings,
-    qrNonce,
-    setQrNonce,
-    isQrExpired,
-    setIsQrExpired,
-    isQrRefreshing,
-    setIsQrRefreshing,
-    qrSecondsRef,
-    pendingNotification,
-    setPendingNotification,
     bookingConfig,
     currentBookingTime,
     tutorSlots,
     syncStatusText,
     loading,
-    error: error || (!loading && !page ? 'Đang chờ dữ liệu học phí từ máy chủ. Hãy kiểm tra mạng và thử lại.' : ''),
+    error: error || (!loading && !page ? 'Đang chờ dữ liệu buổi học từ máy chủ. Hãy kiểm tra mạng và thử lại.' : ''),
     currentPage,
     setCurrentPage,
     activePortalTab,
@@ -509,14 +359,6 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     setThemeSettings,
     isNationalDayActive,
     isChristmasActive,
-    deferredPrompt,
-    setDeferredPrompt,
-    showInstallGuide,
-    setShowInstallGuide,
-    installActiveTab,
-    setInstallActiveTab,
-    isStandalonePwa,
-    setIsStandalonePwa,
     selectedHomeworkId,
     setSelectedHomeworkId,
     activeHomeworkFormType,

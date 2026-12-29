@@ -1,3 +1,4 @@
+import { CURRENT_APP_VERSION } from '../appVersion';
 import React, { useEffect, useState } from 'react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
@@ -89,7 +90,7 @@ export function ExportDataModal({
         salarySlips,
         goals: exportGoals,
         initialBalance,
-        appVersion: 'v1.35.7'
+        appVersion: CURRENT_APP_VERSION
       });
 
       setIsExporting(false);

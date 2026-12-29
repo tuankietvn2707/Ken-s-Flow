@@ -1,3 +1,4 @@
+import { CURRENT_APP_VERSION } from '../../appVersion';
 import React from 'react';
 import {
   ArrowRight,
@@ -77,7 +78,7 @@ export const LandingHeroStage: React.FC<LandingHeroStageProps> = ({
           <span aria-hidden="true" className="text-indigo-300">·</span>
           <span className="text-sky-600">Đồng bộ đám mây thời gian thực</span>
           <span aria-hidden="true" className="text-indigo-300">·</span>
-          <span className="text-violet-600 tabular-nums">Phiên bản v1.35.7</span>
+          <span className="text-violet-600 tabular-nums">Phiên bản {CURRENT_APP_VERSION}</span>
         </motion.div>
 
         <motion.h1

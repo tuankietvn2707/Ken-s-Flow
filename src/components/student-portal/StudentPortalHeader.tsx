@@ -2,11 +2,8 @@ import React from 'react';
 import {
   BookOpen,
   CalendarCheck,
-  Gem,
   Home,
   Palette,
-  Shield,
-  Smartphone,
   Target,
   User,
 } from 'lucide-react';
@@ -17,38 +14,26 @@ import { StudentNotificationBell } from './StudentNotificationBell';
 import { PortalTabType } from './StudentPortalUtils';
 
 interface StudentPortalHeaderProps {
-  partial?: boolean;
   tutorId: string;
   studentId: string;
   student: Student | null;
   activePortalTab: PortalTabType;
   setActivePortalTab: (tab: PortalTabType) => void;
   setCurrentPage: (page: number) => void;
-  setShowFee: (show: boolean) => void;
   isNationalDayActive: boolean;
-  isStandalonePwa: boolean;
-  handleInstallClick: () => void;
-  completedHomeworkCount: number;
-  totalHomeworkCount: number;
   pendingHomeworkBadgeCount: number;
   onNavigateToHomework: (classId: string) => void;
   onOpenThemeSettings: () => void;
 }
 
 export const StudentPortalHeader: React.FC<StudentPortalHeaderProps> = ({
-  partial = false,
   tutorId,
   studentId,
   student,
   activePortalTab,
   setActivePortalTab,
   setCurrentPage,
-  setShowFee,
   isNationalDayActive,
-  isStandalonePwa,
-  handleInstallClick,
-  completedHomeworkCount,
-  totalHomeworkCount,
   pendingHomeworkBadgeCount,
   onNavigateToHomework,
   onOpenThemeSettings,
@@ -63,7 +48,6 @@ export const StudentPortalHeader: React.FC<StudentPortalHeaderProps> = ({
       label: 'Bài tập',
       badge: pendingHomeworkBadgeCount,
     },
-    { id: 'payment' as PortalTabType, icon: Gem, label: 'Thanh toán' },
     { id: 'profile' as PortalTabType, icon: User, label: 'Hồ sơ' },
   ];
 
@@ -89,7 +73,7 @@ export const StudentPortalHeader: React.FC<StudentPortalHeaderProps> = ({
               <img src="/icon.svg" alt="TutorFlow Logo" className="w-6 h-6 rounded-lg object-contain" />
             )}
           </div>
-          <div className="text-left hidden md:block">
+          <div className="text-left">
             <span
               className={`font-black text-xl tracking-tight font-display block leading-none ${
                 isNationalDayActive
@@ -126,7 +110,6 @@ export const StudentPortalHeader: React.FC<StudentPortalHeaderProps> = ({
                 onClick={() => {
                   setActivePortalTab(tab.id);
                   setCurrentPage(1);
-                  if (tab.id === 'payment') setShowFee(true);
                 }}
                 className={`relative flex items-center justify-center w-10 h-10 rounded-full transition-all duration-200 cursor-pointer outline-none ${
                   isActive
@@ -137,6 +120,7 @@ export const StudentPortalHeader: React.FC<StudentPortalHeaderProps> = ({
                     ? 'text-amber-100 hover:bg-red-900/60 hover:text-white'
                     : 'text-slate-500 hover:text-slate-900 hover:bg-white/80'
                 }`}
+                aria-current={isActive ? 'page' : undefined}
                 title={tab.label}
                 aria-label={tab.label}
               >
@@ -155,43 +139,8 @@ export const StudentPortalHeader: React.FC<StudentPortalHeaderProps> = ({
           })}
         </nav>
 
-        {/* RIGHT: Stats & Notifications & Profile */}
+        {/* RIGHT: Notifications & Profile */}
         <div className="flex items-center gap-2 md:gap-2.5 shrink-0 justify-end z-10">
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {!isStandalonePwa && (
-              <button
-                type="button"
-                onClick={handleInstallClick}
-                className={`flex items-center gap-1.5 px-2.5 md:px-3 py-1.5 rounded-full cursor-pointer transition-all shadow-xs text-xs font-extrabold ${
-                  isNationalDayActive
-                    ? 'bg-[#ffff00] text-[#da251d] border border-[#ffc107] hover:bg-yellow-300'
-                    : 'bg-sky-50 border border-sky-200/80 text-sky-700 hover:bg-sky-100'
-                }`}
-                title="Ghim Cổng Học Viên ra màn hình chính"
-              >
-                <Smartphone className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">Ghim App</span>
-              </button>
-            )}
-            <div
-              className={`flex items-center gap-1 px-2 md:px-2.5 py-1 rounded-full cursor-pointer transition-all shadow-xs ${
-                isNationalDayActive
-                  ? 'bg-red-950/70 border border-[#ffc107]/50 text-[#ffff00] hover:bg-red-900'
-                  : 'bg-emerald-50 border border-emerald-100 text-emerald-700 hover:bg-emerald-100'
-              }`}
-              title="Tiến độ bài tập"
-            >
-              <Shield
-                className={`w-4 h-4 md:w-5 md:h-5 ${
-                  isNationalDayActive ? 'text-[#ffff00] fill-[#ffff00]' : 'text-emerald-500 fill-emerald-500'
-                }`}
-              />
-              <span className="text-xs md:text-sm font-black">
-                {partial ? 'Bài tập' : completedHomeworkCount + '/' + totalHomeworkCount}
-              </span>
-            </div>
-          </div>
-
           <div
             className={`flex items-center gap-2 pl-2 border-l ${
               isNationalDayActive ? 'border-red-800/60' : 'border-slate-100'
@@ -203,7 +152,7 @@ export const StudentPortalHeader: React.FC<StudentPortalHeaderProps> = ({
               onNavigateToHomework={onNavigateToHomework}
             />
 
-            <div
+            <button type="button"
               onClick={onOpenThemeSettings}
               className="flex items-center gap-1.5 cursor-pointer group relative"
               title="Cài đặt Theme & Hồ sơ học viên"
@@ -231,7 +180,7 @@ export const StudentPortalHeader: React.FC<StudentPortalHeaderProps> = ({
               >
                 <Palette className="w-3.5 h-3.5 stroke-[2.5]" />
               </div>
-            </div>
+            </button>
           </div>
         </div>
       </div>

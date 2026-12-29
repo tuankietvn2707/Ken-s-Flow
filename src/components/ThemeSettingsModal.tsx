@@ -31,6 +31,7 @@ export function ThemeSettingsModal({
   onNavigateToProfile,
   onExportData,
 }: ThemeSettingsModalProps) {
+  const themeKey = onNavigateToProfile ? 'tutorflow_student_theme_settings' : 'tutorflow_theme_settings';
   const [activeTab, setActiveTab] = useState<'settings' | 'storage'>('settings');
   const [isPlayingMusic, setIsPlayingMusic] = useState<boolean>(christmasMusic.getIsPlaying());
 
@@ -45,7 +46,7 @@ export function ThemeSettingsModal({
     setThemeSettings((prev) => {
       const nextEnabled = prev.enableFireworks === true ? false : true;
       const updated = { ...prev, enableFireworks: nextEnabled };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
       toast.success(nextEnabled ? 'Đã bật pháo hoa!' : 'Đã tắt pháo hoa!');
       return updated;
     });
@@ -55,7 +56,7 @@ export function ThemeSettingsModal({
     setThemeSettings((prev) => {
       const nextEnabled = prev.enableSnowfall === false ? true : false;
       const updated = { ...prev, enableSnowfall: nextEnabled };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
       toast.success(nextEnabled ? 'Đã bật hiệu ứng tuyết rơi!' : 'Đã tắt hiệu ứng tuyết rơi!');
       return updated;
     });
@@ -69,7 +70,7 @@ export function ThemeSettingsModal({
         isNationalDayEnabled: nextEnabled,
         activeThemeId: nextEnabled ? 'national-day' : 'default',
       };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
       toast.success(nextEnabled ? 'Đã bật Chủ đề Quốc Khánh 2/9!' : 'Đã chuyển về Giao diện Tiêu chuẩn');
       return updated;
     });
@@ -84,7 +85,7 @@ export function ThemeSettingsModal({
         isNationalDayEnabled: false,
         enableSnowfall: !isCurrentlyChristmas ? true : prev.enableSnowfall,
       };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
       toast.success(!isCurrentlyChristmas ? 'Đã kích hoạt Chủ đề Giáng Sinh 2026!' : 'Đã chuyển về Giao diện Tiêu chuẩn');
       return updated;
     });
@@ -98,7 +99,7 @@ export function ThemeSettingsModal({
         isNationalDayEnabled: true,
         activeThemeId: 'national-day',
       };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
       toast.success('Đã cập nhật kiểu hiển thị Lễ Quốc Khánh!');
       return updated;
     });
@@ -112,7 +113,7 @@ export function ThemeSettingsModal({
         activeThemeId: 'christmas',
         isNationalDayEnabled: false,
       };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
       toast.success('Đã cập nhật kiểu hiển thị Giáng Sinh 2026!');
       return updated;
     });
@@ -129,7 +130,7 @@ export function ThemeSettingsModal({
         enableSnowfall: isXmas ? prev.enableSnowfall ?? true : prev.enableSnowfall,
         enableChristmasMusic: isXmas ? prev.enableChristmasMusic ?? true : false,
       };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
 
       if (themeId === 'national-day') {
         toast.success('Đã áp dụng Chủ đề Lễ Quốc Khánh 2/9 thành công!');
@@ -154,7 +155,7 @@ export function ThemeSettingsModal({
   const handleTetOption = (option: 'showTetBanner' | 'enableTetMotion') => {
     setThemeSettings((prev) => {
       const updated = { ...prev, [option]: prev[option] === false };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
       return updated;
     });
   };
@@ -163,7 +164,7 @@ export function ThemeSettingsModal({
     setThemeSettings((prev) => {
       const nextVal = !prev.enableChristmasMusic;
       const updated: ThemeSettings = { ...prev, enableChristmasMusic: nextVal };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
       if (nextVal) {
         christmasMusic.setVolume(updated.christmasMusicVolume ?? 0.35);
         christmasMusic.play(updated.christmasMusicTrack || 'jingle-bells', updated.customChristmasMusicData);
@@ -179,7 +180,7 @@ export function ThemeSettingsModal({
   const handleChangeTrack = (track: 'jingle-bells' | 'we-wish-you' | 'silent-night' | 'custom') => {
     setThemeSettings((prev) => {
       const updated: ThemeSettings = { ...prev, christmasMusicTrack: track };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
       if (updated.enableChristmasMusic) {
         christmasMusic.setVolume(updated.christmasMusicVolume ?? 0.35);
         christmasMusic.play(track, updated.customChristmasMusicData);
@@ -204,7 +205,7 @@ export function ThemeSettingsModal({
     christmasMusic.setVolume(newVol);
     setThemeSettings((prev) => {
       const updated = { ...prev, christmasMusicVolume: newVol };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
       return updated;
     });
   };
@@ -231,7 +232,7 @@ export function ThemeSettingsModal({
           customChristmasMusicData: base64Audio,
           enableChristmasMusic: true,
         };
-        persistThemeSettings('tutorflow_theme_settings', updated);
+        persistThemeSettings(themeKey, updated);
         christmasMusic.setVolume(updated.christmasMusicVolume ?? 0.35);
         christmasMusic.play('custom', base64Audio);
         toast.success(`Đã lưu tệp nhạc "${file.name}" và bắt đầu phát!`);
@@ -249,7 +250,7 @@ export function ThemeSettingsModal({
         customChristmasMusicName: undefined,
         customChristmasMusicData: undefined,
       };
-      persistThemeSettings('tutorflow_theme_settings', updated);
+      persistThemeSettings(themeKey, updated);
       if (updated.enableChristmasMusic) christmasMusic.play('jingle-bells');
       toast.info('Đã xóa nhạc tự tải, chuyển về bài mặc định Jingle Bells');
       return updated;
@@ -390,13 +391,11 @@ export function ThemeSettingsModal({
             <div className="p-4 sm:p-6 space-y-6 max-h-[70vh] overflow-y-auto">
               {activeTab === 'settings' ? (
                 <>
-                  {!studentName && (
-                    <TetSettings
-                      settings={themeSettings}
-                      onToggle={() => handleApplyThemeFromStorage(themeSettings.activeThemeId === 'tet' ? 'default' : 'tet')}
-                      onChange={handleTetOption}
-                    />
-                  )}
+                  <TetSettings
+                    settings={themeSettings}
+                    onToggle={() => handleApplyThemeFromStorage(themeSettings.activeThemeId === 'tet' ? 'default' : 'tet')}
+                    onChange={handleTetOption}
+                  />
                   <ThemeSettingsTab
                     themeSettings={themeSettings}
                     isChristmas={isChristmas}
@@ -422,7 +421,7 @@ export function ThemeSettingsModal({
                   themeSettings={themeSettings}
                   isChristmas={isChristmas}
                   isNationalDay={isNationalDay}
-                  includeTet={!studentName}
+                  includeTet
                   onApplyTheme={handleApplyThemeFromStorage}
                 />
               )}

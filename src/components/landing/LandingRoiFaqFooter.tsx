@@ -1,3 +1,4 @@
+import { CURRENT_APP_VERSION } from '../../appVersion';
 import React from 'react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -257,7 +258,7 @@ export const LandingRoiFaqFooter: React.FC<LandingRoiFaqFooterProps> = ({
           <div className="flex items-center gap-3 tabular-nums">
             <span>© 2026 TutorFlow</span>
             <span aria-hidden="true">·</span>
-            <span className="font-extrabold text-indigo-600">Version v1.35.7</span>
+            <span className="font-extrabold text-indigo-600">Version {CURRENT_APP_VERSION}</span>
           </div>
         </div>
       </footer>
