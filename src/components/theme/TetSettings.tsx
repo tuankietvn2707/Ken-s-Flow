@@ -34,7 +34,7 @@ export function TetSettings({ settings, onToggle, onChange, lightSwitch }: Props
         <div className="mt-3 border-t border-amber-200 pt-2 text-sm font-bold text-amber-950">
           {lightSwitch && (
             <div className="flex flex-wrap items-center justify-between gap-2 py-1">
-              <span>Trang chủ giáo viên</span>
+              <span>Giao diện giáo viên</span>
               {lightSwitch}
             </div>
           )}

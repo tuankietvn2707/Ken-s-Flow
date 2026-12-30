@@ -1,3 +1,4 @@
+import { sessionColors } from '../google-calendar/sessionColors';
 import type React from 'react';
 import { Student, ClassSession } from '../../types';
 
@@ -54,19 +55,16 @@ export const getDynamicSessionStyle = (unpaid: number, total: number): React.CSS
   if (!total || total <= 0) return {};
   const ratio = Math.min(unpaid / total, 1);
 
-  if (ratio === 1) {
-    return {
-      backgroundColor: '#e0f2fe',
-      color: '#0284c7',
-      borderColor: '#7dd3fc',
-      boxShadow: '0 0 12px rgba(56,189,248,0.5)',
-    };
-  }
-
+  const full = ratio === 1;
   const hue = Math.floor(ratio * 220);
+  const accent = full ? '#7dd3fc' : `hsl(${hue}, 85%, 85%)`;
   return {
-    backgroundColor: `hsl(${hue}, 100%, 96%)`,
-    color: `hsl(${hue}, 75%, 45%)`,
-    borderColor: `hsl(${hue}, 85%, 85%)`,
+    ...sessionColors({
+      hex: accent,
+      lightHex: full ? '#e0f2fe' : `hsl(${hue}, 100%, 96%)`,
+      textHex: full ? '#0284c7' : `hsl(${hue}, 75%, 45%)`,
+      borderHex: accent,
+    }),
+    boxShadow: full ? '0 0 12px rgba(56,189,248,0.5)' : undefined,
   };
 };

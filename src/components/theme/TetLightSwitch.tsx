@@ -13,7 +13,7 @@ interface Props {
 export function TetLightSwitch({ settings, setSettings }: Props) {
   const night = settings.tetNight === true;
   return (
-    <div className="tet-light-switch" role="group" aria-label="Ánh sáng trang chủ giáo viên">
+    <div className="tet-light-switch" role="group" aria-label="Ánh sáng giao diện giáo viên">
       {([false, true] as const).map((dark) => {
         const Icon = dark ? MoonStar : Sun;
         return (

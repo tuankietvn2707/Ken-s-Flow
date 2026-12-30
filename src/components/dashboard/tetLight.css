@@ -1,4 +1,4 @@
-/* Local to the teacher dashboard and its portalled theme dialog. */
+/* The teacher workspace and its portalled dialogs. */
 .tet-light-switch {
   display: inline-flex;
   align-items: center;
@@ -54,7 +54,8 @@
 [data-tet-light='day'] .tet-art img {
   filter: drop-shadow(3px 5px 3px #720e1459);
 }
-[data-tet-light='night'] {
+[data-tet-light='night'],
+body:has(.tet-app[data-tet-light='night']) > .fixed:not([data-paper-preview]) {
   color-scheme: dark;
   --paper: #14233a;
   --layer: #1e314a;

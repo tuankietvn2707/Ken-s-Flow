@@ -304,6 +304,7 @@ export default function TransferBillModal({
     <AnimatePresence>
       {isOpen && (
         <div
+          data-paper-preview=""
           className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-md overflow-y-auto"
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();

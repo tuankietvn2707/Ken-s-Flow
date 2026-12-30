@@ -1,3 +1,4 @@
+import { sessionColors } from '../google-calendar/sessionColors';
 import { Camera } from 'lucide-react';
 import { LearnerAvatar } from '../ui/LearnerAvatar';
 import React from 'react';
@@ -113,12 +114,8 @@ export const StudentDetailHeroCard: React.FC<StudentDetailHeroCardProps> = ({
 
               <div className="flex items-center gap-3 text-xs text-slate-500 flex-wrap">
                 <span
-                  className="inline-flex items-center gap-1.5 font-extrabold px-2.5 py-0.5 rounded-lg border shadow-2xs text-xs"
-                  style={{
-                    backgroundColor: pastel.lightHex,
-                    borderColor: pastel.borderHex,
-                    color: pastel.textHex,
-                  }}
+                  className="session-tint inline-flex items-center gap-1.5 font-extrabold px-2.5 py-0.5 rounded-lg border shadow-2xs text-xs"
+                  style={sessionColors(pastel)}
                   title={`Màu Pastel đại diện: ${pastel.name} (Google Calendar Color #${pastel.colorId})`}
                 >
                   <span

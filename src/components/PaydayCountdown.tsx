@@ -363,7 +363,7 @@ export function PaydayCountdown({
       <div
         className={`relative overflow-hidden rounded-[32px] border-4 border-b-[8px] p-6 sm:p-8 transition-all duration-300 ${
           isTetTheme
-            ? 'bg-gradient-to-br from-[#92131b] via-[#c32b19] to-[#8d101d] border-[#f5c876] border-b-[#7c160e] text-white shadow-[0_14px_34px_rgba(146,19,27,0.22)]'
+            ? 'tet-tab-banner bg-gradient-to-br from-[#92131b] via-[#c32b19] to-[#8d101d] border-[#f5c876] border-b-[#7c160e] text-white shadow-[0_14px_34px_rgba(146,19,27,0.22)]'
             : isNationalDayTheme
             ? 'bg-gradient-to-br from-[#da251d] via-[#c41c15] to-[#8a1713] border-[#ffff00]/80 border-b-[#8a1713] text-white shadow-xl'
             : isPayday
@@ -414,7 +414,7 @@ export function PaydayCountdown({
 
             <div>
               <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                <div className="inline-flex bg-black/25 p-1 rounded-2xl border border-white/20 backdrop-blur-xs">
+                <div className="payday-tabs inline-flex bg-black/25 p-1 rounded-2xl border border-white/20 backdrop-blur-xs">
                   <button
                     onClick={() => setActiveTab('countdown')}
                     className={`px-3 py-1 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${

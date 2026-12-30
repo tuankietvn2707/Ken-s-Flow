@@ -1,3 +1,4 @@
+import { sessionColors } from '../../google-calendar/sessionColors';
 import React from 'react';
 import {
   Calendar,
@@ -198,12 +199,8 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
             {bookedStudentsInSlots.map((st) => (
               <div
                 key={st.id}
-                className="px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5 border shadow-2xs transition-all"
-                style={{
-                  backgroundColor: st.color.lightHex,
-                  borderColor: st.color.borderHex,
-                  color: st.color.textHex,
-                }}
+                className="session-tint px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5 border shadow-2xs transition-all"
+                style={sessionColors(st.color)}
               >
                 <span className="w-2.5 h-2.5 rounded-full ring-1 ring-white shadow-xs" style={{ backgroundColor: st.color.hex }} />
                 <span className="font-black">{st.name}</span>
@@ -417,12 +414,8 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
 
                             {isBooked && studentColor && (
                               <div
-                                className="p-2 rounded-xl text-xs space-y-0.5 border shadow-2xs transition-all"
-                                style={{
-                                  backgroundColor: studentColor.lightHex,
-                                  borderColor: studentColor.borderHex,
-                                  color: studentColor.textHex,
-                                }}
+                                className="session-tint p-2 rounded-xl text-xs space-y-0.5 border shadow-2xs transition-all"
+                                style={sessionColors(studentColor)}
                               >
                                 <div className="font-black flex items-center justify-between gap-1 truncate">
                                   <div className="flex items-center gap-1.5 truncate">
@@ -433,12 +426,8 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
                                     <span className="truncate">{slot.studentName || 'Học viên'}</span>
                                   </div>
                                   <span
-                                    className="text-[9px] font-black px-1.5 py-0.5 rounded-full border shrink-0"
-                                    style={{
-                                      backgroundColor: `${studentColor.hex}22`,
-                                      borderColor: studentColor.borderHex,
-                                      color: studentColor.textHex,
-                                    }}
+                                    className="session-tint text-[9px] font-black px-1.5 py-0.5 rounded-full border shrink-0"
+                                    style={sessionColors(studentColor, true)}
                                     title="Màu đồng bộ Google Calendar"
                                   >
                                     G-Cal
@@ -624,24 +613,16 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
 
                           {isBooked && studentColor ? (
                             <div
-                              className="p-3 rounded-xl border shadow-2xs mb-2.5 space-y-1.5 transition-all"
-                              style={{
-                                backgroundColor: studentColor.lightHex,
-                                borderColor: studentColor.borderHex,
-                                color: studentColor.textHex,
-                              }}
+                              className="session-tint p-3 rounded-xl border shadow-2xs mb-2.5 space-y-1.5 transition-all"
+                              style={sessionColors(studentColor)}
                             >
                               <div className="flex items-center justify-between gap-1">
                                 <div className="text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
                                   <Users className="w-3 h-3" /> Học viên đăng ký:
                                 </div>
                                 <span
-                                  className="text-[9px] font-black px-1.5 py-0.5 rounded-full border shrink-0"
-                                  style={{
-                                    backgroundColor: `${studentColor.hex}22`,
-                                    borderColor: studentColor.borderHex,
-                                    color: studentColor.textHex,
-                                  }}
+                                  className="session-tint text-[9px] font-black px-1.5 py-0.5 rounded-full border shrink-0"
+                                  style={sessionColors(studentColor, true)}
                                 >
                                   Google Calendar
                                 </span>

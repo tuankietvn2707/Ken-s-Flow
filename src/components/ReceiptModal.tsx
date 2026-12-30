@@ -192,7 +192,7 @@ export default function ReceiptModal({ isOpen, onClose, receiptData }: Props) {
   return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 print:p-0 print:block">
+        <div data-paper-preview="" className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 print:p-0 print:block">
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}

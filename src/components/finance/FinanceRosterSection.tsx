@@ -119,7 +119,7 @@ export const FinanceRosterSection: React.FC<FinanceRosterSectionProps> = ({
                     <div className="flex items-center justify-between text-xs font-bold">
                       <span className="text-slate-400">Số buổi chưa thanh toán</span>
                       <span
-                        className="px-2.5 py-0.5 rounded-lg font-extrabold border shadow-xs text-[11px]"
+                        className="session-tint px-2.5 py-0.5 rounded-lg font-extrabold border shadow-xs text-[11px]"
                         style={getDynamicSessionStyle(totalUnpaidSessions, cycle)}
                       >
                         {totalUnpaidSessions} / {cycle} buổi

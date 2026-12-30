@@ -1,0 +1,172 @@
+/* The same tint follows a student from the dashboard to booking and profile. */
+[data-tet-light='night'] .session-tint,
+body:has(.tet-app[data-tet-light='night']) > .fixed:not([data-paper-preview]) .session-tint {
+  --session-ink: color-mix(in srgb, var(--session-accent) 35%, #fffbf2);
+  --session-fill: color-mix(in srgb, var(--session-accent) 13%, #101e34);
+  --session-line: color-mix(in srgb, var(--session-accent) 33%, #1a2a42);
+  --session-edge: color-mix(in srgb, var(--session-accent) 62%, #6d809b);
+}
+[data-tet-light='night'] .dashboard-calendar {
+  & .calendar-day {
+    min-width: 0;
+    padding: 7px;
+    background: #0f1c31;
+    border: 1px solid #32445d;
+    border-radius: 20px;
+  }
+  & .calendar-date {
+    padding: 8px;
+    background: linear-gradient(145deg, #253853, #1a2c44);
+    border-color: #3c516c;
+    white-space: nowrap;
+    color: var(--moon);
+    border-radius: 14px;
+  }
+  & .calendar-date > span {
+    padding-inline: 6px;
+    background: #11233a;
+    border-color: #3c516c;
+    color: var(--mist);
+  }
+  & .calendar-day[data-today] {
+    background: linear-gradient(#412c30, #142237 270px);
+    border-color: #b88150;
+    box-shadow:
+      inset 0 1px #ffcc7470,
+      0 0 16px #e589281a;
+  }
+  & .calendar-day[data-today] .calendar-date {
+    position: relative;
+    background: radial-gradient(ellipse at top right, #bd652b, transparent 90%), #822f28;
+    border-color: #db9051;
+    box-shadow: 0 2px 12px #ea893426;
+    color: #fff5dc;
+  }
+  & .calendar-day[data-today] .calendar-date > span,
+  & .calendar-date .calendar-today {
+    background: #682b22;
+    color: #ffe6aa;
+    border-color: #c57c4d;
+  }
+  & .calendar-session {
+    padding: 10px;
+    border-width: 1px 1px 3px;
+    border-radius: 15px;
+    background-image: linear-gradient(145deg, #ffffff08, transparent 50%, #0916274d);
+    box-shadow:
+      inset 0 1px #fff2cd0a,
+      0 3px 7px #030a184d;
+  }
+  & .calendar-session:hover {
+    --session-line: var(--session-edge);
+    box-shadow: 0 4px 14px #01081577;
+  }
+  & .session-glow {
+    opacity: 0.09;
+    mask-image: radial-gradient(circle, black, transparent 70%);
+  }
+  & .session-avatar {
+    border-color: var(--session-edge);
+  }
+  & .session-tools {
+    opacity: 1;
+  }
+  & .session-tools :is(a, button) {
+    color: var(--mist);
+  }
+  & .session-tools :is(a, button):hover {
+    background: #ffffff1f;
+    color: var(--moon);
+  }
+  & .calendar-session .session-time {
+    padding: 6px;
+    background: #0c182ac9;
+    border-color: #ffffff21;
+    border-radius: 10px;
+  }
+  & .session-time > div:first-child {
+    flex-wrap: wrap;
+    color: #fff2d3;
+    font-variant-numeric: tabular-nums;
+  }
+  & .session-time > div:first-child > span {
+    background: #ffffff13;
+    color: var(--session-ink);
+  }
+  & .session-time .truncate {
+    white-space: normal;
+    text-wrap: balance;
+  }
+  & .session-head .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  & .calendar-session .session-undo {
+    color: var(--mist);
+  }
+  & .calendar-session .session-undo:hover {
+    color: var(--ruby);
+  }
+  & .calendar-session .bg-amber-100\/95,
+  & .bg-amber-50\/90 {
+    background: #493328;
+    border-color: #855b37;
+  }
+  & :is(.text-amber-900, .text-amber-800, .text-amber-800\/85, .text-amber-700) {
+    color: var(--moon);
+  }
+  @media (min-width: 640px) {
+    & .calendar-date .calendar-today {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      padding: 0 4px;
+      font-size: 8px;
+    }
+    & .calendar-day[data-today] .calendar-date > span {
+      align-self: end;
+      padding-block: 0;
+      border: none;
+      background: none;
+    }
+  }
+  /* Make room for the event actions above the name in the narrow seven-day view. */
+  @media (min-width: 1280px) {
+    & .calendar-week {
+      gap: 9px;
+    }
+    & .session-head {
+      flex-direction: column-reverse;
+      gap: 4px;
+    }
+    & .session-head > div {
+      max-width: 100%;
+    }
+    & .session-head .session-tools {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+    & .session-head > div:first-child:not(.session-tools) {
+      flex-wrap: wrap;
+      padding-top: 23px;
+    }
+    & .session-head .session-avatar {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    & .session-head > .session-tools:only-child {
+      position: static;
+    }
+    & .session-head .line-clamp-2 {
+      overflow-wrap: anywhere;
+    }
+    & .session-time > div:first-child > div {
+      width: 100%;
+    }
+  }
+}

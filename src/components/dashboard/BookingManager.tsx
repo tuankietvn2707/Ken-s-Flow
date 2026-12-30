@@ -35,7 +35,7 @@ export const BookingManager: React.FC<BookingManagerProps> = ({
       <div
         className={`rounded-2xl sm:rounded-[28px] p-4 sm:p-7 text-white shadow-xl relative overflow-hidden border-2 border-b-[6px] sm:border-b-[8px] ${
           isTetActive
-            ? 'bg-gradient-to-br from-[#92131b] via-[#c32b19] to-[#8d101d] border-[#f2c47d] border-b-[#6f120b] shadow-[0_14px_34px_rgba(146,19,27,0.22)]'
+            ? 'tet-tab-banner bg-gradient-to-br from-[#92131b] via-[#c32b19] to-[#8d101d] border-[#f2c47d] border-b-[#6f120b] shadow-[0_14px_34px_rgba(146,19,27,0.22)]'
             : 'bg-gradient-to-r from-teal-900 via-emerald-800 to-indigo-950 border-teal-600/50 border-b-teal-950'
         }`}
       >

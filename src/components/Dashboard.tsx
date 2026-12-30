@@ -8,6 +8,7 @@ import { Sparkles, CalendarCheck, ArrowRight, Snowflake, Trees, Flower2 } from '
 import TetBanner from './dashboard/TetBanner';
 import './dashboard/tet.css';
 import './dashboard/tetLight.css';
+import './dashboard/tetWorkspace.css';
 import { TetLightSwitch } from './theme/TetLightSwitch';
 import { TetShadowMap } from './dashboard/TetShadowMap';
 import MonthPicker from './dashboard/MonthPicker';

@@ -183,7 +183,7 @@ export default function App() {
   };
 
   const now = new Date();
-  const dashboardLight = themeSettings.activeThemeId === 'tet' && activeTab === 'dashboard'
+  const teacherLight = themeSettings.activeThemeId === 'tet'
     ? (themeSettings.tetNight ? 'night' : 'day')
     : undefined;
   const cutoffDate = new Date(now.getFullYear(), now.getMonth() - 3, 1);
@@ -217,7 +217,7 @@ export default function App() {
       ) : (
         <TetMusicProvider key={user.uid} uid={user.uid} active={themeSettings.activeThemeId === 'tet'}>
         <div
-          data-tet-light={dashboardLight}
+          data-tet-light={teacherLight}
           data-tet-motion={themeSettings.activeThemeId === 'tet' ? String(themeSettings.enableTetMotion !== false) : undefined}
           className={`min-h-screen text-slate-900 font-sans relative ${
             themeSettings.activeThemeId === 'national-day'
@@ -229,7 +229,7 @@ export default function App() {
                   : 'bg-slate-50'
           }`}
         >
-          <Toaster position="top-center" richColors theme={dashboardLight === 'night' ? 'dark' : 'light'} />
+          <Toaster position="top-center" richColors theme={teacherLight === 'night' ? 'dark' : 'light'} />
           <WaterDropletToastContainer />
 
           {themeSettings.activeThemeId === 'tet' && (

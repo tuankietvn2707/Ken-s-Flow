@@ -1,8 +1,10 @@
+import { sessionColors } from './sessionColors';
 import React from 'react';
 import { Check, CheckCircle2, Clock, ExternalLink, EyeOff, Flower2, Sparkles, Trash2, Users } from 'lucide-react';
 import { ClassSession, Student, StudentGroup } from '../../types';
 import { getPastelColorConfig, PASTEL_PALETTE } from '../StudentManagementUtils';
 import { CalendarEvent, CalendarMatchSource, WeekDayInfo } from './gcalTypes';
+import './calendarNight.css';
 
 export interface MatchedEventItem {
   event: CalendarEvent;
@@ -58,7 +60,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
   });
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-7 gap-2.5 sm:gap-3.5">
+    <div className="calendar-week grid grid-cols-1 md:grid-cols-3 xl:grid-cols-7 gap-2.5 sm:gap-3.5">
       {weekDays.map((dayInfo, index) => {
         const dayItems = groupedEvents[index];
         const isToday = dayInfo.isToday;
@@ -66,7 +68,8 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
         return (
           <div
             key={dayInfo.short}
-            className={`flex flex-col rounded-[20px] sm:rounded-[26px] p-2 sm:p-2.5 border-2 transition-all duration-300 ${
+            data-today={isToday || undefined}
+            className={`calendar-day flex flex-col rounded-[20px] sm:rounded-[26px] p-2 sm:p-2.5 border-2 transition-all duration-300 ${
               isToday
                 ? isTetTheme
                   ? 'bg-gradient-to-b from-[#fff2d2] to-[#fffaf0] border-[#e2a44c] border-b-[5px] sm:border-b-[6px] border-b-[#aa291c] shadow-[0_8px_22px_rgba(170,41,28,0.12)]'
@@ -81,7 +84,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
             }`}
           >
             <div
-              className={`flex items-center justify-between px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-xl sm:rounded-2xl border ${
+              className={`calendar-date flex items-center justify-between px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-xl sm:rounded-2xl border ${
                 dayItems.length === 0 ? 'mb-1.5 md:mb-2.5' : 'mb-2 sm:mb-2.5'
               } ${
                 isToday
@@ -102,7 +105,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                   <span className="font-black text-xs tracking-tight uppercase">{dayInfo.short}</span>
                   {isToday && (
                     <span
-                      className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md ${
+                      className={`calendar-today text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md ${
                         isTetTheme
                           ? 'bg-[#ffe399]/25 text-[#fff6d6] border border-[#ffe399]/40'
                           : 'bg-white/25 text-white'
@@ -240,22 +243,21 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                           onOpenRecordModal(event, matchedStudent, undefined, dateObj);
                         }
                       }}
-                      className={`group flex flex-col justify-between border-2 border-b-[4px] sm:border-b-[5px] rounded-[16px] sm:rounded-[20px] p-2.5 sm:p-3 transition-all duration-200 relative overflow-hidden hover:-translate-y-0.5 hover:shadow-md ${
+                      className={`session-tint calendar-session group flex flex-col justify-between border-2 border-b-[4px] sm:border-b-[5px] rounded-[16px] sm:rounded-[20px] p-2.5 sm:p-3 transition-all duration-200 relative overflow-hidden hover:-translate-y-0.5 hover:shadow-md ${
                         canRecord ? 'cursor-pointer' : ''
                       }`}
                       style={{
-                        backgroundColor: pastel ? pastel.lightHex : '#FFFFFF',
-                        borderColor: pastel ? pastel.borderHex : '#E2E8F0',
-                        borderBottomColor: pastel ? pastel.hex : '#CBD5E1',
+                        ...sessionColors(pastel),
+                        borderBottomColor: `var(--session-edge, ${pastel.hex})`,
                       }}
                     >
                       <div
-                        className="absolute -top-6 -right-6 w-16 h-16 rounded-full opacity-25 pointer-events-none"
-                        style={{ backgroundColor: pastel ? pastel.hex : '#A0C4FF' }}
+                        className="session-glow absolute -top-6 -right-6 w-16 h-16 rounded-full opacity-25 pointer-events-none"
+                        style={{ backgroundColor: pastel.hex }}
                       />
 
                       <div className="relative z-10 flex flex-col gap-2">
-                        <div className="flex items-start justify-between gap-1.5">
+                        <div className="session-head flex items-start justify-between gap-1.5">
                           {matchedGroup ? (
                             <div className="flex flex-col gap-1 min-w-0 flex-1">
                               <span className="inline-flex items-start gap-1 px-2 py-0.5 rounded-lg bg-amber-100/95 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wide leading-tight w-fit max-w-full">
@@ -273,24 +275,22 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                           ) : matchedStudent ? (
                             <div className="inline-flex items-center gap-1.5 min-w-0">
                               <span
-                                className="w-5 h-5 rounded-lg shrink-0 flex items-center justify-center text-[10px] font-black shadow-2xs border border-white/80"
+                                className="session-avatar w-5 h-5 rounded-lg shrink-0 flex items-center justify-center text-[10px] font-black shadow-2xs border border-white/80"
                                 style={{
-                                  backgroundColor: pastel ? pastel.hex : '#E2E8F0',
-                                  color: pastel ? pastel.textHex : '#1E293B',
+                                  backgroundColor: `var(--session-line, ${pastel.hex})`,
                                 }}
                               >
                                 {initials || 'HV'}
                               </span>
                               <span
                                 className="text-[11px] font-black uppercase tracking-tight truncate"
-                                style={{ color: pastel ? pastel.textHex : '#334155' }}
                               >
                                 {matchedStudent.name}
                               </span>
                             </div>
                           ) : null}
 
-                          <div className="flex items-center gap-0.5 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity">
+                          <div className="session-tools flex items-center gap-0.5 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity">
                             {onIgnoreEvent && (
                               <button
                                 type="button"
@@ -329,10 +329,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                           </div>
                         </div>
 
-                        <h4
-                          className="font-extrabold text-[13px] line-clamp-2 leading-snug"
-                          style={{ color: pastel ? pastel.textHex : '#0F172A' }}
-                        >
+                        <h4 className="font-extrabold text-[13px] line-clamp-2 leading-snug">
                           {event.summary || '(Không có tiêu đề)'}
                         </h4>
 
@@ -357,7 +354,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                         )}
 
                         <div
-                          className={`rounded-xl px-2.5 py-1.5 border flex flex-col gap-1 shadow-2xs ${
+                          className={`session-time rounded-xl px-2.5 py-1.5 border flex flex-col gap-1 shadow-2xs ${
                             isTetTheme
                               ? 'bg-[#fffdf8]/90 border-[#ebd3aa]/70'
                               : 'bg-white/85 border-black/5'
@@ -367,7 +364,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                             <div className="flex items-center gap-1 min-w-0">
                               <Clock
                                 className="w-3 h-3 shrink-0"
-                                style={{ color: pastel ? pastel.textHex : '#64748B' }}
+                                style={{ color: `var(--session-ink, ${pastel.textHex})` }}
                               />
                               <span className="truncate">
                                 {isAllDay
@@ -421,7 +418,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                                     e.stopPropagation();
                                     onToggleConfirmEvent(event.id, matchedGroup.id, false, true);
                                   }}
-                                  className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-lg hover:bg-white/60 transition-colors cursor-pointer whitespace-nowrap ${
+                                  className={`session-undo text-[10px] font-extrabold px-1.5 py-0.5 rounded-lg hover:bg-white/60 transition-colors cursor-pointer whitespace-nowrap ${
                                     isTetTheme ? 'text-[#8a5b42] hover:text-[#aa291c]' : 'text-slate-500 hover:text-rose-600'
                                   }`}
                                 >
@@ -462,7 +459,7 @@ export const GoogleCalendarDayGrid: React.FC<GoogleCalendarDayGridProps> = ({
                                     e.stopPropagation();
                                     onToggleConfirmEvent(event.id, matchedStudent.id, false);
                                   }}
-                                  className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-lg hover:bg-white/60 transition-colors cursor-pointer whitespace-nowrap ${
+                                  className={`session-undo text-[10px] font-extrabold px-1.5 py-0.5 rounded-lg hover:bg-white/60 transition-colors cursor-pointer whitespace-nowrap ${
                                     isTetTheme ? 'text-[#8a5b42] hover:text-[#aa291c]' : 'text-slate-500 hover:text-rose-600'
                                   }`}
                                 >
