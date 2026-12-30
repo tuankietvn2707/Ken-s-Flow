@@ -1,0 +1,60 @@
+/* Keep the page live for a second click. The reveal itself only animates
+   the browser's night snapshot and a single, reusable halo texture. */
+:root[data-tet-dusk] {
+  --dusk-timing: 980ms cubic-bezier(.32, .06, .21, 1) both;
+}
+:root[data-tet-dusk] :is(.tet-app, .theme-dialog) * {
+  transition-duration: 0s !important;
+}
+:root[data-tet-dusk]::view-transition {
+  pointer-events: none;
+}
+:root[data-tet-dusk]::view-transition-group(root),
+:root[data-tet-dusk]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-tet-dusk]::view-transition-new(root) {
+  animation: tet-nightfall var(--dusk-timing);
+  mix-blend-mode: normal;
+}
+@keyframes tet-nightfall {
+  from { clip-path: circle(0 at var(--dusk-x) var(--dusk-y)); }
+  to { clip-path: circle(var(--dusk-end) at var(--dusk-x) var(--dusk-y)); }
+}
+
+/* Anchor the decorative layer in viewport coordinates, even inside the
+   settings portal. The anchor never takes space or receives input. */
+:root[data-tet-dusk] body::after {
+  content: '';
+  position: fixed;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  left: var(--dusk-x);
+  top: var(--dusk-y);
+  view-transition-name: tet-halo;
+}
+:root[data-tet-dusk]::view-transition-group(tet-halo) {
+  animation: none;
+  z-index: 1;
+}
+:root[data-tet-dusk]::view-transition-old(tet-halo) {
+  animation: none;
+  opacity: 0;
+}
+:root[data-tet-dusk]::view-transition-new(tet-halo) {
+  position: absolute;
+  width: 1024px;
+  height: 1024px;
+  left: -512px;
+  top: -512px;
+  mix-blend-mode: normal;
+  background: url('./tetHalo.svg') center / contain no-repeat;
+  will-change: transform;
+  animation: tet-halo-expand var(--dusk-timing);
+}
+@keyframes tet-halo-expand {
+  from { transform: scale(0); }
+  to { transform: scale(var(--dusk-scale)); }
+}

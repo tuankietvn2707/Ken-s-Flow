@@ -2,6 +2,7 @@ import React from 'react';
 import { MoonStar, Sun } from 'lucide-react';
 import type { ThemeSettings } from '../../types/theme';
 import { persistThemeSettings } from '../../utils/storageHygiene';
+import { switchTetLight } from './tetDusk';
 
 interface Props {
   settings: ThemeSettings;
@@ -20,11 +21,13 @@ export function TetLightSwitch({ settings, setSettings }: Props) {
             key={String(dark)}
             type="button"
             aria-pressed={night === dark}
-            onClick={() => {
+            onClick={(event) => {
               if (night === dark) return;
               const next = { ...settings, tetNight: dark };
-              setSettings(next);
-              persistThemeSettings('tutorflow_theme_settings', next);
+              switchTetLight(event.currentTarget, dark && settings.enableTetMotion !== false, () => {
+                setSettings(next);
+                persistThemeSettings('tutorflow_theme_settings', next);
+              });
             }}
           >
             <Icon size={15} aria-hidden="true" />
