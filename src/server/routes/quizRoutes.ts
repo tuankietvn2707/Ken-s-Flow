@@ -454,8 +454,11 @@ BẮT BUỘC TRẢ VỀ KẾT QUẢ DUY NHẤT LÀ MỘT CHUỖI JSON HỢP LỆ
       const result = gradeQuizSubmissionOnServer(
         questions,
         effectiveAnswers,
-        String(classId || ""),
-        String(studentId || "")
+        String(classId || ''),
+        String(studentId || ''),
+        Number.isInteger(req.body.scale) && req.body.scale > 0 && req.body.scale <= 300
+          ? req.body.scale
+          : undefined
       );
       return res.json(result);
     } catch (error: any) {

@@ -1,3 +1,4 @@
+import {modes,isTimed} from '../../../lib/assessment';
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -330,7 +331,7 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
                           className="px-4 py-2 text-xs font-black rounded-xl transition-all flex items-center gap-1.5 cursor-pointer border-2 bg-teal-500 hover:bg-teal-600 text-white border-teal-600 shadow-[0_2px_0_0_#0f766e] active:translate-y-0.5"
                         >
                           <Play className="w-3.5 h-3.5 fill-current" />
-                          <span>{isQuizDraft ? 'Tiếp tục làm quiz' : 'Làm Quiz Online'}</span>
+                          <span>{isQuizDraft ? 'Tiếp tục làm bài' : modes[cls.assessment?.mode||'practice']}</span>
                         </button>
                       )}
 
@@ -407,7 +408,7 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
                           )}
                         </div>
 
-                        <button
+                        {!isTimed(cls)&&!isQuizSubmitted&&<button
                           type="button"
                           onClick={() =>
                             setExpandedQuizClassIds((prev) => ({
@@ -425,11 +426,11 @@ export const DashboardHomeworkPreview: React.FC<DashboardHomeworkPreviewProps> =
                           ) : (
                             <ChevronDown className="w-4 h-4" />
                           )}
-                        </button>
+                        </button>}
                       </div>
 
                       <AnimatePresence initial={false}>
-                        {isQuestionsExpanded && (
+                        {!isTimed(cls)&&!isQuizSubmitted&&isQuestionsExpanded && (
                           <motion.div
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: 'auto' }}

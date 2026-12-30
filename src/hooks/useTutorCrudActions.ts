@@ -1,3 +1,4 @@
+import {attemptKey,isTimed} from '../lib/assessment';
 import React, { useCallback } from 'react';
 import { User } from 'firebase/auth';
 import {
@@ -530,10 +531,21 @@ export function useTutorCrudActions({
         const patch = deepClean(cls);
         delete patch.__detailsDeferred;
         // A summary is never a source for the contents of a quiz, file or answer.
-        if ((feedbackOnly && cls.homeworkQuiz) || isQuizMarker(cls.homeworkQuiz) || cls.homeworkQuiz === prevCls?.homeworkQuiz) {
+        if (
+          cls.assessment?.version &&
+          cls.assessment.version === prevCls?.assessment?.version &&
+          cls.assessment.retake === prevCls?.assessment?.retake
+        )
+          delete patch.assessment;
+        if (
+          (cls.assessment?.version && cls.assessment.version === prevCls?.assessment?.version) ||
+          (feedbackOnly && cls.homeworkQuiz) ||
+          isQuizMarker(cls.homeworkQuiz) ||
+          cls.homeworkQuiz === prevCls?.homeworkQuiz
+        ) {
           delete patch.homeworkQuiz;
         } else if (cls.homeworkQuiz?.length) {
-          patch.homeworkQuiz = await stageQuiz(db,user.uid,cls.id,cls.homeworkQuiz);
+          patch.homeworkQuiz = await stageQuiz(db, user.uid, cls.id, cls.homeworkQuiz);
         }
         if ((feedbackOnly && cls.homeworkFile) || cls.homeworkFile?.data === 'deferred' || cls.homeworkFile?.data === 'chunked' ||
             cls.homeworkFile === prevCls?.homeworkFile) {
@@ -549,6 +561,20 @@ export function useTutorCrudActions({
           if (!snap.exists()) throw new Error('Không tìm thấy buổi học.');
           const saved = snap.data() as ClassSession;
           const changes = {...patch};
+          if (cls.assessment?.version && saved.assessment?.version === cls.assessment.version)
+            delete changes.homeworkQuiz;
+          if (
+            changes.assessment &&
+            changes.assessment.version !== saved.assessment?.version &&
+            saved.studentQuizSubmission
+          )
+            throw new Error('Đã có bài làm. Hãy tạo đề mới.');
+          if (
+            changes.homeworkQuiz &&
+            isTimed(cls) &&
+            cls.homeworkQuiz?.some((q) => !(q as { serverVaultToken?: string }).serverVaultToken)
+          )
+            throw new Error('Hãy mở lại đề để cập nhật đáp án.');
           for (const key of ['studentSubmission','studentQuizSubmission'] as const) {
             const incoming = patch[key], stored = saved[key];
             if (incoming === null) continue;
@@ -566,6 +592,10 @@ export function useTutorCrudActions({
                 (!incoming.isForceSubmitted && incoming.submittedAt !== stored.submittedAt))
               throw new Error('Bài nộp đã thay đổi. Hãy mở lại bài trước khi chấm.');
             changes[key] = {...stored,...metadata,revision:(stored.revision ?? 0)+1};
+            if (key === 'studentQuizSubmission' && incoming.isDraft && !stored.isDraft && isTimed(cls)) {
+              changes[key].answers = { ...saved.studentQuizSubmission.answers };
+              delete changes[key].answers[attemptKey];
+            }
           }
           tx.update(ref,changes);
           return {...saved,...changes} as ClassSession;

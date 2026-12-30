@@ -1,3 +1,4 @@
+import {stateLabels,homeworkState} from '../../../lib/assessment';
 import { ClassSession } from '../../../types';
 
 export const EDUCATIONAL_TIPS: string[] = [
@@ -19,53 +20,14 @@ export const hasRichHtmlMarkup = (htmlStr: string): boolean =>
   /<[a-z][\s\S]*>/i.test(htmlStr) || htmlStr.includes('&nbsp;') || htmlStr.includes('<br>');
 
 export const getHomeworkStatusText = (cls: ClassSession) => {
-  const hasQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
-  const hasFile = !!cls.homeworkFile;
-
-  const quizSubmitted = !!cls.studentQuizSubmission && !cls.studentQuizSubmission.isDraft;
-  const fileSubmitted = !!cls.studentSubmission && !cls.studentSubmission.isDraft;
-
-  const quizDraft = !!cls.studentQuizSubmission && cls.studentQuizSubmission.isDraft;
-  const fileDraft = !!cls.studentSubmission && cls.studentSubmission.isDraft;
-
-  if (hasQuiz && hasFile) {
-    if (quizSubmitted && fileSubmitted) {
-      return { text: 'Đã hoàn thành tất cả', color: 'text-emerald-700 bg-emerald-50 border border-emerald-100' };
-    }
-    if (quizDraft || fileDraft) {
-      return { text: 'Đang làm nháp', color: 'text-amber-700 bg-amber-50 border border-amber-100 font-extrabold' };
-    }
-    if (quizSubmitted) {
-      return { text: 'Đã làm trắc nghiệm (Chưa nộp file)', color: 'text-amber-700 bg-amber-50 border border-amber-100' };
-    }
-    if (fileSubmitted) {
-      return { text: 'Đã nộp file (Chưa làm trắc nghiệm)', color: 'text-amber-700 bg-amber-50 border border-amber-100' };
-    }
-    return { text: 'Chưa làm bài', color: 'text-rose-700 bg-rose-50 border border-rose-100' };
-  }
-
-  if (hasQuiz) {
-    if (quizDraft) {
-      return { text: 'Bản nháp (Chưa nộp)', color: 'text-amber-700 bg-amber-50 border border-amber-100 font-extrabold animate-pulse' };
-    }
-    if (quizSubmitted) {
-      return { text: `Đã hoàn thành: ${cls.studentQuizSubmission!.score}`, color: 'text-emerald-700 bg-emerald-50 border border-emerald-100' };
-    }
-    return { text: 'Chưa làm trắc nghiệm', color: 'text-rose-700 bg-rose-50 border border-rose-100' };
-  }
-
-  if (hasFile) {
-    if (cls.teacherFeedback?.comment || cls.teacherFeedback?.grade) {
-      return { text: 'Đã chấm điểm', color: 'text-emerald-700 bg-emerald-50 border border-emerald-100' };
-    }
-    if (fileDraft) {
-      return { text: 'Bản nháp (Chưa nộp)', color: 'text-amber-700 bg-amber-50 border border-amber-100 font-extrabold animate-pulse' };
-    }
-    if (fileSubmitted) {
-      return { text: 'Đã nộp bài làm', color: 'text-sky-700 bg-sky-50 border border-sky-100' };
-    }
-    return { text: 'Chưa nộp bài', color: 'text-rose-700 bg-rose-50 border border-rose-100' };
-  }
-
-  return { text: 'Không có bài tập', color: 'text-slate-500 bg-slate-50 border border-slate-100' };
+  const state = homeworkState(cls);
+  return {
+    text: stateLabels[state],
+    color:
+      state === 'reviewed'
+        ? 'text-emerald-700 bg-emerald-50 border border-emerald-100'
+        : state === 'empty'
+          ? 'text-rose-700 bg-rose-50 border border-rose-100'
+          : 'text-amber-800 bg-amber-50 border border-amber-100',
+  };
 };

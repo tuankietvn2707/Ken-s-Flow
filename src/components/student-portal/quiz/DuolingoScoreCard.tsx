@@ -1,3 +1,5 @@
+import {AssessmentReport} from '../../homework/AssessmentReport';
+import {answered} from '../../../lib/assessment';
 import React from 'react';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
@@ -10,8 +12,6 @@ import { playSynthSound } from './duolingoQuizUtils';
 
 interface DuolingoScoreCardProps {
   cls: ClassSession;
-  animatedCorrectCount: number;
-  autoGradedCount: number;
   subjectiveQuestions: any[];
   quizAnswers: { [questionId: string]: any };
   setQuizAnswers: React.Dispatch<React.SetStateAction<{ [questionId: string]: any }>>;
@@ -25,8 +25,6 @@ interface DuolingoScoreCardProps {
 
 export const DuolingoScoreCard: React.FC<DuolingoScoreCardProps> = ({
   cls,
-  animatedCorrectCount,
-  autoGradedCount,
   subjectiveQuestions,
   quizAnswers,
   setQuizAnswers,
@@ -96,32 +94,11 @@ export const DuolingoScoreCard: React.FC<DuolingoScoreCardProps> = ({
           Chúc Mừng Bạn Đã Hoàn Thành Bài Tập! 🎉
         </motion.h3>
         <p className="text-slate-600 font-bold max-w-md mx-auto leading-relaxed text-sm md:text-base">
-          Bạn đã hoàn thành xuất sắc tất cả các câu hỏi! Hãy kiểm tra lại kết quả bên dưới trước khi bấm nộp bài chính
-          thức nhé.
+          Hãy kiểm tra kết quả bên dưới và bấm nộp bài chính thức.
         </p>
       </div>
 
-      <div className="bg-gradient-to-br from-indigo-50/80 to-sky-50/80 border-2 border-indigo-100 p-8 rounded-3xl text-center space-y-4 shadow-sm relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-        <h4 className="text-sm font-black text-indigo-900 uppercase tracking-widest relative z-10">
-          Kết quả Trắc nghiệm tự động ⚡
-        </h4>
-        <div className="flex justify-center items-baseline gap-3 relative z-10">
-          <motion.span
-            className="text-6xl md:text-7xl font-black text-indigo-600 font-mono drop-shadow-sm"
-            animate={{ scale: [1.1, 1] }}
-            transition={{ duration: 0.2 }}
-          >
-            {animatedCorrectCount}
-          </motion.span>
-          <span className="text-2xl md:text-3xl text-slate-400 font-bold font-mono">/ {autoGradedCount} câu đúng</span>
-        </div>
-        <p className="text-xs md:text-sm font-bold text-indigo-700/80 relative z-10 max-w-sm mx-auto">
-          {animatedCorrectCount === autoGradedCount && autoGradedCount > 0
-            ? 'Tuyệt đỉnh phản xạ! Bạn đạt điểm số tuyệt đối trắc nghiệm rồi! 👑🔥'
-            : 'Bộ não của bạn đã nỗ lực vô cùng xuất sắc! Hãy tiếp tục phát huy nhé!'}
-        </p>
-      </div>
+      <AssessmentReport cls={cls} answers={quizAnswers} />
 
       {subjectiveQuestions.length > 0 && (
         <div className="space-y-5 pt-8 border-t-2 border-slate-100 text-left">
@@ -137,8 +114,8 @@ export const DuolingoScoreCard: React.FC<DuolingoScoreCardProps> = ({
             </span>
           </div>
           <p className="text-xs font-bold text-slate-500">
-            Bạn có thể trực tiếp xem lại, chỉnh sửa nội dung bài viết tự luận hoặc thu âm lại trước khi nộp bài chính
-            thức.
+            Bạn có thể trực tiếp xem lại, chỉnh sửa nội dung bài viết tự luận hoặc thu âm lại trước khi nộp
+            bài chính thức.
           </p>
 
           <div className="space-y-4 mt-2">
@@ -198,7 +175,9 @@ export const DuolingoScoreCard: React.FC<DuolingoScoreCardProps> = ({
                         />
                       ) : (
                         <AudioRecorder
-                          onAudioSave={(base64Data) => setQuizAnswers((prev) => ({ ...prev, [q.id]: base64Data }))}
+                          onAudioSave={(base64Data) =>
+                            setQuizAnswers((prev) => ({ ...prev, [q.id]: base64Data }))
+                          }
                           savedAudioBase64={String(answer)}
                           onClearAudio={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: '' }))}
                         />
@@ -249,7 +228,11 @@ export const DuolingoScoreCard: React.FC<DuolingoScoreCardProps> = ({
                               File âm thanh đã ghi
                             </span>
                           </div>
-                          <audio src={answer} controls className="w-full h-10 rounded-xl focus:outline-none" />
+                          <audio
+                            src={answer}
+                            controls
+                            className="w-full h-10 rounded-xl focus:outline-none"
+                          />
                         </div>
                       ) : (
                         <span className="text-slate-400 italic">Chưa thu âm câu trả lời</span>
@@ -272,7 +255,11 @@ export const DuolingoScoreCard: React.FC<DuolingoScoreCardProps> = ({
       <div className="flex flex-col gap-3 pt-4">
         <Button
           onClick={() => handleSubmitQuiz(cls, false)}
-          disabled={submittingAnswer}
+          disabled={
+            submittingAnswer ||
+            !!editingQuestionId ||
+            subjectiveQuestions.some((q) => !answered(q, quizAnswers[q.id]))
+          }
           className="w-full py-4 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-sm uppercase tracking-wider rounded-2xl transition-all shadow-md flex items-center justify-center gap-2"
         >
           <Send className="w-4 h-4" />

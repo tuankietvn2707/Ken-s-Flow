@@ -155,6 +155,7 @@ export interface ClassSession {
   homeworkDownloaded?: boolean;
   homeworkDownloadedAt?: string;
   homeworkQuiz?: QuizQuestion[];
+  assessment?: Assessment;
   studentQuizSubmission?: {
     answers: { [questionId: string]: number | string };
     audioFiles?: Record<string, import("./lib/homeworkStorage").Manifest>;
@@ -168,6 +169,7 @@ export interface ClassSession {
       [questionId: string]: {
         isCorrect: boolean;
         isCorrectPlus?: boolean;
+        rubric?:number[];
         comment?: string;
       }
     };
@@ -216,6 +218,7 @@ export interface ClassSession {
 }
 
 export interface QuizQuestion {
+  sectionId?: string;
   // Lightweight quiz markers keep the original counts without loading the body.
   originalLength?: number;
   originalBytes?: number;
@@ -459,3 +462,20 @@ export interface DuplicateSessionCandidateGroup {
 
 // Re-export self-service booking types
 export * from './types/booking';
+
+export type Skill = 'reading' | 'listening' | 'writing' | 'speaking';
+export interface ExamSection {
+  id: string;
+  skill: Skill;
+  minutes: number;
+  passage?: string;
+  audioUrl?: string;
+}
+export interface Assessment {
+  retake?: number;
+  mode: 'practice' | 'test' | 'exam';
+  minutes: number;
+  scale: number;
+  sections: ExamSection[];
+  version?: string;
+}

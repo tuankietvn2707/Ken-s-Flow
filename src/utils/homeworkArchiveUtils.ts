@@ -1,3 +1,6 @@
+import {defaultAssessment} from '../lib/assessment';
+import { uniqueQuestions,validate } from '../lib/assessment';
+import type {Assessment} from '../types';
 import { ClassSession, QuizQuestion } from '../types';
 import { toast } from 'sonner';
 import { soundEffects } from './soundEffects';
@@ -38,6 +41,7 @@ export const exportHomeworkPackage = (cls: ClassSession, studentName?: string) =
     date: cls.date || '',
     totalQuestions: cls.homeworkQuiz?.length || 0,
     questions: cls.homeworkQuiz || [],
+    assessment:cls.assessment,
     homeworkFile: cls.homeworkFile || null,
     notes: cls.homework || ''
   };
@@ -67,7 +71,12 @@ export const exportHomeworkPackage = (cls: ClassSession, studentName?: string) =
 /**
  * Exports created quiz questions as a reusable JSON template
  */
-export const exportQuizQuestionsPackage = (topic: string, questions: QuizQuestion[], homeworkFile?: any) => {
+export const exportQuizQuestionsPackage = (
+  topic: string,
+  questions: QuizQuestion[],
+  homeworkFile?: any,
+  assessment?: Assessment
+) => {
   if (!questions || questions.length === 0) {
     toast.error('Chưa có câu hỏi nào để xuất file!');
     return;
@@ -78,8 +87,9 @@ export const exportQuizQuestionsPackage = (topic: string, questions: QuizQuestio
     exportedAt: new Date().toISOString(),
     topic: topic || 'BaiTap',
     totalQuestions: questions.length,
+    assessment,
     questions: questions,
-    homeworkFile: homeworkFile || null
+    homeworkFile: homeworkFile || null,
   };
 
   const safeTopic = (topic || 'BaiTap')
@@ -106,7 +116,9 @@ export const exportQuizQuestionsPackage = (topic: string, questions: QuizQuestio
 /**
  * Parses and validates an uploaded homework JSON file
  */
-export const parseHomeworkPackageJson = (jsonStr: string): { topic: string; questions: QuizQuestion[]; homeworkFile?: any } => {
+export const parseHomeworkPackageJson = (
+  jsonStr: string
+): { topic: string; questions: QuizQuestion[]; homeworkFile?: any; assessment?: Assessment } => {
   let data: any;
   try {
     data = JSON.parse(jsonStr);
@@ -135,22 +147,29 @@ export const parseHomeworkPackageJson = (jsonStr: string): { topic: string; ques
   }
 
   // Normalize questions so all required fields are present
-  questions = questions.map((q, idx) => ({
-    id: q.id || `q_${Date.now()}_${idx}`,
-    type: q.type || 'multiple-choice',
-    questionText: q.questionText || '',
-    options: Array.isArray(q.options) ? q.options : ['', '', '', ''],
-    correctOptionIndex: typeof q.correctOptionIndex === 'number' ? q.correctOptionIndex : 0,
-    correctText: q.correctText || '',
-    clozeAnswers: Array.isArray(q.clozeAnswers) ? q.clozeAnswers : [],
-    explanation: q.explanation || '',
-    audioData: q.audioData || undefined,
-    audioPrompt: q.audioPrompt || undefined
-  }));
+  questions = uniqueQuestions(
+    questions.map((q, idx) => ({
+      sectionId: data.assessment?.mode === 'exam' ? q.sectionId : undefined,
+      id: q.id || `q_${Date.now()}_${idx}`,
+      type: q.type || 'multiple-choice',
+      questionText: q.questionText || '',
+      options: Array.isArray(q.options) ? q.options : ['', '', '', ''],
+      correctOptionIndex: typeof q.correctOptionIndex === 'number' ? q.correctOptionIndex : undefined,
+      correctText: q.correctText || '',
+      clozeAnswers: Array.isArray(q.clozeAnswers) ? q.clozeAnswers : [],
+      explanation: q.explanation || '',
+      audioData: q.audioData || undefined,
+      audioPrompt: q.audioPrompt || undefined,
+    }))
+  );
+  const assessment = data?.assessment ? { ...defaultAssessment(), ...data.assessment } : undefined;
+  if (assessment && assessment.mode !== 'exam') assessment.sections = defaultAssessment().sections;
+  const error = validate(questions, assessment);
+  if (error) throw new Error(error);
 
   if (questions.length === 0 && !homeworkFile) {
     throw new Error('Không tìm thấy danh sách câu hỏi hoặc tài liệu bài tập trong file JSON.');
   }
 
-  return { topic, questions, homeworkFile };
+  return { topic, questions, homeworkFile, assessment };
 };

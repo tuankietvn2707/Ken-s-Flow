@@ -124,6 +124,7 @@ service cloud.firestore {
           // A withdrawal only changes the state and revision, never submitted content.
           (old is map && old.get('isDraft',false) == false && next.isDraft
             && !old.get('isForceSubmitted',false)
+            && (!quiz || resource.data.get('assessment', {}).get('mode', 'practice') == 'practice')
             && (feedback == null || feedback.get('isAutoGraded',false))
             && next.diff(old).affectedKeys().hasOnly(['isDraft','revision']))
           ||

@@ -113,9 +113,7 @@ export const QUESTION_TYPE_CONFIG: Record<string, {
   }
 };
 
-export const normalizeHomeworkText = (text: string) => {
-  return text.trim().toLowerCase().replace(/[.,/#!$%^&*;:{}=\-_`~()?"']/g, "").replace(/\s{2,}/g, " ");
-};
+export {normalize as normalizeHomeworkText} from '../../lib/assessment';
 
 function getExtFromAudioMime(mimeType: string): string {
   if (mimeType.includes('wav')) return 'wav';

@@ -110,6 +110,10 @@ export async function commitSubmission(db: Firestore,tutor: string,cls: ClassSes
   return runTransaction(db,async tx => {
     const snap = await tx.get(ref);
     if (!snap.exists() || snap.get('studentId') !== cls.studentId) throw new Error('Không tìm thấy bài tập.');
+    if (kind === 'quiz' && snap.get('assessment')?.version !== cls.assessment?.version)
+      throw new Error('Giáo viên đã cập nhật đề. Vui lòng mở lại bài.');
+    if (kind === 'quiz' && withdraw && ['test', 'exam'].includes(snap.get('assessment')?.mode))
+      throw new Error('Hãy liên hệ giáo viên để thi lại.');
     const current = snap.get(key);
     assertNotStale(current,cls[key],withdraw);
     if (withdraw && (!current || current.isDraft || current.isForceSubmitted || (snap.get('teacherFeedback') && !snap.get('teacherFeedback').isAutoGraded)))

@@ -1,3 +1,4 @@
+import {attemptKey,attempt,isTimed,submissionGroup} from '../lib/assessment';
 import { portalLoader, needsDetail } from '../lib/portalHomework';
 import { commitSubmission, createAttachmentCache, prepareSubmission } from '../lib/homeworkSubmissions';
 import { isQuizMarker } from '../lib/homeworkStorage';
@@ -133,7 +134,7 @@ export function useStudentPortalActions({
       if (kind === 'quiz' && !draft) {
         if (!cls.homeworkQuiz?.length || isQuizMarker(cls.homeworkQuiz)) throw new Error('Chưa tải đủ đề.');
         const grade = await gradeQuizSubmissionViaServer(cls.homeworkQuiz as ProtectedQuizQuestion[],
-          prepared.answers,cls.id,studentId);
+          prepared.answers,cls.id,studentId,isTimed(cls)?cls.assessment?.scale:undefined);
         if (!grade.serverGradingSignature || !grade.scoreStr) throw new Error('Chưa nhận được điểm. Vui lòng thử lại.');
         prepared.score = grade.scoreStr;
         prepared.serverGradingSignature = grade.serverGradingSignature;
@@ -175,7 +176,7 @@ export function useStudentPortalActions({
       } catch (err) {
         if (current && !form.busy) setAutoSaveStatus('error');
       }
-    },2200);
+    },form.kind==='quiz'&&isTimed(form.cls)&&!attempt(form.cls.studentQuizSubmission?.answers).startedAt?0:2200);
     return () => { current = false; clearTimeout(timer); };
   }, [answerText, quizAnswers, selectedHomeworkId, answerFile, answerAudio, tutorId, activeHomeworkFormType]);
 
@@ -263,7 +264,7 @@ export function useStudentPortalActions({
     currentPage * STUDENT_CLASSES_PER_PAGE
   );
   const pendingHomeworkBadgeCount = homeworkSessions.filter(
-    (c) => !c.studentSubmission && !c.studentQuizSubmission
+    (c) => submissionGroup(c) === 'no_submission'
   ).length;
 
   const handleUpdateStudentFromPortal = async (updated: Student) => {
@@ -379,6 +380,8 @@ export function useStudentPortalActions({
           initial[q.id] = cls.studentQuizSubmission?.answers?.[q.id] ?? -1;
         }
       });
+      const history = cls.studentQuizSubmission?.answers?.[attemptKey];
+      if (typeof history === 'string') initial[attemptKey] = history;
       setQuizAnswers(initial);
     } else {
       revealFileForm(cls.id);

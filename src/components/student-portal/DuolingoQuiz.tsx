@@ -1,3 +1,5 @@
+import { TimedQuiz } from './quiz/TimedQuiz';
+import {answered,attempt,checked,isTimed,questionError,updateAttempt} from '../../lib/assessment';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
@@ -28,7 +30,7 @@ import { DuolingoScoreCard } from './quiz/DuolingoScoreCard';
 import { DuolingoBreakModal } from './quiz/DuolingoBreakModal';
 import { DuolingoCheckedBanner } from './quiz/DuolingoCheckedBanner';
 
-interface DuolingoQuizProps {
+export interface DuolingoQuizProps {
   cls: ClassSession;
   quizAnswers: { [questionId: string]: any };
   setQuizAnswers: React.Dispatch<React.SetStateAction<{ [questionId: string]: any }>>;
@@ -40,7 +42,10 @@ interface DuolingoQuizProps {
   onClose: () => void;
 }
 
-export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
+export const DuolingoQuiz: React.FC<DuolingoQuizProps> = props =>
+  isTimed(props.cls) ? <TimedQuiz {...props}/> : <PracticeQuiz {...props}/>;
+
+const PracticeQuiz: React.FC<DuolingoQuizProps> = ({
   cls,
   quizAnswers,
   setQuizAnswers,
@@ -59,19 +64,17 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     setSelectedBlankIndex(null);
   }, [currentIndex]);
 
-  const [showScoreCard, setShowScoreCard] = useState(() => {
-    if (cls.studentQuizSubmission?.isDraft && cls.studentQuizSubmission.answers && cls.homeworkQuiz) {
-      const draftAnswers = cls.studentQuizSubmission.answers;
-      let correctCount = 0;
-      cls.homeworkQuiz.forEach((q) => {
-        const studentAns = draftAnswers[q.id];
-        if (studentAns === undefined || studentAns === null || studentAns === '') return;
-        if (isStudentQuestionAnswerCorrect(q as ProtectedQuizQuestion, studentAns)) correctCount++;
-      });
-      if (correctCount === cls.homeworkQuiz.length && cls.homeworkQuiz.length > 0) return true;
-    }
-    return false;
-  });
+  const data = useMemo(() => attempt(quizAnswers), [quizAnswers]);
+  const wasSolved = (q: ProtectedQuizQuestion) => {
+    return (
+      data.issues?.includes(q.id) ||
+      (!!data.history?.[q.id]?.solved &&
+        (!!q.serverVaultToken || isStudentQuestionAnswerCorrect(q, quizAnswers[q.id])))
+    );
+  };
+  const [showScoreCard, setShowScoreCard] = useState(
+    () => !!cls.homeworkQuiz?.length && cls.homeworkQuiz.every(wasSolved)
+  );
 
   const [currentMascotMessage, setCurrentMascotMessage] = useState(MOTIVATIONAL_MESSAGES[0]);
   const [isChecked, setIsChecked] = useState<boolean>(false);
@@ -92,12 +95,9 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       return { initialShuffledQuestions: [], initialCorrectIds: [] };
     }
     if (cls.studentQuizSubmission?.isDraft && cls.studentQuizSubmission.answers) {
-      const draftAnswers = cls.studentQuizSubmission.answers;
       const correctIds: string[] = [];
       const uncorrectQuestions = cls.homeworkQuiz.filter((q) => {
-        const studentAns = draftAnswers[q.id];
-        if (studentAns === undefined || studentAns === null || studentAns === '') return true;
-        const correct = isStudentQuestionAnswerCorrect(q as ProtectedQuizQuestion, studentAns);
+        const correct = wasSolved(q);
         if (correct) correctIds.push(q.id);
         return !correct;
       });
@@ -115,28 +115,12 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     };
   }, [cls.id, cls.studentQuizSubmission]);
 
-  const [activeQuestions, setActiveQuestions] = useState<any[]>(initialShuffledQuestions);
+  const [activeQuestions, setActiveQuestions] = useState<ProtectedQuizQuestion[]>(initialShuffledQuestions);
   const [correctQuestionIds, setCorrectQuestionIds] = useState<string[]>(initialCorrectIds);
-  const [firstAttemptWrongIds, setFirstAttemptWrongIds] = useState<string[]>([]);
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
-  const [animatedCorrectCount, setAnimatedCorrectCount] = useState<number>(0);
-
-  const autoGradedQuestions = useMemo(
-    () =>
-      (cls.homeworkQuiz || []).filter((q) =>
-        ['multiple-choice', 'fill-blank', 'cloze', 'ordering', 'listen-fill'].includes(q.type || 'multiple-choice')
-      ),
-    [cls.homeworkQuiz]
-  );
-
   const subjectiveQuestions = useMemo(
     () => (cls.homeworkQuiz || []).filter((q) => ['essay', 'audio'].includes(q.type || '')),
     [cls.homeworkQuiz]
-  );
-
-  const firstAttemptCorrectAutoGradedCount = useMemo(
-    () => autoGradedQuestions.filter((q) => !firstAttemptWrongIds.includes(q.id)).length,
-    [autoGradedQuestions, firstAttemptWrongIds]
   );
 
   useEffect(() => {
@@ -144,33 +128,15 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     setCorrectQuestionIds(initialCorrectIds);
 
     if (initialShuffledQuestions && initialShuffledQuestions.length > 0) {
-      const firstUnanswered = initialShuffledQuestions.findIndex((q) => {
-        if (!q) return false;
-        const qType = q.type || 'multiple-choice';
-        if (qType === 'multiple-choice') {
-          return quizAnswers[q.id] === undefined || quizAnswers[q.id] === -1;
-        }
-        if (qType === 'cloze') {
-          try {
-            return Object.keys(JSON.parse(String(quizAnswers[q.id] || '{}'))).length === 0;
-          } catch {
-            return true;
-          }
-        }
-        return (
-          quizAnswers[q.id] === undefined ||
-          String(quizAnswers[q.id]).trim() === '' ||
-          String(quizAnswers[q.id]) === '-1'
-        );
-      });
+      const firstUnanswered = initialShuffledQuestions.findIndex((q) => !answered(q, quizAnswers[q.id]));
       setCurrentIndex(firstUnanswered !== -1 ? firstUnanswered : 0);
     } else {
       setCurrentIndex(0);
     }
 
-    setFirstAttemptWrongIds([]);
+
     setEditingQuestionId(null);
-    setAnimatedCorrectCount(0);
+
   }, [cls.id]);
 
   const totalQuestions = activeQuestions.length;
@@ -178,23 +144,13 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const visualizerRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const isQuestionAnswered = (q: any) => {
-    if (!q) return false;
-    const qType = q.type || 'multiple-choice';
-    if (qType === 'multiple-choice') return quizAnswers[q.id] !== undefined && quizAnswers[q.id] !== -1;
-    if (qType === 'cloze') {
-      try {
-        return Object.keys(JSON.parse(String(quizAnswers[q.id] || '{}'))).length > 0;
-      } catch {
-        return false;
-      }
-    }
-    return (
-      quizAnswers[q.id] !== undefined &&
-      String(quizAnswers[q.id]).trim() !== '' &&
-      String(quizAnswers[q.id]) !== '-1'
-    );
-  };
+  const isQuestionAnswered = (q: ProtectedQuizQuestion) => !!q && answered(q, quizAnswers[q.id]);
+  const duplicate = cls.homeworkQuiz?.some((q) => q !== currentQuestion && q.id === currentQuestion?.id);
+  const invalid = duplicate
+    ? 'Hai câu dùng chung mã.'
+    : currentQuestion && !currentQuestion.serverVaultToken
+      ? questionError(currentQuestion)
+      : '';
 
   useEffect(() => {
     setIsChecked(false);
@@ -252,7 +208,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   }, [currentQuestion]);
 
   const checkCurrentAnswer = async () => {
-    if (!currentQuestion || isCheckingAnswer) return;
+    if (!currentQuestion || isCheckingAnswer || invalid) return;
     const protectedQ = currentQuestion as ProtectedQuizQuestion;
     const studentAns = quizAnswers[currentQuestion.id];
 
@@ -305,9 +261,9 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     const correct = checkRes.isCorrect;
 
     setVerifiedRevealMap((prev) => ({ ...prev, [currentQuestion.id]: checkRes }));
-    const isFirstAttempt =
-      !correctQuestionIds.includes(currentQuestion.id) && !firstAttemptWrongIds.includes(currentQuestion.id);
-
+    setQuizAnswers((prev) =>
+      checked(prev, { ...currentQuestion, clozeAnswers: checkRes.clozeAnswers }, correct)
+    );
     setIsAnswerCorrect(correct);
     setWrongDetails(checkRes.details || '');
     setIsChecked(true);
@@ -321,12 +277,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       setCorrectQuestionIds((prev) => (prev.includes(currentQuestion.id) ? prev : [...prev, currentQuestion.id]));
     } else {
       playSynthSound('wrong');
-      if (
-        isFirstAttempt &&
-        ['multiple-choice', 'fill-blank', 'cloze', 'ordering', 'listen-fill'].includes(currentType)
-      ) {
-        setFirstAttemptWrongIds((prev) => [...prev, currentQuestion.id]);
-      }
+      setCorrectQuestionIds((prev) => prev.filter((id) => id !== currentQuestion.id));
     }
   };
 
@@ -334,26 +285,6 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     if (!currentQuestion) return;
     setCurrentMascotMessage(MOTIVATIONAL_MESSAGES[Math.floor(Math.random() * MOTIVATIONAL_MESSAGES.length)]);
   }, [currentIndex, activeQuestions]);
-
-  useEffect(() => {
-    if (!showScoreCard) return;
-    const target = firstAttemptCorrectAutoGradedCount;
-    if (target <= 0) {
-      setAnimatedCorrectCount(0);
-      return;
-    }
-
-    const totalSteps = Math.min(target, 12);
-    let step = 0;
-    setAnimatedCorrectCount(0);
-    const timer = setInterval(() => {
-      step += 1;
-      const nextValue = step >= totalSteps ? target : Math.round((step / totalSteps) * target);
-      setAnimatedCorrectCount(nextValue);
-      if (step >= totalSteps) clearInterval(timer);
-    }, 38);
-    return () => clearInterval(timer);
-  }, [showScoreCard, firstAttemptCorrectAutoGradedCount]);
 
   if (totalQuestions === 0) {
     return (
@@ -363,7 +294,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
     );
   }
 
-  const handleNext = () => {
+  const handleNext = (skipped?: string) => {
     if (
       currentQuestion &&
       !isAnswerCorrect &&
@@ -381,7 +312,9 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
       playSynthSound('click');
       setCurrentIndex((prev) => prev + 1);
     } else {
-      const remainingQuestions = (cls.homeworkQuiz || []).filter((q) => !correctQuestionIds.includes(q.id));
+      const remainingQuestions = (cls.homeworkQuiz || []).filter(
+        (q) => q.id !== skipped && !correctQuestionIds.includes(q.id)
+      );
       if (remainingQuestions.length > 0) {
         playSynthSound('popup');
         toast.info(
@@ -451,7 +384,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
   const currentTextValue =
     String(quizAnswers[currentQuestion?.id]) === '-1' ? '' : quizAnswers[currentQuestion?.id] || '';
 
-  const answeredCount = correctQuestionIds.length;
+  const answeredCount = cls.homeworkQuiz?.filter((q) => correctQuestionIds.includes(q.id)).length || 0;
   const totalUniqueQuestions = cls.homeworkQuiz?.length || 1;
   const progressPercentage =
     showScoreCard || answeredCount >= totalUniqueQuestions
@@ -528,7 +461,7 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                   <div className="mt-3 bg-gradient-to-br from-sky-50/80 via-blue-50/40 to-indigo-50/30 border-2 border-sky-200/90 rounded-2xl p-5 md:p-6 shadow-xs text-left">
                     <div className="flex items-center gap-2 mb-3 pb-2.5 border-b border-sky-200/60 text-sky-800 font-extrabold text-xs md:text-sm uppercase tracking-wider">
                       <Mic className="w-4 h-4 text-sky-600 animate-pulse" />
-                      <span>Đề Bài Speaking Part 2 (Cue Card)</span>
+                      <span>Đề bài nói</span>
                     </div>
                     <div className="text-base md:text-lg font-bold text-slate-800 leading-relaxed whitespace-pre-wrap">
                       {currentQuestion.questionText}
@@ -545,7 +478,15 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                 )}
               </div>
 
-              <div className="mt-8 bg-white border border-slate-200 shadow-xs rounded-[32px] p-6 md:p-8">
+              {invalid&&<div role="alert" className="my-3 rounded-xl bg-amber-50 p-4 text-amber-900">
+                <p>Đề cần giáo viên kiểm tra · {invalid}</p>
+                <button className="mt-2 rounded-xl bg-amber-800 p-3 font-bold text-white" onClick={()=>{
+                  const id=currentQuestion.id;
+                  setQuizAnswers(prev=>updateAttempt(prev,{issues:[...new Set([...(attempt(prev).issues||[]),id])]}));
+                  setCorrectQuestionIds(prev=>[...new Set([...prev,id])]);
+                  handleNext(id);
+                }}>Báo lỗi khi nộp và bỏ qua câu này</button></div>}
+              {!invalid&&<div inert={isChecked||isCheckingAnswer} className="mt-8 bg-white border border-slate-200 shadow-xs rounded-[32px] p-6 md:p-8">
                 {currentType === 'multiple-choice' && (
                   <MultipleChoiceQuestion
                     question={currentQuestion}
@@ -612,21 +553,23 @@ export const DuolingoQuiz: React.FC<DuolingoQuizProps> = ({
                     onChange={(val) => setQuizAnswers((prev) => ({ ...prev, [currentQuestion.id]: val }))}
                   />
                 )}
-              </div>
+              </div>}
             </motion.div>
           ) : (
             <DuolingoScoreCard
               cls={cls}
-              animatedCorrectCount={animatedCorrectCount}
-              autoGradedCount={autoGradedQuestions.length}
-              subjectiveQuestions={subjectiveQuestions}
+              subjectiveQuestions={subjectiveQuestions.filter(q=>!data.issues?.includes(q.id))}
               quizAnswers={quizAnswers}
               setQuizAnswers={setQuizAnswers}
               editingQuestionId={editingQuestionId}
               setEditingQuestionId={setEditingQuestionId}
               fileError={fileError}
               submittingAnswer={submittingAnswer}
-              onReviewQuestions={() => setShowScoreCard(false)}
+              onReviewQuestions={() => {
+                setActiveQuestions([...(cls.homeworkQuiz||[])]);
+                setCurrentIndex(0);
+                setShowScoreCard(false);
+              }}
               handleSubmitQuiz={handleSubmitQuiz}
             />
           )}

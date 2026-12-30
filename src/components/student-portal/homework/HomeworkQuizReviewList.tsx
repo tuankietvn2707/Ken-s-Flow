@@ -1,3 +1,6 @@
+import {AssessmentReport} from '../../homework/AssessmentReport';
+import {attempt} from '../../../lib/assessment';
+import { isCorrect as correctAnswer, matches } from '../../../lib/assessment';
 import React from 'react';
 import { Check } from 'lucide-react';
 import { ClassSession } from '../../../types';
@@ -102,15 +105,22 @@ export const HomeworkQuizReviewList: React.FC<HomeworkQuizReviewListProps> = ({ 
       <div className="flex items-center justify-between border-b border-slate-100 pb-3 flex-wrap gap-2">
         <h5 className="text-xs font-black text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
           <Check className="w-4 h-4 text-emerald-600" />
-          Kết quả bài làm trắc nghiệm ({submission.score})
+          Bài làm trực tuyến
         </h5>
         <span className="text-[10px] font-bold text-slate-400">
           Nộp lúc {new Date(submission.submittedAt || '').toLocaleString('vi-VN')}
         </span>
       </div>
 
+      <AssessmentReport cls={cls} answers={submission.answers}/>
       <div className="space-y-4">
         {cls.homeworkQuiz.map((q, qIndex) => {
+          if (attempt(submission.answers).issues?.includes(q.id))
+            return (
+              <p key={q.id}>
+                Câu {qIndex + 1} · {q.questionText}
+              </p>
+            );
           const rawType = q.type || 'multiple-choice';
           const qType = ['multiple-choice', 'fill-blank', 'cloze', 'ordering', 'listen-fill', 'essay', 'audio'].includes(rawType)
             ? rawType
@@ -118,7 +128,7 @@ export const HomeworkQuizReviewList: React.FC<HomeworkQuizReviewListProps> = ({ 
           const studentAnswer = submission.answers?.[q.id];
 
           if (qType === 'multiple-choice') {
-            const isCorrect = studentAnswer === q.correctOptionIndex;
+            const isCorrect = correctAnswer(q, studentAnswer);
             return (
               <div
                 key={q.id}
@@ -133,7 +143,7 @@ export const HomeworkQuizReviewList: React.FC<HomeworkQuizReviewListProps> = ({ 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
                   {(q.options || []).map((opt, oIndex) => {
                     const label = String.fromCharCode(65 + oIndex);
-                    const isSelected = studentAnswer === oIndex;
+                    const isSelected = String(studentAnswer) === String(oIndex);
                     const isCorrectOpt = q.correctOptionIndex === oIndex;
 
                     let optStyle = 'border-slate-100 bg-slate-50/50 text-slate-700';
@@ -171,8 +181,7 @@ export const HomeworkQuizReviewList: React.FC<HomeworkQuizReviewListProps> = ({ 
           }
 
           if (qType === 'fill-blank') {
-            const isCorrect =
-              String(studentAnswer || '').trim().toLowerCase() === String(q.correctText || '').trim().toLowerCase();
+            const isCorrect = correctAnswer(q, studentAnswer);
             return (
               <div
                 key={q.id}
@@ -208,13 +217,7 @@ export const HomeworkQuizReviewList: React.FC<HomeworkQuizReviewListProps> = ({ 
           if (qType === 'ordering' || qType === 'listen-fill') {
             const studentAns = String(studentAnswer || '').trim();
             const correctAns = String(q.correctText || '').trim();
-            const normalize = (str: string) =>
-              str
-                .toLowerCase()
-                .replace(/[.,/#!$%^&*;:{}=\-_`~()?]/g, '')
-                .replace(/\s+/g, ' ')
-                .trim();
-            const isCorrect = normalize(studentAns) === normalize(correctAns);
+            const isCorrect = correctAnswer(q, studentAns);
 
             return (
               <div
@@ -275,7 +278,7 @@ export const HomeworkQuizReviewList: React.FC<HomeworkQuizReviewListProps> = ({ 
                       const blankIdx = blankNum - 1;
                       const studentWord = answersObj[blankIdx] || '';
                       const correctWord = correctAnswers[blankIdx] || '';
-                      const isCorrect = studentWord.trim().toLowerCase() === correctWord.trim().toLowerCase();
+                      const isCorrect = matches(studentWord, correctWord);
 
                       return (
                         <span
@@ -319,7 +322,7 @@ export const HomeworkQuizReviewList: React.FC<HomeworkQuizReviewListProps> = ({ 
                 <div className="flex flex-col gap-2 text-left">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                      Câu {qIndex + 1} (Ghi âm Speaking Part 2):
+                      Câu {qIndex + 1} (Bài nói):
                     </span>
                     <SubjectiveStatusBadge gradeInfo={gradeInfo} />
                   </div>

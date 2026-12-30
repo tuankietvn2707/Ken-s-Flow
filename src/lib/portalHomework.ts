@@ -1,3 +1,4 @@
+import {revealAssessment,type ProtectedQuizQuestion} from '../utils/quizSecurityUtils';
 import { collection, getDocsFromServer, type Firestore } from 'firebase/firestore';
 import type { ClassSession } from '../types';
 import { isQuizMarker } from './homeworkStorage';
@@ -15,6 +16,13 @@ export function quizLabel(cls: ClassSession) {
 }
 
 export function needsDetail(cls: ClassSession, kind: DetailKind) {
+  if (
+    kind === 'quiz' &&
+    cls.studentQuizSubmission &&
+    !cls.studentQuizSubmission.isDraft &&
+    cls.homeworkQuiz?.some((q) => (q as ProtectedQuizQuestion).serverVaultToken)
+  )
+    return true;
   if (kind === 'file') return cls.studentSubmission?.audio?.data === 'chunked';
   return isQuizMarker(cls.homeworkQuiz) || (kind === 'quiz' &&
     Object.keys(cls.studentQuizSubmission?.audioFiles ?? {}).some(
@@ -45,6 +53,8 @@ export function portalLoader(db: Firestore, tutor: string) {
       if (isQuizMarker(full.homeworkQuiz)) throw new Error('Đề chưa tải đủ. Hãy thử lại hoặc báo giáo viên.');
     } else {
       if (kind === 'quiz') full.homeworkQuiz = (await load(cls, 'questions')).homeworkQuiz;
+      if (kind === 'quiz' && full.studentQuizSubmission && !full.studentQuizSubmission.isDraft)
+        full.homeworkQuiz = await revealAssessment(full.homeworkQuiz || []);
       await hydrateRecordings(db, tutor, full, kind);
       if (needsDetail(full, kind)) throw new Error('Chưa tải đủ bản ghi âm.');
     }

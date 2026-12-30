@@ -1,3 +1,5 @@
+import type {Assessment} from '../../types';
+import {defaultAssessment,modes} from '../../lib/assessment';
 import React from 'react';
 import { ClassSession, QuizQuestion } from '../../types';
 import {
@@ -32,6 +34,8 @@ interface HomeworkDetailPanelProps {
   editTopic: string;
   setEditTopic: (v: string) => void;
   editFileError: string;
+  assessment?:Assessment;
+  setAssessment?:React.Dispatch<React.SetStateAction<Assessment>>;
   quizQuestions: QuizQuestion[];
   setQuizQuestions: React.Dispatch<React.SetStateAction<QuizQuestion[]>>;
   quizGenFile: { name: string; data: string; type: string } | null;
@@ -48,8 +52,8 @@ interface HomeworkDetailPanelProps {
   setDownloadingFileId: React.Dispatch<React.SetStateAction<string | null>>;
   downloadProgress: number;
   setDownloadProgress: React.Dispatch<React.SetStateAction<number>>;
-  essayGrades: { [qId: string]: { isCorrect: boolean; isCorrectPlus?: boolean; comment?: string } };
-  onUpdateEssayGrade: (qId: string, isCorrect: boolean, isCorrectPlus?: boolean, questionComment?: string) => void;
+  essayGrades: { [qId: string]: { isCorrect: boolean; isCorrectPlus?: boolean; rubric?:number[]; comment?: string } };
+  onUpdateEssayGrade: (qId: string, isCorrect: boolean, isCorrectPlus?: boolean, questionComment?: string,rubric?:number[]) => void;
   onForceSubmit: (cls: ClassSession) => Promise<void>;
   onReturnSubmission: (cls: ClassSession) => Promise<void>;
   onStartEdit: () => void;
@@ -73,6 +77,7 @@ export const HomeworkDetailPanel: React.FC<HomeworkDetailPanelProps> = ({
   editTopic,
   setEditTopic,
   editFileError,
+  assessment=defaultAssessment(),setAssessment,
   quizQuestions,
   setQuizQuestions,
   quizGenFile,
@@ -303,7 +308,7 @@ export const HomeworkDetailPanel: React.FC<HomeworkDetailPanelProps> = ({
                 />
               </div>
 
-              <HomeworkQuizBuilder
+              <HomeworkQuizBuilder assessment={assessment} setAssessment={setAssessment}
                 quizQuestions={quizQuestions}
                 setQuizQuestions={setQuizQuestions}
                 quizGenFile={quizGenFile}
@@ -369,7 +374,7 @@ export const HomeworkDetailPanel: React.FC<HomeworkDetailPanelProps> = ({
             {selectedClass.homeworkQuiz && selectedClass.homeworkQuiz.length > 0 && (
               <div>
                 <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">
-                  Đề bài tập trực tuyến ({selectedClass.homeworkQuiz.length} câu -{' '}
+                  {modes[selectedClass.assessment?.mode||"practice"]} ({selectedClass.homeworkQuiz.length} câu -{' '}
                   {formatFileSize(calculateQuizSize(selectedClass.homeworkQuiz))}):
                 </h4>
                 <div className="space-y-3 max-h-[220px] overflow-y-auto pr-1">

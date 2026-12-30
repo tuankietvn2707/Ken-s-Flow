@@ -102,6 +102,12 @@ try {
   assert.equal(withdrawn.isDraft,true);
   assert.deepEqual((await tutor.doc(ref).get()).get('studentQuizSubmission.audioFiles'),input.audioFiles);
   console.log('PASS mixed homework, audio, final submission, stale drafts, withdrawal');
+  const assessment = {mode:'test' as const,version:'v2',minutes:15,scale:10,sections:[]};
+  await tutor.doc(ref).update({assessment,studentQuizSubmission:published});
+  await assert.rejects(commitSubmission(db,'tutor',{...base,studentQuizSubmission:published as any},'quiz',{},true),/cập nhật đề/);
+  await assert.rejects(commitSubmission(db,'tutor',{...base,assessment,studentQuizSubmission:published as any},'quiz',{},true),/thi lại/);
+  await assertFails(pupil.doc(ref).update({studentQuizSubmission:{...published,isDraft:true,revision:3}}));
+  console.log('PASS timed submission locked and earlier version refused');
   await tutor.doc('users/tutor/portal_grants/s1').delete();
   await assertFails(pupil.doc(ref).get({source:'server'}));
   console.log('PASS invitation binding and revocation');

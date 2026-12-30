@@ -1,3 +1,4 @@
+import {homeworkState} from '../lib/assessment';
 import { PortalThemeSwitch } from './theme/PortalThemeSwitch';
 import React, { useState, useMemo, useCallback, Profiler, ProfilerOnRenderCallback } from 'react';
 import { Student, StudentGroup, ClassSession, SalarySlip } from '../types';
@@ -282,12 +283,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       if (!hasHw) return;
       totalAssigned++;
 
-      const isQuizSubmitted = !!cls.studentQuizSubmission && !cls.studentQuizSubmission.isDraft;
-      const isFileSubmitted = !!cls.studentSubmission && !cls.studentSubmission.isDraft;
-      const hasTeacherFeedback = !!cls.teacherFeedback && (!!cls.teacherFeedback.comment || !!cls.teacherFeedback.grade);
-
-      // Bài tập đã được học sinh nộp nhưng giáo viên chưa chấm/nhận xét
-      if ((isQuizSubmitted || isFileSubmitted) && !hasTeacherFeedback) {
+      if (homeworkState(cls) === 'pending') {
         pendingReview++;
       }
     });

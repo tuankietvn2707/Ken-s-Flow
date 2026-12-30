@@ -1,16 +1,10 @@
+import {isCorrect, normalize, result} from '../lib/assessment';
 import { QuizQuestion, ClassSession } from '../types';
 
 /**
  * Chuẩn hóa chuỗi câu trả lời để chấm điểm nhất quán cho các dạng điền từ / sắp xếp câu / nghe chép
  */
-export function normalizeQuizAnswerText(str: string | number | undefined | null): string {
-  if (str === undefined || str === null) return '';
-  return String(str)
-    .toLowerCase()
-    .replace(/[.,/#!$%^&*;:{}=\-_~()?'"’]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+export const normalizeQuizAnswerText = normalize;
 
 /**
  * Cấu trúc câu hỏi đã được niêm phong (Sealed) bằng khóa bí mật AES-256-GCM trên Backend Server.
@@ -108,6 +102,7 @@ export function redactQuizQuestionForUnfinishedStudent(q: QuizQuestion): Protect
 
   const redacted: ProtectedQuizQuestion = {
     id: q.id,
+    sectionId:q.sectionId,
     type: qType,
     questionText: q.questionText,
     options: safeOptions,
@@ -291,13 +286,14 @@ export async function gradeQuizSubmissionViaServer(
   questions: ProtectedQuizQuestion[],
   quizAnswers: Record<string, number | string>,
   classId?: string,
-  studentId?: string
+  studentId?: string,
+  scale?: number
 ): Promise<ServerGradeSubmissionResult> {
   try {
     const res = await fetch('/api/quiz/grade-submission', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ questions, quizAnswers, classId, studentId }),
+      body: JSON.stringify({ questions, quizAnswers, classId, studentId, scale }),
     });
     if (res.ok) {
       return await res.json();
@@ -322,80 +318,7 @@ export function evaluateQuizSubmission(
   scoreStr: string;
   commentStr: string;
 } {
-  let correctCount = 0;
-  let gradableCount = 0;
-  let hasEssay = false;
-
-  questions.forEach((q) => {
-    const qType = q.type || 'multiple-choice';
-
-    if (qType === 'multiple-choice') {
-      gradableCount++;
-      const studentOpt = quizAnswers[q.id];
-      if (typeof q.correctOptionIndex === 'number' && Number(studentOpt) === q.correctOptionIndex) {
-        correctCount++;
-      }
-    } else if (qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') {
-      gradableCount++;
-      const normalizedStudent = normalizeQuizAnswerText(quizAnswers[q.id]);
-      if (q.correctText !== undefined && q.correctText !== '') {
-        const normC = normalizeQuizAnswerText(q.correctText);
-        if (normalizedStudent === normC && normC.length > 0) {
-          correctCount++;
-        } else if (qType === 'fill-blank' && normC.length > 0 && normalizedStudent.includes(normC)) {
-          const regex = new RegExp(`(^|\\s)${normC}(\\s|$)`, 'i');
-          if (regex.test(normalizedStudent)) {
-            correctCount++;
-          }
-        }
-      }
-    } else if (qType === 'cloze') {
-      const val = quizAnswers[q.id];
-      let obj: Record<string, string> = {};
-      try {
-        obj = JSON.parse(String(val || '{}'));
-      } catch {
-        obj = {};
-      }
-
-      if (Array.isArray(q.clozeAnswers) && q.clozeAnswers.length > 0) {
-        q.clozeAnswers.forEach((correctAns, idx) => {
-          gradableCount++;
-          const studentWord = normalizeQuizAnswerText(obj[idx]);
-          const correctWord = normalizeQuizAnswerText(correctAns);
-          if (studentWord && studentWord === correctWord) {
-            correctCount++;
-          }
-        });
-      } else {
-        const blanks = getClozeBlankCount(q);
-        gradableCount += blanks;
-      }
-    } else if (qType === 'essay' || qType === 'audio') {
-      hasEssay = true;
-    }
-  });
-
-  let scoreStr = '';
-  let commentStr = '';
-
-  if (gradableCount > 0) {
-    scoreStr = `${correctCount}/${gradableCount}`;
-    commentStr = hasEssay
-      ? `Hệ thống tự động chấm: Đúng ${correctCount}/${gradableCount} câu (trắc nghiệm & điền từ). Phần tự luận đang chờ giáo viên chấm.`
-      : `Hệ thống tự động chấm: Đúng ${correctCount}/${gradableCount} câu.`;
-  } else {
-    scoreStr = 'Đã nộp tự luận';
-    commentStr = 'Bài làm tự luận đã được ghi nhận và đang chờ giáo viên đánh giá.';
-  }
-
-  return {
-    correctCount,
-    gradableCount,
-    hasEssay,
-    scoreStr,
-    commentStr,
-  };
+  return result(questions,quizAnswers);
 }
 
 /**
@@ -437,47 +360,32 @@ export function isStudentQuestionAnswerCorrect(
   q: ProtectedQuizQuestion,
   studentAns: any
 ): boolean {
-  const qType = q.type || 'multiple-choice';
-  if (studentAns === undefined || studentAns === null || studentAns === '') {
-    return false;
-  }
+  return isCorrect(q,studentAns);
+}
 
-  if (qType === 'multiple-choice') {
-    return isMultipleChoiceOptionCorrect(q, Number(studentAns));
-  }
+export async function prepareAssessment(questions: QuizQuestion[], mode: string) {
+  if (mode === 'practice') return questions;
+  const sealed = await sealQuizQuestionsViaServer(
+    questions.map((q) => (q.type === 'ordering' ? { ...q, options: [] } : q))
+  );
+  if (sealed.length !== questions.length || sealed.some((q) => !q.serverVaultToken))
+    throw new Error('Chưa thể bảo vệ đáp án. Vui lòng thử giao lại đề.');
+  return sealed;
+}
 
-  if (qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') {
-    const normS = normalizeQuizAnswerText(studentAns);
-    if (!normS) return false;
-    if (q.correctText !== undefined && q.correctText !== '') {
-      const normC = normalizeQuizAnswerText(q.correctText);
-      if (normS === normC && normC.length > 0) return true;
-      if (qType === 'fill-blank' && normC.length > 0 && normS.includes(normC)) {
-        const regex = new RegExp(`(^|\\s)${normC}(\\s|$)`, 'i');
-        return regex.test(normS);
-      }
-    }
-    return false;
-  }
-
-  if (qType === 'cloze') {
-    let obj: Record<string, string> = {};
-    try {
-      obj = JSON.parse(String(studentAns || '{}'));
-    } catch {
-      return false;
-    }
-    if (Array.isArray(q.clozeAnswers) && q.clozeAnswers.length > 0) {
-      for (let i = 0; i < q.clozeAnswers.length; i++) {
-        if (normalizeQuizAnswerText(obj[i]) !== normalizeQuizAnswerText(q.clozeAnswers[i])) {
-          return false;
-        }
-      }
-      return true;
-    }
-    return false;
-  }
-
-  // essay or audio
-  return String(studentAns).trim() !== '';
+export async function revealAssessment(questions: ProtectedQuizQuestion[]) {
+  if (!questions.some((q) => q.serverVaultToken)) return questions;
+  const full = await unsealQuizQuestionsViaServer(questions);
+  if (
+    full.length !== questions.length ||
+    full.some(
+      (q) =>
+        !['essay', 'audio'].includes(q.type || '') &&
+        q.correctOptionIndex == null &&
+        !q.correctText &&
+        !q.clozeAnswers?.length
+    )
+  )
+    throw new Error('Chưa tải được đáp án. Vui lòng thử lại.');
+  return full.map(({ serverVaultToken, clozeBlankCount, ...q }: ProtectedQuizQuestion) => q);
 }

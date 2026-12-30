@@ -1,3 +1,4 @@
+import {homeworkState,stateLabels,modes} from '../../lib/assessment';
 import { quizLabel } from '../../lib/portalHomework';
 import { isQuizMarker } from '../../lib/homeworkStorage';
 import React from 'react';
@@ -122,7 +123,7 @@ export const StudentSelector = React.memo(function StudentSelector({
                   )}
                   {status === 'no_submission' && (
                     <span className="px-2.5 py-1 rounded-xl bg-rose-50/70 border border-rose-200/60 text-[10px] font-black uppercase text-rose-600 tracking-wider shrink-0">
-                      Chưa nộp
+                      {stateLabels[homeworkState(cls)]}
                     </span>
                   )}
                 </div>
@@ -137,9 +138,9 @@ export const StudentSelector = React.memo(function StudentSelector({
                   <div className="flex items-center justify-between border-t border-dashed border-slate-100 pt-2 w-full">
                     <span className="text-[10px] font-semibold text-slate-500 flex items-center gap-1 flex-wrap">
                       {cls.homeworkQuiz && cls.homeworkQuiz.length > 0 && cls.homeworkFile 
-                        ? `📝 Trắc nghiệm (${quizInfo}) & 📎 ${cls.homeworkFile.name} (${formatFileSize(cls.homeworkFile.size, cls.homeworkFile.data)})`
+                        ? `📝 ${modes[cls.assessment?.mode||"practice"]} (${quizInfo}) & 📎 ${cls.homeworkFile.name} (${formatFileSize(cls.homeworkFile.size, cls.homeworkFile.data)})`
                         : cls.homeworkQuiz && cls.homeworkQuiz.length > 0 
-                          ? `📝 Trắc nghiệm (${quizInfo})`
+                          ? `📝 ${modes[cls.assessment?.mode||"practice"]} (${quizInfo})`
                           : `📎 ${cls.homeworkFile?.name} (${formatFileSize(cls.homeworkFile?.size, cls.homeworkFile?.data)})`}
                     </span>
                   </div>

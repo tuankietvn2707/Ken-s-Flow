@@ -1,3 +1,6 @@
+import {prepareAssessment} from '../../utils/quizSecurityUtils';
+import type {Assessment} from '../../types';
+import {defaultAssessment,validate} from '../../lib/assessment';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Student, ClassSession, QuizQuestion } from '../../types';
@@ -23,6 +26,8 @@ interface AssignHomeworkModalProps {
   setAssignFile: React.Dispatch<React.SetStateAction<{ name: string; type: string; size: number; data: string } | null>>;
   assignError: string;
   setAssignError: React.Dispatch<React.SetStateAction<string>>;
+  assessment?:Assessment;
+  setAssessment?:React.Dispatch<React.SetStateAction<Assessment>>;
   quizQuestions: QuizQuestion[];
   setQuizQuestions: React.Dispatch<React.SetStateAction<QuizQuestion[]>>;
   setHasHomeworkQuiz: React.Dispatch<React.SetStateAction<boolean>>;
@@ -53,6 +58,8 @@ export const AssignHomeworkModal: React.FC<AssignHomeworkModalProps> = ({
   setAssignFile,
   assignError,
   setAssignError,
+  assessment = defaultAssessment(),
+  setAssessment,
   quizQuestions,
   setQuizQuestions,
   setHasHomeworkQuiz,
@@ -77,7 +84,7 @@ export const AssignHomeworkModal: React.FC<AssignHomeworkModalProps> = ({
       return;
     }
     if (!assignTopic.trim()) {
-      const msg = 'Please enter a topic';
+      const msg = 'Vui lòng nhập chủ đề.';
       setAssignError(msg);
       toast.error(msg);
       return;
@@ -88,7 +95,13 @@ export const AssignHomeworkModal: React.FC<AssignHomeworkModalProps> = ({
       toast.error(msg);
       return;
     }
-    if (quizQuestions.length === 0) {
+    const error = validate(quizQuestions, assessment);
+    if (error) {
+      setAssignError(error);
+      toast.error(error);
+      return;
+    }
+    if (!quizQuestions.length && !assignFile) {
       const msg = 'Vui lòng thêm ít nhất một câu hỏi hoặc dán văn bản bài tập.';
       setAssignError(msg);
       toast.error(msg);
@@ -104,7 +117,10 @@ export const AssignHomeworkModal: React.FC<AssignHomeworkModalProps> = ({
         return 'hw_' + Math.random().toString(36).substring(2, 15) + '_' + Date.now().toString(36);
       };
       const newHomeworkId = generateUUID();
-      const processedQuiz = await ensureQuizAudioData(quizQuestions);
+      const processedQuiz = await prepareAssessment(
+        await ensureQuizAudioData(quizQuestions),
+        assessment.mode
+      );
 
       await addClass({
         id: newHomeworkId,
@@ -116,22 +132,26 @@ export const AssignHomeworkModal: React.FC<AssignHomeworkModalProps> = ({
         isSupplementary: true,
         isPaid: true,
         homeworkQuiz: processedQuiz,
-        homeworkFile: assignFile || undefined
+        assessment: { ...assessment, version: newHomeworkId },
+        homeworkFile: assignFile || undefined,
       });
 
       if (auth.currentUser) {
         try {
-          const notificationsRef = collection(db, `users/${auth.currentUser.uid}/students/${assignStudentId}/notifications`);
+          const notificationsRef = collection(
+            db,
+            `users/${auth.currentUser.uid}/students/${assignStudentId}/notifications`
+          );
           await addDoc(notificationsRef, {
             title: 'Bài tập mới 📚',
             message: `Tuấn Kiệt vừa gửi bài tập cho bạn với tựa đề là: "${assignTopic || 'Không xác định'}"`,
             type: 'homework',
             timestamp: new Date().toISOString(),
             read: false,
-            classId: newHomeworkId
+            classId: newHomeworkId,
           });
         } catch (notifErr) {
-          console.error("Error creating student notification:", notifErr);
+          console.error('Error creating student notification:', notifErr);
         }
       }
 
@@ -140,6 +160,7 @@ export const AssignHomeworkModal: React.FC<AssignHomeworkModalProps> = ({
       setAssignTopic('');
       setAssignFile(null);
       setQuizQuestions([]);
+      setAssessment?.(defaultAssessment());
       setHasHomeworkQuiz(false);
       setQuizGenFile(null);
       setQuizSourceText('');
@@ -170,8 +191,11 @@ export const AssignHomeworkModal: React.FC<AssignHomeworkModalProps> = ({
             className="relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 w-full max-w-5xl border border-slate-100 my-auto max-h-[90vh] overflow-y-auto"
           >
             <div className="flex justify-between items-center mb-5 sticky top-0 bg-white/90 backdrop-blur z-10 py-2 -mt-2">
-              <h3 className="text-xl font-extrabold text-slate-800">Assign Supplementary Homework</h3>
-              <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none bg-transparent">
+              <h3 className="text-xl font-extrabold text-slate-800">Giao bài tập bổ sung</h3>
+              <button
+                onClick={onClose}
+                className="p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-colors cursor-pointer border-none bg-transparent"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -185,31 +209,41 @@ export const AssignHomeworkModal: React.FC<AssignHomeworkModalProps> = ({
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1.5">Student <span className="text-rose-500">*</span></label>
+                <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                  Học viên <span className="text-rose-500">*</span>
+                </label>
                 <select
                   value={assignStudentId}
-                  onChange={e => setAssignStudentId(e.target.value)}
+                  onChange={(e) => setAssignStudentId(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-colors"
                 >
-                  <option value="">Select Student</option>
-                  {students.filter(s => s.status !== 'inactive' && s.role !== 'client').map(s => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
+                  <option value="">Chọn học viên</option>
+                  {students
+                    .filter((s) => s.status !== 'inactive' && s.role !== 'client')
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1.5">Topic <span className="text-rose-500">*</span></label>
+                <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                  Chủ đề <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="text"
                   value={assignTopic}
-                  onChange={e => setAssignTopic(e.target.value)}
-                  placeholder="Enter topic..."
+                  onChange={(e) => setAssignTopic(e.target.value)}
+                  placeholder="Nhập tên bài tập…"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-colors"
                 />
               </div>
 
               <HomeworkQuizBuilder
+                assessment={assessment}
+                setAssessment={setAssessment}
                 quizQuestions={quizQuestions}
                 setQuizQuestions={setQuizQuestions}
                 quizGenFile={quizGenFile}
@@ -229,14 +263,14 @@ export const AssignHomeworkModal: React.FC<AssignHomeworkModalProps> = ({
 
               <div className="flex gap-3 mt-6">
                 <Button variant="outline" className="flex-1" onClick={onClose}>
-                  Cancel
+                  Hủy
                 </Button>
                 <Button
                   className="flex-1 bg-sky-600 hover:bg-sky-700 text-white"
                   disabled={submitting}
                   onClick={handleAssign}
                 >
-                  {submitting ? 'Assigning...' : 'Assign Homework'}
+                  {submitting ? 'Đang giao…' : 'Giao bài tập'}
                 </Button>
               </div>
             </div>

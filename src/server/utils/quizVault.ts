@@ -1,3 +1,4 @@
+import {normalize, isCorrect as correctAnswer, result} from "../../lib/assessment.js";
 import crypto from "crypto";
 import {
   getWeekInfoFromDate,
@@ -19,14 +20,7 @@ const QUIZ_VAULT_KEY = crypto.scryptSync(
   32
 );
 
-export function normalizeServerQuizText(str: unknown): string {
-  if (str === undefined || str === null) return "";
-  return String(str)
-    .toLowerCase()
-    .replace(/[.,/#!$%^&*;:{}=\-_~()?"]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+export const normalizeServerQuizText = normalize;
 
 export function encryptServerVaultPayload(payload: Record<string, any>): string {
   const iv = crypto.randomBytes(12);
@@ -158,6 +152,7 @@ export function sealQuizQuestionOnServer(q: any): any {
 
   const redacted: Record<string, any> = {
     id: q.id,
+    sectionId: q.sectionId,
     type: qType,
     questionText: q.questionText,
     options: safeOptions,
@@ -216,56 +211,14 @@ export function checkSingleQuizQuestionOnServer(
   const unsealed = unsealQuizQuestionOnServer(q);
   const qType = unsealed?.type || "multiple-choice";
 
-  let isCorrect = false;
-  let details = "";
-
-  if (studentAns !== undefined && studentAns !== null && studentAns !== "") {
-    if (qType === "multiple-choice") {
-      if (typeof unsealed.correctOptionIndex === "number") {
-        isCorrect = Number(studentAns) === unsealed.correctOptionIndex;
-        if (!isCorrect && Array.isArray(unsealed.options) && unsealed.options[unsealed.correctOptionIndex] !== undefined) {
-          const idx = unsealed.correctOptionIndex;
-          details = `Đáp án đúng là: ${String.fromCharCode(65 + idx)}. ${unsealed.options[idx]}`;
-        }
-      }
-    } else if (qType === "fill-blank" || qType === "ordering" || qType === "listen-fill") {
-      const normS = normalizeServerQuizText(studentAns);
-      const normC = normalizeServerQuizText(unsealed.correctText);
-      if (normS && normC) {
-        if (normS === normC) {
-          isCorrect = true;
-        } else if (qType === "fill-blank" && normS.includes(normC)) {
-          const escaped = normC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-          const regex = new RegExp(`(^|\\s)${escaped}(\\s|$)`, "i");
-          isCorrect = regex.test(normS);
-        }
-      }
-      if (!isCorrect && unsealed.correctText) {
-        details = `Đáp án đúng là: "${unsealed.correctText}"`;
-      }
-    } else if (qType === "cloze") {
-      let obj: Record<string, string> = {};
-      try {
-        obj = typeof studentAns === "string" ? JSON.parse(studentAns || "{}") : studentAns || {};
-      } catch {
-        obj = {};
-      }
-      const answers: string[] = Array.isArray(unsealed.clozeAnswers) ? unsealed.clozeAnswers : [];
-      if (answers.length > 0) {
-        isCorrect = answers.every(
-          (ans, idx) =>
-            Boolean(normalizeServerQuizText(obj[idx])) &&
-            normalizeServerQuizText(obj[idx]) === normalizeServerQuizText(ans)
-        );
-        if (!isCorrect) {
-          details = `Đáp án đúng theo thứ tự là: ${answers.map((w, i) => `[${i + 1}] ${w}`).join(", ")}`;
-        }
-      }
-    } else if (qType === "essay" || qType === "audio") {
-      isCorrect = String(studentAns).trim().length > 0;
-      details = "Bài làm tự luận của bạn đã được ghi nhận thành công!";
-    }
-  }
+  const isCorrect = correctAnswer(unsealed, studentAns);
+  const answer =
+    qType === 'multiple-choice'
+      ? unsealed.options?.[unsealed.correctOptionIndex]
+      : qType === 'cloze'
+        ? unsealed.clozeAnswers?.join(', ')
+        : unsealed.correctText;
+  const details = !isCorrect && answer ? 'Đáp án đúng là ' + answer : '';
 
   return {
     isCorrect,
@@ -283,8 +236,9 @@ export function checkSingleQuizQuestionOnServer(
 export function gradeQuizSubmissionOnServer(
   questions: any[],
   quizAnswers: Record<string, any>,
-  classId: string = "",
-  studentId: string = ""
+  classId: string = '',
+  studentId: string = '',
+  scale?: number
 ): {
   correctCount: number;
   gradableCount: number;
@@ -296,84 +250,16 @@ export function gradeQuizSubmissionOnServer(
   serverGradingSignature: string;
   revealedQuestions: any[];
 } {
-  let correctCount = 0;
-  let gradableCount = 0;
-  let hasEssay = false;
-  const revealedQuestions: any[] = [];
-
-  for (const rawQ of Array.isArray(questions) ? questions : []) {
-    const q = unsealQuizQuestionOnServer(rawQ);
-    revealedQuestions.push(q);
-    const qType = q?.type || "multiple-choice";
-
-    if (qType === "multiple-choice") {
-      gradableCount++;
-      const studentOpt = quizAnswers?.[q.id];
-      if (
-        typeof q.correctOptionIndex === "number" &&
-        studentOpt !== undefined &&
-        Number(studentOpt) === q.correctOptionIndex
-      ) {
-        correctCount++;
-      }
-    } else if (qType === "fill-blank" || qType === "ordering" || qType === "listen-fill") {
-      gradableCount++;
-      const normS = normalizeServerQuizText(quizAnswers?.[q.id]);
-      const normC = normalizeServerQuizText(q.correctText);
-      if (normS && normC) {
-        if (normS === normC) {
-          correctCount++;
-        } else if (qType === "fill-blank" && normS.includes(normC)) {
-          const escaped = normC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-          const regex = new RegExp(`(^|\\s)${escaped}(\\s|$)`, "i");
-          if (regex.test(normS)) {
-            correctCount++;
-          }
-        }
-      }
-    } else if (qType === "cloze") {
-      let obj: Record<string, string> = {};
-      try {
-        const val = quizAnswers?.[q.id];
-        obj = typeof val === "string" ? JSON.parse(val || "{}") : val || {};
-      } catch {
-        obj = {};
-      }
-      const answers: string[] = Array.isArray(q.clozeAnswers) ? q.clozeAnswers : [];
-      answers.forEach((correctAns, idx) => {
-        gradableCount++;
-        const sWord = normalizeServerQuizText(obj[idx]);
-        const cWord = normalizeServerQuizText(correctAns);
-        if (sWord && cWord && sWord === cWord) {
-          correctCount++;
-        }
-      });
-    } else if (qType === "essay" || qType === "audio") {
-      hasEssay = true;
-    }
-  }
-
-  let scoreStr = "";
-  let commentStr = "";
-
-  if (gradableCount > 0) {
-    scoreStr = `${correctCount}/${gradableCount}`;
-    commentStr = hasEssay
-      ? `Hệ thống tự động chấm: Đúng ${correctCount}/${gradableCount} câu (trắc nghiệm & điền từ). Phần tự luận đang chờ giáo viên chấm.`
-      : `Hệ thống tự động chấm: Đúng ${correctCount}/${gradableCount} câu.`;
-  } else {
-    scoreStr = "Đã nộp tự luận";
-    commentStr = "Bài làm tự luận đã được ghi nhận và đang chờ giáo viên đánh giá.";
-  }
-
-  const score =
-    gradableCount > 0 ? Number(((correctCount / gradableCount) * 10).toFixed(1)) : 10;
+  const revealedQuestions = unsealQuizArrayOnServer(questions);
+  const { correctCount, gradableCount, hasEssay, score, scoreStr, commentStr } = result(
+    revealedQuestions,
+    quizAnswers,
+    undefined,
+    scale
+  );
   const gradedAt = Date.now();
   const sigPayload = `${classId}:${studentId}:${scoreStr}:${score}:${correctCount}:${gradableCount}:${gradedAt}`;
-  const serverGradingSignature = crypto
-    .createHmac("sha256", QUIZ_VAULT_KEY)
-    .update(sigPayload)
-    .digest("hex");
+  const serverGradingSignature = crypto.createHmac('sha256', QUIZ_VAULT_KEY).update(sigPayload).digest('hex');
 
   return {
     correctCount,

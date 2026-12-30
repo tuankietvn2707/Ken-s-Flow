@@ -1,3 +1,6 @@
+import {AssessmentEditor} from './AssessmentEditor';
+import type {Assessment} from '../../types';
+import {defaultAssessment,skills} from '../../lib/assessment';
 import React from 'react';
 import { QuizQuestion } from '../../types';
 import {
@@ -17,6 +20,8 @@ import { playTextToSpeech } from '../../utils/audioUtils';
 import { exportQuizQuestionsPackage } from '../../utils/homeworkArchiveUtils';
 
 interface HomeworkQuizBuilderProps {
+  assessment?:Assessment;
+  setAssessment?:React.Dispatch<React.SetStateAction<Assessment>>;
   quizQuestions: QuizQuestion[];
   setQuizQuestions: React.Dispatch<React.SetStateAction<QuizQuestion[]>>;
   quizGenFile: { name: string; data: string; type: string } | null;
@@ -36,6 +41,7 @@ interface HomeworkQuizBuilderProps {
 }
 
 export const HomeworkQuizBuilder: React.FC<HomeworkQuizBuilderProps> = ({
+  assessment=defaultAssessment(),setAssessment,
   quizQuestions,
   setQuizQuestions,
   quizGenFile,
@@ -57,6 +63,7 @@ export const HomeworkQuizBuilder: React.FC<HomeworkQuizBuilderProps> = ({
 
   return (
     <div className={`space-y-4 border border-sky-100/50 rounded-2xl p-4 bg-sky-50/10 ${maxScrollHeight ? `${maxScrollHeight} overflow-y-auto` : ''}`}>
+      {setAssessment&&<AssessmentEditor value={assessment} setValue={setAssessment} questions={quizQuestions} setQuestions={setQuizQuestions} />}
       <div className="flex flex-col gap-2.5 bg-white/90 backdrop-blur-xl p-3 rounded-2xl border border-sky-100/50 sticky top-0 z-10 shadow-sm sm:flex-row sm:justify-between sm:items-center">
         <div className="flex justify-between items-center w-full sm:w-auto gap-2 flex-wrap">
           <label className="text-xs font-black text-sky-950 uppercase tracking-wide flex items-center gap-1.5">
@@ -101,7 +108,7 @@ export const HomeworkQuizBuilder: React.FC<HomeworkQuizBuilderProps> = ({
           {showImportExport && quizQuestions.length > 0 && (
             <button
               type="button"
-              onClick={() => exportQuizQuestionsPackage(topicValue, quizQuestions, assignFile || null)}
+              onClick={() => exportQuizQuestionsPackage(topicValue, quizQuestions, assignFile || null,assessment)}
               className="px-2.5 py-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 rounded-xl transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
               title="Xuất các câu hỏi hiện tại ra file .json để tái sử dụng"
             >
@@ -254,6 +261,9 @@ export const HomeworkQuizBuilder: React.FC<HomeworkQuizBuilderProps> = ({
             const TypeIcon = typeConfig.icon;
             return (
               <div key={q.id} className={`${typeConfig.bgCard} ${typeConfig.borderCard} border rounded-xl p-3 relative space-y-2.5 shadow-xs transition-all`}>
+                {assessment.mode==='exam'&&<select aria-label={'Phần thi câu '+(qIndex+1)} className="rounded-xl border border-indigo-200 p-2 text-xs font-bold text-indigo-800 bg-white" value={q.sectionId||assessment.sections[0]?.id} onChange={e=>{const sectionId=e.target.value;setQuizQuestions(prev=>prev.map(item=>item.id===q.id?{...item,sectionId}:item))}}>
+                  {assessment.sections.map((section,i)=><option key={section.id} value={section.id}>Phần {i+1} · {skills[section.skill]}</option>)}
+                </select>}
                 <div className="flex justify-between items-center border-b border-slate-100 pb-1.5">
                   <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${typeConfig.numberBg}`}>
                     <TypeIcon className="w-3 h-3" />
@@ -292,15 +302,16 @@ export const HomeworkQuizBuilder: React.FC<HomeworkQuizBuilderProps> = ({
                                 return {
                                   ...item,
                                   type: typeId as any,
+                                  audioData: item.type===typeId?item.audioData:undefined,
                                   questionText: qText,
                                   options: typeId === 'multiple-choice'
-                                    ? (item.options || ['', '', '', ''])
+                                    ? (item.options?.length>=2 ? item.options : ['', '', '', ''])
                                     : (typeId === 'cloze' || typeId === 'ordering')
-                                      ? (item.options || [])
+                                      ? (item.options || []).filter(word=>word.trim())
                                       : [],
                                   correctOptionIndex: typeId === 'multiple-choice' ? (item.correctOptionIndex ?? 0) : undefined,
                                   correctText: (typeId === 'fill-blank' || typeId === 'ordering' || typeId === 'listen-fill' || typeId === 'audio') ? (item.correctText ?? '') : undefined,
-                                  clozeAnswers: typeId === 'cloze' ? (item.clozeAnswers || ['']) : undefined
+                                  clozeAnswers: typeId === 'cloze' ? (item.clozeAnswers?.length ? item.clozeAnswers : ['']) : undefined
                                 };
                               }
                               return item;
@@ -326,7 +337,7 @@ export const HomeworkQuizBuilder: React.FC<HomeworkQuizBuilderProps> = ({
                       {currentType === 'cloze'
                         ? 'Đoạn văn đề bài (Sử dụng [1], [2]... để làm ô trống)'
                         : currentType === 'audio'
-                          ? 'Nội dung đề bài Speaking (Part 2 - Hỗ trợ xuống dòng & Cue card)'
+                          ? 'Đề bài nói · Hướng dẫn và gợi ý'
                           : currentType === 'essay'
                             ? 'Nội dung đề bài tự luận'
                             : currentType === 'listen-fill'

@@ -1,3 +1,4 @@
+import {plainText} from '../../../lib/assessment';
 import React from 'react';
 import RichTextEditor from '../../ui/RichTextEditor';
 
@@ -16,6 +17,9 @@ export const EssayQuestion: React.FC<Props> = ({ value, onChange }) => {
         placeholder="Trình bày bài viết của bạn tại đây... (Hỗ trợ định dạng in đậm, nghiêng, kích thước)"
         minHeight="200px"
       />
+      <p className="text-xs font-semibold text-slate-600 text-right">
+        {plainText(value).split(/\s+/).filter(Boolean).length} từ
+      </p>
     </div>
   );
 };

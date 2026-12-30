@@ -1,3 +1,5 @@
+import {submissionGroup} from '../../lib/assessment';
+import {revealAssessment} from '../../utils/quizSecurityUtils';
 import { auth, db } from '../../firebase';
 import { readParts } from '../../lib/homeworkStorage';
 import { fetchAndHydrateClassDetail } from '../../services/tutorDetailService';
@@ -37,7 +39,7 @@ interface Props {
   updateClass: (cls: ClassSession) => Promise<void>;
   deleteClass?: (id: string) => Promise<void>;
   onSelectClassForGrading?: (cls: ClassSession) => void;
-  onImportHomeworkForAssign?: (data: { topic: string; questions: any[]; file?: any }) => void;
+  onImportHomeworkForAssign?: (data: { topic: string; questions: any[]; homeworkFile?: any; assessment?:ClassSession["assessment"] }) => void;
 }
 
 export default function HomeworkArchiveModal({
@@ -85,18 +87,7 @@ export default function HomeworkArchiveModal({
     return s ? s.name : 'Unknown Student';
   };
 
-  const getSubmissionStatus = (cls: ClassSession) => {
-    const hasSubmission = !!cls.studentQuizSubmission && (
-      (cls.studentQuizSubmission.answers && Object.keys(cls.studentQuizSubmission.answers).length > 0) ||
-      !!cls.studentQuizSubmission.score
-    );
-    if (!hasSubmission) return 'no_submission';
-    if (cls.teacherFeedback && !cls.teacherFeedback.isAutoGraded && (cls.teacherFeedback.comment || cls.teacherFeedback.grade)) {
-      return 'reviewed';
-    }
-    return 'pending';
-  };
-
+  const getSubmissionStatus = submissionGroup;
   // Filtered archived list based on search and filters
   const filteredSessions = useMemo(() => {
     return archivedSessions.filter(cls => {
@@ -123,7 +114,7 @@ export default function HomeworkArchiveModal({
       const data = await readParts(db,uid,cls.id,'chunks',full.homeworkFile);
       full.homeworkFile = {...full.homeworkFile,data};
     }
-    return full;
+    return {...full,homeworkQuiz:await revealAssessment(full.homeworkQuiz||[])};
   };
 
   const handleRestoreToActive = async (cls: ClassSession) => {
@@ -147,6 +138,7 @@ export default function HomeworkArchiveModal({
         ...cls,
         homework: '',
         homeworkFile: null,
+        assessment: null,
         homeworkQuiz: null,
         studentQuizSubmission: null,
         teacherFeedback: null,

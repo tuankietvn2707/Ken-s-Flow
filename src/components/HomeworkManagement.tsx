@@ -1,3 +1,5 @@
+import {defaultAssessment,validate,uniqueQuestions,result,submissionGroup,isTimed,homeworkState} from '../lib/assessment';
+import {prepareAssessment,revealAssessment} from '../utils/quizSecurityUtils';
 import { setHomeworkArchive } from '../utils/classFirestoreHelpers';
 import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { Student, ClassSession, QuizQuestion } from '../types';
@@ -18,7 +20,6 @@ import TetTabRibbon from './dashboard/TetTabRibbon';
 import { ThemeSettings } from './ThemeSettingsModal';
 import {
   QUESTION_TYPE_CONFIG,
-  normalizeHomeworkText,
   ensureQuizAudioData,
 } from './homework/homeworkQuizUtils';
 import { AssignHomeworkModal } from './homework/AssignHomeworkModal';
@@ -85,6 +86,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   const [quizQuestionCount, setQuizQuestionCount] = useState<number>(5);
   const [quizSourceText, setQuizSourceText] = useState('');
 
+  const [assessment, setAssessment] = useState(defaultAssessment);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
   const [, setHasHomeworkQuiz] = useState(false);
   const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
@@ -98,7 +100,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'reviewed' | 'no_submission'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [essayGrades, setEssayGrades] = useState<{
-    [qId: string]: { isCorrect: boolean; isCorrectPlus?: boolean; comment?: string };
+    [qId: string]: { isCorrect: boolean; isCorrectPlus?: boolean; rubric?:number[]; comment?: string };
   }>({});
 
   const [isEditing, setIsEditing] = useState(false);
@@ -129,8 +131,9 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
 
         setAssignTopic(parsed.topic || '');
         setQuizQuestions(parsed.questions || []);
+        setAssessment(parsed.assessment??defaultAssessment());
         if (parsed.questions.length > 0) setHasHomeworkQuiz(true);
-        if (parsed.homeworkFile) setAssignFile(parsed.homeworkFile);
+        setAssignFile(parsed.homeworkFile||null);
         setAssignError('');
         setShowAssignModal(true);
 
@@ -205,6 +208,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
           ? responseData.questions
           : [];
 
+      if(!rawList.length)throw new Error('AI chưa trả về câu hỏi. Hãy thử lại.');
       const newQuestions = rawList.map((q: any) => {
         let opts = q.options;
         const qType = q.type || 'multiple-choice';
@@ -234,7 +238,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
           type: qType,
           questionText: qText,
           options: opts,
-          correctOptionIndex: q.correctOptionIndex || 0,
+          correctOptionIndex: q.correctOptionIndex,
           correctText: q.correctText || '',
           clozeAnswers: q.clozeAnswers || [],
           explanation: q.explanation || '',
@@ -242,7 +246,12 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         };
       });
 
-      setQuizQuestions((prev) => [...prev, ...newQuestions]);
+      const problem = validate(newQuestions);
+      if (problem) {
+        toast.error('Đề AI chưa hợp lệ · ' + problem + ' Hãy tạo lại đề.');
+        return;
+      }
+      setQuizQuestions((prev) => uniqueQuestions([...prev, ...newQuestions]));
       toast.success('Đã tạo thành công câu hỏi bằng AI!');
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'Lỗi tạo quiz';
@@ -290,53 +299,23 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   ) => {
     if (!cls.homeworkQuiz || !cls.studentQuizSubmission) return '';
 
-    let correctCount = 0;
-    let totalPointsCount = 0;
-
-    cls.homeworkQuiz.forEach((q) => {
-      const qType = q.type || 'multiple-choice';
-      if (qType === 'multiple-choice') {
-        totalPointsCount++;
-        if (cls.studentQuizSubmission?.answers?.[q.id] === q.correctOptionIndex) correctCount++;
-      } else if (qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') {
-        totalPointsCount++;
-        const studentAns = normalizeHomeworkText(String(cls.studentQuizSubmission?.answers?.[q.id] || ''));
-        const correctAns = normalizeHomeworkText(String(q.correctText || ''));
-        if (studentAns === correctAns) correctCount++;
-      } else if (qType === 'cloze') {
-        const answersObjStr = cls.studentQuizSubmission?.answers?.[q.id];
-        let answersObj: { [key: string]: string } = {};
-        try {
-          answersObj = JSON.parse(String(answersObjStr || '{}'));
-        } catch {}
-        (q.clozeAnswers || []).forEach((correctAns, idx) => {
-          totalPointsCount++;
-          const studentWord = normalizeHomeworkText(String(answersObj[idx] || ''));
-          const correctWord = normalizeHomeworkText(String(correctAns || ''));
-          if (studentWord === correctWord) correctCount++;
-        });
-      } else if (qType === 'essay' || qType === 'audio') {
-        totalPointsCount++;
-        if (currentEssayGrades[q.id]?.isCorrect) correctCount++;
-      }
-    });
-
-    return `${correctCount}/${totalPointsCount}`;
+    return result(cls.homeworkQuiz,cls.studentQuizSubmission.answers,currentEssayGrades,isTimed(cls)?cls.assessment?.scale:undefined).scoreStr;
   };
 
   const handleUpdateEssayGrade = useCallback(
-    (qId: string, isCorrect: boolean, isCorrectPlus = false, questionComment?: string) => {
+    (qId: string, isCorrect: boolean, isCorrectPlus = false, questionComment?: string, rubric?: number[]) => {
       setEssayGrades((prev) => {
         const updatedGrades = {
           ...prev,
           [qId]: {
             isCorrect,
             isCorrectPlus,
+            rubric: rubric ?? prev[qId]?.rubric,
             comment: questionComment !== undefined ? questionComment : prev[qId]?.comment || '',
           },
         };
 
-        if (questionComment === undefined) {
+        if (questionComment === undefined && !rubric) {
           const cls = selectedClassId ? resolvedClassMap[selectedClassId] : undefined;
           if (cls) {
             setGrade(calculateQuizScore(cls, updatedGrades));
@@ -357,7 +336,11 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     try {
       const hydrated = await fetchAndHydrateClassDetail(uid, cls.id, cls);
       if (!detailGuardRef.current.isCurrent(seq) || !hydrated) return;
-      setResolvedClassMap({ [cls.id]: hydrated });
+      const quiz = hydrated.homeworkQuiz?.length
+        ? await revealAssessment(hydrated.homeworkQuiz)
+        : hydrated.homeworkQuiz;
+      if (!detailGuardRef.current.isCurrent(seq)) return;
+      setResolvedClassMap({ [cls.id]: { ...hydrated, homeworkQuiz: quiz } });
       setComment(hydrated.teacherFeedback?.comment || '');
       setGrade(hydrated.teacherFeedback?.grade || '');
       setEssayGrades((hydrated.studentQuizSubmission as any)?.essayGrades || {});
@@ -396,27 +379,50 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     setEditTopic(cls.topic);
     setEditFile(cls.homeworkFile || null);
     setQuizQuestions(cls.homeworkQuiz || []);
+    setAssessment(cls.assessment??defaultAssessment());
     setEditFileError('');
     setIsEditing(true);
     setShowDeleteConfirm(false);
   };
 
   const handleSaveEdit = async () => {
-    const cls = classes.find((c) => c.id === selectedClassId);
+    const cls = resolvedClassMap[selectedClassId] || classes.find((c) => c.id === selectedClassId);
     if (!cls) return;
     if (!editTopic.trim()) {
       setEditFileError('Vui lòng nhập chủ đề.');
       return;
     }
-    if (quizQuestions.length === 0) {
+    if (!quizQuestions.length && !cls.homeworkFile) {
       setEditFileError('Vui lòng thêm ít nhất một câu hỏi trắc nghiệm.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const processedQuiz = await ensureQuizAudioData(quizQuestions);
-      await updateClass({ ...cls, topic: editTopic.trim(), homeworkQuiz: processedQuiz });
+      const error = validate(quizQuestions, assessment);
+      if (error) {
+        setEditFileError(error);
+        toast.error(error);
+        return;
+      }
+      const changed =
+        quizQuestions !== cls.homeworkQuiz ||
+        (cls.assessment ? assessment !== cls.assessment : assessment.mode !== 'practice');
+      if (changed && cls.studentQuizSubmission) {
+        setEditFileError('Đã có bài làm. Hãy xuất đề và giao bản mới để giữ nguyên bài cũ.');
+        return;
+      }
+      const processedQuiz = changed
+        ? await prepareAssessment(await ensureQuizAudioData(quizQuestions), assessment.mode)
+        : cls.homeworkQuiz;
+      const next = {
+        ...cls,
+        topic: editTopic.trim(),
+        homeworkQuiz: processedQuiz,
+        assessment: changed ? { ...assessment, version: crypto.randomUUID() } : cls.assessment,
+      };
+      await updateClass(next);
+      setResolvedClassMap({ [cls.id]: { ...next, homeworkQuiz: quizQuestions } });
       soundEffects.playSuccess();
       setIsEditing(false);
       toast.success('Cập nhật bài tập thành công!');
@@ -433,51 +439,16 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     try {
       const updatedClass = { ...cls };
 
-      if (cls.homeworkQuiz && cls.homeworkQuiz.length > 0) {
+      if (cls.homeworkQuiz?.length && (!cls.studentQuizSubmission||cls.studentQuizSubmission.isDraft)) {
         const draftAnswers = cls.studentQuizSubmission?.answers || {};
-        let correctCount = 0;
-        let gradableCount = 0;
-        let hasEssay = false;
-
-        cls.homeworkQuiz.forEach((q) => {
-          const qType = q.type || 'multiple-choice';
-          if (qType === 'multiple-choice') {
-            gradableCount++;
-            if (draftAnswers[q.id] === q.correctOptionIndex) correctCount++;
-          } else if (qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') {
-            gradableCount++;
-            if (
-              normalizeHomeworkText(String(draftAnswers[q.id] || '')) ===
-              normalizeHomeworkText(String(q.correctText || ''))
-            ) {
-              correctCount++;
-            }
-          } else if (qType === 'cloze') {
-            try {
-              const obj = JSON.parse(String(draftAnswers[q.id] || '{}'));
-              (q.clozeAnswers || []).forEach((correctAns, idx) => {
-                gradableCount++;
-                if (
-                  normalizeHomeworkText(String(obj[idx] || '')) ===
-                  normalizeHomeworkText(String(correctAns || ''))
-                ) {
-                  correctCount++;
-                }
-              });
-            } catch {
-              gradableCount += (q.clozeAnswers || []).length;
-            }
-          } else if (qType === 'essay' || qType === 'audio') {
-            hasEssay = true;
-          }
-        });
-
-        const scoreStr = gradableCount > 0 ? `${correctCount}/${gradableCount}` : '0/0';
-        const commentStr = hasEssay
-          ? `Hệ thống tự động chấm: Đúng ${correctCount}/${gradableCount} câu (trắc nghiệm & điền từ). Phần tự luận & ghi âm đang chờ giáo viên chấm.`
-          : `Hệ thống tự động chấm: Đúng ${correctCount}/${gradableCount} câu. (Gia sư yêu cầu nộp bài)`;
-
+        const { scoreStr, commentStr } = result(
+          cls.homeworkQuiz,
+          draftAnswers,
+          undefined,
+          isTimed(cls) ? cls.assessment?.scale : undefined
+        );
         updatedClass.studentQuizSubmission = {
+          ...cls.studentQuizSubmission,
           answers: draftAnswers,
           submittedAt: new Date().toISOString(),
           score: scoreStr,
@@ -492,7 +463,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
           feedbackAt: new Date().toISOString(),
           isAutoGraded: true,
         };
-      } else {
+      }
+      if ((!cls.homeworkQuiz?.length||cls.homeworkFile) && (!cls.studentSubmission||cls.studentSubmission.isDraft)) {
         updatedClass.studentSubmission = {
           ...cls.studentSubmission,
           text: cls.studentSubmission?.text || 'Không có câu trả lời (Gia sư yêu cầu nộp bài)',
@@ -504,6 +476,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
       }
 
       await updateClass(updatedClass);
+      await loadSelectedClassDetail(cls);
       toast.success('Đã bắt buộc nộp bài thành công!');
     } catch (error) {
       console.error('Error force submitting homework:', error);
@@ -523,6 +496,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         homeworkFile: null as any,
         homeworkDownloaded: null as any,
         homeworkDownloadedAt: null as any,
+        assessment: null,
         homeworkQuiz: null as any,
         studentQuizSubmission: null as any,
         studentSubmission: null as any,
@@ -549,20 +523,25 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     setSubmitting(true);
     try {
       const updatedClass: ClassSession = { ...cls };
+      updatedClass.teacherFeedback = null;
+      if (isTimed(cls))
+        updatedClass.assessment = { ...cls.assessment!, retake: (cls.assessment?.retake || 0) + 1 };
       if (updatedClass.studentQuizSubmission) {
         updatedClass.studentQuizSubmission = {
           ...updatedClass.studentQuizSubmission,
           isDraft: true,
+          isForceSubmitted:false,essayGrades:{},
           score: 'Bản nháp',
         };
       }
       if (updatedClass.studentSubmission) {
         updatedClass.studentSubmission = {
           ...updatedClass.studentSubmission,
-          isDraft: true,
+          isForceSubmitted:false, isDraft: true,
         };
       }
       await updateClass(updatedClass);
+      await loadSelectedClassDetail(cls);
       soundEffects.playQuizComplete();
       toast.success('Đã trả lại bài làm cho học viên thành công!');
     } catch (error) {
@@ -574,6 +553,11 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
   };
 
   const handleSaveFeedback = async (cls: ClassSession) => {
+    if(cls.homeworkFile&&!grade.trim()&&!comment.trim()){toast.error('Hãy nhận xét hoặc chấm điểm phần tệp.');return}
+    if(!['pending','reviewed'].includes(homeworkState(cls))) {toast.error('Học viên chưa nộp đủ các phần.');return}
+    if(cls.studentQuizSubmission && result(cls.homeworkQuiz||[],cls.studentQuizSubmission.answers,essayGrades).pending){
+      toast.error('Hãy chấm hết câu tự luận, ghi âm và câu được báo lỗi.');return;
+    }
     setSubmitting(true);
     try {
       await updateClass({
@@ -582,7 +566,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
           ? {
               ...cls.studentQuizSubmission,
               essayGrades,
-              score: grade.trim(),
+              score: calculateQuizScore(cls,essayGrades),
             }
           : undefined,
         teacherFeedback: {
@@ -591,6 +575,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
           feedbackAt: new Date().toISOString(),
         },
       });
+      await loadSelectedClassDetail(cls);
       soundEffects.playSuccess();
     } catch (error) {
       console.error('Error saving feedback:', error);
@@ -599,24 +584,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     }
   };
 
-  const getSubmissionStatus = useCallback((cls: ClassSession): 'pending' | 'reviewed' | 'no_submission' => {
-    const isQuiz = !!cls.homeworkQuiz && cls.homeworkQuiz.length > 0;
-    if (isQuiz) {
-      if (!cls.studentQuizSubmission || cls.studentQuizSubmission.isDraft) return 'no_submission';
-      const hasEssay = cls.homeworkQuiz.some(q => q.needsReview || q.type === 'essay' || q.type === 'audio');
-      if (hasEssay && cls.teacherFeedback?.isAutoGraded) return 'pending';
-      return 'reviewed';
-    }
-    if (!cls.studentSubmission || cls.studentSubmission.isDraft) return 'no_submission';
-    if (
-      cls.teacherFeedback &&
-      !cls.teacherFeedback.isAutoGraded &&
-      (cls.teacherFeedback.comment || cls.teacherFeedback.grade)
-    ) {
-      return 'reviewed';
-    }
-    return 'pending';
-  }, []);
+  const getSubmissionStatus = submissionGroup;
 
   const filteredSessions = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -637,7 +605,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
     const resolved = resolvedClassMap[selectedClassId];
     if (!base) return resolved;
     if (!resolved) return base;
-    return isClassSummaryStub(base) ? { ...base, ...resolved } : { ...resolved, ...base };
+    return isClassSummaryStub(base) ? { ...base, ...resolved } : { ...resolved, ...base, homeworkQuiz:resolved.homeworkQuiz };
   }, [classes, resolvedClassMap, selectedClassId]);
 
   const { totalHomeworks, pendingHomeworks, reviewedHomeworks, noSubmissionHomeworks } = useMemo(() => {
@@ -771,6 +739,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
               setAssignTopic('');
               setAssignFile(null);
               setQuizQuestions([]);
+              setAssessment(defaultAssessment());
               setQuizSourceText('');
               setHasHomeworkQuiz(false);
               setAssignError('');
@@ -885,6 +854,7 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
             editTopic={editTopic}
             setEditTopic={setEditTopic}
             editFileError={editFileError}
+            assessment={assessment} setAssessment={setAssessment}
             quizQuestions={quizQuestions}
             setQuizQuestions={setQuizQuestions}
             quizGenFile={quizGenFile}
@@ -935,7 +905,8 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         setAssignFile={setAssignFile}
         assignError={assignError}
         setAssignError={setAssignError}
-        quizQuestions={quizQuestions}
+        assessment={assessment} setAssessment={setAssessment}
+            quizQuestions={quizQuestions}
         setQuizQuestions={setQuizQuestions}
         setHasHomeworkQuiz={setHasHomeworkQuiz}
         quizGenFile={quizGenFile}
@@ -963,8 +934,9 @@ const HomeworkManagement: React.FC<HomeworkManagementProps> = ({
         onImportHomeworkForAssign={(data) => {
           setAssignTopic(data.topic || '');
           setQuizQuestions(data.questions || []);
+          setAssessment(data.assessment??defaultAssessment());
           if (data.questions.length > 0) setHasHomeworkQuiz(true);
-          if (data.file) setAssignFile(data.file);
+          setAssignFile(data.homeworkFile || null);
           setShowAssignModal(true);
         }}
       />

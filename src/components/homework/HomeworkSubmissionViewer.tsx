@@ -1,3 +1,6 @@
+import {AssessmentReport} from './AssessmentReport';
+import {answered,attempt} from '../../lib/assessment';
+import { isCorrect as correctAnswer,matches } from '../../lib/assessment';
 import React from 'react';
 import { ClassSession } from '../../types';
 import {
@@ -20,7 +23,6 @@ import { downloadBase64File, formatFileSize } from '../../lib/utils';
 import { downloadUnifiedFile } from '../../lib/fileReader';
 import RichTextEditor from '../ui/RichTextEditor';
 import { auth, db } from '../../firebase';
-import { normalizeHomeworkText } from './homeworkQuizUtils';
 import { getAudioPlaybackSrc } from '../../utils/audioUtils';
 
 interface HomeworkSubmissionViewerProps {
@@ -30,8 +32,16 @@ interface HomeworkSubmissionViewerProps {
   setDownloadingFileId: React.Dispatch<React.SetStateAction<string | null>>;
   downloadProgress: number;
   setDownloadProgress: React.Dispatch<React.SetStateAction<number>>;
-  essayGrades: { [qId: string]: { isCorrect: boolean; isCorrectPlus?: boolean; comment?: string } };
-  onUpdateEssayGrade: (qId: string, isCorrect: boolean, isCorrectPlus?: boolean, questionComment?: string) => void;
+  essayGrades: {
+    [qId: string]: { isCorrect: boolean; isCorrectPlus?: boolean; rubric?: number[]; comment?: string };
+  };
+  onUpdateEssayGrade: (
+    qId: string,
+    isCorrect: boolean,
+    isCorrectPlus?: boolean,
+    questionComment?: string,
+    rubric?: number[]
+  ) => void;
   onForceSubmit: (cls: ClassSession) => void;
   onReturnSubmission: (cls: ClassSession) => void;
 }
@@ -280,7 +290,7 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-100 pb-2.5">
                   <p className="text-xs font-black text-amber-800 flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-amber-600 animate-pulse" />
-                    Học sinh đang lưu bản nháp trắc nghiệm trực tuyến
+                    Học sinh đang lưu bản nháp trực tuyến
                   </p>
                   <button
                     type="button"
@@ -291,7 +301,7 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                   </button>
                 </div>
                 <p className="text-xs font-medium text-amber-900/80">
-                  Đã lưu {Object.keys(selectedClass.studentQuizSubmission.answers || {}).length} câu trả lời nháp. Bạn có thể xem trước nội dung nháp bên dưới và yêu cầu nộp bài nếu cần.
+                  Đã lưu {selectedClass.homeworkQuiz.filter(q=>answered(q,selectedClass.studentQuizSubmission?.answers[q.id])).length} câu trả lời nháp. Bạn có thể xem trước nội dung nháp bên dưới và yêu cầu nộp bài nếu cần.
                 </p>
               </div>
 
@@ -299,6 +309,12 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                 {selectedClass.homeworkQuiz.map((q, qIndex) => {
                   const qType = q.type || 'multiple-choice';
                   const studentAnswer = selectedClass.studentQuizSubmission?.answers?.[q.id];
+                  if (attempt(selectedClass.studentQuizSubmission?.answers).issues?.includes(q.id))
+                    return (
+                      <p key={q.id}>
+                        Câu {qIndex + 1} · Đã báo lỗi · {q.questionText}
+                      </p>
+                    );
                   const hasAnswered = studentAnswer !== undefined && studentAnswer !== '';
 
                   return (
@@ -317,7 +333,7 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                         <div className="grid grid-cols-2 gap-2">
                           {(q.options || []).map((opt, oIndex) => {
                             const label = String.fromCharCode(65 + oIndex);
-                            const isSelected = studentAnswer === oIndex;
+                            const isSelected = String(studentAnswer) === String(oIndex);
                             return (
                               <div key={oIndex} className={`px-2 py-1 rounded border ${isSelected ? 'border-amber-400 bg-amber-50/30 font-bold text-amber-950' : 'border-slate-100 text-slate-500'} flex items-center gap-1.5`}>
                                 <span className={`w-4 h-4 flex items-center justify-center text-[9px] font-black rounded ${isSelected ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
@@ -358,17 +374,6 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     Đã hoàn thành bài làm trực tuyến!
                   </p>
-                  <div className="space-y-1 mt-1">
-                    <p className="text-xs font-semibold text-emerald-600/80">
-                      Kết quả tự động (Trắc nghiệm & Điền từ): <span className="font-extrabold text-base text-emerald-700 bg-emerald-100/50 px-1.5 py-0.5 rounded">{selectedClass.studentQuizSubmission.score}</span>
-                    </p>
-                    {selectedClass.homeworkQuiz.some(q => q.type === 'essay' || q.type === 'audio') && (
-                      <p className="text-[11px] font-bold text-sky-700 flex items-center gap-1 bg-sky-50 border border-sky-100 px-2 py-1 rounded-lg w-fit mt-1.5 shadow-sm">
-                        <AlertCircle className="w-3.5 h-3.5 text-sky-500" />
-                        Có câu hỏi tự luận hoặc ghi âm cần bạn chấm điểm trực tiếp ở phía dưới.
-                      </p>
-                    )}
-                  </div>
                 </div>
                 <div className="flex flex-col items-end gap-2 shrink-0">
                   <span className="text-[10px] font-bold text-slate-400">
@@ -385,13 +390,20 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                 </div>
               </div>
 
+              <AssessmentReport cls={selectedClass} answers={selectedClass.studentQuizSubmission.answers} grades={essayGrades} onGrade={onUpdateEssayGrade}/>
               <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
                 {selectedClass.homeworkQuiz.map((q, qIndex) => {
                   const qType = q.type || 'multiple-choice';
                   const studentAnswer = selectedClass.studentQuizSubmission?.answers?.[q.id];
+                  if (attempt(selectedClass.studentQuizSubmission?.answers).issues?.includes(q.id))
+                    return (
+                      <p key={q.id}>
+                        Câu {qIndex + 1} · Đã báo lỗi · {q.questionText}
+                      </p>
+                    );
 
                   if (qType === 'multiple-choice') {
-                    const isCorrect = studentAnswer === q.correctOptionIndex;
+                    const isCorrect = correctAnswer(q, studentAnswer);
                     return (
                       <div key={q.id} className={`p-3 rounded-xl border text-xs ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
                         <p className="font-bold text-slate-800">
@@ -400,7 +412,7 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                         <div className="grid grid-cols-2 gap-2 mt-2">
                           {(q.options || []).map((opt, oIndex) => {
                             const label = String.fromCharCode(65 + oIndex);
-                            const isSelected = studentAnswer === oIndex;
+                            const isSelected = String(studentAnswer) === String(oIndex);
                             const isCorrectOpt = q.correctOptionIndex === oIndex;
 
                             let optStyle = 'border-slate-100 bg-white text-slate-700';
@@ -427,7 +439,7 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                       </div>
                     );
                   } else if (qType === 'fill-blank' || qType === 'ordering' || qType === 'listen-fill') {
-                    const isCorrect = normalizeHomeworkText(String(studentAnswer || '')) === normalizeHomeworkText(String(q.correctText || ''));
+                    const isCorrect = correctAnswer(q, studentAnswer);
                     const typeLabel = qType === 'ordering' ? 'Sắp xếp câu' : (qType === 'listen-fill' ? 'Nghe & Chép' : 'Điền từ');
                     return (
                       <div key={q.id} className={`p-3 rounded-xl border text-xs ${isCorrect ? 'bg-emerald-50/10 border-emerald-100' : 'bg-rose-50/10 border-rose-100'}`}>
@@ -474,7 +486,7 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                               const blankIdx = blankNum - 1;
                               const studentWord = answersObj[blankIdx] || '';
                               const correctWord = correctAnswers[blankIdx] || '';
-                              const isCorrect = normalizeHomeworkText(studentWord) === normalizeHomeworkText(correctWord);
+                              const isCorrect = matches(studentWord, correctWord);
 
                               return (
                                 <span key={partIdx} className={`inline-block mx-1 my-0.5 px-2 py-0.5 rounded border transition-all align-middle font-bold ${
@@ -515,7 +527,7 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
                         <div className="flex flex-col gap-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-extrabold text-slate-500 text-xs uppercase tracking-wider">
-                              Câu {qIndex + 1} (Ghi âm Speaking Part 2):
+                              Câu {qIndex + 1} (Bài nói):
                             </span>
 
                             {hasStatus ? (
@@ -744,7 +756,7 @@ export const HomeworkSubmissionViewer: React.FC<HomeworkSubmissionViewerProps> =
         ) : (
           <div className="bg-slate-50/30 border border-slate-100 rounded-2xl p-8 text-center text-slate-400">
             <HelpCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm font-semibold">Học sinh chưa nộp bài trắc nghiệm này.</p>
+            <p className="text-sm font-semibold">Học sinh chưa nộp bài trực tuyến.</p>
           </div>
         )
       )}

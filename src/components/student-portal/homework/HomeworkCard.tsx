@@ -1,3 +1,4 @@
+import {isTimed,modes} from '../../../lib/assessment';
 import { HomeworkDetail } from '../HomeworkDetail';
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -95,7 +96,7 @@ export const HomeworkCard: React.FC<HomeworkCardProps> = ({
   else if (hasQuiz) isDraft = quizDraft;
   else if (hasFile) isDraft = fileDraft;
 
-  const isActive = !isDone && !isDraft;
+  const isActive = !quizSubmitted && !fileSubmitted && !isDraft;
 
   return (
     <div id={`homework-card-${cls.id}`} className="relative group/item text-left">
@@ -156,7 +157,7 @@ export const HomeworkCard: React.FC<HomeworkCardProps> = ({
                 )}
                 {hasFeedback && (
                   <span className="px-2 py-1 text-[10px] font-black rounded border flex items-center gap-1 bg-amber-50 border-amber-100 text-amber-700">
-                    {isExpanded ? 'Đang mở rộng' : 'Đã chấm • Click để xem nhận xét ⬇'}
+                    {isExpanded ? 'Đang mở rộng' : 'Xem phản hồi ⬇'}
                   </span>
                 )}
               </div>
@@ -220,11 +221,11 @@ export const HomeworkCard: React.FC<HomeworkCardProps> = ({
                   className="px-5 py-2.5 text-sm font-black rounded-xl transition-all flex items-center gap-2 cursor-pointer border-2 bg-teal-500 hover:bg-teal-600 text-white border-teal-600 shadow-[0_3px_0_0_#0f766e] active:translate-y-[2px] active:shadow-none"
                 >
                   <Send className="w-4 h-4" />
-                  {cls.studentQuizSubmission?.isDraft ? 'Tiếp tục làm bài' : 'Làm bài Online'}
+                  {cls.studentQuizSubmission?.isDraft ? 'Tiếp tục làm bài' : modes[cls.assessment?.mode||'practice']}
                 </button>
               )}
 
-            {hasQuiz && quizSubmitted && (!isSelectedForSubmit || activeHomeworkFormType !== 'quiz') && (
+            {hasQuiz && quizSubmitted && !isTimed(cls) && !cls.studentQuizSubmission?.isForceSubmitted && (!hasFeedback||cls.teacherFeedback?.isAutoGraded) && (!isSelectedForSubmit || activeHomeworkFormType !== 'quiz') && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -255,7 +256,7 @@ export const HomeworkCard: React.FC<HomeworkCardProps> = ({
                 </button>
               )}
 
-            {hasFile && fileSubmitted && (!isSelectedForSubmit || activeHomeworkFormType !== 'file') && (
+            {hasFile && fileSubmitted && !cls.studentSubmission?.isForceSubmitted && (!hasFeedback||cls.teacherFeedback?.isAutoGraded) && (!isSelectedForSubmit || activeHomeworkFormType !== 'file') && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -437,7 +438,7 @@ export const HomeworkCard: React.FC<HomeworkCardProps> = ({
                     <div className="flex items-center justify-between border-b border-amber-100 pb-3 flex-wrap gap-2 text-left">
                       <h5 className="text-xs font-black text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
                         <Clock className="w-4 h-4 text-amber-600" />
-                        Bản nháp trắc nghiệm đã lưu tạm
+                        Bản nháp · {modes[cls.assessment?.mode||"practice"]}
                       </h5>
                       <span className="text-[10px] font-bold text-amber-500">
                         Lưu nháp lúc {new Date(cls.studentQuizSubmission.submittedAt || '').toLocaleString('vi-VN')}
@@ -445,7 +446,7 @@ export const HomeworkCard: React.FC<HomeworkCardProps> = ({
                     </div>
 
                     <div className="text-xs font-bold text-amber-700/80 leading-relaxed text-left">
-                      Bạn đã chọn đáp án tạm thời cho một số câu hỏi trong bài trắc nghiệm này. Bài làm của bạn chưa được
+                      {isTimed(cls)?'Đồng hồ vẫn chạy khi bạn rời trang.':'Bạn đã lưu tạm câu trả lời.'} Bài làm của bạn chưa được
                       gửi chính thức đến giáo viên.
                     </div>
 

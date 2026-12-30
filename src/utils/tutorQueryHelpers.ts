@@ -1,3 +1,4 @@
+import {attempt} from '../lib/assessment';
 import { ClassSession, TimeSlot } from '../types';
 
 /**
@@ -97,6 +98,7 @@ export function toLightweightClassSummary(cls: ClassSession): ClassSession {
     createdAt: cls.createdAt,
   };
 
+  if (cls.assessment) summary.assessment = cls.assessment;
   if (cls.groupId !== undefined) summary.groupId = cls.groupId;
   if (cls.groupName !== undefined) summary.groupName = cls.groupName;
   if (cls.groupSessionId !== undefined) summary.groupSessionId = cls.groupSessionId;
@@ -131,9 +133,10 @@ export function toLightweightClassSummary(cls: ClassSession): ClassSession {
         : 'summary_quiz';
     const first = cls.homeworkQuiz[0];
     const wasSummary = cls.homeworkQuiz.length === 1 && ['summary_quiz', 'chunked_quiz'].includes(first.id);
-    const hasEssayOrAudio = first.needsReview || cls.homeworkQuiz.some(
-      (q) => q.type === 'essay' || q.type === 'audio'
-    );
+    const hasEssayOrAudio =
+      !!attempt(cls.studentQuizSubmission?.answers).issues?.length ||
+      first.needsReview ||
+      cls.homeworkQuiz.some((q) => q.type === 'essay' || q.type === 'audio');
     summary.homeworkQuiz = [
       {
         ...(markerId === 'chunked_quiz' ? cls.homeworkQuiz[0] : {}),

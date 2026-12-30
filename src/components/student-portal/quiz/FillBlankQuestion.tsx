@@ -45,7 +45,7 @@ export const FillBlankQuestion: React.FC<Props> = ({ value, onChange }) => {
 
       <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-400">
         <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-        <span>Gợi ý: Hãy kiểm tra kỹ từ chính tả tiếng Anh trước khi bấm Kiểm Tra!</span>
+        <span>Kiểm tra chính tả và chỉ nhập phần còn thiếu.</span>
       </div>
     </div>
   );
