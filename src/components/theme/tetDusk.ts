@@ -1,50 +1,77 @@
 import { flushSync } from 'react-dom';
+import { waveFrames, wavePath } from './tetWave';
+import { paintGlitter } from './tetGlitter';
 import './tetDusk.css';
 
-let active: ViewTransition | undefined;
+let active: { transition: ViewTransition; cleanup: () => void } | undefined;
 
-// Keep both controls (dashboard and settings portal) on a single viewport transition.
 export function switchTetLight(
-  button: HTMLButtonElement,
-  revealNight: boolean,
+  event: { currentTarget: HTMLButtonElement; detail: number; clientX: number; clientY: number },
+  night: boolean,
+  motion: boolean,
   apply: () => void,
 ) {
-  active?.skipTransition();
+  if (active) {
+    active.transition.skipTransition();
+    active.cleanup();
+  }
   if (
-    !revealNight ||
+    !motion ||
     !document.startViewTransition ||
-    !CSS.supports('clip-path', 'circle(0 at 0 0)') ||
+    !window.CSSAnimation ||
+    !CSS.supports('clip-path', 'path("M0 0Q1 1 2 2Z")') ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   ) {
     apply();
     return;
   }
 
-  const box = button.getBoundingClientRect();
-  const x = box.left + box.width / 2;
-  const y = box.top + box.height / 2;
-  // Overshoot the farthest corner so even the halo's inner glow exits the screen.
-  const radius = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) * 1.2);
+  const box = event.currentTarget.getBoundingClientRect();
+  // Keyboard activation has no pointer coordinates.
+  const origin = event.detail
+    ? { x: event.clientX, y: event.clientY }
+    : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  const frames = waveFrames(origin, innerWidth, innerHeight, night);
   const root = document.documentElement;
-  root.dataset.tetDusk = '';
-  root.style.setProperty('--dusk-x', x + 'px');
-  root.style.setProperty('--dusk-y', y + 'px');
-  root.style.setProperty('--dusk-end', radius + 'px');
-  root.style.setProperty('--dusk-scale', String(radius / 480));
+  const canvas = document.createElement('canvas');
+  canvas.className = 'tet-glitter';
+  canvas.setAttribute('aria-hidden', 'true');
+  const paint = paintGlitter(canvas, frames, night);
+  root.dataset.tetDusk = night ? 'night' : 'day';
+  frames.forEach((points, i) =>
+    root.style.setProperty('--tet-front-' + i, 'path("' + wavePath(points) + '")'),
+  );
 
-  // React must commit the new colors before the browser captures the night view.
-  const transition = document.startViewTransition(() => flushSync(apply));
-  active = transition;
-  // Skipping a transition rejects ready, but the browser still runs the update.
-  void transition.ready.catch(() => {});
+  const transition = document.startViewTransition(() => {
+    flushSync(apply);
+    if (active?.transition === transition) document.body.append(canvas);
+  });
+  let tick = 0;
   const cleanup = () => {
-    if (active !== transition) return;
+    if (active?.transition !== transition) return;
     active = undefined;
+    cancelAnimationFrame(tick);
+    canvas.remove();
     delete root.dataset.tetDusk;
-    root.style.removeProperty('--dusk-x');
-    root.style.removeProperty('--dusk-y');
-    root.style.removeProperty('--dusk-end');
-    root.style.removeProperty('--dusk-scale');
+    frames.forEach((_, i) => root.style.removeProperty('--tet-front-' + i));
   };
+  active = { transition, cleanup };
+  // Follow the browser's clip animation clock even if frames are dropped.
+  void transition.ready.then(() => {
+    if (active?.transition !== transition) return;
+    const animation = document
+      .getAnimations()
+      .find((a) => a instanceof CSSAnimation && a.animationName === 'tet-tide');
+    if (!animation?.effect) return;
+    let lastProgress = -1;
+    const draw = () => {
+      const progress = animation.effect?.getComputedTiming().progress;
+      if (progress == null || progress >= 1) return;
+      if (progress !== lastProgress) paint(progress);
+      lastProgress = progress;
+      tick = requestAnimationFrame(draw);
+    };
+    draw();
+  }, cleanup);
   void transition.finished.then(cleanup, cleanup);
 }

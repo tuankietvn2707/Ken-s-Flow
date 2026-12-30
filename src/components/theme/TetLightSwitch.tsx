@@ -24,7 +24,7 @@ export function TetLightSwitch({ settings, setSettings }: Props) {
             onClick={(event) => {
               if (night === dark) return;
               const next = { ...settings, tetNight: dark };
-              switchTetLight(event.currentTarget, dark && settings.enableTetMotion !== false, () => {
+              switchTetLight(event, dark, settings.enableTetMotion !== false, () => {
                 setSettings(next);
                 persistThemeSettings('tutorflow_theme_settings', next);
               });
