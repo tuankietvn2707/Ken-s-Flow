@@ -6,6 +6,7 @@
 export type SlotStatus = 'available' | 'booked';
 
 export interface TimeSlot {
+  reservedByTutor?: boolean;
   id: string;
   tutorId: string;
   date: string; // YYYY-MM-DD
@@ -22,7 +23,10 @@ export interface TimeSlot {
   bookingClosesAtMs?: number; // Mốc UTC ms chính xác đóng cổng (19:30 Thứ 7 tuần đó theo giờ VN)
 }
 
-export type CreateTimeSlotDTO = Omit<TimeSlot, 'id' | 'createdAt' | 'status' | 'bookedBy' | 'studentName'>;
+export type CreateTimeSlotDTO = Omit<
+  TimeSlot,
+  'id' | 'createdAt' | 'status' | 'bookedBy' | 'studentName' | 'reservedByTutor'
+>;
 
 export interface BatchCreateSlotsInput {
   dates: string[]; // Danh sách các ngày cần tạo [YYYY-MM-DD]

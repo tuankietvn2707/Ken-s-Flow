@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, CalendarDays, Clock3, Expand } from 'lucide-react';
+import { CalendarCheck, ArrowRight, CalendarDays, Clock3, Expand } from 'lucide-react';
 import type { BookingWindowInfo } from '../../../utils/bookingScheduleUtils';
 import { studentWeek, weekRange, type WeekFilter, type WeekSources } from '../studentWeek';
 
@@ -28,10 +28,26 @@ export function DashboardBookingAndSchedule({
     () => studentWeek({ currentBookingTime, classes, studentBookedSlots, events }, filter),
     [currentBookingTime, classes, studentBookedSlots, events, filter],
   );
+  // The registration target can still be this week while next week's gate is closed.
+  const nextReservations = useMemo(() => {
+    if (filter !== 'current') return [];
+    const next = studentWeek(
+      {
+        currentBookingTime,
+        classes: [],
+        studentBookedSlots: studentBookedSlots.filter((s) => s.reservedByTutor),
+      },
+      'target',
+    );
+    return next.days.flatMap((day) =>
+      day.lessons.map((lesson) => ({ ...lesson, dayName: day.dayName })),
+    );
+  }, [filter, currentBookingTime, studentBookedSlots]);
   const target = bookingWindow?.targetWeek;
   const booked =
     target &&
-    studentBookedSlots.filter((s) => s.date >= target.startDateStr && s.date <= target.endDateStr).length;
+    studentBookedSlots.filter((s) => s.date >= target.startDateStr && s.date <= target.endDateStr)
+      .length;
   return (
     <section className="portal-paper portal-schedule" aria-label="Lịch học trong tuần">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -49,7 +65,12 @@ export function DashboardBookingAndSchedule({
         <div className="flex items-center gap-2">
           <div className="portal-switch">
             {(['current', 'target'] as const).map((key) => (
-              <button key={key} type="button" aria-pressed={filter === key} onClick={() => onFilter(key)}>
+              <button
+                key={key}
+                type="button"
+                aria-pressed={filter === key}
+                onClick={() => onFilter(key)}
+              >
                 {key === 'current' ? 'Tuần này' : 'Tuần sau'}
               </button>
             ))}
@@ -93,7 +114,9 @@ export function DashboardBookingAndSchedule({
                 </strong>
                 <div className="portal-caption">{lesson.title}</div>
               </div>
-              <span className="portal-badge">{lesson.status}</span>
+              <span className="portal-badge" data-reserved={lesson.status === 'Đã đặt trước'}>
+                {lesson.status}
+              </span>
             </div>
           )),
         )}
@@ -107,6 +130,36 @@ export function DashboardBookingAndSchedule({
         <p className="portal-caption mt-3">
           <b>Lịch học cố định</b> · {fixedSchedule}
         </p>
+      )}
+      {nextReservations.length > 0 && (
+        <section className="portal-reservations" aria-label="Lịch đặt trước tuần sau">
+          <div className="flex items-center gap-2 font-black">
+            <CalendarCheck size={18} /> Giáo viên đã đặt trước · Tuần sau
+          </div>
+          {nextReservations.map((lesson) => (
+            <div
+              key={lesson.date + lesson.start}
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
+            >
+              <span>
+                {lesson.dayName}, {lesson.date.slice(8)}/{lesson.date.slice(5, 7)}
+              </span>
+              <strong className="tabular-nums">
+                {lesson.start} – {lesson.end}
+              </strong>
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span className="portal-caption">Bạn không cần đăng ký lại.</span>
+            <button
+              type="button"
+              className="font-black underline underline-offset-4"
+              onClick={() => onFilter('target')}
+            >
+              Xem tuần sau
+            </button>
+          </div>
+        </section>
       )}
       <div className="portal-booking">
         <div>

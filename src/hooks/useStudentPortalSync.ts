@@ -1,3 +1,5 @@
+import { useReservations } from './useReservations';
+import { mergeSlots } from '../services/booking/privateBookings';
 import { usePortalTheme } from './usePortalTheme';
 import { studentTheme } from '../utils/portalTheme';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
@@ -49,7 +51,9 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
     DEFAULT_BOOKING_SYSTEM_CONFIG
   );
   const [currentBookingTime, setCurrentBookingTime] = useState<Date>(new Date());
-  const [tutorSlots, setTutorSlots] = useState<TimeSlot[]>([]);
+  const [publicSlots, setTutorSlots] = useState<TimeSlot[]>([]);
+  const privateSlots = useReservations(tutorId, studentId);
+  const tutorSlots = useMemo(() => mergeSlots(publicSlots, privateSlots), [publicSlots, privateSlots]);
   const [syncSteps, setSyncSteps] = useState({
     student: false,
     classes: false,

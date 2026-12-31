@@ -235,7 +235,12 @@ export const StudentBookingWeekBoard: React.FC<StudentBookingWeekBoardProps> = (
                             )
                           )}
 
-                          {isMyBooking && (
+                          {isMyBooking && slot.reservedByTutor && (
+                        <span className="block rounded-lg bg-teal-50 px-2 py-2 text-xs font-bold text-teal-800">
+                          Giáo viên đã đặt trước · Liên hệ giáo viên để đổi ca
+                        </span>
+                      )}
+                      {isMyBooking && !slot.reservedByTutor && (
                             <button
                               type="button"
                               disabled={isBusy}

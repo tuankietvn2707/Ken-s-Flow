@@ -22,7 +22,7 @@ interface Lesson {
   start: string;
   end: string;
   title: string;
-  status: 'Đã xác nhận' | 'Đã đăng ký' | 'Đã ghi nhận';
+  status: 'Đã đặt trước' | 'Đã xác nhận' | 'Đã đăng ký' | 'Đã ghi nhận';
 }
 
 function clock(value?: string) {
@@ -83,8 +83,8 @@ export function studentWeek(
         date: slot.date,
         start: clock(slot.startTime),
         end: clock(slot.endTime),
-        title: slot.notes || 'Ca học đã đăng ký',
-        status: 'Đã đăng ký',
+        title: slot.notes || (slot.reservedByTutor ? 'Giáo viên đặt trước' : 'Ca học đã đăng ký'),
+        status: slot.reservedByTutor ? 'Đã đặt trước' : 'Đã đăng ký',
       },
       slot.id,
     );

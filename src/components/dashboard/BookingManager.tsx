@@ -1,3 +1,4 @@
+import { ReservationDialog } from './booking/ReservationDialog';
 import React from 'react';
 import { Calendar, Plus, AlertCircle, Sparkles, X, Sliders, Flower2 } from 'lucide-react';
 import { soundEffects } from '../../utils/soundEffects';
@@ -79,10 +80,14 @@ export const BookingManager: React.FC<BookingManagerProps> = ({
                 <Calendar className="w-3 h-3" /> Lựa chọn buổi học
               </div>
             )}
-            <h1 className={`text-xl sm:text-2xl lg:text-3xl font-black tracking-tight ${isTetActive ? 'text-[#fff7dc] drop-shadow-xs' : 'text-white'}`}>
+            <h1
+              className={`text-xl sm:text-2xl lg:text-3xl font-black tracking-tight ${isTetActive ? 'text-[#fff7dc] drop-shadow-xs' : 'text-white'}`}
+            >
               Lựa Chọn Buổi Học
             </h1>
-            <p className={`hidden sm:block text-xs sm:text-sm mt-1 max-w-xl ${isTetActive ? 'text-[#ffe6c4]/90' : 'text-teal-100/80'}`}>
+            <p
+              className={`hidden sm:block text-xs sm:text-sm mt-1 max-w-xl ${isTetActive ? 'text-[#ffe6c4]/90' : 'text-teal-100/80'}`}
+            >
               Mở và quản lý các ca dạy trong tuần để học viên chủ động lựa chọn lịch học.
             </p>
           </div>
@@ -161,10 +166,7 @@ export const BookingManager: React.FC<BookingManagerProps> = ({
             <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
             <span>{s.errorMsg}</span>
           </div>
-          <button
-            onClick={() => s.setErrorMsg(null)}
-            className="text-rose-600 hover:text-rose-800 p-1"
-          >
+          <button onClick={() => s.setErrorMsg(null)} className="text-rose-600 hover:text-rose-800 p-1">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -262,6 +264,7 @@ export const BookingManager: React.FC<BookingManagerProps> = ({
       {s.activeTab === 'create-single' && (
         <div className={isTetActive ? 'tet-harmonized-panel' : ''}>
           <BookingSingleSlotTab
+            students={students}
             singleDate={s.singleDate}
             setSingleDate={s.setSingleDate}
             singleStartTime={s.singleStartTime}
@@ -304,19 +307,26 @@ export const BookingManager: React.FC<BookingManagerProps> = ({
           onJumpToNextWeek={s.jumpToTargetNextWeek}
           onAutoScheduleViewingWeek={s.handleAutoScheduleViewingWeek}
           onOpenSingleSlotForDate={s.handleOpenSingleSlotForDate}
+          onAssign={s.setAssigning}
           onCancelBooking={s.handleCancelBooking}
           onDeleteSlot={s.handleDeleteSlot}
         />
       </div>
 
+      {s.assigning && (
+        <ReservationDialog
+          students={students}
+          slot={s.assigning}
+          onClose={() => s.setAssigning(null)}
+          onAssign={s.handleAssign}
+        />
+      )}
       <BookingConfirmAndPreviewModals
         tutorId={tutorId}
         confirmModal={s.confirmModal}
         onCloseConfirm={() => s.setConfirmModal(null)}
         onExecuteConfirm={s.handleExecuteModalConfirm}
-        isBusyConfirm={
-          s.actionSlotId !== null || s.isCleaningOldSlots || s.isAutoSchedulingWeek
-        }
+        isBusyConfirm={s.actionSlotId !== null || s.isCleaningOldSlots || s.isAutoSchedulingWeek}
         isStudentPreviewOpen={s.isStudentPreviewOpen}
         onClosePreview={() => s.setIsStudentPreviewOpen(false)}
       />

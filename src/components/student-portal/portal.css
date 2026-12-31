@@ -488,6 +488,11 @@
   .portal-lesson .portal-badge {
     display: none;
   }
+  .portal-lesson .portal-badge[data-reserved='true'] {
+    display: inline-block;
+    grid-column: 2;
+    justify-self: start;
+  }
   .portal-time {
     font-size: 16px;
   }
@@ -566,4 +571,20 @@
   .portal-release > div > svg { display: none; }
   .portal-release .portal-caption { font-size: 12px; }
   .portal-release .portal-cta { padding: 0 10px; font-size: 12px; gap: 5px; }
+}
+
+.portal-reservations {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 15px;
+  border-radius: 16px;
+  background: var(--mint);
+  color: var(--jade);
+  font-size: 14px;
+  font-weight: 750;
+}
+.portal-reservations strong {
+  font-size: 17px;
+  font-weight: 950;
 }

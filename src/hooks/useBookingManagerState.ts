@@ -1,3 +1,6 @@
+import {db} from '../firebase';
+import {useReservations} from './useReservations';
+import {assignReservation,mergeSlots,removeSlot} from '../services/booking/privateBookings';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { triggerSuccessToast } from '../components/ui/WaterDropletToast';
 import {
@@ -24,6 +27,7 @@ import {
   cleanupWeekSlots,
 } from '../services/bookingService';
 import {
+  parseYYYYMMDD,
   getWeekInfoFromDate,
   getNextWeekInfo,
   isDateInWeek,
@@ -38,7 +42,7 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
   const getSlotStudentPastelColor = (slot: TimeSlot) => {
     const matchedStudent = students.find((s) => {
       if (slot.bookedBy && s.id === slot.bookedBy) return true;
-      if (slot.studentName) {
+      if (!slot.reservedByTutor && slot.studentName) {
         const sFullName = `${s.lastName || ''} ${s.firstName || ''}`.trim().toLowerCase();
         const sName = (s.name || '').trim().toLowerCase();
         const target = slot.studentName.trim().toLowerCase();
@@ -53,7 +57,14 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
     );
   };
 
-  const [slots, setSlots] = useState<TimeSlot[]>([]);
+  const [publicSlots, setSlots] = useState<TimeSlot[]>([]);
+  const reservations = useReservations(tutorId, null);
+  const [assigning, setAssigning] = useState<TimeSlot | null>(null);
+  const handleAssign = async (studentId: string) => {
+    if (!assigning) return;
+    await assignReservation(db, tutorId, assigning, studentId);
+    setSuccessMsg('Đã đặt trước cho ' + students.find((s) => s.id === studentId)?.name + '.');
+  };
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsgState] = useState<string | null>(null);
@@ -73,20 +84,6 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
   const [filterStatus, setFilterStatus] = useState<'all' | 'available' | 'booked'>('all');
   const [filterDate, setFilterDate] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
-
-  const bookedStudentsInSlots = useMemo(() => {
-    const map = new Map<string, { id: string; name: string; color: any }>();
-    slots.forEach((slot) => {
-      if (slot.status === 'booked' && (slot.studentName || slot.bookedBy)) {
-        const key = slot.bookedBy || slot.studentName || 'student';
-        if (!map.has(key)) {
-          const color = getSlotStudentPastelColor(slot);
-          map.set(key, { id: key, name: slot.studentName || 'Học viên', color });
-        }
-      }
-    });
-    return Array.from(map.values());
-  }, [slots, students]);
 
   const [weekdayPresets, setWeekdayPresets] = useState<SlotPreset[]>(() => {
     try {
@@ -237,6 +234,32 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
     };
   }, [filterByViewingWeek, viewingWeek, currentWeek, nextWeek]);
 
+  const slots = useMemo(
+    () =>
+      mergeSlots(
+        publicSlots,
+        reservations.filter(
+          (slot) =>
+            !subscriptionRange ||
+            (slot.date >= subscriptionRange.startDateStr && slot.date <= subscriptionRange.endDateStr)
+        )
+      ),
+    [publicSlots, reservations, subscriptionRange]
+  );
+  const bookedStudentsInSlots = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; color: any }>();
+    slots.forEach((slot) => {
+      if (slot.status === 'booked' && (slot.studentName || slot.bookedBy)) {
+        const key = slot.bookedBy || slot.studentName || 'student';
+        if (!map.has(key)) {
+          const color = getSlotStudentPastelColor(slot);
+          map.set(key, { id: key, name: slot.studentName || 'Học viên', color });
+        }
+      }
+    });
+    return Array.from(map.values());
+  }, [slots, students]);
+
   useEffect(() => {
     if (!tutorId) {
       setIsLoading(false);
@@ -317,7 +340,7 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
     currentWeek.endDateStr,
     nextWeek.startDateStr,
     nextWeek.endDateStr,
-    slots.length,
+    publicSlots.length,
   ]);
 
   const viewingWeekSlots = useMemo(
@@ -348,16 +371,16 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
 
   const currentWeekSlotsCount = isRangeCoveringCurrentWeek
     ? currentWeekSlots.length
-    : summaryCounts.currentWeekCount;
+    : summaryCounts.currentWeekCount + reservations.filter((s) => isDateInWeek(s.date, currentWeek)).length;
   const nextWeekSlotsCount = isRangeCoveringNextWeek
     ? nextWeekSlots.length
-    : summaryCounts.nextWeekCount;
+    : summaryCounts.nextWeekCount + reservations.filter((s) => isDateInWeek(s.date, nextWeek)).length;
   const totalSlotsAllWeeksCount = !filterByViewingWeek
     ? slots.length
-    : Math.max(slots.length, summaryCounts.totalSlotsCount);
+    : Math.max(slots.length, summaryCounts.totalSlotsCount + reservations.length);
   const effectiveTotalBookedAllWeeks = !filterByViewingWeek
     ? totalBookedAllWeeks
-    : Math.max(totalBookedAllWeeks, summaryCounts.totalBookedCount);
+    : Math.max(totalBookedAllWeeks, summaryCounts.totalBookedCount + reservations.length);
 
   const hasAutoSwitchedToWeekWithSlotsRef = useRef(false);
   useEffect(() => {
@@ -500,11 +523,11 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
     setConfirmModal({
       isOpen: true,
       type: 'clean_week',
-      title: `Xóa Toàn Bộ Ca Dạy Tuần ${viewingWeek.weekNumber}`,
-      description: `Xác nhận xóa toàn bộ ca dạy của Tuần ${viewingWeek.weekNumber} (${viewingWeek.startDateStr} - ${viewingWeek.endDateStr}) để sắp xếp lại từ đầu?`,
+      title: `Xóa Ca Đăng Ký Chung Tuần ${viewingWeek.weekNumber}`,
+      description: `Xác nhận xóa các ca trong danh sách chung của tuần ${viewingWeek.weekNumber} (${viewingWeek.startDateStr} - ${viewingWeek.endDateStr}) để sắp xếp lại từ đầu?`,
       subDescription:
-        'Lưu ý: Tất cả các ca dạy (kể cả ca đã có học viên đăng ký) trong tuần này sẽ bị xóa khỏi lịch.',
-      confirmText: 'Xóa Sạch Tuần Này',
+        'Bao gồm ca học viên tự đăng ký. Các ca giáo viên đặt trước được giữ nguyên.',
+      confirmText: 'Xóa ca chung',
       cancelText: 'Hủy Bỏ',
       variant: 'danger',
     });
@@ -543,6 +566,7 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
       confirmText: 'Xóa Khung Giờ',
       cancelText: 'Giữ Lại',
       variant: 'danger',
+      slot: target,
       slotId: target.id,
     });
   };
@@ -555,7 +579,9 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
       title: 'Xác Nhận Hủy Đặt Lịch Của Học Viên',
       description: `Hủy đăng ký của học viên "${slot.studentName}" cho khung giờ ${slot.startTime} - ${slot.endTime} ngày ${formatVietnameseDate(slot.date)}?`,
       subDescription:
-        'Sau khi hủy, khung giờ sẽ được chuyển về trạng thái Còn Trống ngay lập tức để học viên khác có thể đăng ký.',
+        slot.reservedByTutor
+          ? 'Ca này sẽ trở lại danh sách chung. Tên học viên và ghi chú riêng sẽ được xóa khỏi ca.'
+          : 'Sau khi hủy, khung giờ sẽ được chuyển về trạng thái Còn Trống ngay lập tức để học viên khác có thể đăng ký.',
       confirmText: 'Xác Nhận Hủy Đặt (Mở Lại)',
       cancelText: 'Giữ Lịch Này',
       variant: 'warning',
@@ -565,11 +591,11 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
 
   const handleExecuteModalConfirm = async () => {
     if (!confirmModal) return;
-    if (confirmModal.type === 'delete_slot' && confirmModal.slotId) {
+    if (confirmModal.type === 'delete_slot' && confirmModal.slotId && confirmModal.slot) {
       try {
         setActionSlotId(confirmModal.slotId);
         soundEffects.playClick();
-        await deleteTimeSlot(confirmModal.slotId);
+        await deleteTimeSlot(confirmModal.slot);
         soundEffects.playSuccess();
         setSuccessMsg('Đã xóa khung giờ thành công.');
       } catch (err: any) {
@@ -584,7 +610,8 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
       try {
         setActionSlotId(slot.id);
         soundEffects.playClick();
-        await cancelSlotBooking(slot.id, tutorId || slot.tutorId || 'tutor', true);
+        if (slot.reservedByTutor) await removeSlot(db, slot, true);
+        else await cancelSlotBooking(slot.id, tutorId || slot.tutorId || 'tutor', true);
         soundEffects.playSuccess();
         setSuccessMsg(
           `Đã hủy đặt lịch của học viên ${slot.studentName || 'được chọn'}. Khung giờ đã chuyển về trạng thái Trống!`
@@ -606,7 +633,7 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
           viewingWeek.endDateStr
         );
         soundEffects.playSuccess();
-        setSuccessMsg(`Đã xóa sạch ${deletedCount} ca của Tuần ${viewingWeek.weekNumber}.`);
+        setSuccessMsg(`Đã xóa ${deletedCount} ca chung của Tuần ${viewingWeek.weekNumber}.`);
       } catch (err: any) {
         soundEffects.playError();
         setErrorMsg(err.message || 'Lỗi khi xóa ca của tuần.');
@@ -620,9 +647,7 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
         setErrorMsg(null);
         const deletedCount = await cleanupPastClosedSlots(tutorId, currentWeek.startDateStr);
         soundEffects.playSuccess();
-        setSuccessMsg(
-          `Đã dọn dẹp thành công ${deletedCount} ca học của các tuần cũ đã chốt!`
-        );
+        setSuccessMsg(`Đã dọn dẹp thành công ${deletedCount} ca học của các tuần cũ đã chốt!`);
       } catch (err: any) {
         soundEffects.playError();
         setErrorMsg(err.message || 'Lỗi khi dọn dẹp lịch tuần cũ.');
@@ -703,7 +728,7 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
       return setBatchDates(allDays.filter((d) => d.isWeekend).map((d) => d.dateStr));
   };
 
-  const handleCreateSingle = async (e: React.FormEvent) => {
+  const handleCreateSingle = async (e: React.FormEvent, studentId?: string) => {
     e.preventDefault();
     if (!singleDate || !singleStartTime || !singleEndTime) {
       setErrorMsg('Vui lòng chọn ngày và giờ bắt đầu / kết thúc.');
@@ -716,16 +741,25 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
     try {
       setIsSubmittingSingle(true);
       setErrorMsg(null);
-      await createTimeSlot({
-        tutorId,
-        date: singleDate,
-        startTime: singleStartTime,
-        endTime: singleEndTime,
-        notes: singleNotes.trim(),
-      });
+      await createTimeSlot(
+        {
+          tutorId,
+          date: singleDate,
+          startTime: singleStartTime,
+          endTime: singleEndTime,
+          notes: singleNotes.trim(),
+        },
+        studentId
+      );
+      setSelectedWeekDate(parseYYYYMMDD(singleDate));
+      setFilterDate('');
+      setFilterStatus('all');
+      setSearchQuery('');
       soundEffects.playSuccess();
       setSuccessMsg(
-        `Đã mở thành công khung giờ ${singleStartTime} - ${singleEndTime} ngày ${singleDate}!`
+        studentId
+          ? 'Đã đặt trước ca học cho học viên.'
+          : `Đã mở thành công khung giờ ${singleStartTime} - ${singleEndTime} ngày ${singleDate}!`
       );
       setSingleNotes('');
       setActiveTab('list');
@@ -843,6 +877,7 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
   };
 
   return {
+    assigning,setAssigning,handleAssign,
     slots,
     isLoading,
     errorMsg,

@@ -51,12 +51,13 @@ export interface SlotOwnershipOptions {
  * Xác minh xem một khung giờ (TimeSlot) có thuộc quyền sở hữu của học viên đang yêu cầu hay không
  */
 export function isSlotOwnedByStudent(
-  slot: { bookedBy?: string | null; studentName?: string | null; tutorId?: string },
+  slot: { reservedByTutor?:boolean; bookedBy?: string | null; studentName?: string | null; tutorId?: string },
   studentId?: string | null,
   studentName?: string | null,
   options?: SlotOwnershipOptions
 ): boolean {
   if (!slot) return false;
+  if (slot.reservedByTutor) return !!studentId && slot.bookedBy === studentId;
 
   if (options?.expectedOldBookedBy && slot.bookedBy && options.expectedOldBookedBy.trim() === slot.bookedBy.trim()) {
     return true;

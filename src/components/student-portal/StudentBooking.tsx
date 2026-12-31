@@ -1,3 +1,4 @@
+import { mergeSlots } from '../../services/booking/privateBookings';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { ArrowRight, Calendar, Lock, RefreshCw, Timer } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -38,6 +39,7 @@ interface StudentBookingProps {
   tutorId: string;
   studentId: string;
   studentName: string;
+  privateSlots?:TimeSlot[];
   studentAliases?: string[];
   studentColor?: string;
   isTutorPreview?: boolean;
@@ -48,12 +50,21 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
   tutorId,
   studentId,
   studentName,
+  privateSlots = [],
   studentAliases = [],
   studentColor,
   isTutorPreview = false,
   onClose,
 }) => {
-  const [slots, setSlots] = useState<TimeSlot[]>([]);
+  const [publicSlots, setSlots] = useState<TimeSlot[]>([]);
+  const slots = useMemo(
+    () =>
+      mergeSlots(
+        publicSlots,
+        privateSlots.filter((s) => s.tutorId === tutorId && s.bookedBy === studentId)
+      ),
+    [publicSlots, privateSlots, tutorId, studentId]
+  );
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [actionSlotId, setActionSlotId] = useState<string | null>(null);
   const [calendarViewMode, setCalendarViewMode] = useState<'day-grouped' | 'week-board'>('day-grouped');
@@ -71,8 +82,7 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
   const [confirmCancelSlot, setConfirmCancelSlot] = useState<TimeSlot | null>(null);
 
   const checkIsMyBooking = useCallback(
-    (slot: TimeSlot) =>
-      isSlotOwnedByStudent(slot, studentId, studentName, { aliases: studentAliases }),
+    (slot: TimeSlot) => isSlotOwnedByStudent(slot, studentId, studentName, { aliases: studentAliases }),
     [studentId, studentName, studentAliases]
   );
 
@@ -399,8 +409,8 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
               {bookingConfig.mode === 'manual_closed'
                 ? 'Cổng Đăng Ký Đang Tạm Khóa'
                 : bookingConfig.mode === 'manual_finalized'
-                ? 'Lịch Đăng Ký Đã Được Chốt'
-                : activeWeekStatus.statusBadge || 'Cổng Đang Tạm Khóa Để Chốt & Reset Lịch'}
+                  ? 'Lịch Đăng Ký Đã Được Chốt'
+                  : activeWeekStatus.statusBadge || 'Cổng Đang Tạm Khóa Để Chốt & Reset Lịch'}
             </h3>
             <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">{activeWeekStatus.message}</p>
           </div>
@@ -429,7 +439,8 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
               <div className="space-y-3">
                 <p>
                   Tuần {currentWeekInfo.weekNumber} hiện chưa có ca học nào mở thêm. Cổng đăng ký cho{' '}
-                  <strong className="text-slate-900">Tuần {nextWeekInfo.weekNumber}</strong> sẽ chính thức mở vào lúc 20:00 tối Thứ 7.
+                  <strong className="text-slate-900">Tuần {nextWeekInfo.weekNumber}</strong> sẽ chính thức mở
+                  vào lúc 20:00 tối Thứ 7.
                 </p>
                 {nextWeekSlots.length > 0 && (
                   <button
@@ -440,7 +451,9 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
                     }}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer"
                   >
-                    <span>Xem trước {nextWeekSlots.length} ca Tuần {nextWeekInfo.weekNumber} (Mở 20:00 T7)</span>
+                    <span>
+                      Xem trước {nextWeekSlots.length} ca Tuần {nextWeekInfo.weekNumber} (Mở 20:00 T7)
+                    </span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -449,14 +462,21 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
               otherWeeksMySlots.length > 0 ? (
                 <div className="space-y-3">
                   <p className="text-slate-700 font-medium">
-                    Bạn chưa có ca học nào trong <strong className="text-slate-900">Tuần {activeTargetWeek.weekNumber}</strong>, nhưng bạn đang có{' '}
-                    <strong className="text-indigo-600 font-black">{otherWeeksMySlots.length} ca học đã đăng ký</strong> an toàn ở tuần khác!
+                    Bạn chưa có ca học nào trong{' '}
+                    <strong className="text-slate-900">Tuần {activeTargetWeek.weekNumber}</strong>, nhưng bạn
+                    đang có{' '}
+                    <strong className="text-indigo-600 font-black">
+                      {otherWeeksMySlots.length} ca học đã đăng ký
+                    </strong>{' '}
+                    an toàn ở tuần khác!
                   </p>
                   <button
                     type="button"
                     onClick={() => {
                       soundEffects.playClick();
-                      setSelectedWeekTab(activeTargetWeek.weekNumber === currentWeekInfo.weekNumber ? 'next' : 'current');
+                      setSelectedWeekTab(
+                        activeTargetWeek.weekNumber === currentWeekInfo.weekNumber ? 'next' : 'current'
+                      );
                     }}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer"
                   >

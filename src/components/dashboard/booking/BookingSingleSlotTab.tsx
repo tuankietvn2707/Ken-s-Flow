@@ -1,8 +1,11 @@
+import type { Student } from '../../../types';
+import { ReservationStudentPicker } from './ReservationDialog';
 import React from 'react';
 import { Plus, RefreshCw, X } from 'lucide-react';
 import { soundEffects } from '../../../utils/soundEffects';
 
 interface BookingSingleSlotTabProps {
+  students: Student[];
   singleDate: string;
   setSingleDate: (v: string) => void;
   singleStartTime: string;
@@ -12,11 +15,12 @@ interface BookingSingleSlotTabProps {
   singleNotes: string;
   setSingleNotes: (v: string) => void;
   isSubmittingSingle: boolean;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (e: React.FormEvent, studentId?: string) => void;
   onCancel: () => void;
 }
 
 export const BookingSingleSlotTab: React.FC<BookingSingleSlotTabProps> = ({
+  students,
   singleDate,
   setSingleDate,
   singleStartTime,
@@ -29,9 +33,10 @@ export const BookingSingleSlotTab: React.FC<BookingSingleSlotTabProps> = ({
   onSubmit,
   onCancel,
 }) => {
+  const [studentId, select] = React.useState('');
   return (
     <form
-      onSubmit={onSubmit}
+      onSubmit={(event) => onSubmit(event, studentId || undefined)}
       className="bg-white rounded-[28px] p-6 sm:p-8 border-2 border-slate-200 border-b-[6px] border-b-slate-300 shadow-sm space-y-6"
     >
       <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -39,7 +44,9 @@ export const BookingSingleSlotTab: React.FC<BookingSingleSlotTabProps> = ({
           <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
             <Plus className="w-5 h-5 text-indigo-600" /> Thêm Một Khung Giờ Học Cụ Thể
           </h2>
-          <p className="text-slate-500 text-xs sm:text-sm mt-0.5">Thiết lập một ca học riêng biệt cho một ngày bất kỳ.</p>
+          <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
+            Thiết lập một ca học riêng biệt cho một ngày bất kỳ.
+          </p>
         </div>
         <button
           type="button"
@@ -105,6 +112,7 @@ export const BookingSingleSlotTab: React.FC<BookingSingleSlotTabProps> = ({
         />
       </div>
 
+      <ReservationStudentPicker optional students={students} value={studentId} onChange={select} />
       <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
         <button
           type="button"
@@ -127,7 +135,7 @@ export const BookingSingleSlotTab: React.FC<BookingSingleSlotTabProps> = ({
             </>
           ) : (
             <>
-              <Plus className="w-4 h-4" /> Mở Khung Giờ
+              <Plus className="w-4 h-4" /> {studentId ? 'Đặt trước cho học viên' : 'Mở Khung Giờ'}
             </>
           )}
         </button>

@@ -1,3 +1,4 @@
+import { canReserve } from '../../../services/booking/privateBookings';
 import { sessionColors } from '../../google-calendar/sessionColors';
 import React from 'react';
 import {
@@ -46,6 +47,7 @@ interface BookingSlotsViewProps {
   onJumpToNextWeek: () => void;
   onAutoScheduleViewingWeek: () => void;
   onOpenSingleSlotForDate: (dateStr: string) => void;
+  onAssign: (slot: TimeSlot) => void;
   onCancelBooking: (slot: TimeSlot) => void;
   onDeleteSlot: (slotId: string) => void;
 }
@@ -76,9 +78,27 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
   onJumpToNextWeek,
   onAutoScheduleViewingWeek,
   onOpenSingleSlotForDate,
+  onAssign,
   onCancelBooking,
   onDeleteSlot,
 }) => {
+  const assignButton = (slot: TimeSlot) =>
+    canReserve(slot) ? (
+      <button
+        type="button"
+        disabled={actionSlotId === slot.id}
+        onClick={(event) => {
+          event.stopPropagation();
+          onAssign(slot);
+        }}
+        title="Đặt trước cho một học viên"
+        className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1.5 text-xs font-black text-teal-800 hover:bg-teal-100 disabled:opacity-50"
+      >
+        <UserCheck size={14} /> Đặt trước
+      </button>
+    ) : (
+      <span className="text-xs font-bold text-slate-500">Đã qua</span>
+    );
   return (
     <div className="bg-white rounded-[28px] p-6 sm:p-8 border-2 border-slate-200 border-b-[6px] border-b-slate-300 shadow-sm space-y-6">
       {/* Toolbar */}
@@ -423,7 +443,10 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
                                       className="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs ring-1 ring-white"
                                       style={{ backgroundColor: studentColor.hex }}
                                     />
-                                    <span className="truncate">{slot.studentName || 'Học viên'}</span>
+                                    <span className="truncate">
+                                      {slot.reservedByTutor ? 'Đặt riêng · ' : ''}
+                                      {slot.studentName || 'Học viên'}
+                                    </span>
                                   </div>
                                   <span
                                     className="session-tint text-[9px] font-black px-1.5 py-0.5 rounded-full border shrink-0"
@@ -436,7 +459,11 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
                               </div>
                             )}
 
-                            {slot.notes && <p className="text-xs text-slate-500 italic truncate font-medium">{slot.notes}</p>}
+                            {slot.notes && (
+                              <p className="text-xs text-slate-500 italic truncate font-medium">
+                                {slot.notes}
+                              </p>
+                            )}
 
                             <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-slate-100">
                               {isBooked ? (
@@ -450,7 +477,7 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
                                   Mở lại
                                 </button>
                               ) : (
-                                <span className="text-[10px] text-emerald-700 font-bold">Sẵn sàng</span>
+                                assignButton(slot)
                               )}
 
                               <button
@@ -632,7 +659,7 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
                                   className="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs ring-2 ring-white"
                                   style={{ backgroundColor: studentColor.hex }}
                                 />
-                                <span>{slot.studentName || 'Học viên'}</span>
+                                <span>{slot.reservedByTutor?'Đặt riêng · ':''}{slot.studentName || 'Học viên'}</span>
                               </div>
                               {slot.bookedAt && (
                                 <div className="text-[9px] opacity-75 font-medium">
@@ -668,7 +695,7 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
                               <span>Hủy đặt (Mở lại)</span>
                             </button>
                           ) : (
-                            <span className="text-[10px] text-slate-400 font-bold">Sẵn sàng</span>
+                            assignButton(slot)
                           )}
 
                           <button

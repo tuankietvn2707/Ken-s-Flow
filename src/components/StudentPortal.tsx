@@ -249,6 +249,7 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
               tutorId={tutorId}
               studentId={studentId}
               studentName={s.studentFullName}
+              privateSlots={s.studentBookedSlots.filter(slot=>slot.reservedByTutor)}
               studentAliases={s.studentAliases}
               studentColor={s.student?.customColor || s.student?.color}
             />
