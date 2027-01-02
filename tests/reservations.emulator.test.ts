@@ -7,6 +7,8 @@ import {
   createSlotsForDay,
   removeSlot,
   watchReservations,
+  watchOccupiedTimes,
+  visibleWeekSlots,
   mergeSlots,
   canReserve,
 } from '../src/services/booking/privateBookings';
@@ -32,6 +34,13 @@ const day = {
   endTime: '19:30',
   notes: 'Private note',
 };
+const weekly = 'users/tutor/settings/reserved_times_2099-01-05';
+const occupied = () => new Promise<TimeSlot[]>((resolve, reject) => {
+  const stop = watchOccupiedTimes(db(bob), 'tutor', day.date, slots => {
+    stop();
+    resolve(slots);
+  }, reject);
+});
 const pub = (id: string) => 'time_slots/' + id;
 const priv = (id: string) => 'users/tutor/schedules/reserved_' + id;
 const list = (client: typeof tutor, student: string | null) =>
@@ -68,6 +77,20 @@ try {
   await assignReservation(db(tutor), 'tutor', slot, 'a');
   assert.equal((await shared.get()).size, 0);
   const [mine] = await list(alice, 'a');
+  const { date, startTime, endTime } = day;
+  assert.deepEqual((await bob.doc(weekly).get()).data(), { [id]: { date, startTime, endTime } });
+  await assertFails(bob.doc(weekly).delete());
+  await assertFails(alice.doc(weekly).update({ [id]: {} }));
+  const times = await occupied();
+  assert.equal(times.length, 1);
+  assert.equal(times[0].status, 'booked');
+  assert.equal(times[0].bookedBy, null);
+  assert.equal(times[0].studentName, null);
+  assert.equal(times[0].notes, undefined);
+  assert.equal(isSlotOwnedByStudent(times[0], 'b', 'Minh'), false);
+  assert.deepEqual(visibleWeekSlots([], times, false), []);
+  assert.deepEqual(visibleWeekSlots([slot], times, true), times);
+  assert.deepEqual(visibleWeekSlots([mine], times, true), [mine]);
   assert.equal(mine.id, id);
   assert.equal(mine.bookedBy, 'a');
   assert.equal((await list(tutor, null)).length, 1);
@@ -89,6 +112,7 @@ try {
   assert.equal((await createSlotsForDay(db(tutor), [clash, adjacent], undefined, true)).length, 1);
   await removeSlot(db(tutor), mine, true);
   const reopened = (await bob.doc(pub(id)).get()).data() as TimeSlot;
+  assert.deepEqual((await bob.doc(weekly).get()).data(), {});
   assert.equal(reopened.status, 'available');
   assert.equal(reopened.notes, '');
   assert.equal(reopened.studentName, null);
@@ -103,7 +127,25 @@ try {
   assert.equal((await shared.get()).size, 1);
   const [direct] = await list(alice, 'a');
   assert.equal(direct.id, privateId);
+  assert.deepEqual((await bob.doc(weekly).get()).data(), { [privateId]: { date, startTime, endTime } });
   await removeSlot(db(tutor), direct);
+  assert.deepEqual((await bob.doc(weekly).get()).data(), {});
+  // Simulate a reservation created before weekly occupied times existed.
+  const legacy = { ...direct, id: 'legacy', studentId: 'a', occupiedTimeIndexed: false };
+  await tutor.doc(priv('legacy')).set(legacy);
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => { stop(); reject(new Error('Missing legacy reservation')); }, 8000);
+    const stop = watchReservations(db(tutor), 'tutor', null, slots => {
+      if (slots.some(s => s.id === 'legacy' && 'occupiedTimeIndexed' in s && s.occupiedTimeIndexed)) {
+        stop();
+        clearTimeout(timer);
+        resolve();
+      }
+    }, reject);
+  });
+  assert.deepEqual((await bob.doc(weekly).get()).data(), { legacy: { date, startTime, endTime } });
+  await removeSlot(db(tutor), legacy);
+  console.log('PASS weekly anonymous times, owner priority, stale cache, read-only access and legacy migration');
   assert.equal((await list(alice, 'a')).length, 0);
   const attempts = await Promise.allSettled([
     createSlotsForDay(db(tutor), [day], 'a'),
@@ -118,6 +160,7 @@ try {
   );
   assert.equal(raceResults.filter((r) => r.status === 'fulfilled').length, 1);
   assert.equal((await list(tutor, null)).filter((s) => s.id === raceId).length, 1);
+  assert.equal(Object.keys((await bob.doc(weekly).get()).data()!).length, 2);
   const [staleId] = await createSlotsForDay(db(tutor), [{ ...day, date: '2099-01-07' }]);
   const stale = (await tutor.doc(pub(staleId)).get()).data() as TimeSlot;
   await tutor.doc(pub(staleId)).update({ status: 'booked', bookedBy: 'b', studentName: 'Minh' });

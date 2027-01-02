@@ -1,3 +1,4 @@
+import { AnonymousBooking } from './AnonymousBooking';
 import React from 'react';
 import { Clock, Lock, RefreshCw, Sparkles, X } from 'lucide-react';
 import { TimeSlot } from '../../../types/booking';
@@ -171,7 +172,8 @@ export const StudentBookingWeekBoard: React.FC<StudentBookingWeekBoardProps> = (
                           </span>
                         </div>
 
-                        {isBookedByOther && (() => {
+                        {isBookedByOther && slot.reservedByTutor && <AnonymousBooking />}
+                        {isBookedByOther && !slot.reservedByTutor && (() => {
                           const otherColor = getSlotStudentPastelColor(slot);
                           return (
                             <div

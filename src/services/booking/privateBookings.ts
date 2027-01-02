@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   getDocsFromServer,
   onSnapshot,
@@ -25,6 +26,56 @@ const guard = (db: Firestore, tutor: string, date: string) =>
 // A random Firestore ID is generated locally and does not create another document.
 const newRevision = (db: Firestore, tutor: string) => ({ revision: doc(schedules(db, tutor)).id });
 
+// One teacher-writable document per week. Never spread a reservation into
+// this document: the student portal may read it, including from the SDK cache.
+function occupiedWeek(db: Firestore, tutor: string, monday: string) {
+  return doc(db, 'users', tutor, 'settings', 'reserved_times_' + monday);
+}
+
+function writeOccupiedTime(db: Firestore, tx: Transaction, slot: TimeSlot, remove = false) {
+  const { id, tutorId, date, startTime, endTime } = slot;
+  const { weekStartDateStr } = getSlotBookingWindowBoundsMs(date);
+  tx.set(occupiedWeek(db, tutorId, weekStartDateStr), {
+    [id]: remove ? deleteField() : { date, startTime, endTime },
+  }, { merge: true });
+}
+
+export function watchOccupiedTimes(
+  db: Firestore, tutor: string, monday: string,
+  onChange: (slots: TimeSlot[]) => void, onError: (error: Error) => void,
+) {
+  return onSnapshot(occupiedWeek(db, tutor, monday), (snapshot) => {
+    const slots: TimeSlot[] = [];
+    for (const [id, time] of Object.entries(snapshot.data() ?? {})) {
+      const { date, startTime, endTime } = time;
+      slots.push({
+        id, tutorId: tutor, date, startTime, endTime, status: 'booked',
+        bookedBy: null, studentName: null, reservedByTutor: true, createdAt: 0,
+      });
+    }
+    onChange(slots);
+  }, onError);
+}
+
+// Upgrade pre-existing reservations from an authenticated teacher snapshot.
+// Re-read inside the transaction so reopening/deleting a slot wins over stale data.
+async function indexLegacyReservations(db: Firestore, tutor: string, slots: TimeSlot[]) {
+  for (let offset = 0; offset < slots.length; offset += 40) {
+    const batch = slots.slice(offset, offset + 40);
+    await runTransaction(db, async (tx) => {
+      const docs = await Promise.all(batch.map(s => tx.get(privateSlot(db, tutor, s.id))));
+      for (const snapshot of docs) {
+        const data = snapshot.data();
+        if (!data?.reservedByTutor || data.occupiedTimeIndexed || data.tutorId !== tutor ||
+            data.status !== 'booked' || data.bookedBy !== data.studentId ||
+            snapshot.id !== 'reserved_' + data.id) continue;
+        writeOccupiedTime(db, tx, data as TimeSlot);
+        tx.update(snapshot.ref, { occupiedTimeIndexed: true });
+      }
+    });
+  }
+}
+
 export function watchReservations(
   db: Firestore,
   tutor: string,
@@ -32,6 +83,7 @@ export function watchReservations(
   onChange: (slots: TimeSlot[]) => void,
   onError: (error: Error) => void,
 ) {
+  let indexing = false;
   const source = schedules(db, tutor);
   const scope =
     studentId === null ? where('reservedByTutor', '==', true) : where('studentId', '==', studentId);
@@ -41,6 +93,7 @@ export function watchReservations(
     (snapshot) => {
       if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
       const slots: TimeSlot[] = [];
+      const legacy: TimeSlot[] = [];
       for (const entry of snapshot.docs) {
         const s = entry.data();
         if (
@@ -51,9 +104,19 @@ export function watchReservations(
           (studentId === null || s.studentId === studentId)
         ) {
           slots.push(s as TimeSlot);
+          if (studentId === null && !s.occupiedTimeIndexed &&
+              (canReserve(s as TimeSlot) || getSlotBookingWindowBoundsMs(s.date).bookingClosesAtMs >= Date.now())) {
+            legacy.push(s as TimeSlot);
+          }
         }
       }
       onChange(slots);
+      if (legacy.length && !indexing) {
+        indexing = true;
+        void indexLegacyReservations(db, tutor, legacy)
+          .catch(onError)
+          .finally(() => { indexing = false; });
+      }
     },
     (error) => {
       onChange([]);
@@ -70,6 +133,13 @@ export function mergeSlots(shared: TimeSlot[], privateSlots: TimeSlot[]) {
   );
 }
 
+// A stale cached opening must not replace an occupied time. The learner's
+// own private record, however, takes precedence over the anonymous one.
+export function visibleWeekSlots(scheduled: TimeSlot[], occupied: TimeSlot[], open: boolean) {
+  if (!open || !occupied.length) return scheduled;
+  return mergeSlots(scheduled, [...occupied, ...scheduled.filter(slot => slot.reservedByTutor)]);
+}
+
 export function canReserve(slot: Pick<TimeSlot, 'date' | 'startTime'>, now = Date.now()) {
   return Date.parse(slot.date + 'T' + slot.startTime + ':00+07:00') > now;
 }
@@ -83,8 +153,10 @@ async function reserve(db: Firestore, tx: Transaction, slot: TimeSlot, studentId
   const studentName =
     student.name?.trim() || [student.lastName, student.firstName].filter(Boolean).join(' ');
   if (!studentName) throw new Error('Học viên chưa có tên.');
+  writeOccupiedTime(db, tx, slot);
   tx.set(privateSlot(db, slot.tutorId, slot.id), {
     ...slot,
+    occupiedTimeIndexed: true,
     status: 'booked',
     reservedByTutor: true,
     studentId,
@@ -157,6 +229,7 @@ export async function removeSlot(db: Firestore, slot: TimeSlot, reopen = false) 
   return runTransaction(db, async (tx) => {
     const ref = slot.reservedByTutor ? privateSlot(db, tutorId, id) : sharedSlot(db, id);
     checkSlot(slot, (await tx.get(ref)).data() as TimeSlot);
+    if (slot.reservedByTutor) writeOccupiedTime(db, tx, slot, true);
     if (reopen) {
       // Whitelist public fields. The private notes and identity must not follow a reopened slot.
       tx.set(sharedSlot(db, id), available({ ...slot, notes: '' }, id));

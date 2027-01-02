@@ -1,4 +1,5 @@
-import { mergeSlots } from '../../services/booking/privateBookings';
+import { db } from '../../firebase';
+import { mergeSlots, visibleWeekSlots, watchOccupiedTimes } from '../../services/booking/privateBookings';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { ArrowRight, Calendar, Lock, RefreshCw, Timer } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -198,11 +199,30 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
     [activeTargetWeek, currentTime, bookingConfig]
   );
 
+  const monday = activeTargetWeek.startDateStr;
+  const open = activeWeekStatus.isOpen;
+  const [refreshIndex, setRefreshIndex] = useState(0);
+  const [occupied, setOccupied] = useState<{ tutor: string; week: string; slots: TimeSlot[] }>();
+  useEffect(() => {
+    if (!tutorId || !open) {
+      setOccupied(undefined);
+      return;
+    }
+    return watchOccupiedTimes(db, tutorId, monday,
+      times => setOccupied({ tutor: tutorId, week: monday, slots: times }),
+      () => {
+        setOccupied(undefined);
+        setErrorMessage('Không tải được các ca đã đặt trước. Vui lòng kiểm tra kết nối.');
+      }
+    );
+  }, [tutorId, monday, open, refreshIndex]);
+
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleManualRefresh = async () => {
     if (!tutorId || isRefreshing) return;
     setIsRefreshing(true);
+    setRefreshIndex(n => n + 1);
     soundEffects.playClick();
     try {
       const [freshCfg, freshSlots] = await Promise.all([
@@ -223,10 +243,10 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
 
   const targetWeekSlots = useMemo(() => {
     if (bookingConfig.mode === 'manual_closed') return [];
-    return slots.filter(
-      (slot) => slot.date >= activeTargetWeek.startDateStr && slot.date <= activeTargetWeek.endDateStr
-    );
-  }, [slots, bookingConfig.mode, activeTargetWeek.startDateStr, activeTargetWeek.endDateStr]);
+    const scheduled = slots.filter(slot => slot.date >= monday && slot.date <= activeTargetWeek.endDateStr);
+    const times = occupied?.tutor === tutorId && occupied.week === monday ? occupied.slots : [];
+    return visibleWeekSlots(scheduled, times, open);
+  }, [slots, bookingConfig.mode, monday, activeTargetWeek.endDateStr, open, occupied, tutorId]);
 
   const stats = useMemo(() => {
     const total = targetWeekSlots.length;
@@ -286,7 +306,7 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
   }, [filteredSlots]);
 
   const handleBook = async (slot: TimeSlot) => {
-    if (actionSlotId) return;
+    if (actionSlotId || slot.status !== 'available') return;
     const slotWeek = getWeekInfoFromDate(parseYYYYMMDD(slot.date), toHoChiMinhTime(currentTime));
     const slotWeekStatus = getWeekBookingStatus(slotWeek, currentTime, bookingConfig);
 

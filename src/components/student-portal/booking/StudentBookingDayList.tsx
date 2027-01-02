@@ -1,7 +1,8 @@
+import { AnonymousBooking } from './AnonymousBooking';
 import React from 'react';
 import { Check, Clock3, FileText, Lock, RefreshCw, Sparkles, Star, X } from 'lucide-react';
 import { TimeSlot } from '../../../types/booking';
-import { formatVietnameseDate } from '../../../services/bookingService';
+import { formatVietnameseDate } from '../../../services/booking/identityHelpers';
 import { WeekBookingStatus, WeekInfo, pad2 } from '../../../utils/bookingScheduleUtils';
 import { getMaskedStudentLabel, CuteAnimalAvatar, CuteAnimalSvgIcon } from '../../../utils/cuteAnimalMask';
 import { soundEffects } from '../../../utils/soundEffects';
@@ -188,7 +189,7 @@ export const StudentBookingDayList: React.FC<StudentBookingDayListProps> = ({
                         )}
                       </div>
 
-                      {isBookedByOther && (
+                      {isBookedByOther && !slot.reservedByTutor && (
                         <div
                           className="p-2 sm:p-2.5 rounded-xl border mb-2 flex items-center justify-between gap-2 shadow-2xs"
                           style={{
@@ -321,7 +322,10 @@ export const StudentBookingDayList: React.FC<StudentBookingDayListProps> = ({
                         </button>
                       )}
 
-                      {isBookedByOther && (
+                      {isBookedByOther && slot.reservedByTutor && (
+                        <AnonymousBooking />
+                      )}
+                      {isBookedByOther && !slot.reservedByTutor && (
                         <button
                           type="button"
                           disabled
