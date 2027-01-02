@@ -38,6 +38,7 @@ export type BookingWindowStatus = 'open' | 'upcoming' | 'transition' | 'closed';
 
 export interface BookingWindowInfo {
   status: BookingWindowStatus;
+  lastOpenedWeek?: string;
   statusBadge: string;
   isOpen: boolean;
   targetWeek: WeekInfo;
@@ -359,6 +360,7 @@ export function getStudentBookingWindow(
         customMessage ||
         `Lựa chọn buổi học đã mở sớm cho ${effectiveTargetWeek.label}.`,
       mode,
+      lastOpenedWeek: config?.lastOpenedWeek,
       isManualOverride: true,
       isSimulated,
       announcement: customMessage,
@@ -388,6 +390,7 @@ export function getStudentBookingWindow(
         customMessage ||
         `Lựa chọn buổi học đang mở cho ${effectiveTargetWeek.label}.`,
       mode,
+      lastOpenedWeek: config?.lastOpenedWeek,
       isManualOverride: true,
       isSimulated,
       announcement: customMessage,
@@ -410,6 +413,7 @@ export function getStudentBookingWindow(
         customMessage ||
         'Cổng lựa chọn buổi học đang tạm đóng để điều chỉnh lịch.',
       mode,
+      lastOpenedWeek: config?.lastOpenedWeek,
       isManualOverride: true,
       isSimulated,
       announcement: customMessage,
@@ -432,6 +436,7 @@ export function getStudentBookingWindow(
         customMessage ||
         'Lựa chọn buổi học đã được chốt và phân bổ.',
       mode,
+      lastOpenedWeek: config?.lastOpenedWeek,
       isManualOverride: true,
       isSimulated,
       announcement: customMessage,
@@ -460,6 +465,7 @@ export function getStudentBookingWindow(
           saturday1930.getDate()
         )}/${pad2(saturday1930.getMonth() + 1)}).`,
       mode: 'auto',
+      lastOpenedWeek: config?.lastOpenedWeek,
       isManualOverride: false,
       isSimulated,
       announcement: customMessage,
@@ -483,6 +489,7 @@ export function getStudentBookingWindow(
         customMessage ||
         `Hệ thống chốt tuần cũ lúc 19:30. Cổng mở ${nextWeek.label} lúc 20:00 tối nay.`,
       mode: 'auto',
+      lastOpenedWeek: config?.lastOpenedWeek,
       isManualOverride: false,
       isSimulated,
       announcement: customMessage,
@@ -507,6 +514,7 @@ export function getStudentBookingWindow(
         nextSaturday1930.getDate()
       )}/${pad2(nextSaturday1930.getMonth() + 1)}).`,
     mode: 'auto',
+    lastOpenedWeek: config?.lastOpenedWeek,
     isManualOverride: false,
     isSimulated,
     announcement: customMessage,
@@ -689,6 +697,15 @@ export function getWeekBookingStatus(
     }
   }
 
+  // A manual opening applies only to the selected week, just like the server gate.
+  if (mode === 'manual_open_current' || mode === 'manual_open_next') {
+    return {
+      weekNumber: week.weekNumber, isOpen: false, isLockedPreview: true,
+      isExpired: false, isManualOverride: true, statusType: 'preview',
+      statusBadge: 'Chưa mở', message: 'Giáo viên chưa mở đăng ký cho tuần này.',
+    };
+  }
+
   // TH 5: CHẾ ĐỘ TỰ ĐỘNG CHUẨN NĂM 2026 (mode === 'auto')
 
   // A. Xét Tuần Hiện Tại (currentWeek)
@@ -854,3 +871,17 @@ export function getSlotBookingWindowBoundsMs(dateStr: string): {
   };
 }
 
+
+// The private storage flag controls access, not the registration label. Once
+// opened, a booking remains registered even after the teacher closes the gate.
+export function isPendingReservation(
+  slot: { date: string; reservedByTutor?: boolean },
+  now: Date,
+  gate?: BookingWindowInfo,
+) {
+  if (!slot.reservedByTutor) return false;
+  const { weekStartDateStr, bookingOpensAtMs } = getSlotBookingWindowBoundsMs(slot.date);
+  if (gate?.isOpen && gate.targetWeek.startDateStr === weekStartDateStr) return false;
+  if (gate?.lastOpenedWeek === weekStartDateStr) return false;
+  return now.getTime() < bookingOpensAtMs;
+}

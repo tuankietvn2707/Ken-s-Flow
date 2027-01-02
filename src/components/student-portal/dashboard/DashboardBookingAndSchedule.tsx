@@ -25,8 +25,8 @@ export function DashboardBookingAndSchedule({
   events,
 }: Props) {
   const { week, days, count } = useMemo(
-    () => studentWeek({ currentBookingTime, classes, studentBookedSlots, events }, filter),
-    [currentBookingTime, classes, studentBookedSlots, events, filter],
+    () => studentWeek({ currentBookingTime, bookingWindow, classes, studentBookedSlots, events }, filter),
+    [currentBookingTime, bookingWindow, classes, studentBookedSlots, events, filter],
   );
   // The registration target can still be this week while next week's gate is closed.
   const nextReservations = useMemo(() => {
@@ -34,15 +34,17 @@ export function DashboardBookingAndSchedule({
     const next = studentWeek(
       {
         currentBookingTime,
+        bookingWindow,
         classes: [],
         studentBookedSlots: studentBookedSlots.filter((s) => s.reservedByTutor),
       },
       'target',
     );
     return next.days.flatMap((day) =>
-      day.lessons.map((lesson) => ({ ...lesson, dayName: day.dayName })),
+      day.lessons.filter(lesson => lesson.status === 'Đã đặt trước')
+        .map((lesson) => ({ ...lesson, dayName: day.dayName })),
     );
-  }, [filter, currentBookingTime, studentBookedSlots]);
+  }, [filter, currentBookingTime, bookingWindow, studentBookedSlots]);
   const target = bookingWindow?.targetWeek;
   const booked =
     target &&

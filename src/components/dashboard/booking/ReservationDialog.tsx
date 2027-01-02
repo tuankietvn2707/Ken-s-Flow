@@ -41,8 +41,8 @@ export function ReservationStudentPicker({ students, value, onChange, optional }
         (!optional || value) && (
           <p className="flex items-start gap-2 text-xs leading-5 text-teal-800">
             <LockKeyhole size={15} className="mt-0.5 shrink-0" />
-            Học viên được chọn thấy lịch ngay. Khi mở đăng ký, các học viên khác chỉ thấy
-            khung giờ đã có người đăng ký ẩn danh.
+            Học viên thấy ca đặt trước ngay. Khi tuần đó mở đăng ký, ca tự chuyển thành
+            đã đăng ký và học viên có thể tự hủy. Các bạn khác chỉ thấy tên và hình con vật.
           </p>
         )
       )}

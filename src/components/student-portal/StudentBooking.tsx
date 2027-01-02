@@ -94,7 +94,7 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
 
   const getSlotStudentPastelColor = (slot: TimeSlot) => {
     if (checkIsMyBooking(slot)) return myPastelColor;
-    return getStudentPastelColor(slot.bookedBy || slot.studentName || 'student_guest');
+    return getStudentPastelColor(slot.bookedBy || slot.studentName || slot.animalId || slot.id);
   };
 
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
@@ -359,11 +359,17 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
       setErrorMessage(null);
       soundEffects.playClick();
 
+      const week = getWeekInfoFromDate(parseYYYYMMDD(confirmCancelSlot.date));
+      if (!getWeekBookingStatus(week, new Date(), bookingConfig).isOpen) {
+        setConfirmCancelSlot(null);
+        throw new Error('Cổng đăng ký tuần này chưa mở hoặc đã đóng.');
+      }
       const res = await cancelSlotBooking(
         confirmCancelSlot.id,
         studentId || studentName,
         isTutorPreview || studentId === 'test_student_preview_mode',
-        { studentName, aliases: studentAliases }
+        { studentName, aliases: studentAliases,
+          reservation: confirmCancelSlot.reservedByTutor ? confirmCancelSlot : undefined }
       );
       soundEffects.playSuccess();
       setSuccessMessage(res.message);
@@ -372,7 +378,10 @@ export const StudentBooking: React.FC<StudentBookingProps> = ({
     } catch (err: any) {
       console.error('[StudentBooking] Lỗi khi hủy đăng ký:', err);
       soundEffects.playWrong();
-      setErrorMessage(err.message || 'Không thể hủy lịch học. Vui lòng thử lại!');
+      setConfirmCancelSlot(null);
+      setErrorMessage(err.code === 'permission-denied'
+        ? 'Không thể hủy ca này. Hãy kiểm tra lại thời gian mở đăng ký và lịch của bạn.'
+        : err.message || 'Không thể hủy lịch học. Vui lòng thử lại!');
     } finally {
       setActionSlotId(null);
     }

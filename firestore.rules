@@ -196,6 +196,49 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // A learner can release their reservation only in a single atomic write.
+    // Its private record disappears, the same interval becomes available and
+    // the weekly mask loses only this slot. The booking gate uses server time.
+    function canReleaseReservation(userId, scheduleId, slot) {
+      let shared = /databases/$(database)/documents/time_slots/$(slot.id);
+      let weekId = 'reserved_times_' + slot.weekStartDateStr;
+      let week = /databases/$(database)/documents/users/$(userId)/settings/$(weekId);
+      return scheduleId == 'reserved_' + slot.id && slot.tutorId == userId
+        && slot.reservedByTutor == true && slot.status == 'booked'
+        && slot.studentId == slot.bookedBy && isAuthorizedPortalSession(userId, slot.studentId)
+        && isBookingWindowOpenOnServer(slot)
+        && !exists(shared) && existsAfter(shared)
+        && (!existsAfter(week) || !(slot.id in getAfter(week).data));
+    }
+
+    function isReopenedReservation(id, next) {
+      let tutor = next.tutorId;
+      let key = 'reserved_' + id;
+      let ref = /databases/$(database)/documents/users/$(tutor)/schedules/$(key);
+      let slot = get(ref).data;
+      return slot.reservedByTutor == true && slot.id == id && slot.tutorId == tutor
+        && isAuthorizedPortalSession(tutor, slot.studentId) && !existsAfter(ref)
+        && next == {
+          'id': id, 'tutorId': tutor, 'date': slot.date, 'startTime': slot.startTime,
+          'endTime': slot.endTime, 'createdAt': slot.createdAt, 'status': 'available',
+          'notes': '', 'bookedBy': null, 'studentName': null,
+          'weekStartDateStr': slot.weekStartDateStr, 'bookingOpensAtMs': slot.bookingOpensAtMs,
+          'bookingClosesAtMs': slot.bookingClosesAtMs
+        };
+    }
+
+    function isReleasedTime(userId, settingId, before, after) {
+      let id = after._released;
+      let key = 'reserved_' + id;
+      let ref = /databases/$(database)/documents/users/$(userId)/schedules/$(key);
+      let slot = get(ref).data;
+      return id is string && id != '_released' && id in before && !(id in after)
+        && after.diff(before).affectedKeys().hasOnly([id, '_released'])
+        && slot.reservedByTutor == true && slot.id == id && slot.tutorId == userId
+        && settingId == 'reserved_times_' + slot.weekStartDateStr
+        && isAuthorizedPortalSession(userId, slot.studentId) && !existsAfter(ref);
+    }
+
     // 0. Phiên truy cập Portal liên kết chia sẻ (/portal_sessions/{sessionUid})
     // ===============================================================
     match /portal_sessions/{sessionUid} {
@@ -302,7 +345,8 @@ service cloud.firestore {
       // Lịch cố định (/users/{userId}/schedules/{scheduleId})
       match /schedules/{scheduleId} {
         allow get, list: if isOwner(userId) || isAuthorizedPortalSession(userId, resource.data.studentId);
-        allow create, update, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId);
+        allow delete: if isOwner(userId) || canReleaseReservation(userId, scheduleId, resource.data);
       }
 
       // Thông báo gửi cho Giáo viên (/users/{userId}/notifications/{notifId})
@@ -335,6 +379,8 @@ service cloud.firestore {
       match /settings/{settingId} {
         allow read: if isOwner(userId) || hasTutorSession(userId);
         allow write: if isOwner(userId);
+        allow update: if settingId.matches('^reserved_times_.*')
+          && isReleasedTime(userId, settingId, resource.data, request.resource.data);
       }
       match /system/{docId} {
         allow read: if isOwner(userId) || hasTutorSession(userId);
@@ -364,8 +410,9 @@ service cloud.firestore {
       // Chỉ người dùng đã xác thực (Giáo viên hoặc phiên Portal Học viên) mới được đọc danh sách ca học
       allow read: if isOwner(resource.data.tutorId) || hasTutorSession(resource.data.tutorId);
 
-      // Chỉ Giáo viên sở hữu mới được tạo hoặc xóa ca học trống
-      allow create: if isSignedIn() && request.resource.data.tutorId == request.auth.uid;
+      // Học viên chỉ có thể mở lại đúng khung giờ khi hủy ca của chính mình.
+      allow create: if isSignedIn() && (request.resource.data.tutorId == request.auth.uid
+        || isReopenedReservation(slotId, request.resource.data));
       allow delete: if isSignedIn() && resource.data.tutorId == request.auth.uid;
 
       // Cập nhật ca học:

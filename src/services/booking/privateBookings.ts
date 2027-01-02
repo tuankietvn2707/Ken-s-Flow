@@ -10,6 +10,7 @@ import {
   type Firestore,
   type Transaction,
 } from 'firebase/firestore';
+import { getCuteAnimal } from '../../utils/cuteAnimalMask';
 import type { TimeSlot, CreateTimeSlotDTO } from '../../types/booking';
 import { doTimeIntervalsOverlap, getSlotBookingWindowBoundsMs } from '../../utils/bookingScheduleUtils';
 
@@ -35,8 +36,9 @@ function occupiedWeek(db: Firestore, tutor: string, monday: string) {
 function writeOccupiedTime(db: Firestore, tx: Transaction, slot: TimeSlot, remove = false) {
   const { id, tutorId, date, startTime, endTime } = slot;
   const { weekStartDateStr } = getSlotBookingWindowBoundsMs(date);
+  if (!remove && !slot.bookedBy) throw new Error('Thiếu học viên đặt trước.');
   tx.set(occupiedWeek(db, tutorId, weekStartDateStr), {
-    [id]: remove ? deleteField() : { date, startTime, endTime },
+    [id]: remove ? deleteField() : { date, startTime, endTime, animalId: getCuteAnimal(slot.bookedBy!).id },
   }, { merge: true });
 }
 
@@ -47,9 +49,10 @@ export function watchOccupiedTimes(
   return onSnapshot(occupiedWeek(db, tutor, monday), (snapshot) => {
     const slots: TimeSlot[] = [];
     for (const [id, time] of Object.entries(snapshot.data() ?? {})) {
-      const { date, startTime, endTime } = time;
+      if (id === '_released' || !time?.date || !time.startTime || !time.endTime) continue;
+      const { date, startTime, endTime, animalId } = time;
       slots.push({
-        id, tutorId: tutor, date, startTime, endTime, status: 'booked',
+        id, tutorId: tutor, date, startTime, endTime, animalId, status: 'booked',
         bookedBy: null, studentName: null, reservedByTutor: true, createdAt: 0,
       });
     }
@@ -66,11 +69,11 @@ async function indexLegacyReservations(db: Firestore, tutor: string, slots: Time
       const docs = await Promise.all(batch.map(s => tx.get(privateSlot(db, tutor, s.id))));
       for (const snapshot of docs) {
         const data = snapshot.data();
-        if (!data?.reservedByTutor || data.occupiedTimeIndexed || data.tutorId !== tutor ||
+        if (!data?.reservedByTutor || data.occupiedTimeIndexed === 'animal' || data.tutorId !== tutor ||
             data.status !== 'booked' || data.bookedBy !== data.studentId ||
             snapshot.id !== 'reserved_' + data.id) continue;
         writeOccupiedTime(db, tx, data as TimeSlot);
-        tx.update(snapshot.ref, { occupiedTimeIndexed: true });
+        tx.update(snapshot.ref, { occupiedTimeIndexed: 'animal' });
       }
     });
   }
@@ -104,7 +107,7 @@ export function watchReservations(
           (studentId === null || s.studentId === studentId)
         ) {
           slots.push(s as TimeSlot);
-          if (studentId === null && !s.occupiedTimeIndexed &&
+          if (studentId === null && s.occupiedTimeIndexed !== 'animal' &&
               (canReserve(s as TimeSlot) || getSlotBookingWindowBoundsMs(s.date).bookingClosesAtMs >= Date.now())) {
             legacy.push(s as TimeSlot);
           }
@@ -153,10 +156,10 @@ async function reserve(db: Firestore, tx: Transaction, slot: TimeSlot, studentId
   const studentName =
     student.name?.trim() || [student.lastName, student.firstName].filter(Boolean).join(' ');
   if (!studentName) throw new Error('Học viên chưa có tên.');
-  writeOccupiedTime(db, tx, slot);
+  writeOccupiedTime(db, tx, { ...slot, bookedBy: studentId });
   tx.set(privateSlot(db, slot.tutorId, slot.id), {
     ...slot,
-    occupiedTimeIndexed: true,
+    occupiedTimeIndexed: 'animal',
     status: 'booked',
     reservedByTutor: true,
     studentId,
@@ -223,6 +226,35 @@ function available(input: CreateTimeSlotDTO, id: string): TimeSlot {
   };
 }
 
+// The lesson stays private until cancelled. Release the exact same interval
+// and remove its weekly mask atomically, without publishing any private fields.
+export async function cancelOwnReservation(db: Firestore, slot: TimeSlot, studentId: string) {
+  const { id, tutorId } = slot;
+  if (!studentId || !slot.reservedByTutor || slot.bookedBy !== studentId)
+    throw new Error('Bạn chỉ có thể hủy ca của mình.');
+  return runTransaction(db, async tx => {
+    const ref = privateSlot(db, tutorId, id);
+    const current = (await tx.get(ref)).data();
+    checkSlot(slot, current as TimeSlot);
+    if (!current?.reservedByTutor || current.studentId !== studentId || current.status !== 'booked')
+      throw new Error('Ca học đã thay đổi. Vui lòng kiểm tra lại lịch.');
+    const { date, startTime, endTime, createdAt } = current;
+    const { weekStartDateStr, bookingOpensAtMs, bookingClosesAtMs } = current;
+    const weekly = occupiedWeek(db, tutorId, weekStartDateStr);
+    const times = await tx.get(weekly);
+    if (times.data()?.[id]) {
+      tx.set(weekly, { [id]: deleteField(), _released: id }, { merge: true });
+    }
+    tx.set(sharedSlot(db, id), {
+      id, tutorId, date, startTime, endTime, createdAt, weekStartDateStr,
+      bookingOpensAtMs, bookingClosesAtMs, status: 'available',
+      bookedBy: null, studentName: null, notes: '',
+    });
+    tx.delete(ref);
+    return slot;
+  });
+}
+
 export async function removeSlot(db: Firestore, slot: TimeSlot, reopen = false) {
   const { id, tutorId, date } = slot;
   if (reopen && !slot.reservedByTutor) throw new Error('Không phải ca đặt trước.');
@@ -259,14 +291,14 @@ export function createSlotsForDay(
   return runTransaction(db, async (tx) => {
     const lock = guard(db, tutorId, date);
     await tx.get(lock);
-    const [shared, own] = await Promise.all([
-      getDocsFromServer(
-        query(collection(db, 'time_slots'), where('tutorId', '==', tutorId), where('date', '==', date)),
-      ),
-      getDocsFromServer(
-        query(schedules(db, tutorId), where('reservedByTutor', '==', true), where('date', '==', date)),
-      ),
-    ]);
+    // Learner cancellation moves a slot from private to shared without
+    // modifying the teacher's day guard. Read in that order to avoid a gap.
+    const own = await getDocsFromServer(
+      query(schedules(db, tutorId), where('reservedByTutor', '==', true), where('date', '==', date)),
+    );
+    const shared = await getDocsFromServer(
+      query(collection(db, 'time_slots'), where('tutorId', '==', tutorId), where('date', '==', date)),
+    );
     const busy = [...shared.docs, ...own.docs].map((d) => d.data() as TimeSlot);
     const ids: string[] = [];
     for (const input of inputs) {

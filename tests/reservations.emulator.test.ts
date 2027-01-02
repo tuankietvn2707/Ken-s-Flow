@@ -4,6 +4,7 @@ import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-tes
 import { type Firestore } from 'firebase/firestore';
 import {
   assignReservation,
+  cancelOwnReservation,
   createSlotsForDay,
   removeSlot,
   watchReservations,
@@ -13,6 +14,7 @@ import {
   canReserve,
 } from '../src/services/booking/privateBookings';
 import { isSlotOwnedByStudent } from '../src/services/booking/identityHelpers';
+import { getCuteAnimal } from '../src/utils/cuteAnimalMask';
 import type { TimeSlot } from '../src/types/booking';
 
 const env = await initializeTestEnvironment({
@@ -78,7 +80,8 @@ try {
   assert.equal((await shared.get()).size, 0);
   const [mine] = await list(alice, 'a');
   const { date, startTime, endTime } = day;
-  assert.deepEqual((await bob.doc(weekly).get()).data(), { [id]: { date, startTime, endTime } });
+  const animalId = getCuteAnimal('a').id;
+  assert.deepEqual((await bob.doc(weekly).get()).data(), { [id]: { date, startTime, endTime, animalId } });
   await assertFails(bob.doc(weekly).delete());
   await assertFails(alice.doc(weekly).update({ [id]: {} }));
   const times = await occupied();
@@ -86,6 +89,7 @@ try {
   assert.equal(times[0].status, 'booked');
   assert.equal(times[0].bookedBy, null);
   assert.equal(times[0].studentName, null);
+  assert.equal(times[0].animalId, animalId);
   assert.equal(times[0].notes, undefined);
   assert.equal(isSlotOwnedByStudent(times[0], 'b', 'Minh'), false);
   assert.deepEqual(visibleWeekSlots([], times, false), []);
@@ -101,6 +105,7 @@ try {
   await assertFails(bob.collection('users/tutor/schedules').where('studentId', '==', 'a').get());
   await assertFails(bob.collection('users/tutor/schedules').get());
   await assertFails(alice.doc(priv(id)).delete());
+  await assertFails(cancelOwnReservation(db(alice), mine, 'a'));
   await assertFails(alice.doc(priv(id)).update({ studentId: 'b' }));
   await assertFails(alice.doc(priv('other')).set({ ...mine, id: 'other' }));
   console.log(
@@ -127,23 +132,24 @@ try {
   assert.equal((await shared.get()).size, 1);
   const [direct] = await list(alice, 'a');
   assert.equal(direct.id, privateId);
-  assert.deepEqual((await bob.doc(weekly).get()).data(), { [privateId]: { date, startTime, endTime } });
+  assert.deepEqual((await bob.doc(weekly).get()).data(), { [privateId]: { date, startTime, endTime, animalId } });
   await removeSlot(db(tutor), direct);
   assert.deepEqual((await bob.doc(weekly).get()).data(), {});
   // Simulate a reservation created before weekly occupied times existed.
-  const legacy = { ...direct, id: 'legacy', studentId: 'a', occupiedTimeIndexed: false };
+  const legacy = { ...direct, id: 'legacy', studentId: 'a', occupiedTimeIndexed: true };
+  await tutor.doc(weekly).set({ legacy: { date, startTime, endTime } });
   await tutor.doc(priv('legacy')).set(legacy);
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => { stop(); reject(new Error('Missing legacy reservation')); }, 8000);
     const stop = watchReservations(db(tutor), 'tutor', null, slots => {
-      if (slots.some(s => s.id === 'legacy' && 'occupiedTimeIndexed' in s && s.occupiedTimeIndexed)) {
+      if (slots.some(s => s.id === 'legacy' && 'occupiedTimeIndexed' in s && s.occupiedTimeIndexed === 'animal')) {
         stop();
         clearTimeout(timer);
         resolve();
       }
     }, reject);
   });
-  assert.deepEqual((await bob.doc(weekly).get()).data(), { legacy: { date, startTime, endTime } });
+  assert.deepEqual((await bob.doc(weekly).get()).data(), { legacy: { date, startTime, endTime, animalId } });
   await removeSlot(db(tutor), legacy);
   console.log('PASS weekly anonymous times, owner priority, stale cache, read-only access and legacy migration');
   assert.equal((await list(alice, 'a')).length, 0);
@@ -169,6 +175,42 @@ try {
   await assertFails(bob.doc('users/tutor/schedules/booking_day_' + day.date).get());
   assert.equal(canReserve({ ...day, date: '2026-12-31' }, Date.parse('2026-12-31T11:00:00Z')), false);
   console.log('PASS private direct creation, deletion, concurrent creation and double assignment');
+
+  const config = tutor.doc('users/tutor/settings/booking_config');
+  const [cancelId] = await createSlotsForDay(db(tutor), [{ ...day, date: '2099-01-08' }], 'a');
+  const booked = (await alice.doc(priv(cancelId)).get()).data() as TimeSlot;
+  for (const mode of ['manual_closed', 'manual_finalized', 'manual_open_next']) {
+    await config.set({ mode, manualTargetWeekStartDate: '2099-01-12' });
+    await assertFails(cancelOwnReservation(db(alice), booked, 'a'));
+  }
+  await config.set({ mode: 'manual_open_next', manualTargetWeekStartDate: date });
+  await assertFails(cancelOwnReservation(db(bob), booked, 'a'));
+  await assertFails(alice.doc(priv(cancelId)).delete());
+  await assertFails(alice.doc(pub(cancelId)).set({ ...slot, id: cancelId }));
+  const before = (await bob.doc(weekly).get()).data()!;
+  await cancelOwnReservation(db(alice), booked, 'a');
+  const freed = (await bob.doc(pub(cancelId)).get()).data()!;
+  assert.equal(freed.status, 'available');
+  assert.equal(freed.notes, '');
+  assert.equal(freed.studentName, null);
+  assert.equal(freed.bookedBy, null);
+  assert.equal(freed.date, booked.date);
+  assert(!('studentId' in freed));
+  assert(!(await tutor.doc(priv(cancelId)).get()).exists);
+  delete before[cancelId];
+  assert.deepEqual((await bob.doc(weekly).get()).data(), { ...before, _released: cancelId });
+  await bob.doc(pub(cancelId)).update({ status: 'booked', bookedBy: 'b', studentName: 'Minh' });
+  await assert.rejects(cancelOwnReservation(db(alice), booked, 'a'));
+  assert.equal((await bob.doc(pub(cancelId)).get()).data()?.bookedBy, 'b');
+  // An old reservation without a weekly mask is still cancellable inside its actual server window.
+  await config.set({ mode: 'auto' });
+  const now = Date.now();
+  const auto = { ...booked, id: 'auto', studentId: 'a', bookingOpensAtMs: now - 60_000,
+    bookingClosesAtMs: now + 60_000 };
+  await tutor.doc(priv('auto')).set(auto);
+  await cancelOwnReservation(db(alice), auto, 'a');
+  assert.equal((await bob.doc(pub('auto')).get()).data()?.status, 'available');
+  console.log('PASS only the assigned learner may release an open reservation; another student can book once');
 } finally {
   await env.cleanup();
 }

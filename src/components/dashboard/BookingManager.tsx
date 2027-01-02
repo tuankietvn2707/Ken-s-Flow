@@ -282,6 +282,7 @@ export const BookingManager: React.FC<BookingManagerProps> = ({
 
       <div className={isTetActive ? 'tet-harmonized-panel' : ''}>
         <BookingSlotsView
+          isPending={s.isPending}
           slots={s.slots}
           totalSlotsCount={s.totalSlotsAllWeeksCount}
           filteredSlots={s.filteredSlots}

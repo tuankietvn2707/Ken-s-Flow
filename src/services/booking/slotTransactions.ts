@@ -4,6 +4,7 @@ import {
   collection,
   addDoc,
 } from 'firebase/firestore';
+import { cancelOwnReservation } from './privateBookings';
 import { db } from '../../firebase';
 import {
   TimeSlot,
@@ -155,7 +156,7 @@ export async function cancelSlotBooking(
   slotId: string,
   requesterId?: string,
   isTutor: boolean = false,
-  options?: { studentName?: string; aliases?: string[] }
+  options?: { studentName?: string; aliases?: string[]; reservation?: TimeSlot }
 ): Promise<BookingResult> {
   const cleanSlotId = slotId?.trim();
   const cleanRequesterId = requesterId?.trim() || (isTutor ? 'tutor' : '');
@@ -172,48 +173,56 @@ export async function cancelSlotBooking(
   await ensureBookingAuthReady();
 
   try {
-    const result = await runTransaction(db, async (transaction) => {
-      const slotSnapshot = await transaction.get(slotDocRef);
-
-      if (!slotSnapshot.exists()) {
-        throw new Error('Khung giờ học này không tồn tại.');
-      }
-
-      const slotData = slotSnapshot.data() as TimeSlot;
-
-      if (slotData.status !== 'booked') {
-        throw new Error('Khung giờ này hiện đang trống hoặc chưa được đặt.');
-      }
-
-      if (!isTutor) {
-        const isAuthorized = isSlotOwnedByStudent(
-          slotData,
-          cleanRequesterId,
-          options?.studentName || cleanRequesterId,
-          {
-            isTutor: false,
-            aliases: options?.aliases,
-          }
-        );
-
-        if (!isAuthorized) {
-          throw new Error('Bạn không có quyền hủy lịch đăng ký của học viên khác.');
+    const reservation = options?.reservation;
+    if (reservation && reservation.id !== cleanSlotId) throw new Error('Ca học không khớp.');
+    const result = reservation
+      ? {
+          success: true,
+          message: 'Đã hủy đăng ký ca học. Khung giờ đã được mở lại.',
+          cancelledSlot: await cancelOwnReservation(db, reservation, cleanRequesterId),
         }
-      }
+      : await runTransaction(db, async (transaction) => {
+          const slotSnapshot = await transaction.get(slotDocRef);
 
-      transaction.update(slotDocRef, {
-        status: 'available',
-        bookedBy: null,
-        studentName: null,
-        cancelledAt: Date.now(),
-      });
+          if (!slotSnapshot.exists()) {
+            throw new Error('Khung giờ học này không tồn tại.');
+          }
 
-      return {
-        success: true,
-        message: `Đã hủy đăng ký khung giờ ${slotData.startTime} - ${slotData.endTime} ngày ${slotData.date}. Khung giờ đã sẵn sàng cho người khác.`,
-        cancelledSlot: slotData,
-      };
-    });
+          const slotData = slotSnapshot.data() as TimeSlot;
+
+          if (slotData.status !== 'booked') {
+            throw new Error('Khung giờ này hiện đang trống hoặc chưa được đặt.');
+          }
+
+          if (!isTutor) {
+            const isAuthorized = isSlotOwnedByStudent(
+              slotData,
+              cleanRequesterId,
+              options?.studentName || cleanRequesterId,
+              {
+                isTutor: false,
+                aliases: options?.aliases,
+              }
+            );
+
+            if (!isAuthorized) {
+              throw new Error('Bạn không có quyền hủy lịch đăng ký của học viên khác.');
+            }
+          }
+
+          transaction.update(slotDocRef, {
+            status: 'available',
+            bookedBy: null,
+            studentName: null,
+            cancelledAt: Date.now(),
+          });
+
+          return {
+            success: true,
+            message: `Đã hủy đăng ký khung giờ ${slotData.startTime} - ${slotData.endTime} ngày ${slotData.date}. Khung giờ đã sẵn sàng cho người khác.`,
+            cancelledSlot: slotData,
+          };
+        });
 
     if (result.cancelledSlot?.tutorId && !isTutor) {
       try {

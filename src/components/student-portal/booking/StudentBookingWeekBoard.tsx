@@ -1,4 +1,3 @@
-import { AnonymousBooking } from './AnonymousBooking';
 import React from 'react';
 import { Clock, Lock, RefreshCw, Sparkles, X } from 'lucide-react';
 import { TimeSlot } from '../../../types/booking';
@@ -154,7 +153,7 @@ export const StudentBookingWeekBoard: React.FC<StudentBookingWeekBoardProps> = (
                               className="text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wide whitespace-nowrap text-white shadow-2xs"
                               style={{ backgroundColor: myPastelColor.hex }}
                             >
-                              Lịch của bạn
+                              {activeWeekStatus.isOpen ? 'Đã đăng ký · Của bạn' : 'Lịch của bạn'}
                             </span>
                           ) : isAvailable ? (
                             <span className="text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wide whitespace-nowrap bg-emerald-100 text-emerald-800">
@@ -172,8 +171,7 @@ export const StudentBookingWeekBoard: React.FC<StudentBookingWeekBoardProps> = (
                           </span>
                         </div>
 
-                        {isBookedByOther && slot.reservedByTutor && <AnonymousBooking />}
-                        {isBookedByOther && !slot.reservedByTutor && (() => {
+                        {isBookedByOther && (() => {
                           const otherColor = getSlotStudentPastelColor(slot);
                           return (
                             <div
@@ -186,12 +184,10 @@ export const StudentBookingWeekBoard: React.FC<StudentBookingWeekBoardProps> = (
                             >
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <CuteAnimalAvatar animal={maskInfo.animal} size="sm" />
-                                <span
-                                  className="text-xs font-black truncate"
-                                  style={{ color: otherColor.hex }}
-                                >
-                                  {maskInfo.animal.name}
-                                </span>
+                                <div className="min-w-0">
+                                  <span className="block text-[10px] font-bold text-slate-500">Đăng ký bởi</span>
+                                  <span className="block text-xs font-black text-slate-800">{maskInfo.animal.name}</span>
+                                </div>
                               </div>
                               <span
                                 className="w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-white shadow-2xs"
@@ -237,12 +233,12 @@ export const StudentBookingWeekBoard: React.FC<StudentBookingWeekBoardProps> = (
                             )
                           )}
 
-                          {isMyBooking && slot.reservedByTutor && (
-                        <span className="block rounded-lg bg-teal-50 px-2 py-2 text-xs font-bold text-teal-800">
-                          Giáo viên đã đặt trước · Liên hệ giáo viên để đổi ca
-                        </span>
-                      )}
-                      {isMyBooking && !slot.reservedByTutor && (
+                          {isMyBooking && slot.reservedByTutor && !activeWeekStatus.isOpen && (
+                            <span className="block rounded-lg bg-teal-50 px-2 py-2 text-xs font-bold text-teal-800">
+                              Đã đặt trước · Bạn có thể hủy khi mở đăng ký
+                            </span>
+                          )}
+                          {isMyBooking && activeWeekStatus.isOpen && (
                             <button
                               type="button"
                               disabled={isBusy}

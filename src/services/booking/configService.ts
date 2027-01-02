@@ -298,8 +298,10 @@ export async function updateBookingSystemConfig(
     updatedAt: Date.now(),
   };
 
-  if (configUpdate.mode === 'auto') {
-    delete (updatedConfig as any).manualTargetWeekStartDate;
+  if (configUpdate.mode === 'manual_open_next' || configUpdate.mode === 'manual_open_current') {
+    if (configUpdate.manualTargetWeekStartDate) updatedConfig.lastOpenedWeek = configUpdate.manualTargetWeekStartDate;
+  } else if (configUpdate.mode) {
+    delete updatedConfig.manualTargetWeekStartDate;
   }
 
   try {
@@ -327,7 +329,7 @@ export async function updateBookingSystemConfig(
   const firestoreData: any = {
     ...updatedConfig,
   };
-  if (configUpdate.mode === 'auto') {
+  if (configUpdate.mode && !updatedConfig.manualTargetWeekStartDate) {
     firestoreData.manualTargetWeekStartDate = deleteField();
   }
 

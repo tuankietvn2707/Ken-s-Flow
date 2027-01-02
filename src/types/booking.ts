@@ -7,6 +7,7 @@ export type SlotStatus = 'available' | 'booked';
 
 export interface TimeSlot {
   reservedByTutor?: boolean;
+  animalId?: string; // Public mascot only, never the learner ID.
   id: string;
   tutorId: string;
   date: string; // YYYY-MM-DD
@@ -25,7 +26,7 @@ export interface TimeSlot {
 
 export type CreateTimeSlotDTO = Omit<
   TimeSlot,
-  'id' | 'createdAt' | 'status' | 'bookedBy' | 'studentName' | 'reservedByTutor'
+  'id' | 'createdAt' | 'status' | 'bookedBy' | 'studentName' | 'reservedByTutor' | 'animalId'
 >;
 
 export interface BatchCreateSlotsInput {
@@ -85,6 +86,7 @@ export type BookingSystemMode =
 export interface BookingSystemConfig {
   tutorId: string;
   mode: BookingSystemMode;
+  lastOpenedWeek?: string;
   manualTargetWeekStartDate?: string; // Ngày Thứ 2 bắt đầu tuần cụ thể (YYYY-MM-DD) nếu muốn chỉ định
   announcement?: string; // Lời nhắn hoặc thông báo đặc biệt gửi tới học viên
   simulatedDate?: string | null; // Chuỗi ngày giờ giả lập để thử nghiệm (YYYY-MM-DDTHH:mm hoặc ISO)

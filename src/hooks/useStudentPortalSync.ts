@@ -96,17 +96,20 @@ export function useStudentPortalSync(tutorId: string, studentId: string) {
   );
 
   useEffect(() => {
+    // Align the home schedule with the 19:30 / 20:00 gate boundaries.
+    let timer: ReturnType<typeof setTimeout>;
     const updateTime = () => {
-      if (!document.hidden) setCurrentBookingTime(new Date());
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const now = new Date();
+      setCurrentBookingTime(now);
+      timer = setTimeout(updateTime, 60_000 - (now.getTime() % 60_000));
     };
-    const timer = setInterval(updateTime, 60000);
-    const handleVisibility = () => {
-      if (!document.hidden) setCurrentBookingTime(new Date());
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
+    updateTime();
+    document.addEventListener('visibilitychange', updateTime);
     return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', handleVisibility);
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', updateTime);
     };
   }, []);
 

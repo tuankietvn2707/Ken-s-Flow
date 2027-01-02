@@ -407,7 +407,7 @@ export const CuteAnimalAvatar: React.FC<{
  * Lấy nhãn thông tin hiển thị cho học viên
  */
 export function getMaskedStudentLabel(
-  slot: { id?: string; bookedBy?: string; studentName?: string },
+  slot: { id?: string; bookedBy?: string; studentName?: string; animalId?: string },
   currentStudentId?: string,
   currentStudentName?: string
 ): {
@@ -425,7 +425,8 @@ export function getMaskedStudentLabel(
     );
 
   const seed = slot.bookedBy || slot.studentName || slot.id || 'anonymous_student';
-  const animal = getCuteAnimal(seed);
+  const animal = (!slot.bookedBy && slot.animalId && CUTE_ANIMALS.find(a => a.id === slot.animalId))
+    || getCuteAnimal(seed);
 
   if (isMe) {
     return {

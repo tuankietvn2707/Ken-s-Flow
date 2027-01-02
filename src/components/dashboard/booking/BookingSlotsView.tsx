@@ -22,6 +22,7 @@ import { pad2, WeekInfo } from '../../../utils/bookingScheduleUtils';
 import { soundEffects } from '../../../utils/soundEffects';
 
 interface BookingSlotsViewProps {
+  isPending: (slot: TimeSlot) => boolean;
   slots: TimeSlot[];
   totalSlotsCount: number;
   filteredSlots: TimeSlot[];
@@ -53,6 +54,7 @@ interface BookingSlotsViewProps {
 }
 
 export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
+  isPending,
   slots,
   totalSlotsCount,
   filteredSlots,
@@ -444,7 +446,7 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
                                       style={{ backgroundColor: studentColor.hex }}
                                     />
                                     <span className="truncate">
-                                      {slot.reservedByTutor ? 'Đặt riêng · ' : ''}
+                                      {isPending(slot) ? 'Đặt trước · ' : ''}
                                       {slot.studentName || 'Học viên'}
                                     </span>
                                   </div>
@@ -659,7 +661,7 @@ export const BookingSlotsView: React.FC<BookingSlotsViewProps> = ({
                                   className="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs ring-2 ring-white"
                                   style={{ backgroundColor: studentColor.hex }}
                                 />
-                                <span>{slot.reservedByTutor?'Đặt riêng · ':''}{slot.studentName || 'Học viên'}</span>
+                                <span>{isPending(slot) ? 'Đặt trước · ' : ''}{slot.studentName || 'Học viên'}</span>
                               </div>
                               {slot.bookedAt && (
                                 <div className="text-[9px] opacity-75 font-medium">

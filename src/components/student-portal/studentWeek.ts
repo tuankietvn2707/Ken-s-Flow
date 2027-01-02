@@ -2,6 +2,8 @@ import type { ClassSession, SyncedEvent } from '../../types';
 import type { TimeSlot } from '../../types/booking';
 import {
   formatDateToYYYYMMDD,
+  isPendingReservation,
+  type BookingWindowInfo,
   getNextWeekInfo,
   getWeekInfoFromDate,
   pad2,
@@ -12,6 +14,7 @@ import { calculateTimeRange } from '../class-tracker/classTrackerUtils';
 export type WeekFilter = 'current' | 'target';
 export interface WeekSources {
   currentBookingTime: Date;
+  bookingWindow?: BookingWindowInfo;
   events?: SyncedEvent[];
   studentBookedSlots: TimeSlot[];
   classes: ClassSession[];
@@ -44,7 +47,7 @@ function calendarTime(value?: string) {
 }
 
 export function studentWeek(
-  { currentBookingTime, events, studentBookedSlots, classes }: WeekSources,
+  { currentBookingTime, bookingWindow, events, studentBookedSlots, classes }: WeekSources,
   filter: WeekFilter,
 ) {
   const now = toHoChiMinhTime(currentBookingTime);
@@ -77,14 +80,15 @@ export function studentWeek(
     );
   }
   for (const slot of studentBookedSlots) {
-    if (slot.status !== 'booked') continue;
+    if (slot.status !== 'booked' || !inWeek(slot.date)) continue;
+    const pending = isPendingReservation(slot, currentBookingTime, bookingWindow);
     add(
       {
         date: slot.date,
         start: clock(slot.startTime),
         end: clock(slot.endTime),
-        title: slot.notes || (slot.reservedByTutor ? 'Giáo viên đặt trước' : 'Ca học đã đăng ký'),
-        status: slot.reservedByTutor ? 'Đã đặt trước' : 'Đã đăng ký',
+        title: slot.notes || (pending ? 'Giáo viên đặt trước' : 'Ca học đã đăng ký'),
+        status: pending ? 'Đã đặt trước' : 'Đã đăng ký',
       },
       slot.id,
     );

@@ -1,6 +1,7 @@
 import {db} from '../firebase';
 import {useReservations} from './useReservations';
 import {assignReservation,mergeSlots,removeSlot} from '../services/booking/privateBookings';
+import { getStudentBookingWindow, isPendingReservation } from '../utils/bookingScheduleUtils';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { triggerSuccessToast } from '../components/ui/WaterDropletToast';
 import {
@@ -182,6 +183,8 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
     return currentTime;
   }, [currentTime, bookingConfig]);
 
+  const bookingGate = useMemo(() => getStudentBookingWindow(currentTime, bookingConfig), [currentTime, bookingConfig]);
+  const isPending = (slot: TimeSlot) => isPendingReservation(slot, effectiveTime, bookingGate);
   const currentWeek = useMemo(() => getWeekInfoFromDate(effectiveTime), [effectiveTime]);
   const [selectedWeekDate, setSelectedWeekDate] = useState<Date>(() => new Date());
   const viewingWeek = useMemo(() => getWeekInfoFromDate(selectedWeekDate), [selectedWeekDate]);
@@ -916,6 +919,7 @@ export const useBookingManagerState = (tutorId: string, students: Student[] = []
     setManualSelectedPresets,
     isSubmittingBatch,
     bookingConfig,
+    isPending,
     handleUpdateBookingConfig,
     isStudentPreviewOpen,
     setIsStudentPreviewOpen,

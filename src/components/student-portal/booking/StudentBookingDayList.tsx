@@ -1,4 +1,3 @@
-import { AnonymousBooking } from './AnonymousBooking';
 import React from 'react';
 import { Check, Clock3, FileText, Lock, RefreshCw, Sparkles, Star, X } from 'lucide-react';
 import { TimeSlot } from '../../../types/booking';
@@ -189,7 +188,7 @@ export const StudentBookingDayList: React.FC<StudentBookingDayListProps> = ({
                         )}
                       </div>
 
-                      {isBookedByOther && !slot.reservedByTutor && (
+                      {isBookedByOther && (
                         <div
                           className="p-2 sm:p-2.5 rounded-xl border mb-2 flex items-center justify-between gap-2 shadow-2xs"
                           style={{
@@ -202,7 +201,7 @@ export const StudentBookingDayList: React.FC<StudentBookingDayListProps> = ({
                             <CuteAnimalAvatar animal={maskInfo.animal} size="sm" />
                             <div className="min-w-0">
                               <div className="text-[9px] uppercase font-bold text-slate-500 leading-tight">
-                                Học viên giữ chỗ
+                                Đăng ký bởi
                               </div>
                               <div className="text-xs font-black truncate" style={{ color: otherColor.hex }}>
                                 {maskInfo.animal.title}
@@ -236,7 +235,7 @@ export const StudentBookingDayList: React.FC<StudentBookingDayListProps> = ({
                                 className="text-[9px] uppercase font-black tracking-wider leading-tight"
                                 style={{ color: myPastelColor.hex }}
                               >
-                                Lịch của bạn • Google Calendar
+                                {activeWeekStatus.isOpen ? 'Đã đăng ký' : 'Lịch của bạn'} • Google Calendar
                               </div>
                               <div className="text-xs font-black text-slate-900 truncate">
                                 {studentName} (Chính bạn)
@@ -298,12 +297,12 @@ export const StudentBookingDayList: React.FC<StudentBookingDayListProps> = ({
                         )
                       )}
 
-                      {isMyBooking && slot.reservedByTutor && (
+                      {isMyBooking && slot.reservedByTutor && !activeWeekStatus.isOpen && (
                         <span className="block rounded-lg bg-teal-50 px-2 py-2 text-xs font-bold text-teal-800">
-                          Giáo viên đã đặt trước · Liên hệ giáo viên để đổi ca
+                          Đã đặt trước · Bạn có thể hủy khi mở đăng ký
                         </span>
                       )}
-                      {isMyBooking && !slot.reservedByTutor && (
+                      {isMyBooking && activeWeekStatus.isOpen && (
                         <button
                           type="button"
                           disabled={isBusy}
@@ -322,10 +321,7 @@ export const StudentBookingDayList: React.FC<StudentBookingDayListProps> = ({
                         </button>
                       )}
 
-                      {isBookedByOther && slot.reservedByTutor && (
-                        <AnonymousBooking />
-                      )}
-                      {isBookedByOther && !slot.reservedByTutor && (
+                      {isBookedByOther && (
                         <button
                           type="button"
                           disabled
@@ -333,7 +329,7 @@ export const StudentBookingDayList: React.FC<StudentBookingDayListProps> = ({
                           title={`Đã được đăng ký bởi ${maskInfo.animal.title}`}
                         >
                           <CuteAnimalSvgIcon type={maskInfo.animal.iconType} className="w-4 h-4 shrink-0" />
-                          <span className="text-slate-500 font-medium">Đã đăng ký:</span>
+                          <span className="text-slate-500 font-medium">Đăng ký bởi</span>
                           <span className="text-slate-800 font-bold truncate">{maskInfo.animal.name}</span>
                         </button>
                       )}
