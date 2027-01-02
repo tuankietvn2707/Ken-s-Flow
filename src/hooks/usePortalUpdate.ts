@@ -1,3 +1,4 @@
+import { RETRY_KEY } from '../utils/portalBrowser';
 import { useEffect, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -12,15 +13,6 @@ interface Announcement {
 }
 
 const CHECK_INTERVAL = 2 * 60_000;
-const RETRY_KEY = 'tutorflow_student_reload_target';
-
-export function rememberReloadTarget(version: string) {
-  try {
-    sessionStorage.setItem(RETRY_KEY, version);
-  } catch {
-    // Verification still uses the running bundle when storage is unavailable.
-  }
-}
 
 export function usePortalUpdate(tutorId: string) {
   const [attempted] = useState(() => {
@@ -30,9 +22,8 @@ export function usePortalUpdate(tutorId: string) {
       return null;
     }
   });
-  const [available, setAvailable] = useState<string | null>(
-    isNewerVersion(attempted) ? attempted : null
-  );
+  // Only advertise a release after its version is confirmed online.
+  const [available, setAvailable] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
 
   useEffect(() => {

@@ -1,8 +1,10 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { portalBrowserHelp } from '../utils/portalBrowser';
 import { Button } from './ui/Button';
 import { emergencyCleanFirestoreStorage } from '../utils/storageHygiene';
 
 interface Props {
+  portal?: boolean;
   children?: ReactNode;
 }
 
@@ -36,6 +38,18 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
+      if (this.props.portal) {
+        return (
+          <main className="grid min-h-screen place-items-center bg-slate-50 p-6 text-center">
+            <div className="max-w-sm space-y-4 text-slate-800">
+              <h1 className="text-xl font-bold">Chưa tải được cổng học viên</h1>
+              <p>{portalBrowserHelp(navigator.userAgent)}</p>
+              <p>Nếu vẫn gặp lỗi, hãy báo giáo viên. Bạn không cần xóa dữ liệu trình duyệt.</p>
+              <a className="block font-bold text-sky-700" href="/?landing=1">Về trang chủ</a>
+            </div>
+          </main>
+        );
+      }
       const errText = this.state.error?.toString() || '';
       const isStorageOrFirestoreQuotaError = /QuotaExceededError|INTERNAL ASSERTION FAILED|b815|ca9|exceeded the quota/i.test(errText);
 

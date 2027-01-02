@@ -1,5 +1,6 @@
 import { CURRENT_APP_VERSION } from '../appVersion';
 import { HomeworkContext } from './student-portal/HomeworkDetail';
+import { portalBrowserHelp } from '../utils/portalBrowser';
 import { ensurePortalAccessSession } from '../utils/portalAuthSession';
 import React from 'react';
 import { createPortal } from 'react-dom';
@@ -47,35 +48,42 @@ interface Props {
 
 export default function StudentPortal({ tutorId, studentId }: Props) {
   const [status,setStatus] = React.useState<'loading'|'ready'|'failed'>('loading');
+  const [attempt, setAttempt] = React.useState(0);
   React.useEffect(() => {
     let active = true;
     ensurePortalAccessSession(tutorId,studentId).then(() => {
       if (active) setStatus('ready');
     }).catch(() => { if (active) setStatus('failed'); });
     return () => { active = false; };
-  },[tutorId,studentId]);
-  if (status === 'ready') return <AuthorizedPortal tutorId={tutorId} studentId={studentId}/>;
+  },[tutorId,studentId,attempt]);
+  function retry() {
+    setStatus('loading');
+    setAttempt(n => n + 1);
+  }
+  if (status === 'ready') return <AuthorizedPortal tutorId={tutorId} studentId={studentId} onRetry={retry}/>;
   return <main className="min-h-screen grid place-items-center bg-slate-50 p-6 text-center">
     {status === 'loading' ? <p>Đang xác nhận quyền truy cập…</p> :
       <div className="max-w-sm space-y-4">
         <h1 className="font-bold text-xl">Chưa thể mở cổng học viên</h1>
-        <p>Hãy kiểm tra mạng và mở liên kết riêng mới nhất do giáo viên gửi.</p>
-        <button className="rounded-xl bg-sky-600 px-5 py-3 text-white" onClick={() => location.reload()}>Thử lại</button>
+        <p>Kiểm tra kết nối mạng. {portalBrowserHelp(navigator.userAgent)}</p>
+        <button className="rounded-xl bg-sky-600 px-5 py-3 text-white" onClick={retry}>Thử kết nối lại</button>
         <a className="block text-sky-700" href="/?landing=1">Về trang chủ</a>
       </div>}
   </main>;
 }
 
-function AuthorizedPortal({tutorId,studentId}:Props) {
+type AuthorizedProps = Props & { onRetry: () => void };
+
+function AuthorizedPortal({tutorId, studentId, onRetry}: AuthorizedProps) {
   const s = useStudentPortalData(tutorId, studentId);
   return (
     <HomeworkContext.Provider value={s.loadHomework}>
-      <PortalContent tutorId={tutorId} studentId={studentId} s={s} />
+      <PortalContent tutorId={tutorId} studentId={studentId} s={s} onRetry={onRetry} />
     </HomeworkContext.Provider>
   );
 }
 
-function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof useStudentPortalData>}) {
+function PortalContent({tutorId, studentId, s, onRetry}: AuthorizedProps & {s: ReturnType<typeof useStudentPortalData>}) {
 
   if (s.loading) {
     return (
@@ -97,8 +105,9 @@ function PortalContent({tutorId, studentId, s}: Props & {s: ReturnType<typeof us
           <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4" />
           <h2 className="text-xl font-bold text-slate-800 mb-2">Không thể truy cập</h2>
           <p className="text-slate-600 mb-6">{s.error}</p>
-          <button type="button" className="mr-3 px-4 py-3 text-sky-700 font-semibold" onClick={() => location.reload()}>
-            Tải lại
+          <p className="text-slate-600 mb-6">{portalBrowserHelp(navigator.userAgent)}</p>
+          <button type="button" className="mr-3 px-4 py-3 text-sky-700 font-semibold" onClick={onRetry}>
+            Thử kết nối lại
           </button>
           <button
             onClick={() => (window.location.href = '/')}

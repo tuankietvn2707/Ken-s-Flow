@@ -34,7 +34,7 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
   const [changelog, setChangelog] = useState<string>(
     `- Nâng cấp màn hình Intro Loading theo phong cách Apple Keynote tinh tế, mượt mà 60fps và khắc phục triệt để hiện tượng giật chớp khi khởi động.\n- Đảm bảo 100% dữ liệu học viên, lớp học, bài tập và tài chính đồng bộ hoàn tất trước khi chuyển cảnh vào ứng dụng.\n- Làm mới giao diện Phiếu xác nhận thu học phí (Receipt Bill) theo phong cách Duolingo.`
   );
-  const [isMandatory, setIsMandatory] = useState<boolean>(true);
+  const [isMandatory, setIsMandatory] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   if (!isOpen) return null;
@@ -187,8 +187,8 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
               <div className="flex items-center gap-2.5">
                 <ShieldAlert className="w-5 h-5 text-amber-500" />
                 <div>
-                  <p className="text-xs font-black text-slate-800">Yêu cầu học viên cập nhật ngay</p>
-                  <p className="text-[11px] text-slate-500">Bật tính năng này để hiện bảng thông báo bắt buộc</p>
+                  <p className="text-xs font-black text-slate-800">Ưu tiên cập nhật</p>
+                  <p className="text-[11px] text-slate-500">Khuyến nghị cập nhật sớm, học viên vẫn có thể để sau.</p>
                 </div>
               </div>
               <input
@@ -202,7 +202,7 @@ export function AppUpdateModal({ isOpen, onClose, currentVersion = CURRENT_APP_V
             {/* Preview Hint */}
             <div className="p-3 bg-sky-50/70 border border-sky-100 rounded-2xl flex items-start gap-2.5 text-xs text-sky-900 font-medium leading-normal">
               <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
-              <span>Khi bạn bấm "Gửi Thông Báo", giao diện của tất cả học viên đang mở sẽ lập tức hiện bảng thông báo nâng cấp kèm nút làm mới ứng dụng.</span>
+              <span>Thông báo xuất hiện khi phiên bản mới đã sẵn sàng và học viên không làm bài.</span>
             </div>
 
             {/* Submit Button */}

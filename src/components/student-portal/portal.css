@@ -552,17 +552,11 @@
   align-items: center;
   gap: 12px;
 }
-.portal-release [role='status'] { flex: 1; }
+.portal-release [role='status'] { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .portal-release strong { font-weight: 900; }
-.portal-update-dialog {
-  margin: auto;
-  width: min(460px, 92vw);
-  max-height: 85dvh;
-  overflow-y: auto;
-}
-.portal-update-dialog > * + * { margin-top: 14px; }
-.portal-update-dialog::backdrop { background: #24160e99; }
-.portal-release button:disabled, .portal-update-dialog button:disabled {
+.portal-release details { max-height: 25vh; overflow-y: auto; }
+.portal-release summary { cursor: pointer; }
+.portal-release button:disabled {
   cursor: wait;
   opacity: 0.75;
 }

@@ -71,7 +71,7 @@ if (typeof navigator !== 'undefined' && navigator.vibrate) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ErrorBoundary>
+    <ErrorBoundary portal={Boolean(tutorId && studentId)}>
       <Suspense fallback={<InitialLoader />}>
         {(isPortalPath || (tutorId && studentId)) && tutorId && studentId ? (
           <StudentPortal tutorId={tutorId} studentId={studentId} />

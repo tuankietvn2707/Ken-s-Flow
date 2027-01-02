@@ -32,6 +32,16 @@ export default defineConfig(() => {
         workbox: {
           // An older app must be able to discover a newer deployment.
           globIgnores: ['**/version.json'],
+          // Serve a fresh shell on portal entry. A saved shortcut can also open
+          // at /. Never cache individual student URLs or their query strings.
+          directoryIndex: null,
+          navigateFallback: null,
+          runtimeCaching: [{
+            urlPattern: ({ request, sameOrigin, url }) =>
+              sameOrigin && request.mode === 'navigate' && !url.pathname.startsWith('/api/'),
+            handler: 'NetworkOnly',
+            options: { precacheFallback: { fallbackURL: '/index.html' } },
+          }],
           inlineWorkboxRuntime: true,
           maximumFileSizeToCacheInBytes: 4000000,
         },
