@@ -3,8 +3,11 @@ import { openDB } from 'idb';
 import { Music2, Pause, Play, Repeat1, SkipForward, Trash2, Upload, Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
 
+const defaultTrack = {
+  id: 'van-su-nhu-y-lounge', title: 'Vạn Sự Như Ý', detail: 'Trúc Nhân · Premium Lounge · 4:03',
+};
 const popTracks = [
-  { id: 'van-su-nhu-y-lounge', title: 'Vạn Sự Như Ý', detail: 'Trúc Nhân · Premium Lounge · 4:03' },
+  defaultTrack,
   { id: 'xuan-go-cua', title: 'Xuân Gõ Cửa', detail: 'Pop funk · Trống hội · Kèn đồng' },
   { id: 'tet-cuoi-tuoi', title: 'Tết Cười Tươi', detail: 'Dance pop · Sáo trúc · Bộ gõ' },
 ];
@@ -23,7 +26,7 @@ type Preferences = {
   repeat: boolean;
   custom: { id: string; title: string }[];
 };
-const defaults: Preferences = { enabled: true, volume: 0.25, track: tracks[0].id, repeat: true, custom: [] };
+const defaults: Preferences = { enabled: true, volume: 0.25, track: defaultTrack.id, repeat: true, custom: [] };
 
 function readSettings(key: string): Preferences {
   try {
@@ -54,7 +57,7 @@ function useTetMusic(uid: string, active: boolean) {
   const position = useRef({ id: '', time: 0 });
   const preset = tracks.find(t => t.id === prefs.track);
   const personal = prefs.custom.find(t => t.id === prefs.track);
-  const selected = preset ?? personal ?? tracks[0];
+  const selected = preset ?? personal ?? defaultTrack;
   const source = personal ? null : '/music/' + selected.id + '.mp3';
   const play = active && prefs.enabled;
   const update = (changes: Partial<Preferences>) => {
@@ -171,7 +174,7 @@ function useTetMusic(uid: string, active: boolean) {
     try {
       const db = await musicStore();
       await db.delete('songs', [uid, id]).finally(() => db.close());
-      update({ custom: prefs.custom.filter(t => t.id !== id), track: tracks[0].id });
+      update({ custom: prefs.custom.filter(t => t.id !== id), track: defaultTrack.id });
     } catch { toast.error('Không thể xóa bản nhạc khỏi trình duyệt.'); }
     finally { setBusy(false); }
   }
